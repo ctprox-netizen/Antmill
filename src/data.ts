@@ -1796,12 +1796,15 @@ export const CONVOY = {
   deployed: 20, // ordinary soldiers taken in, heroes besides
   carts: 3, cartHp: 450, // the train: three carts, each this strong (one wagon on the field, its strength split three ways)
   ambushAt: [0.06, 0.22, 0.4, 0.58, 0.76], // how far along the train is when each ambush breaks from the woods
-  ambushBand: [6, 6, 6, 5, 4], // ...each side's men in it (the first from one side only): 0.230.3 heavier early, lighter late (was 5,6,6,7,8: all of it at the end)
+  ambushBand: [6, 6, 6, 4, 3], // ...each side's men in it (the first from one side only): 0.230.3 heavier early, lighter late (was 5,6,6,7,8: all of it at the end)
   raidAt: [0.25, 0.5, 0.7], raidBand: 4, // when riders come down the road behind it for the carts, and how many (0.230.3: three, was two)
-  // 목적지 수비선: barricades across the valley short of the wall, the road between them held by shields with crossbows behind;
-  // the train cannot pass while one of them stands
-  lineAt: 0.9, lineFront: ['crownShield', 'crownPike', 'crownShield', 'crownPike'] as UnitKind[],
-  lineBack: ['crownCrossbow', 'crownHeavy', 'crownCrossbow', 'crownCrossbow'] as UnitKind[],
+  // 목적지 수비선: two loose rows of barricades across the valley short of the wall, a few men spread out behind them, their
+  // captain on the road, crossbows up on the slopes either side; the train cannot pass while the captain or one of the men
+  // behind the barricades stands. When the train comes up to it, riders out of the mist from both sides.
+  lineAt: 0.9, lineFoot: ['crownShield', 'crownPike', 'crownMace', 'crownShield', 'crownHeavy', 'crownPike'] as UnitKind[],
+  lineElite: 'crownGuard' as UnitKind, elitePower: 1.6, // 수비대장
+  lineHill: ['crownCrossbow', 'crownCrossbow', 'crownCrossbow'] as UnitKind[],
+  lineRiders: 2, // ...each side
   footKinds: ['crownShield', 'crownMace', 'crownPike', 'crownShield', 'crownCrossbow', 'crownMace'] as UnitKind[],
   raidKind: 'crownKnight' as UnitKind,
   foePower: 1,

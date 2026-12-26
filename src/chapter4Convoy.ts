@@ -96,8 +96,10 @@ export interface ConvoyBattle {
   ambush: number; raid: number; // the next ambush and ride still to come
   dead: Map<Unit, number>;
   lost: number; // carts lost so far (for the screen to tell)
-  line: Unit[]; // 목적지 수비선's men
+  line: Unit[]; // 목적지 수비선's men the train waits on: those behind the barricades and their captain
+  elite: Unit | null; hill: Unit[]; // the captain; the crossbows on the slopes (not waited on)
   lineHit: boolean; lineDown: boolean; // the train has come up to the line; the line is cleared (for the screen to tell)
+  riders: boolean; // the riders out of the mist at the line have come
 }
 const encounters = new WeakMap<Battle, ConvoyBattle>();
 export const convoyFor = (b: Battle) => encounters.get(b);
@@ -109,7 +111,8 @@ export function convoyHost() {
   const kinds: UnitKind[] = [];
   CONVOY.ambushBand.forEach((n, i) => { for (let j = 0; j < n * (i ? 2 : 1); j++) kinds.push(CONVOY.footKinds[j % CONVOY.footKinds.length]); });
   for (let i = 0; i < CONVOY.raidAt.length * CONVOY.raidBand; i++) kinds.push(CONVOY.raidKind);
-  kinds.push(...CONVOY.lineFront, ...CONVOY.lineBack);
+  kinds.push(...CONVOY.lineFoot, CONVOY.lineElite, ...CONVOY.lineHill);
+  for (let i = 0; i < CONVOY.lineRiders * 2; i++) kinds.push(CONVOY.raidKind);
   return { waves: [kinds], tiers: [kinds.map((k) => UNITS[k].tier ?? 1)] };
 }
 
@@ -139,33 +142,41 @@ export function startConvoyBattle(army: Army, seed = 211): ConvoyBattle {
   const max = CONVOY.carts * CONVOY.cartHp, start = map.path[0];
   b.shrine = { x: start.x, z: start.z, tile: tileAt(b, start.x, start.z) ?? map.camp, hp: max, max };
   b.cart = { path: map.path, i: 1 };
-  const c: ConvoyBattle = { battle: b, map, ambush: 0, raid: 0, dead: new Map(), lost: 0, line: [], lineHit: false, lineDown: false };
+  const c: ConvoyBattle = { battle: b, map, ambush: 0, raid: 0, dead: new Map(), lost: 0, line: [], elite: null, hill: [], lineHit: false, lineDown: false, riders: false };
   encounters.set(b, c);
   buildLine(c);
   return c;
 }
 
-/** 목적지 수비선: a barricade or a row of stakes either side of the road across the valley floor, the road between held by
- *  shields and pikes, crossbows and a heavy behind them. Each stands its ground (u.guard) and fights whoever comes to it. */
+/** 목적지 수비선: two loose rows of barricades and stakes across the valley floor, the road left open between them; the men
+ *  spread out behind them (not in a block), their captain on the road a little back, crossbows up on the slopes either side.
+ *  Each stands its ground (u.guard) and fights whoever comes to it. */
 function buildLine(c: ConvoyBattle) {
-  const b = c.battle, { at, s } = c.map.line, turn = Math.atan2(N.z, N.x);
+  const b = c.battle, { s } = c.map.line, turn = Math.atan2(N.z, N.x);
   const FOOT: Record<'barricade' | 'spikes', [number, number][]> = { barricade: [[-0.42, 0.3], [0, 0.3], [0.42, 0.3]], spikes: [[-0.42, 0.26], [0, 0.26], [0.42, 0.26]] };
   const feats: Feature[] = [];
-  [-3.7, -2.5, 2.5, 3.7].forEach((d, i) => {
-    const p = c.map.at(s, d), kind = i % 3 === 0 ? 'spikes' : 'barricade';
-    if (!tileAt(b, p.x, p.z)) return;
-    feats.push({ kind, x: p.x, z: p.z, turn, parts: FOOT[kind].map(([o, r]) => ({ x: p.x + Math.cos(turn) * o, z: p.z + Math.sin(turn) * o, r })) });
-  });
+  ([[0, -3.8, 'spikes'], [0.3, -2.4, 'barricade'], [-0.2, 2.4, 'barricade'], [0.2, 3.8, 'spikes'], [2.7, -3.1, 'barricade'], [2.5, 3.2, 'barricade']] as [number, number, 'barricade' | 'spikes'][])
+    .forEach(([ahead, d, kind]) => {
+      const p = c.map.at(s + ahead, d), t = tileAt(b, p.x, p.z);
+      if (!t || t.wall || t.tree) return;
+      feats.push({ kind, x: p.x, z: p.z, turn, parts: FOOT[kind].map(([o, r]) => ({ x: p.x + Math.cos(turn) * o, z: p.z + Math.sin(turn) * o, r })) });
+    });
   b.features = feats;
-  const put = (kind: UnitKind, ahead: number, side: number) => {
-    const x = at.x + U.x * ahead + N.x * side, z = at.z + U.z * ahead + N.z * side;
-    const u = addUnitAt(b, 'enemy', kind, x, z, CONVOY.foePower);
-    u.tier = UNITS[kind].tier ?? 1; u.facing = Math.atan2(-U.x, -U.z);
+  const firm = (p: P) => { for (let r = 0; r <= 1.6; r += 0.4) for (let k = 0; k < 8; k++) { const q = { x: p.x + Math.cos(k * 0.785) * r, z: p.z + Math.sin(k * 0.785) * r }, t = tileAt(b, q.x, q.z); if (t && !t.wall && !t.tree && !t.rock && !feats.some((f) => f.parts.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < o.r + 0.4))) return q; } return p; };
+  const put = (kind: UnitKind, ahead: number, d: number, power = CONVOY.foePower) => {
+    const p = firm(c.map.at(s + ahead + (b.rand() - 0.5) * 0.5, d + (b.rand() - 0.5) * 0.4));
+    const u = addUnitAt(b, 'enemy', kind, p.x, p.z, power);
+    u.tier = UNITS[kind].tier ?? 1; u.facing = Math.atan2(-U.x, -U.z) + (b.rand() - 0.5) * 0.5;
     u.guard = true; u.home = { x: u.x, z: u.z }; u.guardRole = UNITS[kind].ranged ? 'shooter' : 'reserve';
-    c.line.push(u);
+    return u;
   };
-  CONVOY.lineFront.forEach((k, i, l) => put(k, 0.4, (i - (l.length - 1) / 2) * 0.85));
-  CONVOY.lineBack.forEach((k, i, l) => put(k, 1.7, (i - (l.length - 1) / 2) * 1.0));
+  // behind the barricades, spread out: two behind the first row either side, two behind the second
+  const spots: [number, number][] = [[1.1, -3.3], [1.3, -1.8], [1.0, 1.9], [1.2, 3.4], [3.6, -3.0], [3.5, 3.1]];
+  CONVOY.lineFoot.forEach((k, i) => c.line.push(put(k, ...spots[i % spots.length])));
+  c.elite = put(CONVOY.lineElite, 2.4, 0.2, CONVOY.elitePower); c.elite.captain = true; c.elite.tier = 4;
+  c.line.push(c.elite);
+  // up on the slopes either side, over the barricades
+  CONVOY.lineHill.forEach((k, i) => c.hill.push(put(k, 0.6 + 1.6 * (i >> 1), (i % 2 ? 1 : -1) * (5.8 + (b.rand() - 0.5) * 1.2))));
 }
 
 /** One of the Crown out of the woods at an edge spot, walking in from deeper in the forest. */
@@ -198,6 +209,14 @@ export function stepConvoyBattle(c: ConvoyBattle, dt: number) {
   if (!c.lineDown) {
     if (c.line.every((u) => !living(u))) c.lineDown = true;
     else if (along(b.shrine!) > c.map.line.s - 2.2) { c.lineHit = true; b.shrine!.x = held.x; b.shrine!.z = held.z; b.cart!.i = held.i; }
+  }
+  // at the line: riders out of the mist from both sides
+  if (c.lineHit && !c.riders) {
+    c.riders = true;
+    for (const side of [0, 1] as const) {
+      const spots = edgeNear(c, side, c.map.line.s - 1, 2);
+      for (let j = 0; j < CONVOY.lineRiders; j++) comeOut(c, spots[j % spots.length], CONVOY.raidKind);
+    }
   }
   if (convoyCarts(b) < before) c.lost += before - convoyCarts(b);
   if ((b.phase as Battle['phase']) === 'over') return;

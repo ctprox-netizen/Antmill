@@ -46,6 +46,16 @@ function hullProfile(hull: THREE.Object3D, into: THREE.Object3D) {
       if (r && Math.abs(v.x) < 0.35 && v.y > r.keel + 0.15) r.deck = Math.min(r.deck, v.y);
     }
   });
+  // A sparse slice may hold none of the rail's top edge either (the model's vertices fall unevenly in 0.2 steps): its rail then
+  // reads low and its side narrow, and a rowlock put there sinks into the planking with its oar through the hull. Such a slice
+  // takes what both its neighbours have.
+  const measured = new Map([...rows].map(([k, r]) => [k, { half: r.half, rail: r.rail }]));
+  for (const [k, r] of rows) {
+    const a = measured.get(k - 1), b = measured.get(k + 1);
+    if (!a || !b) continue;
+    r.rail = Math.max(r.rail, Math.min(a.rail, b.rail));
+    r.half = Math.max(r.half, Math.min(a.half, b.half));
+  }
   // A sparse slice may contain the keel but no deck vertices. Interpolate
   // between measured boards before computing either path length or position.
   const boards = [...rows].filter(([,r]) => Number.isFinite(r.deck) && r.deck < r.rail)

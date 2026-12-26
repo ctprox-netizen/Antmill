@@ -1249,11 +1249,11 @@ diffuseColor *= texture2D(map, wuv);
     const z0 = this.camera.zoom;
     let way: { x: number; z: number }[] = [];
     const convoy = convoyFor(b);
-    if (convoy && b.cart) way = [b.cart.path.at(-1)!, ...[...convoy.map.ambushPoints].reverse()];
+    if (convoy && b.cart) { const am = convoy.map.ambushPoints; way = [convoy.map.line.at, am[3], am[1]].filter(Boolean); } // 호송: the line at the end, two of the ambushes on the way back
     else if (b.street) way = [...b.street.districts].reverse();
     if (!way.length) return Promise.resolve();
     const stops = [{ ...aim(way[0].x, way[0].z), zoom: z0 * 1.35, at: 0 }, { ...aim(way[0].x, way[0].z), zoom: z0 * 1.35, at: 1.4 }];
-    way.slice(1).forEach((w, i) => stops.push({ ...aim(w.x, w.z), zoom: z0 * (1.2 - 0.06 * i), at: 1.4 + (convoy ? 1.3 : 2.1) * (i + 1) }));
+    way.slice(1).forEach((w, i) => stops.push({ ...aim(w.x, w.z), zoom: z0 * (1.2 - 0.06 * i), at: 1.4 + (convoy ? 1.1 : 2.1) * (i + 1) }));
     stops.push({ ...aim(home.x, home.z), zoom: z0, at: stops[stops.length - 1].at + 1.8 });
     return new Promise((done) => { this.tour = { t: 0, end: stops[stops.length - 1].at, stops, zoom: z0, said: true, done }; });
   }
@@ -1352,7 +1352,10 @@ diffuseColor *= texture2D(map, wuv);
       const turn = Math.min(1, Math.max(0, d) / 2.2), ease = turn * turn * (3 - 2 * turn), away = Math.max(0, d - 1.4) ** 2 * 0.8;
       g.position.set(boat.x + Math.sin(ease * Math.PI) * 0.8, SEA_Y + bob * Math.max(ease, back), boat.z + back * back * (3 - 2 * back) * BOAT_LEN * (big ? far : 0) + 0.9 * ease + away);
       g.rotation.set(pitch * ease, Math.PI * ease + yaw * ease, roll * ease);
-      rowOars(boat.oars, c, ease);
+      // the big boats back water while they push off (the stroke run the other way), then pull through the turn and away: the
+      // oars' clock runs backward till then, forward after, without a jump
+      const off = t - boat.leave, tb = backT - 0.2;
+      rowOars(boat.oars, big ? c - 2 * Math.min(off, tb) : c, big ? Math.min(1, off / 0.5) : ease);
       g.visible = away < 46;
       if (g.visible) sailing = true;
     }
