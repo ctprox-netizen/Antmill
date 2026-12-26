@@ -422,6 +422,7 @@ function legionStep(c: ClashBattle, dt: number) {
     let n: Unit | null = null;
     for (const o of foes) if (dist(u, o) < CLASH.sight && (!n || dist(u, o) < dist(u, n))) n = o;
     if (u.roam && st.breached && dist(u, u.roam) < 1.5) u.roam = { ...siegeAim(c), sight: CLASH.sight };
+    if (st.breached) u.roam = { x: b.flag!.x, z: b.flag!.z, sight: CLASH.sight }; // the gate down: in through it with the army, on to the banner
     const to = n ?? u.roam;
     if (!to || !tileAt(b, to.x, to.z)) continue;
     if (!n && (dist(u, to) < 1.2 || (u.march && u.post && dist(u.post, to) < 0.5))) continue; // there already, or on its way
@@ -446,12 +447,12 @@ export function stepClashBattle(c: ClashBattle, dt: number) {
   // the Crown: an empty post filled from the castle, while its tower stands (the yard's while the gate does); once the gate is
   // down, more come out of the castle into the yard, loose
   while (b.t >= c.nextFoe) {
-    c.nextFoe += gap(st.breached ? CLASH.foeEvery / (1 + b.t / CLASH.foeRamp) : CLASH.refill);
+    c.nextFoe += gap(st.breached ? CLASH.breachEvery : CLASH.refill);
     // till the gate is down: the yard and the wall's walk always; a tower's own top only while it stands
     const open = (p: Post) => !st.breached && (p.tower < 0 || p.wall || !st.outposts![p.tower].taken);
     const empty = c.map.posts.map((_, i) => i).filter((i) => (!c.held[i] || !living(c.held[i]!)) && open(c.map.posts[i]));
     if (empty.length) refill(c, empty[Math.floor(b.rand() * empty.length)]);
-    else if (st.breached && b.units.filter((u) => u.side === 'enemy' && living(u) && !u.guard).length < CLASH.foeCap) {
+    else if (st.breached && living(c.commander) && b.units.filter((u) => u.side === 'enemy' && living(u) && !u.guard).length < CLASH.breachCap) { // the commander down, the castle sends no more
       const kind = CLASH.foeKinds[Math.floor(b.rand() * CLASH.foeKinds.length)], g = toWorld(c.map.gate);
       const u = addUnitAt(b, 'enemy', kind, g.x, g.z, CLASH.foePower);
       u.tier = UNITS[kind].tier ?? 1; u.facing = Math.atan2(-U.x, -U.z);

@@ -52,7 +52,7 @@ export function drawPeoples(seed: number, chapter: number, fixed?: Origin): Orig
 
 /** 4장's road: five fights with a rest between each, two ways to rest every time.
  *  해안 관문 → [교두보 | 연합 마을] → 자재 호위 → [연합군 진영 | 공성 준비] → 성벽 공성 → [임시 거점 | 약탈한 병기고]
- *  → 시가전 → [마지막 야영 | 왕궁 밀정] → 보스(준비 중). Older saves (the coast alone, or the five-place road) are laid out anew,
+ *  → 시가전 → [마지막 야영 | 왕궁 밀정] → 왕궁 결전(최종 보스). Older saves (the coast alone, or the five-place road) are laid out anew,
  *  what was won kept. */
 export const CH4_ROWS = 9;
 export function extendChapter4(route: Route): Route {

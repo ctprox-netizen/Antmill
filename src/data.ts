@@ -1856,10 +1856,10 @@ export const THRONE = {
 export const CLASH = {
   deployed: 20, // ordinary soldiers taken in, as at the coast; heroes besides
   first: 1, // seconds before the first fighters come in
-  allyEvery: 1.5, foeEvery: 1.4, // on average, seconds between one fighter and the next coming in, each side: one at a time, from anywhere along its edge
-  foeRamp: 300, // the Crown's arrivals quicken as the fight goes on: at this many seconds, twice as often
+  allyEvery: 1.5, // on average, seconds between one coalition fighter and the next coming in: one at a time, from anywhere along its edge
   near: 12, // how strongly the draw favours edge spots near the army (world units along the ridge); far ones still come up now and then
-  allyCap: 22, foeCap: 25, // most standing at once (the army's own, the camps' and the gate's men not counted)
+  breachEvery: 4, breachCap: 12, // the gate down: on average seconds between the castle's men coming out at the banner, and most of them loose at once
+  allyCap: 22, // most of the coalition standing at once (the army's own, the camps' and the gate's men not counted)
   legionPower: 0.85, foePower: 1,
   peoplePower: { coast: 1.11, mountain: 0.92, forest: 0.96, wetland: 1, nomad: 1 } as Record<string, number>, // the coalition's strength by its people, so each holds about as well
   legionKinds: ['swordsman', 'spearman', 'swordsman', 'crossbow', 'spearman', 'guardsman'] as UnitKind[],
