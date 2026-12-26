@@ -21,19 +21,20 @@ test('terraced landing map connects both frontal openings and objective',()=>{
   for(const t of island.tiles.values()){const p=toWorld(t); assert.ok(Math.abs(p.x)+1.5<=25.5 && Math.abs(p.z)+1.8<=28);}
  }
 });
-test('the whole connected component stays in the central lane, with no coastal bypass',()=>{
- const {island,landing,objective}=makeChapter4Coast();
- const queue=[landing],visited=new Set([key(landing)]);
- for(let i=0;i<queue.length;i++) for(const t of steps(island,queue[i])) if(!visited.has(key(t))){visited.add(key(t));queue.push(t);}
- assert.ok(visited.has(key(objective)));
- assert.ok(queue.every(t=>Math.abs(t.q+t.r/2)<=5));
- for(const row of [2,-6]){
-  const gate=[...island.tiles.values()].filter(t=>t.r===row && Math.abs(t.q+t.r/2)<=5 && !t.wall);
-  assert.ok(gate.length>=4);
-  assert.ok(queue.filter(t=>t.r===row).every(t=>gate.includes(t)));
-  // Remove the entire frontal opening and prove no route around that line.
-  const closed=new Set(gate.map(key));
-  assert.equal(walk(island,landing,t=>t.r<row,t=>closed.has(key(t))),null);
+test('a narrow goat path on either side turns the first line only; the stone wall has no way round',()=>{
+ for(const seed of [401,402,403,987]){
+  const m=makeChapter4Coast(seed),{island,landing,objective}=m;
+  const col=(t:{q:number;r:number})=>t.q+t.r/2;
+  assert.equal(m.flankPaths.length,2); assert.equal(m.flankPosts.length,2);
+  const gateOf=(row:number)=>new Set([...island.tiles.values()].filter(t=>t.r===row&&Math.abs(col(t))<=5&&!t.wall).map(key));
+  // the palisade's opening shut: still round by a goat path, onto the middle terrace behind it
+  const front=gateOf(2), behind=walk(island,landing,t=>t.r<2&&t.h===1&&Math.abs(col(t))<=5,t=>front.has(key(t)));
+  assert.ok(behind,`${seed}: a way round the first line`);
+  assert.ok(behind.some(t=>Math.abs(col(t))>5),'by the ridge');
+  // the stone wall's opening shut: no way on to the keep
+  const wall=gateOf(-6);
+  assert.equal(walk(island,landing,t=>t.r<-6,t=>wall.has(key(t))),null);
+  assert.ok(walk(island,landing,t=>t===objective));
  }
 });
 test('opening area allows at least 7 tile positions across and 20 soldiers are a separate cap',()=>{
@@ -56,14 +57,14 @@ test('heavy support responds to damage, knights only to breach; each once',()=>{
  assert.equal(advanceCoastAssault(d.state,{...sample,allyBeyondFirstLine:true}).releaseReserve,false);
 });
 test('both ramps have at least eight linked entry tiles and flat combat yards',()=>{
- const {island}=makeChapter4Coast();
+ const {island,flankPaths}=makeChapter4Coast(), flank=new Set(flankPaths.flat());
  for(const row of [5,-4]){
   const ramps=[...island.tiles.values()].filter(t=>t.r===row&&t.ramp>=0);
   assert.ok(ramps.length>=8);
   assert.ok(ramps.every(t=>steps(island,t).some(n=>n.h===t.h+1)));
  }
  for(const r of [4,3,1,0,-1,-2,-3,-5,-7,-8,-9])
-  assert.ok([...island.tiles.values()].filter(t=>t.r===r&&Math.abs(t.q+t.r/2)<=5&&!t.wall&&t.ramp<0).length>=10);
+  assert.ok([...island.tiles.values()].filter(t=>t.r===r&&Math.abs(t.q+t.r/2)<=5&&!t.wall&&(t.ramp<0||flank.has(t))).length>=10); // (a goat path's foot is a ramp, and as open)
 });
 test('objective requires uninterrupted uncontested capture; no forced enemy extermination',()=>{
  const at={...sample,alliesAtObjective:1,enemiesAtObjective:0};

@@ -8,7 +8,7 @@ export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goa
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
 /** One cell of a village's hiring board: who can be hired there; sold once taken. */
 export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean; traits?: TraitId[]; hidden?: TraitId } // traits: the would-be soldier's 기질 (hidden: a second, unseen till its first fight)
-export interface Place { legend?: string | null; legendHired?: true; revealed?: true; scene?: string; storyNote?: string; storyLast?: import('./roadStory.ts').StoryLast; storyLoot?: number; storyDigs?: number; storyWin?: string; foreignHouse?: Origin; type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true; clash?: true; convoy?: true; street?: true; stub?: true; locked?: true; title?: string; allyVillage?: true; skipped?: true }
+export interface Place { legend?: string | null; legendHired?: true; revealed?: true; scene?: string; storyNote?: string; storyLast?: import('./roadStory.ts').StoryLast; storyLoot?: number; storyDigs?: number; storyWin?: string; foreignHouse?: Origin; type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true; clash?: true; convoy?: true; street?: true; throne?: true; stub?: true; locked?: true; title?: string; allyVillage?: true; skipped?: true }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 /** 4장's road keeps what one place leaves for the next: the carts that came through the forest (for the siege's rams), the
  *  siege's preparation chosen, and the palace spy hired (for the boss, once it is made). */
@@ -52,12 +52,16 @@ export function drawPeoples(seed: number, chapter: number, fixed?: Origin): Orig
 
 /** 4장's road: five fights with a rest between each, two ways to rest every time.
  *  해안 관문 → [교두보 | 연합 마을] → 자재 호위 → [연합군 진영 | 공성 준비] → 성벽 공성 → [임시 거점 | 약탈한 병기고]
- *  → 시가전 → [마지막 야영 | 왕궁 밀정] → 보스(준비 중). Older saves (the coast alone, or the five-place road) are laid out anew,
+ *  → 시가전 → [마지막 야영 | 왕궁 밀정] → 왕궁 결전(최종 보스). Older saves (the coast alone, or the five-place road) are laid out anew,
  *  what was won kept. */
 export const CH4_ROWS = 9;
 export function extendChapter4(route: Route): Route {
   if (route.chapter !== 4 || !route.rows[0]?.[0]?.coastAssault) return route;
-  if (route.rows.length === CH4_ROWS && route.rows[2]?.[0]?.convoy) return route;
+  if (route.rows.length === CH4_ROWS && route.rows[2]?.[0]?.convoy) { // laid out already; a save from before the palace was built has the stub there
+    const last = route.rows[CH4_ROWS - 1][0];
+    if (last?.stub) { delete last.stub; delete last.locked; last.throne = true; }
+    return route;
+  }
   const mid = (ROUTE.lanes - 1) / 2, both = [0, 1], one = [0];
   const lanes = (r: Place[]) => { r.forEach((p, i) => (p.lane = r.length === 1 ? mid : mid + (i ? 1 : -1))); return r; };
   const camp = (title: string, next = one): Place => ({ type: 'camp', origin: null, field: null, stock: 1, lane: mid, next, title });
@@ -79,7 +83,7 @@ export function extendChapter4(route: Route): Route {
     lanes([camp('성문 안 임시 거점'), event('ruins', '약탈한 병기고')]),
     [fight('street', 'plain')],
     lanes([camp('마지막 야영'), event('royalSpy', '왕궁 밀정')]),
-    [{ type: 'boss', origin: null, field: 'plain', stock: 0, lane: mid, next: [], stub: true, locked: true }],
+    [{ type: 'boss', origin: null, field: 'plain', stock: 0, lane: mid, next: [], throne: true }],
   ];
   // where the player stood on the old road: the coast and the place after it as they were; the old ridge battle is the siege now
   // (the convoy before it, never offered on that road, counts as come through)

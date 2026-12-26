@@ -5,7 +5,7 @@ import { MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, reward
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
-import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
+import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, HERO_LOCAL, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
 import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
@@ -14,6 +14,7 @@ export interface Soldier { id: number; kind: UnitKind; xp: number; cut?: number;
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level?: number; xp?: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
+  endAt3?: boolean; // 3장의 끝: true, the voyage ended there (the plain ending); false, on into 4장 (the true ending waits there)
   seenEvents?: EventId[]; // road meetings the maps of earlier chapters held: a later map does not deal them again
   level?: number; // 난이도 단계: 0 쉬움, 1 기본 (none: 1); 승천 단계는 그 위로
   storyFlags?: { id: string; row: number; chapter: number; done?: true }[]; // 이벤트의 뒷이야기: what a road meeting set going, paid out some steps later
@@ -116,9 +117,14 @@ export function heroOffer(army: Army, village: Place): number[] {
   // a hero stays at one inn of a row: the villages beside this one (already looked at, or before it in the row) keep theirs
   const row = army.route.rows[at.row] ?? [];
   const elsewhere = new Set(row.flatMap((pl, c) => (pl === village || pl.type !== 'village' ? [] : pl.heroes ?? (c < at.col ? heroOffer(army, pl) : []))));
-  const pool = HERO_DEFS.filter((d) => (d.region === null || d.region === realm) && !army.heroes.some((h) => h.id === d.id) && !elsewhere.has(d.id)).map((d) => d.id);
+  const free = HERO_DEFS.filter((d) => !army.heroes.some((h) => h.id === d.id) && !elsewhere.has(d.id));
+  const common = free.filter((d) => d.region === null).map((d) => d.id), local = free.filter((d) => d.region === realm).map((d) => d.id);
   const picked: number[] = [];
-  while (picked.length < n && pool.length) picked.push(...pool.splice(Math.floor(r() * pool.length), 1));
+  // each one staying: the realm's own at HERO_LOCAL odds, else a common hero (whichever side has none left, the other)
+  while (picked.length < n && (common.length || local.length)) {
+    const pool = local.length && (!common.length || r() < HERO_LOCAL) ? local : common;
+    picked.push(...pool.splice(Math.floor(r() * pool.length), 1));
+  }
   village.heroes = picked;
   return picked;
 }
@@ -705,7 +711,7 @@ export function takeDoctrine(army: Army, d: DoctrineId) {
   army.offer = undefined; army.docOffer = undefined;
 }
 /** Has the army beaten the last general of the last chapter? */
-export const campaignWon = (army: Army) => !army.developerMode && finished(army.route) && army.route.chapter >= CAMPAIGN.released && army.route.rows[army.route.row]?.[army.route.col]?.type === 'boss';
+export const campaignWon = (army: Army) => !army.developerMode && finished(army.route) && (army.route.chapter >= CAMPAIGN.released || (army.route.chapter === 3 && !!army.endAt3)) && army.route.rows[army.route.row]?.[army.route.col]?.type === 'boss';
 
 /** Gold is inexhaustible only for separately flagged developer expeditions. A finite
  * getter avoids Infinity becoming null in JSON saves; all existing economy operations work. */

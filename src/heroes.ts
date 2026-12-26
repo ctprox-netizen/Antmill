@@ -225,12 +225,14 @@ export const HERO_HIRE = { base: 120, perChapter: 60 };
 export const heroHireCost = (chapter: number) => HERO_HIRE.base + Math.max(0, chapter - 1) * HERO_HIRE.perChapter;
 /** 마을에서 고용할 수 있는 장수 수: 0명 40%, 1명 50%, 2명 10%. */
 export const HERO_OFFER = [0.4, 0.5, 0.1];
+/** 여관에 장수가 머물 때, 한 명 한 명이 그 지역 장수일 확률 (나머지는 공용 장수). */
+export const HERO_LOCAL = 0.3;
 /** 데리고 다닐 수 있는 장수 수: 장마다 하나씩, 1장 1명 ~ 3장 3명. */
 export const heroCap = (chapter: number) => Math.max(1, Math.min(3, chapter));
 /** 장별 기본 강화: 장이 바뀔 때마다 모든 장수의 체력·공격이 오른다. */
 export const HERO_CHAPTER_UP = 0.1;
 /** 공훈: 출전 전투 수나 처치 수가 기준을 넘으면 단계가 오른다. 1단계 패시브 강화, 2단계 자동 기술 강화. 내보내면 사라진다. */
-export const MERIT = { battles: [8, 24], kills: [60, 200], sealMul: 1.4 };
+export const MERIT = { battles: [4, 15], kills: [25, 120], sealMul: 1.4 }; // 0.229.20: was 8/24 battles, 60/200 kills — hardly anyone got there
 
 /** 장수 효과의 수치: [기본, 공훈 강화]. 패시브는 공훈 1단계, 자동 기술은 공훈 2단계에서 두 번째 값을 쓴다. */
 export const HERO_FX = {

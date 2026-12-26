@@ -20,7 +20,7 @@ export function levelAt(island: Island, x: number, z: number) {
     if (set !== undefined) return set;
     return island.water?.has(k) ? WATER_LEVEL : island.massif?.has(k) ? MASSIF_LEVEL : 0; // 내륙 맵의 모양: a lake or the sea's edge, a wall of rock
   }
-  if (t.ramp < 0) return t.h;
+  if (t.ramp < 0 || t.ladder) return t.h; // a ladder stands on flat ground: only the men on it climb (view standAt)
   const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
   const along = ((x - c.x) * d.x + (z - c.z) * d.z) / (2 * TILE * TILE); // -1 at the low edge .. 1 at the high edge
   return t.h + clamp((along + 1) * 0.6, 0, 1);
@@ -40,7 +40,7 @@ export function groundAt(island: Island, x: number, z: number, on?: Tile) {
   for (const [dx, dz, k] of BLUR) {
     const o = island.tiles.get(key(fromWorld(wx + dx, wz + dz)));
     // blur the coast and along ramps, but never across a cliff: plateaus stay flat right up to a sharp edge
-    const cliff = here && o && o !== here && o.h !== here.h && !linked(here, o);
+    const cliff = here && o && o !== here && o.h !== here.h && (!linked(here, o) || here.ladder || o.ladder);
     sum += (cliff ? mine : levelAt(island, wx + dx, wz + dz)) * k;
     w += k;
   }

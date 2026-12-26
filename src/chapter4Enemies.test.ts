@@ -30,7 +30,8 @@ test('32 real enemies are deployed at distinct walkable positions, with 20 soldi
       assert.equal(m.unit.kind,COAST_ENEMY_TYPES[m.type].kind);
       assert.ok(m.unit.hp>0&&m.unit.guard&&!m.unit.rising);
       assert.equal(tileAt(c.battle,m.unit.x,m.unit.z),m.unit.tile);
-      assert.ok(!m.unit.tile.wall&&m.unit.tile.ramp<0&&m.unit.tile.h===(m.group==='objective'||(m.group==='reserve'&&['crossbow','shield','pike'].includes(m.type))?2:1));
+      const onRidge=c.map.flankPosts.some(p=>Math.hypot(toWorld(p).x-m.unit.x,toWorld(p).z-m.unit.z)<1.2); // the goat paths' watch
+      assert.ok(!m.unit.tile.wall&&m.unit.tile.ramp<0&&m.unit.tile.h===(onRidge||m.group==='objective'||(m.group==='reserve'&&['crossbow','shield','pike'].includes(m.type))?2:1));
     }
   }
 });

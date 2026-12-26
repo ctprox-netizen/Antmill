@@ -1,8 +1,9 @@
 // Independent chapter 4 node 1 adapter, using dedicated Black Crown unit IDs.
 import { addUnitAt, startBattle, step, tileAt, type Battle, type Unit, type Host } from './battle.ts';
 import { type Army } from './army.ts';
-import { MODE, UNITS, type UnitKind } from './data.ts';
+import { MODE, UNITS, type Origin, type UnitKind } from './data.ts';
 import { toWorld } from './hex.ts';
+import { legionPeople } from './chapter4Clash.ts';
 import { advanceCoastAssault, CHAPTER4_COAST_RULES, initialCoastAssault, makeChapter4Coast, type CoastAssaultState, type Chapter4Coast } from './chapter4Coast.ts';
 
 export const COAST_ENEMY_FACTION = { id: 'blackCrown', name: '검은왕관 수비군' } as const;
@@ -26,7 +27,7 @@ export interface CoastBattle {
 const encounters = new WeakMap<Battle,CoastBattle>();
 export const coastFor = (battle:Battle) => encounters.get(battle);
 export function coastHost():Host {
-  const counts:Record<CoastEnemyType,number>={shield:8,pike:6,crossbow:6,assault:2,heavy:4,knight:4,guard:2};
+  const counts:Record<CoastEnemyType,number>={shield:10,pike:6,crossbow:6,assault:2,heavy:2,knight:4,guard:2};
   const kinds=Object.entries(counts).flatMap(([k,n])=>Array<UnitKind>(n).fill(COAST_ENEMY_TYPES[k as CoastEnemyType].kind));
   return {waves:[kinds],tiers:[kinds.map(k=>UNITS[k].tier??1)]};
 }
@@ -40,6 +41,8 @@ function activate(u:Unit) {
 /** The caller supplies the actual surviving army and its chosen squads.
  *  Only the first 20 active soldiers deploy; the saved army itself is unchanged.
  *  Temporary relic/mercenary reinforcements retain the engine's normal rules. */
+/** Who rows the landing boats: the coalition people's own levies. */
+export const OARSMEN: Partial<Record<Origin, UnitKind>> = { coast: 'conscript', mountain: 'highlander', forest: 'woodsman', wetland: 'marshRecruit', nomad: 'nomadRecruit' };
 export function startCoastBattle(army:Army,seed=401):CoastBattle {
   const map=makeChapter4Coast(seed);
   const selected={...army,soldiers:army.soldiers.filter(s=>(s.squad??1)>0).slice(0,CHAPTER4_COAST_RULES.deployedSoldiers),
@@ -47,6 +50,7 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
   // Prevent the existing inland-realm generator from replacing the authored map.
   const b=startBattle({...map.island,continental:true},selected,seed,false,false,undefined,{waves:[],tiers:[]});
   b.island=map.island;
+  b.oarsmen=OARSMEN[legionPeople(army,()=>0)]??'conscript';
   b.foeMight=1; // explicit per-role tuning, independent of the former chapter's difficulty curve
   b.huts=undefined; b.features=undefined; b.tactics=[];
   // An unscheduled empty wave sentinel keeps ordinary elimination victory disabled.
@@ -60,7 +64,7 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
       const t=tileAt(b,x,z);
       if(!t || t.wall || t.h!==h || t.ramp>=0) throw new Error('Invalid crown deployment '+type+' '+x+' '+z+' '+JSON.stringify(t));
       const def=COAST_ENEMY_TYPES[type];
-      const u=addUnitAt(b,'enemy',def.kind,x,z,def.power);
+      const u=addUnitAt(b,'enemy',def.kind,x,z,def.power*CHAPTER4_COAST_RULES.foePower);
       u.tier=UNITS[def.kind].tier??1;
       u.home={x:u.x,z:u.z}; u.guard=true; u.guardRole=def.role;
       u.facing=0; // face the beach; engine updates on acquisition
@@ -68,16 +72,20 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
     }
   }
   const first=toWorld(map.firstGate).z, rear=toWorld(map.reservePoint).z, final=toWorld(map.finalGate).z;
+  const flanked=map.flankPosts.length===2;
   line('front','shield',1,first+.7,[-3,-1.8,-.6,.6,1.8,3]);
   line('front','pike',1,first-.25,[-2.4,-.8,.8,2.4]);
-  line('front','crossbow',1,first-2.2,[-4.2,-1.4,1.4,4.2]);
+  line('front','crossbow',1,first-2.2,flanked?[-1.4,1.4]:[-4.2,-1.4,1.4,4.2]);
   line('front','assault',1,first+2,[-4.3,4.3]);
-  line('reserve','heavy',1,rear,[-4.5,-1.5,1.5,4.5]);
+  line('reserve','heavy',1,rear,flanked?[-1.5,1.5]:[-4.5,-1.5,1.5,4.5]);
   line('reserve','shield',2,final+.7,[-1.1,1.1]);
   line('reserve','pike',2,final-.25,[-2.2,2.2]);
   line('reserve','crossbow',2,final-2.598,[-3,3]);
   line('reserve','knight',1,rear-5.196,[-5,-1.7,1.7,5]);
   line('objective','guard',2,flag.z+.4,[-1.1,1.1]);
+  // the goat paths round the first line watched from the ridge: the front's two outer crossbows up there, and a shield across
+  // each path (two of the heavy reserve's four); with no such path, they stand where they always did
+  if(flanked) for(const p of map.flankPosts){ const w=toWorld(p), k=Math.sign(w.x); line('reserve','shield',2,w.z+.45,[w.x]); line('front','crossbow',2,w.z-.5,[w.x+k*.35]); }
   const encounter={battle:b,map,enemies,policy:initialCoastAssault(),counterattack:false};
   encounters.set(b,encounter);
   return encounter;

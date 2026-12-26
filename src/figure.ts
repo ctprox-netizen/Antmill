@@ -78,6 +78,8 @@ const SPECS: Record<UnitKind, Spec> = {
   crownHeavy: { body:'#4c4e55', trim:'#22242a', helm:'great', weapon:'sword', shield:'tower', cape:'#28272c', size:.94, metal:'#555960', plate:true, crownMark:true },
   crownKnight: { body:'#4a4d53', trim:'#2d2930', helm:'crest', weapon:'pike', shield:'kite', cape:'#302f37', size:.86, horse:'#3b3531', barding:true, metal:'#666970', plate:true, plume:'#b79a5c', crownMark:true },
   crownGuard: { body:'#51545c', trim:'#211f25', helm:'crest', weapon:'spear', shield:'tower', cape:'#242229', size:.98, metal:'#777a80', plate:true, gold:true, plume:'#bca06d', crownMark:true },
+  crownPriest: { body:'#2c2a30', trim:'#6e1a1a', helm:'hood', weapon:'staff', cape:'#4a1416', size:.84, crownMark:true },
+  crownKing: { body:'#1e1f24', trim:'#b8902e', helm:'crown', weapon:'greatsword', cape:'#7a1414', size:1.6, metal:'#24252a', plate:true, gold:true, crownMark:true },
   conscript: { body: '#5a77a8', trim: '#3b4f74', helm: 'kettle', weapon: 'spear', shield: 'kite', size: 0.7 },
   spearman: { body: '#4a6fb0', trim: '#2c4577', helm: 'great', weapon: 'spear', cape: '#3d7be0', size: 0.74 },
   pikeman: { body: '#2c4d97', trim: '#1b2f63', helm: 'great', weapon: 'pike', cape: '#1b3c9e', gold: true, size: 0.82 },
@@ -2017,6 +2019,53 @@ export class Figure {
     if (this.fell >= 0 || this.busy > 0 || Math.random() > 0.38) return;
     this.hitSide = Math.random() < 0.5 ? -1 : 1;
     this.play('dodge');
+  }
+  /** 노잡이: the weapon put away and the shield arm swapped for a bare one (the right arm, mirrored), for a levy at an oar. */
+  rower() {
+    if (this.weapon) this.weapon.visible = false;
+    if (this.gripWeapon) this.gripWeapon.visible = false;
+    this.shield = false;
+    for (const { leg } of this.legsAt) leg.visible = false; // sat on the thwart: the legs are under it, never through the hull
+    if (!this.sculpted) { // drawn: both arms rebuilt empty-handed
+      const key = `${this.bakeId || this.kind}rower`;
+      let b = baked.get(key);
+      if (!b) { b = build({ ...this.spec, shield: undefined, weapon: 'none' as Weapon }); baked.set(key, b); }
+      for (const [arm, part] of [[this.armR, b.armR], [this.armL, b.armL]] as const) {
+        for (const m of [...arm.children]) if (m instanceof THREE.Mesh) arm.remove(m);
+        for (const [geo, mat] of [[part.solid, this.solid], [part.cloth, this.cloth]] as const) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; arm.add(m); }
+      }
+      return;
+    }
+    const bare = this.armR.children.find((c): c is THREE.Mesh => c instanceof THREE.Mesh);
+    if (!bare) return;
+    for (const c of [...this.armL.children]) this.armL.remove(c);
+    const geo = bare.geometry.clone().scale(-1, 1, 1); this.ownedGeometry.add(geo);
+    const m = new THREE.Mesh(geo, bare.material); m.castShadow = true; this.armL.add(m);
+    this.armL.position.set(-this.shR.x, this.shR.y, this.shR.z);
+  }
+  /** Each arm at rest, shoulder to hand (its farthest point): the reach turns that onto a target, and its length is the arm's. */
+  private restHand(arm: THREE.Group) {
+    const d = new THREE.Vector3(0, -0.2, 0), v = new THREE.Vector3(); let far = 0;
+    for (const m of arm.children) if (m instanceof THREE.Mesh) {
+      const p = m.geometry.getAttribute('position');
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const l = v.lengthSq(); if (l > far) { far = l; d.copy(v); } }
+    }
+    return d;
+  }
+  private rest: [THREE.Vector3, THREE.Vector3] | null = null;
+  /** The arms pointed at two spots given in the body's own units (right hand, left hand), `k` 0 letting them hang; returns
+   *  where the hands really are, in the world (an arm only reaches so far), so a held thing can be laid through them. */
+  reachHands(r: THREE.Vector3, l: THREE.Vector3, k = 1): [THREE.Vector3, THREE.Vector3] {
+    this.rest ??= [this.restHand(this.armR), this.restHand(this.armL)];
+    const q = new THREE.Quaternion(), d = new THREE.Vector3(), out: THREE.Vector3[] = [];
+    for (const [arm, at, rest] of [[this.armR, r, this.rest[0]], [this.armL, l, this.rest[1]]] as const) {
+      d.copy(at).sub(arm.position).normalize();
+      q.setFromUnitVectors(rest.clone().normalize(), d);
+      arm.quaternion.identity().slerp(q, k);
+      arm.updateWorldMatrix(true, false);
+      out.push(arm.localToWorld(rest.clone()));
+    }
+    return [out[0], out[1]];
   }
   /** The general throws its shield away: the left arm is rebuilt bare, and the body no longer braces behind it. */
   dropShield() {

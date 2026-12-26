@@ -9538,3 +9538,27 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 [data-ui] #village.ev-book .evb-cards:has(> :nth-child(4)) .evb-card .evb-body b { margin-bottom: 3px !important; }
 #village.ev-book .evb-side:has(.evb-cards > :nth-child(4)) .evb-confirm { margin-top: 10px; }
 #village.ev-book .evb-side:has(.evb-cards > :nth-child(5)) .evb-lead { margin-bottom: 4px; }
+
+/* 피해 그래프 (전투 결과): blue for damage done, orange for damage taken */
+#end .meter { max-width: 520px; margin: 4px auto; padding: 8px 10px; border-radius: 6px; background: #0007; border: 1px solid #ffffff1f; text-align: left; }
+#end .end-tabs { max-width: 520px; margin: 0 auto 8px; }
+#end .end-tab-pane[hidden] { display: none; }
+#end .meter-tabs { display: flex; gap: 6px; margin-bottom: 6px; }
+#end .meter-tab { flex: 1; padding: 5px 0; border-radius: 4px; border: 1px solid #0000002e; background: #0000001a; color: #6b5a3e; font-size: 13px; font-weight: 700; cursor: pointer; }
+#end .meter-tab.on { color: #fff3d6; background: #5a4128; border-color: #c99a52; }
+#end .meter-list { max-height: 52vh; align-content: start; overflow-y: auto; display: grid; gap: 3px; }
+#end .meter-row { display: grid; grid-template-columns: 9.5em 1fr 6.5em; align-items: center; gap: 8px; font-size: 12.5px; color: #e9dcc0; }
+#end .meter-row.hero .meter-name { color: #ffe3a1; font-weight: 800; }
+#end .meter-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#end .meter-bar { height: 10px; border-radius: 3px; background: #ffffff12; overflow: hidden; }
+#end .meter-bar i { display: block; height: 100%; border-radius: 3px; }
+#end .meter-list.dealt .meter-bar i { background: linear-gradient(90deg, #3d78c4, #6fa8ee); }
+#end .meter-list.got .meter-bar i { background: linear-gradient(90deg, #c46a1f, #f0a04b); }
+#end .meter-num { text-align: right; font-variant-numeric: tabular-nums; color: #cdbf9f; }
+#end .meter-none { margin: 4px 0; color: #9d927b; font-size: 12px; }
+
+/* 왕궁 결전: black bars over and under the picture while the camera tours the palace */
+body.letterbox::before, body.letterbox::after { content: ''; position: fixed; left: 0; right: 0; height: 11vh; background: #000; z-index: 40; pointer-events: none; animation: letterbox-in .5s ease-out both; }
+body.letterbox::before { top: 0; transform-origin: top; }
+body.letterbox::after { bottom: 0; transform-origin: bottom; }
+@keyframes letterbox-in { from { transform: scaleY(0); } to { transform: scaleY(1); } }

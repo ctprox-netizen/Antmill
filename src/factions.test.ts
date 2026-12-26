@@ -122,9 +122,9 @@ test('all five cultures supply chapter 4 villages, siege troops, ram crews and s
     check(street.battle.units.filter(u => u.legion));
     // The prison door opens after its guards are down and a player unit stands there.
     const u = street.battle.units.find(u => u.side === 'ally' && !selfSteered(u))!;
-    const prison = street.battle.street!.prison;
+    const prison = street.battle.street!.prisons[0];
     u.x = prison.x; u.z = prison.z; u.tile = tileAt(street.battle,u.x,u.z)!; u.rising=0;
-    for (const j of street.jailers) { j.hp=0; j.fallen=true; }
+    for (const j of street.jailers[0]) { j.hp=0; j.fallen=true; }
     prison.held = STREET.freeTime;
     stepStreetBattle(street,.05);
     assert.ok(prison.freed);

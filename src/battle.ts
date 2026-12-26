@@ -84,6 +84,7 @@ export interface Unit {
   shover?: Unit; // who gave it that shove (a fall off a cliff is their kill)
   fallen: boolean;
   kills: number;
+  dealt?: number; got?: number; // 피해 그래프: damage this one has done to the other side, and taken from it
   near: number; // foes that fell close by to someone else's blow, for experience
   power: number; // health and damage multiplier (hero level, or the tier of one of the dead)
   tier: number; // the dead: 1 to 3; allies 0
@@ -97,6 +98,7 @@ export interface Unit {
   legion?: boolean; // 4장 대회전: one of the coalition's, steered by the field, not the player
   merc?: boolean; // 계약 용병단: hired for this fight, coming in with the second wave, steered by itself
   prisoner?: boolean; // 포로 징집: a captured foe fighting for the army, steered by itself
+  sideshow?: boolean; // 왕궁 결전: one of the fight in a walled side yard, out of the army's reach (seen, not counted)
   summoned?: boolean; // called in mid-fight beyond the scouted host (raised, horn guard, boat crew, a seal grave's endless stream): no gold, no experience
   hut?: number; // 오두막: the one of b.huts it is out to burn
   flee?: boolean; // a raider whose band broke: running for its boat, not fighting
@@ -212,7 +214,8 @@ type BossAct =
 /** 횡대 돌격: one rider's lane: from where it dresses the line to where the charge ends. */
 export interface Lane { sx: number; sz: number; ex: number; ez: number; dir: number; go: number; until: number; hit: Set<number>; by: number }
 export type GeneralMove = 'windup' | 'sweep' | 'charge' | 'stopped' | 'rage' | 'horn' | 'cry' | 'ships' | 'throw' | 'axe' | 'shieldwall'
-  | 'spinUp' | 'spin' | 'daze' | 'frenzy' | 'rear' | 'wheel' | 'dust' | 'execPick' | 'execWind' | 'exec' | 'hookAim' | 'lassoAim' | 'volleyMark' | 'volley' | 'square' | 'hook' | 'swords' | 'lanes' | 'duel' | 'feign' | 'ambush' | 'lasso' | 'phase2' | 'rest';
+  | 'spinUp' | 'spin' | 'daze' | 'frenzy' | 'rear' | 'wheel' | 'dust' | 'execPick' | 'execWind' | 'exec' | 'hookAim' | 'lassoAim' | 'volleyMark' | 'volley' | 'square' | 'hook' | 'swords' | 'lanes' | 'duel' | 'feign' | 'ambush' | 'lasso' | 'phase2' | 'rest'
+  | 'edictAim' | 'edict' | 'summon' | 'awe' | 'throne' | 'shieldBreak' | 'chandAim' | 'chand'; // 4장 왕궁 결전: the king's
 
 
 export type BattleEvent =
@@ -262,6 +265,7 @@ function flightTime(u: Unit, o: Unit) {
   return DIRECT_FIRE.has(u.kind) ? 0.2 + d * 0.015 : 0.3 + d * 0.03;
 }
 export interface Battle {
+  oarsmen?: UnitKind; // 4장 상륙: the coalition people's levies, rowing the boats in (drawn only, never fighting)
   flying?: { at: number; run: () => void }[]; // shots in the air, landing at their time
   enemyOperations?:EnemyOperation[];
   enemyOperationNext?:number;
@@ -308,7 +312,10 @@ export interface Battle {
   mode?: BattleMode; // 전투 유형 of an ordinary fight
   fortThreat?: { attacker: Unit; until: number }; // recent ranged hit on the garrison
   flag?: { x: number; z: number; tile: Tile; held: number }; // 진지 돌파: the defenders' banner, and how long it has been stood on
-  street?: { bars: { x: number; z: number; hp: number; max: number; broken: boolean; lane: number; k: number }[]; prison: { x: number; z: number; held: number; freed: boolean } }; // 4장 시가전: the barricades across the streets, the prison and how long it has been stood at
+  throne?: { phase: 1 | 2; doors: { x: number; z: number; hp: number; max: number; broken: boolean }; king: number; riseUntil: number; shield: boolean;
+    priests: { x: number; z: number; id: number; alive: boolean }[]; braziers: { x: number; z: number }[]; chandeliers: { x: number; z: number; fallen: boolean; warnUntil?: number }[];
+    sideDoors: { x: number; z: number }[]; edict: { x0: number; z0: number; x1: number; z1: number; until: number } | null; seat: { x: number; z: number }; throneAt: { x: number; z: number } }; // 4장 왕궁 결전
+  street?: { bars: { x: number; z: number; hp: number; max: number; broken: boolean; lane: number; k: number }[]; prisons: { x: number; z: number; held: number; freed: boolean }[]; stores: { x: number; z: number; taken: boolean }[]; districts: { x: number; z: number; ours: boolean; held: number; retake: number }[]; counter: { at: number; district: number; x: number; z: number } | null }; // 4장 시가전 (구역 점령전): the barricades between the districts (lane 0 the street, 1 the alley; k the line), the prison, each district's banner (whose, how long held, how long the Crown has stood on it) and the next counterattack
   clash?: { commander: number; out: boolean; gate: { x: number; z: number }; facing: number; outposts?: { x: number; z: number; taken: boolean }[]; from?: { x: number; z: number }; dir?: { x: number; z: number }; marching?: boolean; rams?: { id: number; s: number; x: number; z: number; yaw: number; wreck?: number; hitAt?: number; crewMax?: number }[]; gateHp?: number; gateMax?: number; breached?: boolean }; // 4장 능선 대회전: the commander, whether he has ridden out; the gatehouse past the field's end
   cart?: { path: { x: number; z: number }[]; i: number }; // 호송: the cart's road and the next point on it (the cart itself is b.shrine)
   props?: { x: number; z: number; r: number; kind: 'stakes' | 'corner' | 'gate' | 'post' | 'crate' | 'barrel'; turn: number }[]; // 진지 돌파: the palisade and stores round the banner (solid)
@@ -3562,7 +3569,9 @@ function shrineBlow(u: Unit): Extract<BattleEvent, { type: 'shrine' }> {
   if (ranged && u.arrows !== undefined) u.arrows = Math.max(0, u.arrows - 1);
   return ranged ? { type: 'shrine', by: u.id, ranged } : { type: 'shrine', by: u.id };
 }
-const bowReach = (u: Unit, o: Unit) => rangeOf(u) * (u.dusty ? BOSS_OWN.sandLord.dustRange : 1) + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightRange * (has(u, 'farShot') ? 2 : 1) * (u.highShot ? 2 : 1) * (u.hk === 'rowena' ? 2 : 1);
+/** Levels a unit stands above another, for its shot's reach and weight: 공성's tall wall counts as one (it was built for cover, not reach). */
+const liftOver = (u: Unit, o: Unit) => { const d = Math.max(0, u.tile.h - o.tile.h); return u.tile.curtain ? Math.min(1, d) : d; };
+const bowReach = (u: Unit, o: Unit) => rangeOf(u) * (u.dusty ? BOSS_OWN.sandLord.dustRange : 1) + liftOver(u, o) * BATTLE.heightRange * (has(u, 'farShot') ? 2 : 1) * (u.highShot ? 2 : 1) * (u.hk === 'rowena' ? 2 : 1);
 const reach = (u: Unit, o: Unit) => (shooting(u, o) ? bowReach(u, o) : UNITS[u.kind].ranged ? MELEE : rangeOf(u));
 
 function inReach(u: Unit, o: Unit, b: Battle) {
@@ -3714,12 +3723,15 @@ function straightWay(b: Battle, u: Unit, p: { x: number; z: number }) {
 /** The way a unit will walk to a point, as the order line shows it: moveTo's own steering played forward on empty ground
  *  (straight at the goal when it can be walked straight, else at the farthest tile of the path in sight, looked at again
  *  every PATH.recheck), so the line drawn is the line walked, bar shoving and stepping round trees. */
+/** 공성: the stone stairs down the back of the wall are the Crown's own way up to its posts; the army and the coalition go no
+ *  further than the wall's walk till the gate is broken (the way into the yard is through it). */
+const barred = (b: Battle, u: Unit) => (b.clash && !b.clash.breached && u.side === 'ally' ? (t: Tile) => !!t.stair : undefined);
 export function plannedWay(b: Battle, u: Unit, to: { x: number; z: number }): { x: number; z: number }[] {
   const goal = tileAt(b, to.x, to.z);
   const me = { x: u.x, z: u.z, tile: u.tile } as Unit;
   const out = [{ x: u.x, z: u.z }];
   if (!goal) return [...out, { x: to.x, z: to.z }];
-  const path = goal === me.tile || linked(me.tile, goal) ? [] : walk(b.island, me.tile, (t) => t === goal) ?? [];
+  const path = goal === me.tile || linked(me.tile, goal) ? [] : walk(b.island, me.tile, (t) => t === goal, barred(b, u)) ?? [];
   const dt = 0.05, v = walkSpeed(u) * dt;
   let aim = to;
   for (let t = 0; t < 120 && d2(me, to) > 0.05; t += dt) {
@@ -3800,7 +3812,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
     const failed = u.route && u.route.goal === k && u.route.from === u.tile && u.route.none !== undefined && b.t < u.route.none; // no way there from here: not searched again every step
     if (failed) return;
     const stale = !u.route || u.route.goal !== k || !u.route.path.length || (u.route.from !== u.tile && !u.route.path.includes(u.tile));
-    if (stale) { const path = walk(b.island, u.tile, (t) => t === goal); u.route = { goal: k, from: u.tile, path: path ?? [], none: path ? undefined : b.t + 0.75 }; }
+    if (stale) { const path = walk(b.island, u.tile, (t) => t === goal, barred(b, u)); u.route = { goal: k, from: u.tile, path: path ?? [], none: path ? undefined : b.t + 0.75 }; }
     const route = u.route!;
     while (route.path.length && route.path[0] === u.tile) { route.path.shift(); route.from = u.tile; }
     const next = route.path[0];
@@ -3923,6 +3935,7 @@ export function place(b: Battle, u: Unit, x: number, z: number) {
   const ok = (px: number, pz: number) => {
     const t = tileAt(b, px, pz);
     if (!t || (t !== u.tile && !linked(u.tile, t))) return null;
+    if (t !== u.tile && barred(b, u)?.(t)) return null; // 공성: not down the Crown's stairs into the yard
     return clearOfCliffs(b, t, px, pz) ? t : null;
   };
   for (const [px, pz] of [[x, z], [x, u.z], [u.x, z]]) {
@@ -4187,7 +4200,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id, ...(mountedImpact ? {charge: true} : {}) });
   if (shoot && u.ammo !== undefined) u.ammo = Math.max(0, u.ammo - 1);
   if (shoot && u.arrows !== undefined) u.arrows = Math.max(0, u.arrows - 1); // 화살통: one draw, one arrow (a double draw too)
-  let dmg = (u.power * blow.dmg * (u.hb?.dmg ?? 1) + (u.gearDmgFlat ?? 0)) * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot)
+  let dmg = (u.power * blow.dmg * (u.hb?.dmg ?? 1) + (u.gearDmgFlat ?? 0)) * (1 + liftOver(u, o) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot)
     * (shoot ? 1 : Math.max(BATTLE.uphillMin, 1 - Math.max(0, o.tile.h - u.tile.h) * BATTLE.uphillMelee)); // 오르막 근접: striking up a slope is harder
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
   u.lastHit = o.id;
@@ -4938,7 +4951,7 @@ function sweep(b: Battle, u: Unit) {
   b.events.push({ type: 'attack', id: u.id, target: u.id });
   for (const o of foesNear(b, u, G.sweepRadius + BATTLE.unitRadius)) {
     if (Math.cos(Math.atan2(o.x - u.x, o.z - u.z) - u.facing) < G.sweepArc && d2(u, o) > 0.4) continue;
-    let dmg = UNITS[u.kind].dmg * u.power * G.sweepDmg * (1 + Math.max(0, u.tile.h - o.tile.h) * BATTLE.heightDmg);
+    let dmg = UNITS[u.kind].dmg * u.power * G.sweepDmg * (1 + liftOver(u, o) * BATTLE.heightDmg);
     if (kitOf(o).shield) dmg *= 0.5; // a shield takes the edge off
     hurt(b, o, dmg, u, false);
   }
@@ -5241,6 +5254,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   dmg = pledge(b, o, dmg);
   if (dmg > 0 && b.tally && o.side !== by.side) { // a pledge or a last stand already taken off: what truly got through
     const got = Math.min(dmg, Math.max(0, o.hp));
+    by.dealt = (by.dealt ?? 0) + got; o.got = (o.got ?? 0) + got;
     if (o.side === 'ally') { const k = hitKind(by, ranged, arc); b.tally.taken[k] = (b.tally.taken[k] ?? 0) + got; }
     else if (by.side === 'ally') { const k = by.hero && by.hk ? `h:${by.hk}` : by.kind; b.tally.dealt[k] = (b.tally.dealt[k] ?? 0) + got; }
   }
