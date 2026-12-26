@@ -4134,7 +4134,7 @@ function townHouses(island: Island) {
  *  the palace across its north side). Lanterns at the street corners. Barricades of tipped carts, crate heaps and rubble across
  *  their streets; the prisons over their raised blocks; a store (crates, sacks and a blue banner) in its back street. Each
  *  district's banner in red and in blue, one shown at a time. */
-const HOUSE_SCALE = 8.5; // world units per model unit, for every house alike (a house some three men high)
+const HOUSE_SCALE = 12; // world units per model unit, for every house alike (0.230: was 8.5, a house no taller than a man): mostly one to a spot now
 function cityWorks(island: Island, map: Chapter4Street, units: Unit[], city: GLTF, props?: GLTF) {
   const still = new THREE.Group(), rand = rng(island.seed * 13 + 5);
   const facing = (fx: number, fz: number) => Math.atan2(fx, fz);
