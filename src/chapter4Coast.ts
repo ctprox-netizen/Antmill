@@ -8,7 +8,7 @@ export const CHAPTER4_COAST_RULES = {
   retainedSoldiers: 32, // chapter 3 cap retained; heroes separate
   deployedSoldiers: 20,
   firstLine: 16, reserve: 14, objectiveGuard: 2,
-  captureSeconds: 3, beaconSeconds: 3, beaconRadius: 2.2, knightDelay: 45,
+  captureSeconds: 3, captainPower: 4, beaconSeconds: 3, beaconRadius: 2.2, knightDelay: 45,
   foePower: 1.5, // every defender's strength, on top of its own (the first fight of the last chapter: no walkover)
   targetSeconds: [90, 140] as const, // tuning target, not a time limit
 } as const;
@@ -96,6 +96,11 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
     const ridge=[...tiles.values()].filter(t=>Math.sign(col(t))===k && Math.abs(col(t))>5 && Math.abs(col(t))<=7 && t.r>=-1 && t.r<=5 && t.h===2);
     for(const t of [a,b,c,d,e,...ridge]){ t.tree=false; if(t!==c&&t!==e) delete t.rock; delete t.beach; }
     for(const t of [a,b,d]){ t.road=true; t.trail='dirt'; }
+    // 0.230.5: two abreast, not one: a second lane up beside the first (one column out), the ridge a column wider
+    const a2=hx(k*5.5,8), b2=hx(k*6,7), c2=hx(k*6.5,6);
+    if(a2&&b2&&c2&&!a2.wall&&!b2.wall&&!c2.wall){ a2.h=0; b2.h=1; c2.h=2; up(a2,b2); up(b2,c2);
+      for(const t of [a2,b2,c2]){ t.tree=false; delete t.rock; delete t.beach; delete t.coastDefense; } for(const t of [a2,b2]){ t.road=true; t.trail='dirt'; } }
+    for(const t of tiles.values()) if(Math.sign(col(t))===k && Math.abs(col(t))>7 && Math.abs(col(t))<=8 && t.r>=-1 && t.r<=5 && !t.wall && t.h>=1){ t.h=2; t.tree=false; delete t.rock; ridge.push(t); }
     flankPaths.push([a,b,c,...ridge.sort((p,q)=>q.r-p.r),e,d]);
     const post=ridge.filter(t=>t.r===2||t.r===1).sort((p,q)=>Math.abs(col(p))-Math.abs(col(q)))[0];
     if(post) flankPosts.push(post);

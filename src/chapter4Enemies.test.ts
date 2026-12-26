@@ -40,7 +40,8 @@ test('finite enemies, heavy support reacts first, knights and rear shooters rema
   for(let i=0;i<40;i++)stepCoastBattle(c,.05);
   assert.equal(c.policy.reserveReleased,false);
   assert.ok(c.enemies.filter(m=>m.group==='reserve').every(m=>m.unit.guard));
-  assert.equal(c.battle.units.filter(u=>u.side==='enemy').length,32);
+  assert.equal(c.battle.units.filter(u=>u.side==='enemy').length,33); // and the 수비대장
+  assert.ok(c.captain.guard&&c.captain.captain);
   c.enemies.filter(m=>m.group==='front').slice(0,8).forEach(m=>down(m.unit));
   stepCoastBattle(c,.05);
   assert.equal(c.policy.supportReleased,true);
@@ -67,7 +68,7 @@ test('real battle issues hits when attackers advance, finite enemy count',()=>{
   assert.ok(c.counterattack,'ranged hit triggers counterattack');
   assert.ok(c.enemies.filter(m=>m.type==='assault').every(m=>!m.unit.guard||m.unit.fallen));
 });
-test('a real frontal attack crosses both ramps and captures with no scripted pauses',()=>{
+test('a real frontal attack crosses both ramps and fells the 수비대장 with no scripted pauses',()=>{
   const c=startCoastBattle(army(),401),b=c.battle;
   let supportAt=0,knightsAt=0;
   for(let i=0;i<2800&&b.phase==='fight';i++){
@@ -79,21 +80,22 @@ test('a real frontal attack crosses both ramps and captures with no scripted pau
   assert.equal(b.won,true);
   assert.ok(supportAt>0&&knightsAt>supportAt);
   assert.ok(b.units.some(u=>u.side==='ally'&&!u.fallen&&u.tile.h===2));
-  assert.ok(b.t>=45&&b.t<140);
+  assert.ok(!c.captain.hp||c.captain.fallen);
+  assert.ok(b.t>=45&&b.t<140,String(b.t));
   assert.equal(c.enemies.length,32);
 });
-test('eliminating enemies alone does not win; capture ends battle once',()=>{
+test('standing on the height does not win; the 수비대장 falling ends the battle once',()=>{
   const c=startCoastBattle(army()),b=c.battle;
   c.enemies.forEach(m=>down(m.unit));
-  stepCoastBattle(c,.05);
-  assert.equal(b.phase,'fight');
   const hero=b.units.find(u=>u.hero)!;
   move(hero,c.map.objective);
-  // Keep a surviving enemy away from the objective: no extermination needed.
+  // Keep a surviving enemy away: no extermination needed.
   const far=c.enemies[0].unit;far.hp=far.maxHp;far.fallen=false;
-  for(let i=0;i<20;i++)stepCoastBattle(c,.1);
+  const cap=c.captain,ch=cap.hp;
+  for(let i=0;i<35;i++){cap.hp=ch;stepCoastBattle(c,.1);}
   assert.equal(b.won,null);
-  for(let i=0;i<15;i++)stepCoastBattle(c,.1);
+  down(cap);
+  stepCoastBattle(c,.1);
   assert.equal(b.won,true);
   assert.equal(far.fallen,false);
   assert.equal(b.events.filter(e=>e.type==='end').length,1);

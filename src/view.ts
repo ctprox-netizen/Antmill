@@ -109,7 +109,7 @@ export class View {
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
   /** 4장 상륙: one boat per 부대, beached below the landing; playLanding() sails them in from the open sea first. */
   private fleet: { g: THREE.Group; crew: number[]; x: number; z: number; bow: number; from: number; sail: number; leave: number; oars?: Oar[]; seats?: THREE.Vector3[]; exit?: { mid: THREE.Vector3; inside: THREE.Vector3; out: THREE.Vector3; rail: number } }[] = [];
-  private coastSignal?: { model: THREE.Object3D; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> };
+  private coastSignal?: { model: THREE.Object3D; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; solidAt: { x: number; z: number; r: number }; down: boolean };
   private wake: Wake | null = null; // 4장 상륙: the foam the boats cut and leave behind them
   private fleetT = -1; private fleetSail = 7; // seconds since the landing began (-1: not sailing); how long a boat takes in
   private waterTex: THREE.CanvasTexture | null = null; // 4장: the sea's ripples, drifting
@@ -869,6 +869,7 @@ export class View {
       const rim = new THREE.Mesh(new THREE.RingGeometry(MODE.flagReach - 0.08, MODE.flagReach, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.7, depthWrite: false }));
       const fill = new THREE.Mesh(new THREE.CircleGeometry(MODE.flagReach - 0.08, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.35, depthWrite: false }));
       rim.position.set(f.x, y, f.z); fill.position.set(f.x, y + 0.005, f.z); fill.scale.setScalar(0.001);
+      if (b.island.coastAssault) rim.visible = fill.visible = false; // 해안: won by the 수비대장's fall, nothing to stand on
       rim.userData.noMirror = fill.userData.noMirror = true;
       this.world.add(rim, fill);
       this.flagRing = { rim, fill };
@@ -977,7 +978,10 @@ export class View {
           new THREE.Mesh(new THREE.CylinderGeometry(.48,.25,1.8,6),new THREE.MeshStandardMaterial({color:0xb55b22}));
         model.position.set(w.x+1,y+(lateModels.ch4 ? 0 : .9),w.z-.5);
         this.world.add(model,ring);
-        this.coastSignal = {model,ring};
+        // the beacon is solid while it stands (its stone foot), and bursts into its pieces when it falls
+        const solidAt = { x: w.x + 1, z: w.z - .5, r: .6, kind: 'post' as const, turn: 0 };
+        (b.props ??= []).push(solidAt);
+        this.coastSignal = {model,ring,solidAt,down:false};
       }
       if (lateModels.ch4 && coast) { // the men's ways up the sand from where they climb down, kept clear
         const lanes = this.fleet.flatMap((f) => f.crew.flatMap((id) => { const u = b.units.find((w) => w.id === id); if (!u) return [];
@@ -1480,6 +1484,15 @@ diffuseColor *= texture2D(map, wuv);
     if (this.coastSignal) {
       const s = coastFor(b)!.policy;
       this.coastSignal.model.visible = !s.beaconBroken;
+      if (s.beaconBroken && !this.coastSignal.down) { // it falls: in pieces, iron, timber and stone flying off it, and no longer in the way
+        const cs = this.coastSignal; cs.down = true;
+        if (b.props) b.props = b.props.filter((o) => o !== cs.solidAt);
+        const at = cs.model.position.clone().add(new THREE.Vector3(0, 1.1, 0)), own = b.units.filter((u) => u.side === 'ally' && !u.fallen);
+        const near = own.reduce<Unit | null>((m, u) => (!m || Math.hypot(u.x - at.x, u.z - at.z) < Math.hypot(m.x - at.x, m.z - at.z) ? u : m), null);
+        const dir = near ? new THREE.Vector3(at.x - near.x, 0, at.z - near.z).normalize() : new THREE.Vector3(1, 0, 0);
+        this.shatterBits(at, ['#2f3236', '#2f3236', '#6b4a2e', '#8a5a33', '#7d7a74', '#ff8a2a'], 16, 1.4, dir);
+        this.burst(at, '#cdbf9a', 10, 1.6, null, 0.1, 0.8, at.y - 1.1);
+      }
       this.coastSignal.ring.visible = !s.beaconBroken && !s.breached;
       this.coastSignal.ring.material.color.setHex(s.beaconHeld>0 ? 0x69dcff : 0xffb747);
     }
@@ -3035,6 +3048,22 @@ diffuseColor *= texture2D(map, wuv);
       this.shards.push({ m, v, spin: new THREE.Vector3(Math.random() * 20 - 10, Math.random() * 8 - 4, Math.random() * 20 - 10), half: d / 2, t: 0, rest: false, k: 0, from: new THREE.Quaternion(), flat });
     }
   }
+  /** A prop bursting into chunky bits of its own colours (the shields' pieces, bigger and more of them). */
+  private shatterBits(at: THREE.Vector3, colours: string[], n: number, size: number, dir: THREE.Vector3) {
+    const mat = (c: string) => { let m = SHARD_MATS.get(c); if (!m) { m = new THREE.MeshLambertMaterial({ color: c, flatShading: true }); SHARD_MATS.set(c, m); } return m; };
+    const side = new THREE.Vector3(-dir.z, 0, dir.x), up = new THREE.Vector3(0, 1, 0), lie = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), up);
+    while (this.shards.length + n > SHARD_MAX) this.scene.remove(this.shards.shift()!.m);
+    for (let i = 0; i < n; i++) {
+      const c = colours[i % colours.length], w = size * (0.15 + Math.random() * 0.2), h = size * (0.1 + Math.random() * 0.25), d = size * (0.06 + Math.random() * 0.08);
+      const m = new THREE.Mesh(BIT, mat(c)); m.scale.set(w, h, d); m.castShadow = true;
+      m.position.copy(at).add(new THREE.Vector3((Math.random() - 0.5) * size * 0.6, (Math.random() - 0.3) * size, (Math.random() - 0.5) * size * 0.6));
+      m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      const v = dir.clone().multiplyScalar(0.4 + Math.random() * 1.6).addScaledVector(side, (Math.random() - 0.5) * 2.6).setY(2 + Math.random() * 2.4);
+      const flat = new THREE.Quaternion().setFromAxisAngle(up, Math.random() * Math.PI * 2).multiply(lie);
+      this.scene.add(m);
+      this.shards.push({ m, v, spin: new THREE.Vector3(Math.random() * 16 - 8, Math.random() * 8 - 4, Math.random() * 16 - 8), half: d / 2, t: 0, rest: false, k: 0, from: new THREE.Quaternion(), flat });
+    }
+  }
   private moveShards(dt: number) {
     const isl = this.b?.island;
     for (const p of this.shards) {
@@ -3846,6 +3875,7 @@ function crownYard(group: THREE.Group, island: Island, U: { x: number; z: number
  *  here while it is built and handed to the battle as things to walk round (Battle.props, kind 'post': not drawn again). */
 let solids: { x: number; z: number; r: number }[] | null = null;
 const solid = (p: { x: number; z: number }, r: number) => { if (solids && r >= 0.45) solids.push({ x: p.x, z: p.z, r: Math.min(1, r * 0.8) }); };
+const solidAlways = (p: { x: number; z: number }, r: number) => { if (solids) solids.push({ x: p.x, z: p.z, r }); };
 function gatherSolids<T>(b: Battle, build: () => T): T {
   solids = [];
   try { return build(); } finally {
@@ -3897,7 +3927,9 @@ function coastDecor(island: Island, map: Chapter4Coast, units: Unit[], boats: { 
   for (const t of sand) if (Math.abs(col(t)) >= 1.5 && rand() < 0.75) put('hedgehog', { h: 1.0 }, spot(t, 0.8), 0.6, rand() * Math.PI);
   // a wreck at one end, half in the water, with the sea's leavings round it; the fishers' racks at the other
   const end = rand() < 0.5 ? -1 : 1, shore = sand.filter((t) => t.coast && Math.sign(col(t)) === end).sort((a, b) => Math.abs(col(b)) - Math.abs(col(a)));
-  for (const t of shore) { const w = toWorld(t); if (put('shipwreck', { len: 4.2 }, { x: w.x + end * 0.6, z: w.z + 1.2 }, 1.9, end * 0.9 + (rand() - 0.5) * 0.3, { sea: true })) {
+  for (const t of shore) { const w = toWorld(t), yaw = end * 0.9 + (rand() - 0.5) * 0.3; if (put('shipwreck', { len: 4.2 }, { x: w.x + end * 0.6, z: w.z + 1.2 }, 1.9, yaw, { sea: true })) {
+    // the hull is solid where it lies (half on the sand): a row of rounds along its length (the model runs along its own z)
+    for (const k of [-1.5, -0.75, 0, 0.75, 1.5]) solidAlways({ x: w.x + end * 0.6 + Math.sin(yaw) * k, z: w.z + 1.2 + Math.cos(yaw) * k }, 0.75);
     for (const [dx, dz] of [[-1.6, -0.6], [-2.2, 0.4], [0.4, -1.8], [-1.2, -1.8]]) if (put('oars', { len: 1.6 }, { x: w.x + end * dx, z: w.z + dz }, 0.6, rand() * Math.PI)) break;
     for (let i = 0; i < 4; i++) put(i % 2 ? 'rock' : 'boulder', { h: i % 2 ? 0.45 : 0.7 }, { x: w.x + (rand() - 0.5) * 5, z: w.z + (rand() - 0.2) * 2.5 }, 0.5, rand() * Math.PI * 2, { sea: true, rocky: true });
     break;
