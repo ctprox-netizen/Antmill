@@ -1796,11 +1796,18 @@ export const CONVOY = {
   deployed: 20, // ordinary soldiers taken in, heroes besides
   carts: 3, cartHp: 450, // the train: three carts, each this strong (one wagon on the field, its strength split three ways)
   ambushAt: [0.06, 0.22, 0.4, 0.58, 0.76], // how far along the train is when each ambush breaks from the woods
-  ambushBand: [5, 6, 6, 7, 8], // ...each side's men in it (the first from one side only)
-  raidAt: [0.33, 0.68], raidBand: 4, // when riders come down the road behind it for the carts, and how many
+  ambushBand: [6, 6, 6, 4, 3], // ...each side's men in it (the first from one side only): 0.230.3 heavier early, lighter late (was 5,6,6,7,8: all of it at the end)
+  raidAt: [0.25, 0.5, 0.7], raidBand: 4, // when riders come down the road behind it for the carts, and how many (0.230.3: three, was two)
+  // 목적지 수비선: two loose rows of barricades across the valley short of the wall, a few men spread out behind them, their
+  // captain on the road, crossbows up on the slopes either side; the train cannot pass while the captain or one of the men
+  // behind the barricades stands. When the train comes up to it, riders out of the mist from both sides.
+  lineAt: 0.9, lineFoot: ['crownShield', 'crownPike', 'crownMace', 'crownShield', 'crownHeavy', 'crownPike'] as UnitKind[],
+  lineElite: 'crownGuard' as UnitKind, elitePower: 1.6, // 수비대장
+  lineHill: ['crownCrossbow', 'crownCrossbow', 'crownCrossbow'] as UnitKind[],
+  lineRiders: 2, // ...each side
   footKinds: ['crownShield', 'crownMace', 'crownPike', 'crownShield', 'crownCrossbow', 'crownMace'] as UnitKind[],
   raidKind: 'crownKnight' as UnitKind,
-  foePower: 0.9,
+  foePower: 1,
   mistWalk: 6, // how far out of the woods past the edge an ambusher walks in from
   prune: 25,
 };
@@ -1842,7 +1849,8 @@ export const STREET = {
   palaceSecond: 35, // seconds after the army comes into the palace square that its second wave (and the captain) comes on at the latest
   freeTime: 3, // seconds at a prison door, its jailers down, to open it
   prisoners: 4, // who walks out of each: fighters of the coalition's people (they join the 포로 부대 after)
-  foePower: 1.25, mistWalk: 6, prune: 25,
+  foePower: 1.45, // 0.230.3: 1.25 before the town grew half again (its men further apart, met fewer at a time)
+  mistWalk: 6, prune: 25,
 };
 /** 4장 5번 노드 · 왕궁 결전: up the palace stairs and through its great doors, then the king in his throne hall. */
 export const THRONE = {
@@ -1905,7 +1913,7 @@ export const CLASH = {
   ramEvery: 38, ramFirst: 6, // seconds between the coalition's rams, and before the first
   ramCrew: 4, ramSpeed: 0.75, // its crew, and its pace with all of them at it (world units a second)
   ramCover: 0.4, // arrows at a crewman with two of the army close by do this share
-  gateHp: 120, // seconds of a full crew's ramming to break the gate (0.230: twice what it was, the fall of the wall a long fight)
+  gateHp: 60, // seconds of a full crew's ramming to break the gate (0.230.3: back from 120, the rams took too long)
   gateMend: 0.3, // while a tower stands, the gate is shored up again this fast (gate seconds a second) when no ram is at it
   towerEvery: 2, towerReach: 18, towerBolt: 46, // each standing tower's great crossbow: a bolt this often at a ram's crewman this near, this heavy
   sight: 7, // how near a foe must be before a coalition man (or one of the Crown's loose after the gate is down) turns on it

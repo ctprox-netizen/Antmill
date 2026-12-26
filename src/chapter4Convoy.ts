@@ -2,7 +2,7 @@
 // old capital's wall. The army walks it through: the train rolls only with the army close by, and stops while one of the Crown
 // stands at it. The Crown waits in the woods on either side and breaks out as it passes; now and then riders come down the
 // road behind it for the carts. Every cart that comes through makes the siege's rams better (route.ch4.carts).
-import { addUnitAt, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
+import { addUnitAt, startBattle, step, tileAt, type Battle, type Feature, type Unit } from './battle.ts';
 import { type Army } from './army.ts';
 import { CONVOY, UNITS, type UnitKind } from './data.ts';
 import { key, neighbours, rng, toWorld } from './hex.ts';
@@ -21,6 +21,7 @@ export interface Chapter4Convoy {
   road: (s: number) => number; // the road's line: how far across from the field's line, this far along
   at: (s: number, d?: number) => P; // the spot this far along the valley and this far across from the road (either side)
   ambushPoints: P[]; raidPoints: P[];
+  line: { at: P; s: number }; // 목적지 수비선: its middle on the road, and how far along the valley
   path: P[]; // the train's way, start to end
   creek: { p: P; w: number }[]; // a stream down out of the woods on one side, across the valley floor under the road's bridge and away into the woods on the other: its line and width
   edges: [Tile[], Tile[]]; // the woods' outer edge on either side (-1, +1): where ambushers come out of the forest
@@ -86,7 +87,8 @@ export function makeChapter4Convoy(seed = 211): Chapter4Convoy {
     return {x:a.x+(b.x-a.x)*k,z:a.z+(b.z-a.z)*k};
   };
   return { island, camp, road, at, path, creek, edges, length: LEN,
-    ambushPoints: CONVOY.ambushAt.map(pointAt), raidPoints: CONVOY.raidAt.map(pointAt) };
+    ambushPoints: CONVOY.ambushAt.map(pointAt), raidPoints: CONVOY.raidAt.map(pointAt),
+    line: (() => { const p = pointAt(CONVOY.lineAt); return { at: p, s: along(p) }; })() };
 }
 
 export interface ConvoyBattle {
@@ -94,6 +96,10 @@ export interface ConvoyBattle {
   ambush: number; raid: number; // the next ambush and ride still to come
   dead: Map<Unit, number>;
   lost: number; // carts lost so far (for the screen to tell)
+  line: Unit[]; // 목적지 수비선's men the train waits on: those behind the barricades and their captain
+  elite: Unit | null; hill: Unit[]; // the captain; the crossbows on the slopes (not waited on)
+  lineHit: boolean; lineDown: boolean; // the train has come up to the line; the line is cleared (for the screen to tell)
+  riders: boolean; // the riders out of the mist at the line have come
 }
 const encounters = new WeakMap<Battle, ConvoyBattle>();
 export const convoyFor = (b: Battle) => encounters.get(b);
@@ -105,6 +111,8 @@ export function convoyHost() {
   const kinds: UnitKind[] = [];
   CONVOY.ambushBand.forEach((n, i) => { for (let j = 0; j < n * (i ? 2 : 1); j++) kinds.push(CONVOY.footKinds[j % CONVOY.footKinds.length]); });
   for (let i = 0; i < CONVOY.raidAt.length * CONVOY.raidBand; i++) kinds.push(CONVOY.raidKind);
+  kinds.push(...CONVOY.lineFoot, CONVOY.lineElite, ...CONVOY.lineHill);
+  for (let i = 0; i < CONVOY.lineRiders * 2; i++) kinds.push(CONVOY.raidKind);
   return { waves: [kinds], tiers: [kinds.map((k) => UNITS[k].tier ?? 1)] };
 }
 
@@ -134,9 +142,41 @@ export function startConvoyBattle(army: Army, seed = 211): ConvoyBattle {
   const max = CONVOY.carts * CONVOY.cartHp, start = map.path[0];
   b.shrine = { x: start.x, z: start.z, tile: tileAt(b, start.x, start.z) ?? map.camp, hp: max, max };
   b.cart = { path: map.path, i: 1 };
-  const c: ConvoyBattle = { battle: b, map, ambush: 0, raid: 0, dead: new Map(), lost: 0 };
+  const c: ConvoyBattle = { battle: b, map, ambush: 0, raid: 0, dead: new Map(), lost: 0, line: [], elite: null, hill: [], lineHit: false, lineDown: false, riders: false };
   encounters.set(b, c);
+  buildLine(c);
   return c;
+}
+
+/** 목적지 수비선: two loose rows of barricades and stakes across the valley floor, the road left open between them; the men
+ *  spread out behind them (not in a block), their captain on the road a little back, crossbows up on the slopes either side.
+ *  Each stands its ground (u.guard) and fights whoever comes to it. */
+function buildLine(c: ConvoyBattle) {
+  const b = c.battle, { s } = c.map.line, turn = Math.atan2(N.z, N.x);
+  const FOOT: Record<'barricade' | 'spikes', [number, number][]> = { barricade: [[-0.42, 0.3], [0, 0.3], [0.42, 0.3]], spikes: [[-0.42, 0.26], [0, 0.26], [0.42, 0.26]] };
+  const feats: Feature[] = [];
+  ([[0, -3.8, 'spikes'], [0.3, -2.4, 'barricade'], [-0.2, 2.4, 'barricade'], [0.2, 3.8, 'spikes'], [2.7, -3.1, 'barricade'], [2.5, 3.2, 'barricade']] as [number, number, 'barricade' | 'spikes'][])
+    .forEach(([ahead, d, kind]) => {
+      const p = c.map.at(s + ahead, d), t = tileAt(b, p.x, p.z);
+      if (!t || t.wall || t.tree) return;
+      feats.push({ kind, x: p.x, z: p.z, turn, parts: FOOT[kind].map(([o, r]) => ({ x: p.x + Math.cos(turn) * o, z: p.z + Math.sin(turn) * o, r })) });
+    });
+  b.features = feats;
+  const firm = (p: P) => { for (let r = 0; r <= 1.6; r += 0.4) for (let k = 0; k < 8; k++) { const q = { x: p.x + Math.cos(k * 0.785) * r, z: p.z + Math.sin(k * 0.785) * r }, t = tileAt(b, q.x, q.z); if (t && !t.wall && !t.tree && !t.rock && !feats.some((f) => f.parts.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < o.r + 0.4))) return q; } return p; };
+  const put = (kind: UnitKind, ahead: number, d: number, power = CONVOY.foePower) => {
+    const p = firm(c.map.at(s + ahead + (b.rand() - 0.5) * 0.5, d + (b.rand() - 0.5) * 0.4));
+    const u = addUnitAt(b, 'enemy', kind, p.x, p.z, power);
+    u.tier = UNITS[kind].tier ?? 1; u.facing = Math.atan2(-U.x, -U.z) + (b.rand() - 0.5) * 0.5;
+    u.guard = true; u.home = { x: u.x, z: u.z }; u.guardRole = UNITS[kind].ranged ? 'shooter' : 'reserve';
+    return u;
+  };
+  // behind the barricades, spread out: two behind the first row either side, two behind the second
+  const spots: [number, number][] = [[1.1, -3.3], [1.3, -1.8], [1.0, 1.9], [1.2, 3.4], [3.6, -3.0], [3.5, 3.1]];
+  CONVOY.lineFoot.forEach((k, i) => c.line.push(put(k, ...spots[i % spots.length])));
+  c.elite = put(CONVOY.lineElite, 2.4, 0.2, CONVOY.elitePower); c.elite.captain = true; c.elite.tier = 4;
+  c.line.push(c.elite);
+  // up on the slopes either side, over the barricades
+  CONVOY.lineHill.forEach((k, i) => c.hill.push(put(k, 0.6 + 1.6 * (i >> 1), (i % 2 ? 1 : -1) * (5.8 + (b.rand() - 0.5) * 1.2))));
 }
 
 /** One of the Crown out of the woods at an edge spot, walking in from deeper in the forest. */
@@ -163,8 +203,21 @@ function edgeNear(c: ConvoyBattle, side: 0 | 1, s: number, n: number) {
 export function stepConvoyBattle(c: ConvoyBattle, dt: number) {
   const b = c.battle;
   if (b.phase === 'over' || !Number.isFinite(dt) || dt <= 0) return;
-  const before = convoyCarts(b);
+  const before = convoyCarts(b), held = { x: b.shrine!.x, z: b.shrine!.z, i: b.cart!.i };
   step(b, dt);
+  // 목적지 수비선: the train halts short of it while one of its men stands
+  if (!c.lineDown) {
+    if (c.line.every((u) => !living(u))) c.lineDown = true;
+    else if (along(b.shrine!) > c.map.line.s - 2.2) { c.lineHit = true; b.shrine!.x = held.x; b.shrine!.z = held.z; b.cart!.i = held.i; }
+  }
+  // at the line: riders out of the mist from both sides
+  if (c.lineHit && !c.riders) {
+    c.riders = true;
+    for (const side of [0, 1] as const) {
+      const spots = edgeNear(c, side, c.map.line.s - 1, 2);
+      for (let j = 0; j < CONVOY.lineRiders; j++) comeOut(c, spots[j % spots.length], CONVOY.raidKind);
+    }
+  }
   if (convoyCarts(b) < before) c.lost += before - convoyCarts(b);
   if ((b.phase as Battle['phase']) === 'over') return;
   const prog = convoyProgress(b), sh = b.shrine!, s = along(sh);
