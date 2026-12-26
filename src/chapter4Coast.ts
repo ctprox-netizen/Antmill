@@ -8,7 +8,7 @@ export const CHAPTER4_COAST_RULES = {
   retainedSoldiers: 32, // chapter 3 cap retained; heroes separate
   deployedSoldiers: 20,
   firstLine: 16, reserve: 14, objectiveGuard: 2,
-  captureSeconds: 3, beaconSeconds: 3, beaconRadius: 2.2, knightDelay: 45,
+  captureSeconds: 3, beaconSeconds: 2, beaconRadius: 2.2, knightDelay: 45,
   foePower: 1.35, // every defender's strength, on top of its own (the first fight of the last chapter: no walkover)
   targetSeconds: [90, 140] as const, // tuning target, not a time limit
 } as const;
@@ -104,7 +104,7 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
   const innerEdge = new Map([[-3,-2.5],[-2,-3],[-1,-3.5],[1,-3.5]]);
   const firingLedge = [...tiles.values()].filter(t => t.r >= -3 && t.r <= 3 &&
     col(t) >= -7.5 && col(t) <= (innerEdge.get(t.r) ?? -5.5));
-  for (const t of firingLedge) { t.h=2; t.tree=false; delete t.rock; }
+  for (const t of firingLedge) { t.firingLedge=true; t.h=2; t.tree=false; delete t.rock; }
   const beacon = get(5.5,1);
   const landing=get(0,9), approach=get(0,6), firstGate=get(0,2),
     reservePoint=get(0,-1), finalGate=get(0,-6), objective=get(0,-9);

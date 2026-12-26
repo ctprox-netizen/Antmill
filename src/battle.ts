@@ -93,6 +93,7 @@ export interface Unit {
   braced?: boolean; // stops a charge as a spear does, whatever it carries (a hunted shaman's guard)
   roam?: { x: number; z: number; sight: number };
   crew?: number; crewSlot?: number; cover?: boolean; // 4장 공성: one of a ram's crew (the ram's id); under the army's shields (arrows do less) // 4장 대회전: a fighter of the Crown's host heads here, and only turns on a foe within sight
+  coastFront?: boolean;
   scaling?: Tile; // the exterior ladder this unit is climbing, not a walk past its foot
   walkIn?: { x: number; z: number; t: number }; // 4장 대회전: coming in out of the mist from here, over t seconds (while rising): drawn walking, out of the fight
   outpost?: boolean; // 4장 대회전: one of a small camp's garrison: goes for whoever comes close, unlike the gate's ranks
@@ -318,7 +319,7 @@ export interface Battle {
     sideDoors: { x: number; z: number }[]; edict: { x0: number; z0: number; x1: number; z1: number; until: number } | null; seat: { x: number; z: number }; throneAt: { x: number; z: number } }; // 4장 왕궁 결전
   street?: { bars: { x: number; z: number; hp: number; max: number; broken: boolean; lane: number; k: number }[]; prisons: { x: number; z: number; held: number; freed: boolean }[]; stores: { x: number; z: number; taken: boolean }[]; districts: { x: number; z: number; ours: boolean; held: number; retake: number }[]; counter: { at: number; district: number; x: number; z: number } | null }; // 4장 시가전 (구역 점령전): the barricades between the districts (lane 0 the street, 1 the alley; k the line), the prison, each district's banner (whose, how long held, how long the Crown has stood on it) and the next counterattack
   clash?: { commander: number; out: boolean; gate: { x: number; z: number }; facing: number; outposts?: { x: number; z: number; taken: boolean }[]; from?: { x: number; z: number }; dir?: { x: number; z: number }; marching?: boolean; rams?: { id: number; s: number; x: number; z: number; yaw: number; wreck?: number; hitAt?: number; crewMax?: number }[]; gateHp?: number; gateMax?: number; breached?: boolean }; // 4장 능선 대회전: the commander, whether he has ridden out; the gatehouse past the field's end
-  cart?: { path: { x: number; z: number }[]; i: number }; // 호송: the cart's road and the next point on it (the cart itself is b.shrine)
+  cart?: { halted?: boolean; blocked?: boolean; path: { x: number; z: number }[]; i: number }; // 호송: the cart's road and the next point on it (the cart itself is b.shrine)
   props?: { x: number; z: number; r: number; kind: 'stakes' | 'corner' | 'gate' | 'post' | 'crate' | 'barrel'; turn: number }[]; // 진지 돌파: the palisade and stores round the banner (solid)
   sealTurn?: number; // 무덤 봉인: which open grave sends the next of the dead
   seals?: number[]; // 무덤 봉인: seconds stood on each grave so far (GOAL.sealTime shuts it)
@@ -852,7 +853,7 @@ export function modeState(b: Battle): { done: boolean; lost: boolean; text: stri
   }
   if (b.mode === 'escort') {
     const p = b.cart!, sh = b.shrine!;
-    const status = p.i >= p.path.length ? '도착' : foes.some((u) => u.rising <= 0 && d2(u, sh) <= MODE.cartBlock) ? '적군 방해 중' : b.units.some((u) => alive(u) && u.side === 'ally' && d2(u, sh) <= MODE.cartNear) ? '이동 중' : '호위 병력 필요';
+    const status = p.i >= p.path.length ? '도착' : p.halted ? '정차 중' : p.blocked ? '목책 철거 중' : foes.some((u) => u.rising <= 0 && d2(u, sh) <= MODE.cartBlock) ? '적군 방해 중' : b.units.some((u) => alive(u) && u.side === 'ally' && !(b.island.convoy && u.legion) && d2(u, sh) <= MODE.cartNear) ? '이동 중' : '호위 병력 필요';
     return { done: p.i >= p.path.length, lost: sh.hp <= 0, text: `⛟ ${status} · ${Math.round(100 * cartProgress(b))}% · 내구 ${Math.ceil((100 * sh.hp) / sh.max)}%` };
   }
   return { done: cleared, lost: false, text: `${MODES[b.mode!].icon} ${MODES[b.mode!].name} · 웨이브 ${b.wave} / ${b.waves.length}` };
@@ -870,8 +871,8 @@ function modeStep(b: Battle) {
   }
   if (b.cart && b.shrine && b.shrine.hp > 0) {
     const p = b.cart, sh = b.shrine;
-    if (p.i >= p.path.length) return;
-    const pushed = b.units.some((u) => alive(u) && u.side === 'ally' && d2(u, sh) <= MODE.cartNear);
+    if (p.halted || p.blocked || p.i >= p.path.length) return;
+    const pushed = b.units.some((u) => alive(u) && u.side === 'ally' && !(b.island.convoy && u.legion) && d2(u, sh) <= MODE.cartNear);
     const stopped = b.units.some((u) => alive(u) && u.side === 'enemy' && u.rising <= 0 && d2(u, sh) <= MODE.cartBlock);
     if (!pushed || stopped) return;
     const was = { x: sh.x, z: sh.z, i: p.i };
@@ -3572,7 +3573,7 @@ function shrineBlow(u: Unit): Extract<BattleEvent, { type: 'shrine' }> {
 }
 /** Levels a unit stands above another, for its shot's reach and weight: 공성's tall wall counts as one (it was built for cover, not reach). */
 const liftOver = (u: Unit, o: Unit) => { const d = Math.max(0, u.tile.h - o.tile.h); return u.tile.curtain ? Math.min(1, d) : d; };
-const bowReach = (u: Unit, o: Unit) => rangeOf(u) * (u.dusty ? BOSS_OWN.sandLord.dustRange : 1) + liftOver(u, o) * BATTLE.heightRange * (has(u, 'farShot') ? 2 : 1) * (u.highShot ? 2 : 1) * (u.hk === 'rowena' ? 2 : 1);
+const bowReach = (u: Unit, o: Unit) => (rangeOf(u) + (u.side==='ally' && u.tile.firingLedge ? 2 : 0)) * (u.dusty ? BOSS_OWN.sandLord.dustRange : 1) + liftOver(u, o) * BATTLE.heightRange * (has(u, 'farShot') ? 2 : 1) * (u.highShot ? 2 : 1) * (u.hk === 'rowena' ? 2 : 1);
 const reach = (u: Unit, o: Unit) => (shooting(u, o) ? bowReach(u, o) : UNITS[u.kind].ranged ? MELEE : rangeOf(u));
 
 function inReach(u: Unit, o: Unit, b: Battle) {
@@ -5113,6 +5114,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     for (const u of b.units) if (alive(u) && u.side === 'enemy' && !u.marked && u.rising <= 0 && !u.flee) { u.home = undefined; u.braced = false; u.target = by; u.foe = by; u.march = false; u.amove = false; u.hold = false; u.homing = false; u.halt = 0; }
   }
   const arc = plain || o.side===by.side ? 'front' : attackArc(o,by);
+  if (!plain && o.coastFront && o.guard && by.side==='ally' && arc==='front') dmg *= .85;
   // Keep specialised flank bonuses as the strongest effect, not a second multiplier.
   // Ranged weapons gain directional shield bypass, not extra base damage.
   if (!plain && !ranged && o.side!==by.side && !by.gen && !bt.flank && by.hk!=='kasim' && arc!=='front') {

@@ -141,23 +141,26 @@ test('each dedicated crown figure can be constructed with its own weapon',async(
 });
 test('crown shield rank has directional defense, not rear immunity',async()=>{
   const {hurt,addUnitAt}=await import('./battle.ts');
-  const damage=(front:boolean)=>{
+  const damage=(front:boolean,protectedLine=true)=>{
     const c=startCoastBattle(army()),b=c.battle;
     const shields=c.enemies.filter(e=>e.type==='shield');
     const target=shields[2].unit; target.facing=0;
+    if(!protectedLine) target.coastFront=false;
     const attacker=addUnitAt(b,'ally','ironLevy',target.x,target.z+(front?1:-1),1);
     const before=target.hp;
     hurt(b,target,20,attacker,false);
     return before-target.hp;
   };
   assert.ok(damage(true)<damage(false),'frontal shield-neighbor protection should matter');
+  assert.ok(damage(true)<damage(true,false));
+  assert.equal(damage(false),damage(false,false));
 });
 
 test('clearing the right watch does not signal the center; breach releases infantry before knights',()=>{
  const c=startCoastBattle(army()),hero=c.battle.units.find(u=>u.hero)!;
  const watch=c.enemies.filter(m=>m.ridge&&m.unit.x>0);
  assert.equal(watch.length,2);
- assert.equal(c.enemies.filter(m=>m.ridge&&m.unit.x<0).length,3);
+ assert.equal(c.enemies.filter(m=>m.ridge&&m.unit.x<0).length,2);
  move(hero,c.map.beacon);
  stepCoastBattle(c,.05);
  assert.equal(c.policy.beaconHeld,0);
@@ -171,10 +174,10 @@ test('clearing the right watch does not signal the center; breach releases infan
  assert.ok(c.policy.breached);
  assert.ok(c.enemies.filter(m=>m.type==='pike'&&m.group==='front').every(m=>!m.unit.guard));
  const knights=c.enemies.filter(m=>m.type==='knight');
- assert.ok(knights.every(m=>m.unit.guard));
+ assert.ok(knights.every(m=>m.unit.guard&&!c.battle.units.includes(m.unit)));
  c.policy.delayLeft=.05;
  stepCoastBattle(c,.05);
- assert.ok(knights.every(m=>!m.unit.guard));
+ assert.ok(knights.every(m=>!m.unit.guard&&m.unit.walkIn&&m.unit.tile.h===2&&c.battle.units.includes(m.unit)));
 });
 
 test('the left shelf provides clear shots at both lines without triggering a breach',async()=>{

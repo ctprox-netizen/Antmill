@@ -6,7 +6,7 @@ import { coastStatus, coastFor, coastHost, startCoastBattle, stepCoastBattle, CO
 import { CHAPTER4_COAST_RULES } from './chapter4Coast.ts';
 import { streetFor, streetHost, startStreetBattle, stepStreetBattle, frontDistrict, freedSoldiers } from './chapter4Street.ts';
 import { throneFor, throneHost, startThroneBattle, stepThroneBattle, throneStatus } from './chapter4Throne.ts';
-import { convoyFor, convoyHost, convoyCarts, convoyProgress, startConvoyBattle, stepConvoyBattle } from './chapter4Convoy.ts';
+import { toggleConvoy, convoyFor, convoyHost, convoyCarts, convoyProgress, startConvoyBattle, stepConvoyBattle } from './chapter4Convoy.ts';
 import { clashFor, clashHost, startClashBattle, stepClashBattle, armyAlong, legionPeople, COMMANDER_NAME } from './chapter4Clash.ts';
 import { PATCH_NOTES } from './patchnotes';
 import { MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind } from './data.ts';
@@ -2288,7 +2288,7 @@ function announceChapter() {
 /** 4장's chart title: the fight the army stands at or goes to next. */
 const streetNews = new WeakMap<object, { bars: number; freed: number; ours: number; counter: boolean }>();
 const throneNews = new WeakMap<object, { phase: number; shield: boolean; priests: number; half: boolean }>();
-const convoyNews = new WeakMap<object, { ambush: number; raid: number; lost: number }>();
+const convoyNews = new WeakMap<object, { ambush: number; raid: number; lost: number; pursuit:boolean; cleared:boolean }>();
 function ch4Stage(r: typeof army.route) {
   const row = r.rows.slice(Math.max(0, r.row)).find((x) => x[0] && isCombatPlace(x[0]) && !x[0].cleared)?.[0] ?? r.rows[Math.max(0, r.row)]?.[0];
   return row?.coastAssault ? '해안 관문' : row?.convoy ? '숲길 호송' : row?.clash ? '성벽 공성전' : row?.street ? '왕도 시가전' : '왕궁 결전';
@@ -4050,7 +4050,7 @@ function renderSetup() {
   $('setup-title').innerHTML = beforeBattle
     ? promised ? `<span class="plaque">⚔ 이야기 전투</span><small class="note">이기면 약속된 보상: <b>${promised}</b> · 일반 전투 보상(금·전리품)은 없습니다</small>`
     : here()?.throne ? `<span class="plaque">4장 · 왕궁 결전</span><small class="note">혼자 힘으로 왕궁을 뚫는다. 안뜰과 계단의 근위대를 밀어내고 대문 앞에 서서 대문을 부숴라. 알현실에서는 검은왕관의 왕 모르반이 기다린다. 주황색 표시는 피하라: 줄은 왕의 돌진(검은 칙령), 원은 떨어질 샹들리에다. 샹들리에는 왕과 근위대도 맞는다. 왕의 기운이 꺾이면 왕좌로 물러나 방벽을 치는데, 화로 곁 사제를 모두 쓰러뜨려야 깨진다.</small>`
-    : here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span><small class="note">성문 안 광장에서 시장 거리, 귀족 거리, 왕궁 광장까지 구역마다 깃발을 점령한다. 깃발 둘레에 적 없이 우리 병사만 ${STREET.capture}초 서 있으면 점령(${STREET.captureMany}명 이상이면 더 빠름). 도시를 도는 고리길 세 겹이 구역 경계를 지나는 곳마다 바리케이드가 있고(가운데 고리가 큰길), 바리케이드는 우리 병사만 부술 수 있다. 왕관군 순찰대가 거리를 돌고, 마지막으로 뺏은 구역에는 주기적으로 반격해 와 깃발을 ${STREET.retake}초 막힘없이 지키면 되찾아 간다. 골목 끝 보급 지점에 닿으면 연합군 ${STREET.storeBand}명 합류. 감옥 3곳은 간수를 쓰러뜨리고 문 앞을 ${STREET.freeTime}초 지키면 열리고, 한 곳마다 포로 ${STREET.prisoners}명 합류. 근위대장을 쓰러뜨리고 왕궁 광장 깃발을 점령하면 승리</small>` : here()?.convoy ? '<span class="plaque">4장 · 공성 자재 호위</span><small class="note">충차 부품과 사다리 수레를 숲길 끝까지 호송. 수레는 아군이 곁에 있어야 움직이고, 양쪽 숲에서 매복이 나온다. 살아남은 수레만큼 공성전 충차 강화</small>' : here()?.coastAssault ? '<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령. 중앙은 최단 경로, 왼쪽 능선은 사격 고지다. 목책 뒤로 내려서기 전에 오른쪽 봉화대 주변에서 적을 몰아내고 ${CHAPTER4_COAST_RULES.beaconSeconds}초 지키면 창기병 출동이 ${CHAPTER4_COAST_RULES.knightDelay}초 늦어진다.</small>' : here()?.clash ? '<span class="plaque">4장 · 공성전</span><small class="note">검은왕관이 지키는 성벽을 연합군과 함께 공략. 사다리로 망루 2곳을 점령하고 충차를 호위해 성문을 부순 뒤, 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
+    : here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span><small class="note">성문 안 광장에서 시장 거리, 귀족 거리, 왕궁 광장까지 구역마다 깃발을 점령한다. 깃발 둘레에 적 없이 우리 병사만 ${STREET.capture}초 서 있으면 점령(${STREET.captureMany}명 이상이면 더 빠름). 도시를 도는 고리길 세 겹이 구역 경계를 지나는 곳마다 바리케이드가 있고(가운데 고리가 큰길), 바리케이드는 우리 병사만 부술 수 있다. 왕관군 순찰대가 거리를 돌고, 마지막으로 뺏은 구역에는 주기적으로 반격해 와 깃발을 ${STREET.retake}초 막힘없이 지키면 되찾아 간다. 골목 끝 보급 지점에 닿으면 연합군 ${STREET.storeBand}명 합류. 감옥 3곳은 간수를 쓰러뜨리고 문 앞을 ${STREET.freeTime}초 지키면 열리고, 한 곳마다 포로 ${STREET.prisoners}명 합류. 근위대장을 쓰러뜨리고 왕궁 광장 깃발을 점령하면 승리</small>` : here()?.convoy ? '<span class="plaque">4장 · 공성 자재 호위</span><small class="note">충차 부품과 사다리 수레를 숲길 끝까지 호송. 수레 곁에서 호위하고 상단 버튼으로 정지·전진한다. 수레보다 앞서 다음 매복 지점에 3명이 3초간 머물면 적이 나뉘어 나온다. 다리 목책은 곁에서 4초간 철거한다. 마지막 추격을 피해 연합군 깃발에 도착하면 생존 수레만큼 충차가 강화된다.</small>' : here()?.coastAssault ? `<span class="plaque">4장 · 해안 관문 돌파</span><small class="note">두 방어선을 돌파하고 고지 거점을 3초간 점령. 중앙은 최단 경로, 중앙 방패병과 장창병은 정면 피해가 15% 감소한다. 왼쪽 사격 고지에서 원거리 사거리가 2 늘어난다. 목책 뒤로 내려서기 전에 오른쪽 봉화대 주변에서 적을 몰아내고 ${CHAPTER4_COAST_RULES.beaconSeconds}초 지키면 창기병 출동이 ${CHAPTER4_COAST_RULES.knightDelay}초 늦어진다.</small>` : here()?.clash ? '<span class="plaque">4장 · 공성전</span><small class="note">검은왕관이 지키는 성벽을 연합군과 함께 공략. 사다리로 망루 2곳을 점령하고 충차를 호위해 성문을 부순 뒤, 기사단장을 쓰러뜨리고 군기를 3초간 점령</small>' : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
     : `<span class="plaque">부대</span><small class="note">평판 ${routePeoples(army.route).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
@@ -4426,6 +4426,13 @@ function updateHud() {
   }
   const coast = coastFor(b), clash = clashFor(b);
   $('escort-focus').hidden = !b.cart;
+  const command = $('convoy-command');
+  command.hidden = !b.island.convoy;
+  if (b.island.convoy) {
+    const label = b.cart?.halted ? '▶ 수레 전진' : 'Ⅱ 수레 정지';
+    if(command.textContent!==label) command.textContent=label;
+    command.classList.toggle('halted',!!b.cart?.halted);
+  }
   const foes = b.units.filter((u) => u.side === 'enemy' && !u.sideshow);
   // still to fall: those up, and those yet to rise (a shaman's or the general's call adds to it)
   const left_ = foes.filter((u) => !u.fallen).length + b.waves.slice(b.wave).reduce((n, w) => n + w.length, 0) + (b.pool?.length ?? 0);
@@ -4448,7 +4455,7 @@ function updateHud() {
   const gen = foes.find((u) => (u.gen || u.captain) && !u.fallen && u.rising <= 0);
   $('boss-bar').hidden = !gen || (!!b.clash && !b.clash.out) || (!!b.throne && b.throne.phase < 2); // 왕궁 결전: the king's bar once the doors are down // 능선 대회전: the commander's bar once he rides out, the army close by the gate
   if (gen) {
-    $('boss-bar').querySelector('b')!.textContent = gen.kind === 'crownKing' ? `검은왕관의 왕 · ${UNITS.crownKing.name}${b.throne?.shield ? ' (방벽)' : ''}` : gen.gen ? bossName() : `대장 · ${UNITS[gen.kind].name}`;
+    $('boss-bar').querySelector('b')!.textContent = gen.kind === 'crownKing' ? `검은왕관의 왕 · ${UNITS.crownKing.name}${b.throne?.shield ? ' (방벽)' : ''}` : gen.gen ? bossName() : b.island.convoy ? '왕관군 매복대장' : `대장 · ${UNITS[gen.kind].name}`;
     $('boss-bar').classList.toggle('raged', !!gen.gen?.raged);
     $('boss-bar').classList.toggle('captain', !gen.gen && gen.kind !== 'crownKing');
     $('boss-bar').querySelector('span')!.style.width = `${(gen.hp / gen.maxHp) * 100}%`;
@@ -4473,7 +4480,7 @@ function updateHud() {
   }
   $('isle').classList.toggle('keep', !!(coast || b.goal || b.mode) && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
   // the ribbon carries one short line (its first sentence): a long note stretched the painted band out of shape; the whole note is in the briefing
-  $('isle').querySelector('small')!.textContent = coast ? '고지 거점을 3초간 점령' : b.mode === 'escort' ? '수레를 호위해 깃발까지' : b.goal ? goalNote(b.goal).split(/[.(]/)[0].trim() : b.mode ? (b.island.hillFort ? '언덕 위 진지 · ' : '') + MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
+  $('isle').querySelector('small')!.textContent = coast ? '고지 거점을 3초간 점령' : b.island.convoy ? '선제 정찰 · 3명으로 3초간 확보' : b.mode === 'escort' ? '수레를 호위해 깃발까지' : b.goal ? goalNote(b.goal).split(/[.(]/)[0].trim() : b.mode ? (b.island.hillFort ? '언덕 위 진지 · ' : '') + MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   for (const c of document.querySelectorAll<HTMLElement>('#cards .uc[data-g], #hero-panel [data-g]')) {
     const us = cardUnits(c.dataset.g!);
@@ -4548,6 +4555,12 @@ function setPaused(p: boolean) {
   $('pause').setAttribute('aria-label', p ? '이어하기' : '일시정지');
 }
 $('pause').onclick = () => setPaused(!paused);
+$('convoy-command').onclick = () => {
+  const c=battle && convoyFor(battle);
+  if (!c || !fighting || tourPlaying) return;
+  toggleConvoy(c);
+  toast(c.battle.cart!.halted ? '수레 정지 · 다음 매복 지점을 정찰하세요' : '전진 명령 · 수레 곁에 호위병이 필요합니다');
+};
 $('escort-focus').onclick = () => { const goal = battle.cart?.path.at(-1); if (goal) view.lookAt(goal.x, goal.z); };
 $('rot-l').onclick = () => view.rotate(-1);
 $('rot-r').onclick = () => view.rotate(1);
@@ -6142,11 +6155,17 @@ function frame(now: number) {
     const convoy = convoyFor(battle);
     if (coast) stepCoastBattle(coast,real * scale); else if (clash) stepClashBattle(clash, real * scale); else if (convoy) stepConvoyBattle(convoy, real * scale); else if (streetFor(battle)) stepStreetBattle(streetFor(battle)!, real * scale); else if (throneFor(battle)) stepThroneBattle(throneFor(battle)!, real * scale); else step(battle, real * scale);
     if (convoy) { // 공성 자재 호위: the woods break out, a cart goes down
-      const seen = convoyNews.get(convoy) ?? { ambush: 0, raid: 0, lost: 0 };
-      if (convoy.ambush > seen.ambush) toast(convoy.ambush === 1 ? '매복! 숲에서 왕관군이 수레를 노립니다' : '매복! 양쪽 숲에서 왕관군이 나옵니다');
-      if (convoy.raid > seen.raid) toast('왕관 창기병이 뒤에서 수레를 덮칩니다!');
+      const seen = convoyNews.get(convoy) ?? { ambush: 0, raid: 0, lost: 0, pursuit:false, cleared:false };
+      const cleared=convoy.cleared>=CONVOY.breakTime;
+      if (convoy.ambush > seen.ambush) {
+        const i=convoy.ambush-1;
+        toast(CONVOY.ambushNames[i]+(convoy.scouted.has(i)?' · 정찰 성공! 두 번째 무리는 6초 뒤에 진입합니다':' · 왕관군이 숲에서 나옵니다!'));
+      }
+      if(cleared&&!seen.cleared) toast('목책 철거 완료 · 다리가 열렸습니다');
+      if(convoy.pursuit&&!seen.pursuit) toast('추격대 출현! 연합군 엄호를 받으며 수레를 목적지까지 호송하세요');
+      if (convoy.raid > seen.raid) toast(convoy.raid===1?'창기병이 뒤에서 수레를 덮칩니다!':'후방 기습! 창기병과 철퇴병이 접근합니다');
       if (convoy.lost > seen.lost) toast(`수레 한 대 파괴! (${convoyCarts(battle)}/${CONVOY.carts}대 남음)`);
-      convoyNews.set(convoy, { ambush: convoy.ambush, raid: convoy.raid, lost: convoy.lost });
+      convoyNews.set(convoy, { ambush: convoy.ambush, raid: convoy.raid, lost: convoy.lost, pursuit:convoy.pursuit, cleared });
     }
     const tv = throneFor(battle);
     if (tv && battle.throne) { // 왕궁 결전: the doors down, the king at half, the shield up and its priests falling

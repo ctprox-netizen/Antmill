@@ -3,6 +3,7 @@ import { BATTLE, FIELDS, type BattleMode, type Field } from './data.ts';
 import { DIRS, TILE, add, dist, fromWorld, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
 
 export interface Tile extends Hex {
+  firingLedge?: boolean;
   coastDefense?: 'palisade' | 'stoneWall' | 'tower';
   continental?: boolean; // gentle terrain, no impassable height steps
   h: number; // ground level 0..2

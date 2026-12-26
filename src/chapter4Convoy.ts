@@ -3,6 +3,7 @@
 // stands at it. The Crown waits in the woods on either side and breaks out as it passes; now and then riders come down the
 // road behind it for the carts. Every cart that comes through makes the siege's rams better (route.ch4.carts).
 import { addUnitAt, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
+import { LEGION_SQUAD } from './chapter4Clash.ts';
 import { type Army } from './army.ts';
 import { CONVOY, UNITS, type UnitKind } from './data.ts';
 import { key, neighbours, rng, toWorld } from './hex.ts';
@@ -53,8 +54,8 @@ export function makeChapter4Convoy(seed = 211): Chapter4Convoy {
   for (const p of path) { const t = tileAt({ island: { tiles } } as unknown as Battle, p.x, p.z); if (t) { t.tree = false; delete t.rock; } }
   for (const t of all) if (t.road) { t.tree = false; delete t.rock; }
   camp.tree = false; delete camp.rock;
-  // the creek: winding across the valley halfway along, from one edge of the field to the other; no tree or rock stands in it
-  const cr = rng(seed * 13 + 7), cph = [cr(), cr(), cr()].map((v) => v * Math.PI * 2), cs = LEN * 0.52, creek: { p: P; w: number }[] = [];
+  // the creek: winding across the valley near the fourth ambush, from one edge of the field to the other; no tree or rock stands in it
+  const cr = rng(seed * 13 + 7), cph = [cr(), cr(), cr()].map((v) => v * Math.PI * 2), cs = LEN * CONVOY.bridgeAt, creek: { p: P; w: number }[] = [];
   for (let d = -30; d <= 30; d += 0.1) {
     const s = cs + 1.6 * Math.sin(d * 0.21 + cph[0]) * Math.min(1, Math.abs(d) / 3) + 0.7 * Math.sin(d * 0.53 + cph[1]) * Math.min(1, Math.abs(d) / 3);
     const p = at(s, d);
@@ -92,6 +93,9 @@ export function makeChapter4Convoy(seed = 211): Chapter4Convoy {
 export interface ConvoyBattle {
   battle: Battle; map: Chapter4Convoy;
   ambush: number; raid: number; // the next ambush and ride still to come
+  scout: number; scouted: Set<number>; pursuit: boolean;
+  pending: {at:number; spot:Tile; kind:UnitKind; captain:boolean; aim:P}[];
+  bridge: P; cleared: number;
   dead: Map<Unit, number>;
   lost: number; // carts lost so far (for the screen to tell)
 }
@@ -102,9 +106,8 @@ const own = (u: Unit) => u.side === 'ally' && !u.legion && living(u);
 
 /** What waits in the woods, all told (for the prep screen and the record). */
 export function convoyHost() {
-  const kinds: UnitKind[] = [];
-  CONVOY.ambushBand.forEach((n, i) => { for (let j = 0; j < n * (i ? 2 : 1); j++) kinds.push(CONVOY.footKinds[j % CONVOY.footKinds.length]); });
-  for (let i = 0; i < CONVOY.raidAt.length * CONVOY.raidBand; i++) kinds.push(CONVOY.raidKind);
+  const kinds = [...CONVOY.bands.flatMap((band,i)=>i ? [...band,...band] : band),
+    ...CONVOY.raids.flat(), ...CONVOY.pursuit];
   return { waves: [kinds], tiers: [kinds.map((k) => UNITS[k].tier ?? 1)] };
 }
 
@@ -134,20 +137,22 @@ export function startConvoyBattle(army: Army, seed = 211): ConvoyBattle {
   const max = CONVOY.carts * CONVOY.cartHp, start = map.path[0];
   b.shrine = { x: start.x, z: start.z, tile: tileAt(b, start.x, start.z) ?? map.camp, hp: max, max };
   b.cart = { path: map.path, i: 1 };
-  const c: ConvoyBattle = { battle: b, map, ambush: 0, raid: 0, dead: new Map(), lost: 0 };
+  const c: ConvoyBattle = { battle: b, map, ambush: 0, raid: 0, scout:0, scouted:new Set(), pending:[], pursuit:false,
+    bridge: map.at(LEN*CONVOY.bridgeAt-1.6), cleared:0, dead: new Map(), lost: 0 };
   encounters.set(b, c);
   return c;
 }
 
 /** One of the Crown out of the woods at an edge spot, walking in from deeper in the forest. */
-function comeOut(c: ConvoyBattle, at: Tile, kind: UnitKind) {
+function comeOut(c: ConvoyBattle, at: Tile, kind: UnitKind, captain=false, aim:P=c.battle.shrine!) {
   const b = c.battle, s = toWorld(at), a = b.rand() * Math.PI * 2, r = b.rand() * 0.7;
   const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r, t = tileAt(b, x, z);
   if (!t || t.wall) return null;
-  const u = addUnitAt(b, 'enemy', kind, x, z, CONVOY.foePower);
+  const u = addUnitAt(b, 'enemy', kind, x, z, CONVOY.foePower*(captain ? 1.3 : 1));
+  if(captain) u.captain=true;
   u.tier = UNITS[kind].tier ?? 1;
-  // Start beyond the edge on the ray from the cart, then walk toward it.
-  const dx = b.shrine!.x - x, dz = b.shrine!.z - z, l = Math.hypot(dx, dz) || 1, d = CONVOY.mistWalk;
+  // Start beyond the edge on the ray from the cart or its forward scouts.
+  const dx = aim.x - x, dz = aim.z - z, l = Math.hypot(dx, dz) || 1, d = CONVOY.mistWalk;
   u.walkIn = { x: x - (dx / l) * d, z: z - (dz / l) * d, t: d / 2.3 };
   u.rising = u.walkIn.t;
   u.facing = Math.atan2(dx, dz);
@@ -159,6 +164,45 @@ function edgeNear(c: ConvoyBattle, side: 0 | 1, s: number, n: number) {
   return [...c.map.edges[side]].sort((p, q) => Math.abs(along(toWorld(p)) - s) - Math.abs(along(toWorld(q)) - s)).slice(0, Math.max(1, n));
 }
 
+export function toggleConvoy(c:ConvoyBattle) {
+  const cart=c.battle.cart!;
+  if(c.battle.phase==='fight') cart.halted=!cart.halted;
+}
+
+function springAmbush(c:ConvoyBattle, scout:boolean){
+  const b=c.battle, i=c.ambush++, band=CONVOY.bands[i];
+  if(scout) c.scouted.add(i);
+  c.scout=0;
+  const sides:(0|1)[]=i===0?[b.rand()<.5?0:1]:[0,1];
+  // Anchor the attack to the scouted site, even when the cart has stopped far behind.
+  const aim=c.map.ambushPoints[i], s=along(aim);
+  for(const side of sides){
+    const spots=edgeNear(c,side,s+(i===3?2:8),4);
+    band.forEach((kind,j)=>{
+      const spot=spots[j%spots.length], captain=i===4 && side===0 && kind==='crownGuard';
+      if(scout && j%2) c.pending.push({at:b.t+CONVOY.splitDelay,spot,kind,captain,aim});
+      else comeOut(c,spot,kind,captain,aim);
+    });
+  }
+}
+
+function rearAttack(c:ConvoyBattle,band:UnitKind[],s:number){
+  const spots=edgeNear(c,c.battle.rand()<.5?0:1,Math.max(9,s-12),2);
+  band.forEach((kind,j)=>comeOut(c,spots[j%spots.length],kind));
+}
+
+function startPursuit(c:ConvoyBattle) {
+  c.pursuit=true;
+  const b=c.battle;
+  rearAttack(c,CONVOY.pursuit,along(b.shrine!));
+  // Station two allied shooters just off the road at the destination.
+  for(const side of [-1,1]){
+    const p=c.map.at(LEN-8,side*2.3);
+    const u=addUnitAt(b,'ally','crossbow',p.x,p.z,1);
+    u.legion=true; u.hold=true; u.armyId=-2; u.squad=LEGION_SQUAD; u.facing=Math.atan2(-U.x,-U.z);
+  }
+}
+
 /** Use instead of step() for this field. */
 export function stepConvoyBattle(c: ConvoyBattle, dt: number) {
   const b = c.battle;
@@ -167,28 +211,26 @@ export function stepConvoyBattle(c: ConvoyBattle, dt: number) {
   step(b, dt);
   if (convoyCarts(b) < before) c.lost += before - convoyCarts(b);
   if ((b.phase as Battle['phase']) === 'over') return;
-  const prog = convoyProgress(b), sh = b.shrine!, s = along(sh);
-  // an ambush as the train passes: out of the woods ahead of it, from one side first, then both
-  while (c.ambush < CONVOY.ambushAt.length && prog >= CONVOY.ambushAt[c.ambush]) {
-    const n = CONVOY.ambushBand[c.ambush], sides: (0 | 1)[] = c.ambush === 0 ? [b.rand() < 0.5 ? 0 : 1] : [0, 1];
-    for (const side of sides) {
-      const spots = edgeNear(c, side, s + 10, 4);
-      for (let j = 0; j < n; j++) {
-        const spot = spots[j % spots.length];
-        comeOut(c, spot, CONVOY.footKinds[(j + c.ambush) % CONVOY.footKinds.length]);
-      }
-    }
-    c.ambush++;
+  const prog=convoyProgress(b), sh=b.shrine!, cart=b.cart!;
+  const near=(p:P,r:number)=>b.units.filter(u=>own(u)&&u.rising<=0&&Math.hypot(u.x-p.x,u.z-p.z)<=r).length;
+  while(c.ambush<CONVOY.ambushAt.length && prog>=CONVOY.ambushAt[c.ambush]) springAmbush(c,false);
+  const site=c.map.ambushPoints[c.ambush];
+  if(site){
+    c.scout=near(site,CONVOY.scoutRadius)>=CONVOY.scoutCount ? c.scout+dt : 0;
+    if(c.scout>=CONVOY.scoutTime-1e-8) springAmbush(c,true);
   }
-  // riders down the road behind the train, for the carts
-  while (c.raid < CONVOY.raidAt.length && prog >= CONVOY.raidAt[c.raid]) {
-    const side = (b.rand() < 0.5 ? 0 : 1) as 0 | 1, spots = edgeNear(c, side, Math.max(9, s - 12), 2);
-    for (let j = 0; j < CONVOY.raidBand; j++) {
-      const spot = spots[j % spots.length];
-      comeOut(c, spot, CONVOY.raidKind);
-    }
-    c.raid++;
+  while(c.pending.length && c.pending[0].at<=b.t){
+    const {spot,kind,captain,aim}=c.pending.shift()!;
+    comeOut(c,spot,kind,captain,aim);
   }
+  while(c.raid<CONVOY.raidAt.length && prog>=CONVOY.raidAt[c.raid])
+    rearAttack(c,CONVOY.raids[c.raid++],along(sh));
+  // The palisade blocks wagons. Foot soldiers can clear it before the train arrives.
+  if(c.cleared<CONVOY.breakTime && near(c.bridge,3)){
+    c.cleared=Math.min(CONVOY.breakTime,c.cleared+dt);
+  }
+  cart.blocked=c.ambush>=4 && c.cleared<CONVOY.breakTime && along(sh)>=along(c.bridge)-1.7;
+  if(!c.pursuit && prog>=CONVOY.pursuitAt) startPursuit(c);
   if (!b.units.some(own)) { b.phase = 'over'; b.won = false; b.events.push({ type: 'end', won: false }); }
   // clear the long dead foe out of the reckoning
   for (const u of b.units) if (u.fallen && u.side === 'enemy' && !c.dead.has(u)) c.dead.set(u, b.t);

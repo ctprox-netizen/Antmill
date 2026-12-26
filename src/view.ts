@@ -3,7 +3,7 @@ import { BOAT_LEN, DECK_PACE, landingDeck, deckPath } from './landingDeck.ts';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { type WoundId, BATTLE, CLASH, STREET, THRONE, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { type WoundId, BATTLE, CONVOY, CLASH, STREET, THRONE, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { coastFor } from './chapter4Enemies.ts';
 import { convoyFor, type Chapter4Convoy } from './chapter4Convoy.ts';
@@ -170,6 +170,7 @@ export class View {
   private throneFx: { beams: THREE.Mesh[]; drops: Map<number, { t: number; g: THREE.Group }>; crown: { g: THREE.Group; t: number; dx: number; dz: number; x: number; z: number; y0: number } | null; dark: boolean; doorsDown: boolean } = { beams: [], drops: new Map(), crown: null, dark: false, doorsDown: false };
   private districtFlags: { ours: THREE.Object3D; theirs: THREE.Object3D }[] = []; // 시가전: each district's banner, blue once the army holds it, red while the Crown does
   private cart: THREE.Group | null = null; // 호송: the supply cart, rolled along with b.shrine
+  private bridgeFence?: THREE.Group;
   private cartRing: THREE.Mesh | null = null; // ...and the ground it must be stood within to roll
   private fires: { flames: THREE.Mesh[]; light: THREE.PointLight; x: number; y: number; z: number }[] = []; // 모닥불 진지
   private flagRing: { fill: THREE.Mesh; rim: THREE.Mesh } | null = null; // 진지 돌파: a gold disc fills as the banner is taken
@@ -520,7 +521,7 @@ export class View {
     this.huts = [];
     this.seals = [];
     this.cart = null;
-    this.cartRing = null;
+    this.cartRing = null; this.bridgeFence=undefined;
     this.flagRing = null;
     this.fires = [];
     this.throneW = null; this.throneFx = { beams: [], drops: new Map(), crown: null, dark: false, doorsDown: false };
@@ -810,6 +811,24 @@ export class View {
         ladders.position.z = -4.6; ladders.traverse((o) => { o.castShadow = true; }); this.cart.add(ladders);
         this.cart.userData.train = [ram, ladders];
         const convoy = convoyFor(b);
+        if (convoy) {
+          const fence=this.bridgeFence=new THREE.Group(), {x,z}=convoy.bridge;
+          const a=convoy.map.at(convoy.map.length*CONVOY.bridgeAt);
+          fence.position.set(x,groundAt(b.island,x,z),z);
+          fence.rotation.y=Math.atan2(a.x-x,a.z-z);
+          const wood=new THREE.MeshLambertMaterial({color:0x69452a});
+          for(let i=-7;i<=7;i++){
+            const stake=new THREE.Mesh(new THREE.CylinderGeometry(.07,.14,1.3+(i%3)*.06,5),wood);
+            stake.position.set(i*.28,.56,0); stake.rotation.x=-.17; stake.castShadow=true;
+            fence.add(stake);
+          }
+          for(const y of [.35,.9]){
+            const rail=new THREE.Mesh(new THREE.BoxGeometry(4.35,.13,.12),wood);
+            rail.position.set(0,y,.19-y*.17); fence.add(rail);
+          }
+          this.world.add(fence);
+          this.world.add(banner(b.island,convoy.map.at(convoy.map.length-6,3),'ally'));
+        }
         if (lateModels.ch4 && convoy) {
           this.world.add(bakeStatic(convoyDecor(b.island, convoy.map, b.units, lateModels.ch4)));
           const creek = creekMesh(b.island, convoy.map.creek); this.world.add(creek.group); this.creekTex = creek.tex;
@@ -1449,6 +1468,10 @@ diffuseColor *= texture2D(map, wuv);
     if (this.entry) this.showFrame(real);
     if (this.coastSignal) {
       const s = coastFor(b)!.policy;
+      if(s.beaconBroken&&!s.reserveReleased) for(const m of coastFor(b)!.enemies){
+        const v=m.type==='knight' && this.units.get(m.unit.id);
+        if(v) v.root.visible=false;
+      }
       this.coastSignal.model.visible = !s.beaconBroken;
       this.coastSignal.ring.visible = !s.beaconBroken && !s.breached;
       this.coastSignal.ring.material.color.setHex(s.beaconHeld>0 ? 0x69dcff : 0xffb747);
@@ -1500,7 +1523,11 @@ diffuseColor *= texture2D(map, wuv);
         this.cartRing.position.set(sh.x, groundAt(b.island, sh.x, sh.z) + 0.05, sh.z);
         this.cartRing.visible = sh.hp > 0 && b.cart.i < b.cart.path.length && b.phase === 'fight';
         // bright while it rolls, dim while it waits for the living (or is stopped by the foe)
-        const rolling = b.units.some((u) => !u.fallen && u.side === 'ally' && Math.hypot(u.x - sh.x, u.z - sh.z) <= MODE.cartNear)
+        if(this.bridgeFence) {
+          const f=convoyFor(b)!.cleared/CONVOY.breakTime;
+          this.bridgeFence.visible=f<1; this.bridgeFence.scale.y=1-f*.8;
+        }
+        const rolling = !b.cart.halted && !b.cart.blocked && b.units.some((u) => !u.fallen && u.side === 'ally' && !(b.island.convoy && u.legion) && Math.hypot(u.x - sh.x, u.z - sh.z) <= MODE.cartNear)
           && !b.units.some((u) => !u.fallen && u.side === 'enemy' && u.rising <= 0 && Math.hypot(u.x - sh.x, u.z - sh.z) <= MODE.cartBlock);
         (this.cartRing.material as THREE.MeshBasicMaterial).opacity = rolling ? 0.75 : 0.3 + 0.15 * Math.sin(b.t * 4);
       }
@@ -1712,7 +1739,7 @@ diffuseColor *= texture2D(map, wuv);
         const w = u.walkIn, k = 1 - u.rising / w.t, x = w.x + (u.x - w.x) * k, z = w.z + (u.z - w.z) * k;
         v.sx = x; v.sz = z; v.last.set(x, 0, z); v.y = groundAt(b.island, x, z); v.root.position.set(x, v.y, z);
         v.root.rotation.y = Math.atan2(u.x - w.x, u.z - w.z); v.root.visible = true;
-        if (b.island.convoy) {
+        if (b.island.convoy || b.island.coastAssault) {
           const haze = 1-THREE.MathUtils.smoothstep(k,0,0.8);
           if(haze>0 || v.emerging) v.fig.fadeOut(haze,true);
           v.emerging = haze>0;
@@ -2069,13 +2096,17 @@ diffuseColor *= texture2D(map, wuv);
         if(!t){
           const el=document.createElement('div'), fill=document.createElement('i'), text=document.createElement('span');
           el.className='convoy-warning'+(raid?' raid':'');
-          el.textContent=raid?'후방 기습':'매복 지점 '+(i+1);
+
           this.overlay.append(el);
           t={el,fill,text,shown:''}; this.tags.set(id,t);
         }
+        const name=raid?'후방 기습':i<0?'목책 '+Math.ceil(CONVOY.breakTime-convoy.cleared)+'초':
+          i===convoy.ambush&&convoy.scout>0?'정찰 '+convoy.scout.toFixed(1)+'초':'매복 '+(i+1)+' · '+['기습','협공','쇠뇌','다리','대장'][i];
+        if(t.shown!==name){t.el.textContent=name;t.shown=name;}
         placed.push({id,t,x:(q.x+1)/2*r.width,y:(1-q.y)/2*r.height-23,w:86,h:28});
       };
       convoy.map.ambushPoints.forEach((p,i)=>{if(i>=convoy.ambush) mark(p,i,false);});
+      if(convoy.ambush>=4 && convoy.cleared<CONVOY.breakTime) mark(convoy.bridge,-1,false);
       convoy.map.raidPoints.forEach((p,i)=>{if(i>=convoy.raid) mark(p,i,true);});
     }
     if (b.cart && b.cart.i < b.cart.path.length) {
@@ -3916,7 +3947,7 @@ function convoyDecor(island: Island, map: Chapter4Convoy, units: Unit[], props: 
     if (farm) for (let i = 0; i < 3; i++) { const a = rand() * Math.PI * 2, d = 2.6 + rand() * 0.8; put(['barrels', 'crates', 'fascines'][i], i === 2 ? { len: 1.1 } : { h: 0.5 }, { x: farm.x + Math.cos(a) * d, z: farm.z + Math.sin(a) * d }, 0.55, rand() * 3); }
   }
   // the creek and the road's bridge over it: a winding ribbon of water on a muddy bed, stones and reeds along its banks
-  const cs = map.length * 0.52;
+  const cs = map.length * CONVOY.bridgeAt;
   put('bridge', { len: 2.8 }, map.at(cs, 0), 0.6, roadYaw, true);
   for (const [i, c] of map.creek.entries()) {
     if (i % 12 || rand() < 0.35) continue;
@@ -4325,10 +4356,10 @@ function castleGate(island: Island, at = { x: 0, z: -31.2 }, yaw = 0) {
   return g;
 }
 
-function banner(island: Island, at: { x: number; z: number }, realm: Realm) {
+function banner(island: Island, at: { x: number; z: number }, realm: Realm | 'ally') {
   const g = new THREE.Group(), y = groundAt(island, at.x, at.z);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.6, 6).translate(0, 0.8, 0), new THREE.MeshLambertMaterial({ color: '#5a3c24', flatShading: true }));
-  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.42, 4, 1).translate(0.33, 1.32, 0), new THREE.MeshLambertMaterial({ color: realm === 'dead' ? '#3d4a3a' : '#8a2420', side: THREE.DoubleSide, flatShading: true }));
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.42, 4, 1).translate(0.33, 1.32, 0), new THREE.MeshLambertMaterial({ color: realm === 'ally' ? '#236cca' : realm === 'dead' ? '#3d4a3a' : '#8a2420', side: THREE.DoubleSide, flatShading: true }));
   const pos = cloth.geometry.attributes.position; // a little ripple in the cloth
   for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 9) * 0.03);
   cloth.geometry.computeVertexNormals();

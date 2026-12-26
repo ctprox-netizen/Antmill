@@ -9579,3 +9579,13 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 }
 #hud.convoy-tour #isle { visibility: hidden !important; }
 #hud.convoy-tour #bars .convoy-warning { visibility: visible; }
+#hud #convoy-command {
+  pointer-events: auto;
+  white-space: nowrap; flex-shrink: 0; font-size: clamp(12px, 1.15vw, 16px);
+  color: #ffe3ac; font-weight: bold; padding: 0 .7em; min-height: 38px;
+  background: linear-gradient(#614330,#311e14); border: 1px solid #dbaf68;
+  border-radius: 6px; box-shadow: 0 2px 4px #24120866, inset 0 0 0 2px #3c291c;
+}
+#hud #convoy-command.halted { background: #264e42; color: #f2ffe3; }
+#hud #convoy-command:hover { filter: brightness(1.22); }
+#hud #convoy-command:active { transform: translateY(1px); }

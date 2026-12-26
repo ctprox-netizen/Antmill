@@ -81,7 +81,7 @@ test('objective requires uninterrupted uncontested capture; no forced enemy exte
 test('sabotage needs consecutive seconds before the breach and delays a single sortie',()=>{
  const tick=(state:ReturnType<typeof initialCoastAssault>,dt:number,clear=true,breach=false)=>
    advanceCoastAssault(state,{...sample,dt,beaconClear:clear,allyBeyondFirstLine:breach});
- const partial=tick(initialCoastAssault(),2).state;
+ const partial=tick(initialCoastAssault(),1).state;
  assert.equal(tick(partial,1,false).state.beaconHeld,0);
  const missed=tick(partial,.1,true,true);
  assert.ok(missed.releaseReserve);

@@ -1796,10 +1796,23 @@ export const CONVOY = {
   deployed: 20, // ordinary soldiers taken in, heroes besides
   carts: 3, cartHp: 450, // the train: three carts, each this strong (one wagon on the field, its strength split three ways)
   ambushAt: [0.06, 0.22, 0.4, 0.58, 0.76], // how far along the train is when each ambush breaks from the woods
-  ambushBand: [5, 6, 6, 7, 8], // ...each side's men in it (the first from one side only)
-  raidAt: [0.33, 0.68], raidBand: 4, // when riders come down the road behind it for the carts, and how many
-  footKinds: ['crownShield', 'crownMace', 'crownPike', 'crownShield', 'crownCrossbow', 'crownMace'] as UnitKind[],
-  raidKind: 'crownKnight' as UnitKind,
+  raidAt: [0.33, 0.68],
+  scoutCount: 3, scoutRadius: 3.2, scoutTime: 3, splitDelay: 6,
+  bridgeAt: .61, breakTime: 4, pursuitAt: .85,
+  ambushNames: ['첫 기습','방패·장창 협공','쇠뇌병 매복','다리 방어선','매복대장'],
+  // Each row is one flank. The first group attacks from one side only.
+  bands: [
+    ['crownShield','crownMace','crownPike','crownShield','crownMace'],
+    ['crownShield','crownPike','crownShield','crownPike','crownPike','crownMace'],
+    ['crownShield','crownCrossbow','crownMace','crownCrossbow','crownPike','crownCrossbow'],
+    ['crownHeavy','crownShield','crownPike','crownMace','crownShield','crownHeavy','crownMace'],
+    ['crownShield','crownPike','crownGuard','crownMace','crownShield','crownCrossbow'],
+  ] as UnitKind[][],
+  raids: [
+    ['crownKnight','crownKnight','crownKnight','crownKnight'],
+    ['crownKnight','crownMace','crownKnight','crownMace'],
+  ] as UnitKind[][],
+  pursuit: ['crownKnight','crownKnight','crownKnight','crownKnight'] as UnitKind[],
   foePower: 0.9,
   mistWalk: 6, // how far out of the woods past the edge an ambusher walks in from
   prune: 25,

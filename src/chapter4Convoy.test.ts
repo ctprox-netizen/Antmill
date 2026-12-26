@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {newArmy,type Army} from './army.ts';
 import {COMMON_HEROES} from './heroes.ts';
-import {makeChapter4Convoy,startConvoyBattle,stepConvoyBattle,convoyCarts,convoyProgress,convoyHost} from './chapter4Convoy.ts';
+import {makeChapter4Convoy,startConvoyBattle,stepConvoyBattle,convoyCarts,convoyProgress,toggleConvoy,convoyHost} from './chapter4Convoy.ts';
 import {siegeBoost} from './chapter4Clash.ts';
 import {order,tileAt} from './battle.ts';
 import {CLASH,CONVOY} from './data.ts';
@@ -19,7 +19,7 @@ test('the valley: a road from the camp to the far end, woods on either side, the
   for(const p of m.path){ const t=tileAt(b,p.x,p.z); assert.ok(t&&!t.wall&&!t.tree); }
   assert.ok(m.edges[0].length>5&&m.edges[1].length>5);
   assert.ok([...m.island.tiles.values()].filter(t=>t.tree).length>40);
-  assert.equal(convoyHost().waves.flat().length, CONVOY.ambushBand.reduce((a,n,i)=>a+n*(i?2:1),0)+CONVOY.raidAt.length*CONVOY.raidBand);
+  assert.equal(convoyHost().waves.flat().length, 67);
 });
 test('the train waits for the army: left alone it does not roll and nothing comes',()=>{
   const c=startConvoyBattle(army(),211),b=c.battle;
@@ -28,12 +28,18 @@ test('the train waits for the army: left alone it does not roll and nothing come
 });
 test('walked through by a strong army, the train comes in with carts to spare and the woods break out on the way',()=>{
   const c=startConvoyBattle(army(),212),b=c.battle;
+  const host=new Set<typeof b.units[number]>();
   while(b.phase!=='over'&&b.t<400){
     if(Math.round(b.t*20)%40===0) order(b,b.units.filter(u=>u.side==='ally'&&!u.fallen).map(u=>u.id),{x:b.shrine!.x,z:b.shrine!.z},false,true);
     stepConvoyBattle(c,.05);
+    for(const u of b.units) if(u.side==="enemy") host.add(u);
   }
   assert.equal(b.won,true); assert.equal(c.ambush,CONVOY.ambushAt.length); assert.equal(c.raid,CONVOY.raidAt.length);
   assert.ok(convoyCarts(b)>=1);
+  assert.equal(c.cleared,CONVOY.breakTime); assert.ok(c.pursuit);
+  assert.equal(b.units.filter(u=>u.legion).length,2);
+  assert.equal([...host].filter(u=>u.captain).length,1);
+  assert.deepEqual([...host].map(u=>u.kind).sort(),convoyHost().waves.flat().sort());
 });
 test('carts brought through make the siege\'s rams sooner and better manned; the engineers\' choice tells too',()=>{
   const none=siegeBoost(), three=siegeBoost({carts:3}), ram=siegeBoost({prep:0}), scout=siegeBoost({carts:1,prep:1});
@@ -66,4 +72,39 @@ test('warnings match cart travel and all foot and mounted attacks walk in from b
   }
   assert.equal(c.ambush,5); assert.equal(c.raid,2);
  }
+});
+
+test('a stopped train can scout ahead, losing progress below three and splitting the attack only once',()=>{
+  const c=startConvoyBattle(army(),211), b=c.battle, p=c.map.ambushPoints[0], start={x:b.shrine!.x,z:b.shrine!.z};
+  const scouts=b.units.slice(0,3);
+  function place(i:number,point:{x:number;z:number}){
+    const x=point.x+i-1, z=point.z;
+    Object.assign(scouts[i],{x,z,tile:tileAt(b,x,z),hold:true,post:{x,z},rising:0});
+  }
+  toggleConvoy(c);
+  const run=(ticks:number)=>{for(let i=0;i<ticks;i++)stepConvoyBattle(c,.05);};
+  for(let i=0;i<3;i++) place(i,p);
+  run(30); assert.ok(c.scout>1);
+  place(2,start); run(1); assert.equal(c.scout,0);
+  place(2,p); run(59); assert.equal(c.ambush,0);
+  run(2); assert.ok(c.scouted.has(0)); assert.equal(c.pending.length,2);
+  assert.equal(b.units.filter(u=>u.side==='enemy').length,3);
+  run(120); assert.equal(c.pending.length,0); assert.equal(b.units.filter(u=>u.side==='enemy').length,5);
+  assert.equal(convoyProgress(b),0);
+  toggleConvoy(c); run(5); assert.ok(convoyProgress(b)>0); assert.equal(c.ambush,1);
+});
+
+test('the bridge stops the cart until an escort clears the palisade',()=>{
+  const c=startConvoyBattle(army(),212), b=c.battle, cart=b.cart!, sh=b.shrine!;
+  c.ambush=4; c.raid=1;
+  Object.assign(sh,c.bridge);
+  cart.i=c.map.path.findIndex(p=>p.x>sh.x);
+  const u=b.units[0];
+  Object.assign(u,c.bridge,{tile:tileAt(b,sh.x,sh.z),hold:true,post:{...c.bridge},rising:0});
+  stepConvoyBattle(c,.05);
+  const x=sh.x;
+  for(let i=0;i<77;i++) stepConvoyBattle(c,.05);
+  assert.equal(cart.blocked,true); assert.equal(sh.x,x);
+  for(let i=0;i<6;i++) stepConvoyBattle(c,.05);
+  assert.equal(cart.blocked,false); assert.ok(sh.x>x);
 });
