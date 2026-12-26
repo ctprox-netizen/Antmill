@@ -1229,6 +1229,17 @@ export type EliteKind = 'shieldwall' | 'archers' | 'riders' | 'ritual' | 'raidWa
   | 'sandRiders' | 'javelinStorm' | 'bladeBand' | 'lordGuard' | 'ironWall' | 'boltLine' | 'maceBand' | 'marshalGuard' | 'whitePikeSquare' | 'whiteHalberdCompany' | 'whiteBoltGuard' | 'whiteCaptainGuard'
   | 'lionKnightCharge' | 'lionShieldLine' | 'lionLongbowLine' | 'lionCommanderGuard'
   | 'wolfHorseArchers' | 'wolfLancerCharge' | 'wolfSaberBand' | 'wolfKhanGuard';
+/** 정예 종류별 병력 배수 (ROUTE.eliteCrowd 위에 곱한다): 방패·철퇴·친위대처럼 등급이 오르면 뚫기 힘든 무리는 적게,
+ *  활·쇠뇌처럼 쉽게 무너지는 무리는 조금 많이. 시뮬로 같은 단계 일반 전투보다 확실히 어렵되 이길 수 있게 맞춘 값. */
+export const ELITE_CROWD: Partial<Record<EliteKind, number>> = {
+  shieldwall: 0.8, riders: 0.85, archers: 1.1, ritual: 1,
+  raidWall: 0.5, berserks: 0.5, skirmish: 0.75, housecarls: 0.7,
+  sandRiders: 0.7, javelinStorm: 0.75, bladeBand: 0.7, lordGuard: 0.75,
+  ironWall: 0.75, boltLine: 0.85, maceBand: 0.65, marshalGuard: 0.55,
+  whitePikeSquare: 0.9, whiteHalberdCompany: 0.75, whiteBoltGuard: 1, whiteCaptainGuard: 0.8,
+  lionKnightCharge: 0.85, lionShieldLine: 1, lionLongbowLine: 1, lionCommanderGuard: 1,
+  wolfHorseArchers: 0.75, wolfLancerCharge: 0.85, wolfSaberBand: 0.85, wolfKhanGuard: 0.9,
+};
 export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partial<Record<UnitKind, number>>; captain: UnitKind }> = {
   shieldwall: { name: '방패 대열', note: '방패·창 밀집. 도끼 추천', captain: 'shieldSkel',
     mix: { shieldSkel: 0.35, spearSkel: 0.25, armoredSkel: 0.15 } },
