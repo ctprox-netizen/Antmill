@@ -5017,6 +5017,37 @@ function toast(text: string) {
 }
 
 // ---------- end of an island ----------
+/** 피해 그래프: each hero that fought, and the soldiers by kind, by damage done (or, a click on the other tab, damage taken); the hired blades as one. */
+function damageMeter(b: Battle): HTMLElement[] {
+  if (!army) return [];
+  const a = army, rows = new Map<string, { name: string; hero: boolean; dealt: number; got: number; n: number }>();
+  for (const u of b.units) {
+    if (u.side !== 'ally' || u.legion) continue;
+    const hero = u.hero ? a.heroes.find((h) => h.id === u.armyId) : undefined;
+    const key = u.sellsword ? 'merc' : u.hero ? `h${u.armyId}` : `k${u.kind}`;
+    const name = u.sellsword ? '계약 용병' : hero ? hero.name : UNITS[u.kind].name;
+    const r = rows.get(key) ?? { name, hero: !!u.hero, dealt: 0, got: 0, n: 0 };
+    r.dealt += u.dealt ?? 0; r.got += u.got ?? 0; r.n++; rows.set(key, r);
+  }
+  const all = [...rows.values()].map((r) => ({ ...r, name: !r.hero && r.n > 1 ? `${r.name} ×${r.n}` : r.name }));
+  if (!all.some((r) => r.dealt + r.got > 0)) return [];
+  const list = el('div', { className: 'meter-list' });
+  const tabs = (['dealt', 'got'] as const).map((k) => el('button', { type: 'button', className: 'meter-tab', textContent: k === 'dealt' ? '가한 피해' : '받은 피해' }));
+  const show = (k: 'dealt' | 'got') => {
+    tabs.forEach((t, i) => t.classList.toggle('on', (i === 0) === (k === 'dealt')));
+    const sorted = all.filter((r) => r[k] > 0).sort((x, y) => y[k] - x[k]), top = sorted[0]?.[k] || 1, sum = sorted.reduce((n, r) => n + r[k], 0);
+    list.className = `meter-list ${k}`;
+    list.replaceChildren(...sorted.map((r) => el('div', { className: `meter-row${r.hero ? ' hero' : ''}` },
+      el('span', { className: 'meter-name', textContent: r.name }),
+      el('span', { className: 'meter-bar' }, el('i', { style: `width:${(100 * r[k] / top).toFixed(1)}%` })),
+      el('span', { className: 'meter-num', textContent: `${Math.round(r[k])} · ${Math.round(100 * r[k] / sum)}%` }))));
+    if (!sorted.length) list.append(el('p', { className: 'meter-none', textContent: '기록 없음' }));
+  };
+  tabs[0].onclick = () => { sfx.ui('tab'); show('dealt'); };
+  tabs[1].onclick = () => { sfx.ui('tab'); show('got'); };
+  show('dealt');
+  return [el('div', { className: 'meter' }, el('div', { className: 'meter-tabs' }, ...tabs), list)];
+}
 function finish(won: boolean) {
   fighting = false;
   // A route node is complete only after its encounter is actually won.
@@ -5076,7 +5107,8 @@ function finish(won: boolean) {
   // 전투 후 한 줄: the largest cause of our losses (or what won it), from where the damage came
   const fieldAllies = battle.units.filter((u) => u.side === 'ally');
   const why = whyLine(battle.tally ?? newTally(), won, fieldAllies.length ? fieldAllies.filter((u) => u.fallen).length / fieldAllies.length : 0, !!(battle.shrine && battle.shrine.hp <= 0));
-  const whyEl = why ? [el('p', { className: `why ${why.tone}` }, el('b', {}, won ? '승리 요인' : '패배 원인'), el('span', {}, why.text))] : [];
+  const whyEl: HTMLElement[] = why ? [el('p', { className: `why ${why.tone}` }, el('b', {}, won ? '승리 요인' : '패배 원인'), el('span', {}, why.text))] : [];
+  whyEl.push(...damageMeter(battle));
   steps.push(() => {
     if (!won) return page(battle.shrine && battle.shrine.hp <= 0 ? (battle.mode === 'escort' ? '수레 파괴' : '성당 함락') : '패배',
       el('p', { className: 'lost' }, beforeFight ? '병력은 싸움 전 그대로 남는다' : '원정이 끝났다'), ...whyEl);

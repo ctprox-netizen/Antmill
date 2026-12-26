@@ -84,6 +84,7 @@ export interface Unit {
   shover?: Unit; // who gave it that shove (a fall off a cliff is their kill)
   fallen: boolean;
   kills: number;
+  dealt?: number; got?: number; // 피해 그래프: damage this one has done to the other side, and taken from it
   near: number; // foes that fell close by to someone else's blow, for experience
   power: number; // health and damage multiplier (hero level, or the tier of one of the dead)
   tier: number; // the dead: 1 to 3; allies 0
@@ -5241,6 +5242,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   dmg = pledge(b, o, dmg);
   if (dmg > 0 && b.tally && o.side !== by.side) { // a pledge or a last stand already taken off: what truly got through
     const got = Math.min(dmg, Math.max(0, o.hp));
+    by.dealt = (by.dealt ?? 0) + got; o.got = (o.got ?? 0) + got;
     if (o.side === 'ally') { const k = hitKind(by, ranged, arc); b.tally.taken[k] = (b.tally.taken[k] ?? 0) + got; }
     else if (by.side === 'ally') { const k = by.hero && by.hk ? `h:${by.hk}` : by.kind; b.tally.dealt[k] = (b.tally.dealt[k] ?? 0) + got; }
   }
