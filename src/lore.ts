@@ -2,6 +2,8 @@ import type { UnitKind } from './data.ts';
 
 /** One line of flavour per kind for the codex: a saying, a scrap of story, never the stats. */
 export const LORE: Partial<Record<UnitKind, string>> = {
+  varkan: '패잔병을 이끌고 산으로 사라졌던 용병대장. 그가 깃털을 날리면 산채의 그림자가 둘로 갈라진다.',
+  roque: '왕국의 마지막 순찰선을 빼앗아 붉은 돛을 올렸다. 갈고리를 든 왼손은 함대가 알아보는 포격 신호다.',
   banditThug: '산채의 문턱을 넘은 첫날에는 장작더미에서 무기를 고른다.',
   banditKnife: '검은 천으로 입을 가리고 발에는 헝겊을 감았다.',
   banditRaider: '허리춤의 검에는 지워지다 만 왕국의 문장이 남았다.',

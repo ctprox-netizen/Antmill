@@ -3,7 +3,7 @@ import { BOAT_LEN, DECK_PACE, landingDeck, deckPath } from './landingDeck.ts';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { type WoundId, BATTLE, CLASH, STREET, THRONE, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { ISLE_MOVES, isIsleBoss, type WoundId, BATTLE, CLASH, STREET, THRONE, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { coastFor } from './chapter4Enemies.ts';
 import { convoyFor, type Chapter4Convoy } from './chapter4Convoy.ts';
@@ -126,7 +126,7 @@ export class View {
   private readonly sun: THREE.DirectionalLight;
   private fog = new THREE.Group();
   private fogTarget = 0;
-  private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number; shooterId: number; targetId: number; finisherCandidate?: boolean; finisher?: boolean; pending?: number; held?: Battle['events'][number][] }[] = [];
+  private bolts: { shellOwner?: Unit; mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number; shooterId: number; targetId: number; finisherCandidate?: boolean; finisher?: boolean; pending?: number; held?: Battle['events'][number][] }[] = [];
   private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
   /** 도끼 부대: the pieces of a broken shield, thrown off, come to lie flat, then gone into the ground as the dead are (BODY). */
   private shards: { m: THREE.Mesh; v: THREE.Vector3; spin: THREE.Vector3; half: number; t: number; rest: boolean; k: number; from: THREE.Quaternion; flat: THREE.Quaternion }[] = [];
@@ -724,7 +724,7 @@ export class View {
     this.camera.updateProjectionMatrix();
     if (!sh.struck && sh.t >= 2.15) { // its own move: the swing in the air, the war cry, the horse up
       sh.struck = true;
-      const move: Partial<Record<UnitKind, Parameters<Figure['play']>[0]>> = { general: 'sweep', jarl: 'heavySpin', ironMarshal: 'chop', crownKing: 'chop', whiteCaptain: 'deepStab', sandLord: 'cheer', lionCommander: 'cheer', wolfKhan: 'cheer' };
+      const move: Partial<Record<UnitKind, Parameters<Figure['play']>[0]>> = { varkan: 'sweep', roque: 'heavySpin', general: 'sweep', jarl: 'heavySpin', ironMarshal: 'chop', crownKing: 'chop', whiteCaptain: 'deepStab', sandLord: 'cheer', lionCommander: 'cheer', wolfKhan: 'cheer' };
       v.fig.play(move[u.kind] ?? 'cheer');
       this.shake = Math.max(this.shake, 0.3);
       this.burst(v.root.position.clone().setY(v.y + 0.1), '#cdbf9a', 18, 2.6, null, 0.1, 0.8, v.y);
@@ -1478,7 +1478,7 @@ diffuseColor *= texture2D(map, wuv);
     const b = this.b;
     if (!b) return;
     for (const e of b.events.splice(0)) this.onEvent(e);
-    if (this.showBoss && (b.boss || b.throne?.phase === 2) && !this.shownBoss && !this.finisher && !this.intro && !this.march) {
+    if (this.showBoss && !this.shownBoss && (b.boss || b.throne?.phase === 2 || b.units.some(u => u.gen && isIsleBoss(u.kind))) && !this.finisher && !this.intro && !this.march) {
       const boss = b.units.find((u) => (u.gen || u.kind === 'crownKing') && !u.fallen && u.side === 'enemy');
       const v = boss && this.units.get(boss.id);
       if (boss && v && boss.rising <= 0 && v.root.visible) this.startShow(boss);
@@ -1758,7 +1758,7 @@ diffuseColor *= texture2D(map, wuv);
         const w = u.walkIn, k = 1 - u.rising / w.t, x = w.x + (u.x - w.x) * k, z = w.z + (u.z - w.z) * k;
         v.sx = x; v.sz = z; v.last.set(x, 0, z); v.y = groundAt(b.island, x, z); v.root.position.set(x, v.y, z);
         v.root.rotation.y = Math.atan2(u.x - w.x, u.z - w.z); v.root.visible = true;
-        if (b.island.convoy) {
+        if (b.island.convoy || isIsleBoss(u.kind) || u.kind === 'banditAssassin') {
           const haze = 1-THREE.MathUtils.smoothstep(k,0,0.8);
           if(haze>0 || v.emerging) v.fig.fadeOut(haze,true);
           v.emerging = haze>0;
@@ -1852,7 +1852,7 @@ diffuseColor *= texture2D(map, wuv);
     if (level < 0.01 && this.fogTarget === 0 && this.fog.children.length) this.clearFog();
 
     for (const bolt of this.bolts) {
-      bolt.t += dt / bolt.dur;
+      bolt.t = bolt.shellOwner?.fallen ? 1 : bolt.t + dt / bolt.dur;
       const at = (k: number) => new THREE.Vector3().lerpVectors(bolt.from, bolt.to, k).setY(bolt.from.y + (bolt.to.y - bolt.from.y) * k + bolt.arc * 4 * k * (1 - k));
       const k = Math.min(1, bolt.t);
       bolt.mesh.position.copy(at(k));
@@ -2083,7 +2083,7 @@ diffuseColor *= texture2D(map, wuv);
       const u = v.unit;
       const air = this.inFlight(u.id), hp = Math.min(u.maxHp, Math.max(0, u.hp) + air); // an arrow on its way has not struck yet
       if ((u.fallen && !air) || u.rising > 0 || hp >= u.maxHp) continue; // a full bar says nothing: hide it
-      if (u.side === 'enemy') tag(`u${u.id}`, 'foe', u.x, v.y + (u.kind === 'general' ? 1.35 : 0.9), u.z, hp, Math.round(u.maxHp));
+      if (u.side === 'enemy') tag(`u${u.id}`, 'foe', u.x, v.y + (u.kind === 'general' || isIsleBoss(u.kind) ? 1.35 : 0.9), u.z, hp, Math.round(u.maxHp));
       else if (u.legion) tag(`u${u.id}`, 'legion', u.x, v.y + 0.9, u.z, hp, Math.round(u.maxHp));
       else tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95) + (UNITS[u.kind].mounted ? 0.6 : 0), u.z, hp, Math.round(u.maxHp));
     }
@@ -2886,7 +2886,49 @@ diffuseColor *= texture2D(map, wuv);
       case 'boss': {
         if (!v) break;
         this.casting = v.unit;
-        if (e.move === 'windup') {
+        if (e.move === 'interrupted') {
+          for (const m of this.marks) if (m.by === v.unit) m.t = m.life + 1;
+          v.fig.play('hit');
+        } else if (e.move === 'boltAim' || e.move === 'grappleAim') {
+          const p = e.move === 'boltAim' ? ISLE_MOVES.bolt : ISLE_MOVES.hook;
+          this.mark(this.laneGeo(2*p.width, p.reach), v.unit.x, v.unit.z, p.wind, p.wind, '#ed4928', .65, v.unit, e.facing);
+          v.fig.play('cheer');
+        } else if (e.move === 'boltFire') {
+          v.fig.play('shoot');
+          this.loose(this.b!,v,new THREE.Vector3(e.x!, groundAt(this.b!.island,e.x!,e.z!) + .55,e.z!),e.target ?? -1,false,false);
+        } else if (e.move === 'grapple') {
+          v.fig.play('deepStab');
+          this.mark(this.laneGeo(.085,e.len!),v.unit.x,v.unit.z,.08,.18,'#ffd683',1,undefined,e.facing);
+        } else if (e.move === 'bladesAim') {
+          const p = ISLE_MOVES.blades, half = Math.acos(p.arc);
+          const fan = new THREE.CircleGeometry(p.reach,32,Math.PI/2-half,half*2).rotateX(-Math.PI/2);
+          this.mark(fan,v.unit.x,v.unit.z,p.wind,p.wind+p.gap,'#dc352d',.55,v.unit,e.facing!+Math.PI);
+          v.fig.play('cheer');
+        } else if (e.move === 'bladeHit' || e.move === 'whirlHit') {
+          v.fig.play(e.move === 'bladeHit' ? 'sweep' : 'heavySpin');
+          this.shake = Math.max(this.shake,.18);
+          this.burst(v.root.position.clone().setY(v.y+.12),'#edc47e',14,2.8,null,.08,.55,v.y);
+        } else if (e.move === 'whirlAim') {
+          const p = ISLE_MOVES.whirl;
+          this.mark(new THREE.CircleGeometry(p.reach,40).rotateX(-Math.PI/2),v.unit.x,v.unit.z,p.wind,p.wind,'#db3429',.55,v.unit);
+          v.fig.play('cheer');
+        } else if (e.move === 'ravens' || e.move === 'broadside') {
+          v.fig.play('cheer');
+        } else if (e.move === 'shellAim') {
+          const r = ISLE_MOVES.barrage.radius, t = e.delay!, x = e.x!, z = e.z!;
+          this.mark(this.ringAt(r),x,z,t,t,'#ff892e',.9);
+          this.mark(new THREE.CircleGeometry(r,36).rotateX(-Math.PI/2),x,z,t,t,'#f54c18',.35);
+          const to = new THREE.Vector3(x,groundAt(this.b!.island,x,z)+.08,z);
+          const from = to.clone().add(new THREE.Vector3(-9,9,4));
+          const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(.2,1),new THREE.MeshStandardMaterial({color:'#372d26',emissive:'#7f2f0a'}));
+          mesh.position.copy(from);
+          this.scene.add(mesh);
+          this.bolts.push({mesh,from,to,dur:t,arc:3,t:0,shooterId:v.unit.id,targetId:-1,shellOwner:v.unit});
+        } else if (e.move === 'shellHit') {
+          const y = groundAt(this.b!.island,e.x!,e.z!);
+          this.burst(new THREE.Vector3(e.x!,y+.25,e.z!),'#ffab49',24,4,null,.15,.7,y);
+          this.shake = Math.max(this.shake,.3);
+        } else if (e.move === 'windup') {
           const r = GENERAL.sweepRadius + BATTLE.unitRadius, half = Math.acos(GENERAL.sweepArc);
           const geo = new THREE.CircleGeometry(r, 20, Math.PI / 2 - half, half * 2).rotateX(-Math.PI / 2); // a fan pointing -z
           const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#e0322a', transparent: true, opacity: 0, depthWrite: false }));

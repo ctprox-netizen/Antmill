@@ -10,7 +10,10 @@ export const PEOPLES: Origin[] = ['coast', 'mountain', 'forest', 'wetland', 'nom
 // Chapter 1 prototypes. Keep out of the campaign draw until encounters and save migration are ready.
 export const BANDITS = ['banditThug', 'banditKnife', 'banditRaider', 'banditArcher', 'banditShield', 'banditAssassin', 'banditDeserter'] as const;
 export const PIRATES = ['pirateDeckhand', 'pirateCutlass', 'pirateShield', 'pirateHarpoon', 'pirateCrossbow', 'pirateTwins', 'pirateBoatswain'] as const;
+export const ISLE_BOSSES = ['varkan', 'roque'] as const;
+export const isIsleBoss = (kind: UnitKind) => kind === 'varkan' || kind === 'roque';
 export type UnitKind =
+  | typeof ISLE_BOSSES[number]
   | typeof BANDITS[number] | typeof PIRATES[number]
   | 'greyRetainer' | 'greyOathKnight' | 'greyGuard'
   | 'nomadRecruit' | 'nomadSaber' | 'nomadShield' | 'nomadGuard' | 'nomadJavelin' | 'nomadVeteranJav' | 'nomadEliteJav' | 'nomadBow' | 'nomadComposite' | 'nomadEliteBow' | 'nomadTwin' | 'nomadHorseBow' | 'marshRecruit' | 'marshBill' | 'marshGlaive' | 'marshReaper' | 'marshPike' | 'marshMace' | 'marshVeteranMace' | 'marshGuard' | 'marshSpearShield' | 'marshSling' | 'marshVeteranSling' | 'marshCrossbow' | 'nomadCamel' | 'marshTowerShield'
@@ -210,6 +213,8 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   // 망자: 승급 트리 (FOE_TREES). 병사(T1)에서 방패·창·궁·돌격 네 갈래가 T4까지 오른다
   boneHusk: { name: '망자 잔해', tier: 0, hp: 28, dmg: 5, cooldown: 1.5, range: MELEE, speed: 1.5, note: '반쯤 부서진 해골. 가장 약한 망자, 앞쪽 섬에 많음' },
   // 검은까마귀 도적단
+  varkan: { name: '까마귀왕 바르칸', hp: 305, dmg: 12, cooldown: 1.5, range: MELEE + .25, speed: 1.85, def: 3, note: '쇠뇌로 후열을 겨누고 전방을 두 번 벤다. 체력 절반에 암살자 둘을 부른다.' },
+  roque: { name: '해적왕 로크', hp: 354, dmg: 16, cooldown: 1.75, range: MELEE + .3, speed: 1.55, def: 4, note: '갈고리로 당겨 주위를 회전 베기한다. 체력 절반에 함포 세 발을 부른다.' },
   banditThug: { name: '건달', tier: 0, hp: 38, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.8, note: '갑옷 없이 몽둥이를 들고 달려드는 하급병' },
   banditKnife: { name: '도적', tier: 1, hp: 42, dmg: 6, cooldown: .92, range: MELEE, speed: 2.6, eva: 10, note: '빠르게 접근해 단검으로 연달아 찌름' },
   banditRaider: { name: '도적 약탈병', tier: 1, hp: 48, dmg: 9, cooldown: 1.35, range: MELEE, speed: 2, def: 1, note: '가죽 갑옷과 한손검을 갖춘 주력 보병' },
@@ -524,6 +529,7 @@ export const WAVES = {
 /** The dead grow stronger smoothly: tier 1 early, tier 2 becomes standard by island 6, tier 3 by island 8. */
 /** 무게: how far a blow or a collision sends a body. Default 1. Bones fly; armour, shields and horses hold. */
 export const MASS: Partial<Record<UnitKind, number>> = {
+  varkan: 3, roque: 4,
   crownShield:1.4, crownPike:1.2, crownCrossbow:1.1, crownMace:1.4, crownHeavy:1.6, crownKnight:2.1, crownGuard:1.8, crownPriest:1.2, crownKing:6,
   skeleton: 0.75, archerSkel: 0.7, shaman: 0.7, charger: 0.85, spearSkel: 1.1, shieldSkel: 1.3, armoredSkel: 1.5, general: 4,
   boneKnight: 1.7, pikeSkel: 1.15, halberdSkel: 1.3, bowSkel: 0.75, wraithArcher: 0.8, ghoul: 0.9, boneRider: 2,
@@ -593,6 +599,13 @@ export const FOES = {
   raiseHush: 3, // seconds a struck shaman cannot raise (shoot it to keep the dead down); its raised fall with it
 };
 /** The general's moves: plain fighting craft, no sorcery. */
+export const ISLE_MOVES = {
+  bolt: { reach: 9, width: .48, wind: 1.35, every: 9, damage: 25 },
+  blades: { reach: 2.55, arc: .42, wind: 1.05, gap: .6, every: 7.5, damage: 14 },
+  hook: { reach: 6.5, width: .62, wind: 1.15, every: 9, damage: 10, pull: 4.6 },
+  whirl: { reach: 2.6, wind: 1.45, every: 7, damage: 26, recovery: 1.2 },
+  barrage: { reach: 12, radius: 1.65, wind: 1.75, gap: .48, damage: 25 },
+};
 export const GENERAL = {
   sweepEvery: 8, // 휩쓸기: lifts the axe for `windup` seconds (a red fan on the ground), then cuts everyone in front
   sweepEveryRaged: 6,
@@ -670,12 +683,15 @@ export const BOSS_OWN = {
 };
 /** 보스 입장의 이명: shown under its name as it walks in. */
 export const BOSS_EPITHET: Partial<Record<UnitKind, string>> = {
+  varkan: '검은까마귀 산채의 주인', roque: '붉은돛 함대의 제독',
   general: '왕릉에서 돌아온 자', jarl: '붉은 돛의 도끼', sandLord: '모래바람의 군주', ironMarshal: '잿빛 처형인',
   whiteCaptain: '백십자의 장창벽', lionCommander: '황금사자의 창끝', wolfKhan: '초원을 달리는 바람',
   crownKing: '검은왕관의 왕',
 };
 /** 보스의 외침: the move's name, called out over the boss's head as it starts it (view.ts). */
 export const BOSS_SAY: Partial<Record<UnitKind, Partial<Record<string, string>>>> = {
+  varkan: { boltAim: '깃털 하나도 놓치지 마라!', bladesAim: '한 번 더 벤다!', ravens: '까마귀들아, 포위해라!' },
+  roque: { grappleAim: '이리 와라!', whirlAim: '갑판을 비워라!', broadside: '현측 포문을 열어라!' },
   general: { windup: '반월 베기!', charge: '망자 돌진!', rage: '방패를 버려라!' },
   jarl: { spinUp: '도끼 회전베기!', frenzy: '광전사의 고함!', charge: '방패 돌진!' },
   sandLord: { rear: '선회 돌격!', throw: '투창 세례!' },
@@ -687,6 +703,12 @@ export const BOSS_SAY: Partial<Record<UnitKind, Partial<Record<string, string>>>
 };
 /** 보스 고유 패턴의 첫 안내: what to do about each move, told the first time it comes in a battle. */
 export const BOSS_TIP: Partial<Record<string, string>> = {
+  boltAim: '까마귀의 눈! 사선에서 벗어나거나 방패병으로 화살을 받아라.',
+  bladesAim: '갈래 베기! 두 번째 칼날까지 부채꼴 밖에 머물러라.',
+  ravens: '검은 날개! 암살자 둘이 가세한다.',
+  grappleAim: '닻갈고리! 직선 밖으로 피하면 끌려가지 않는다.',
+  whirlAim: '갑판 휩쓸기! 원 밖에서 기다린 뒤 빈틈을 노려라.',
+  broadside: '일제 포격! 주황색 원 세 곳에 순서대로 포탄이 떨어진다.',
   spinUp: '도끼 회전베기! 붉은 원 밖으로 물러났다가 비틀거릴 때 반격',
   frenzy: '광전사의 고함! 적이 세지지만 방어가 약해짐, 물러나 사격',
   rear: '선회 돌격! 붉은 길에서 비켜서거나 창병으로 막기 (세 번 돌아옴)',
@@ -706,6 +728,8 @@ export const BOSS_TIP: Partial<Record<string, string>> = {
 };
 /** 보스 기술 안내: the one short line told every time the move comes (the full words stand in the codex). */
 export const BOSS_TIP_SHORT: Partial<Record<string, string>> = {
+  boltAim: '사선에서 비키거나 방패병으로 막기', bladesAim: '두 번째 칼날까지 옆으로 피하기', ravens: '암살자 둘이 가세한다',
+  grappleAim: '갈고리 사선에서 벗어나기', whirlAim: '원 밖으로 피한 뒤 반격', broadside: '주황색 원 세 곳에서 벗어나기',
   spinUp: '붉은 원 밖으로',
   frenzy: '물러나 사격',
   rear: '붉은 길 비키기, 창병으로 저지',
@@ -775,7 +799,7 @@ export const stageMight = (n: number) => 1 + FOES.lateMight * Math.max(0, n - 3)
 export const foeTiers = (n: number): [number, number] => { const sh = tierShares(n); return [1, sh[4] > 0 ? 3 : sh[3] > 0 ? 2 : 1]; };
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
-export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['pirateCrossbow','heroBuckler','alpineRetainer','alpineHalberd','alpineGuard','crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
+export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['varkan','pirateCrossbow','heroBuckler','alpineRetainer','alpineHalberd','alpineGuard','crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
 export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'pirateHarpoon', 'javelineer', 'axethrower', 'slinger', 'stoneSlinger','nomadJavelin','nomadVeteranJav','nomadEliteJav','marshSling','marshVeteranSling','heroThrow','heroSling']);
 export const SHORT: Partial<Record<UnitKind, string>> = {
   banditThug: '건달', banditKnife: '도적', banditRaider: '약탈', banditArcher: '단궁', banditShield: '검방', banditAssassin: '암살', banditDeserter: '탈영',

@@ -4454,7 +4454,7 @@ function updateHud() {
   if (gen && ch4 && !bossAware.has(gen) && ((gen.foe && !gen.foe.fallen && gen.foe.side === 'ally') || gen.hp < gen.maxHp - 0.5 || b.units.some((o) => o.side === 'ally' && !o.fallen && Math.hypot(o.x - gen.x, o.z - gen.z) <= BOSS_SPOT))) bossAware.add(gen); // 4장: a captain's bar once it has seen the army (once seen, it stays)
   $('boss-bar').hidden = !gen || (ch4 && !bossAware.has(gen)) || (!!b.clash && !b.clash.out) || (!!b.throne && b.throne.phase < 2); // 왕궁 결전: the king's bar once the doors are down // 능선 대회전: the commander's bar once he rides out, the army close by the gate
   if (gen) {
-    $('boss-bar').querySelector('b')!.textContent = gen.kind === 'crownKing' ? `검은왕관의 왕 · ${UNITS.crownKing.name}${b.throne?.shield ? ' (방벽)' : ''}` : gen.gen ? bossName() : `대장 · ${UNITS[gen.kind].name}`;
+    $('boss-bar').querySelector('b')!.textContent = gen.kind === 'crownKing' ? `검은왕관의 왕 · ${UNITS.crownKing.name}${b.throne?.shield ? ' (방벽)' : ''}` : gen.gen ? UNITS[gen.kind].name : `대장 · ${UNITS[gen.kind].name}`;
     $('boss-bar').classList.toggle('raged', !!gen.gen?.raged);
     $('boss-bar').classList.toggle('captain', !gen.gen && gen.kind !== 'crownKing');
     $('boss-bar').querySelector('span')!.style.width = `${(gen.hp / gen.maxHp) * 100}%`;
@@ -4713,8 +4713,8 @@ type TestSetup = { ally: TestRow[]; foe: TestRow[]; field?: Field; auto?: boolea
 const TEST_GROUPS: [string, UnitKind[]][] = [
   ...(Object.keys(ORIGINS) as Origin[]).map((o): [string, UnitKind[]] => [ORIGINS[o].name, (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin === o)]),
   ['망자', DEAD],
-  ['검은까마귀 도적단', [...BANDITS]],
-  ['붉은돛 해적단', [...PIRATES]],
+  ['검은까마귀 도적단', [...BANDITS, 'varkan']],
+  ['붉은돛 해적단', [...PIRATES, 'roque']],
   ['침략자', RAIDERS],
   ['연맹군', treeKinds('south')],
   ['철왕국군', treeKinds('west')],
@@ -4920,7 +4920,7 @@ function testEnd(won: boolean | null) {
     const us = battle.units.filter((u) => u.side === s), yet = s === 'enemy' ? battle.waves.slice(battle.wave).flat().length : 0; // not risen yet: still standing
     return `${us.filter((u) => !u.fallen).length + yet}/${us.length + yet}`;
   };
-  $('test-result').textContent = `${won === null ? '중단' : won ? '아군 승리' : '망자 측 승리'} · 아군 ${side('ally')} · 상대 ${side('enemy')} · ${Math.round(battle.t)}초`;
+  $('test-result').textContent = `${won === null ? '중단' : won ? '아군 승리' : '상대 승리'} · 아군 ${side('ally')} · 상대 ${side('enemy')} · ${Math.round(battle.t)}초`;
   renderTest();
   show('test');
 }

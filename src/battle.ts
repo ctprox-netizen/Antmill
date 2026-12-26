@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, SHATTER, DOC_RULE, doctrineTier, doctrineCount, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally } from './battleWhy.ts';
-import { ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
+import { ISLE_BOSSES, ISLE_MOVES, isIsleBoss, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES,  PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods } from './data.ts';
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -199,6 +199,10 @@ export interface Unit {
 
 /** What the general is up to: when each move comes round again, a swing being lifted, a charge under way. */
 export interface General {
+  islandRest?: number;
+  islandMove?:
+    | { kind: 'bolt' | 'hook' | 'blades' | 'whirl'; at: number; facing: number; second?: boolean }
+    | { kind: 'barrage'; at: number; spots: { x: number; z: number }[] };
   sweepAt: number; windUntil: number; windFacing: number;
   chargeAt: number; charge: Unit | null; chargeUntil: number;
   raged: boolean; hornAt: number; horns: number;
@@ -215,7 +219,8 @@ type BossAct =
   | { k: 'exec'; id: number; until: number; wind: number };
 /** 횡대 돌격: one rider's lane: from where it dresses the line to where the charge ends. */
 export interface Lane { sx: number; sz: number; ex: number; ez: number; dir: number; go: number; until: number; hit: Set<number>; by: number }
-export type GeneralMove = 'windup' | 'sweep' | 'charge' | 'stopped' | 'rage' | 'horn' | 'cry' | 'ships' | 'throw' | 'axe' | 'shieldwall'
+export type GeneralMove = 'interrupted' | 'boltAim' | 'boltFire' | 'bladesAim' | 'bladeHit' | 'ravens' | 'grappleAim' | 'grapple' | 'whirlAim' | 'whirlHit' | 'broadside' | 'shellAim' | 'shellHit'
+  | 'windup' | 'sweep' | 'charge' | 'stopped' | 'rage' | 'horn' | 'cry' | 'ships' | 'throw' | 'axe' | 'shieldwall'
   | 'spinUp' | 'spin' | 'daze' | 'frenzy' | 'rear' | 'wheel' | 'dust' | 'execPick' | 'execWind' | 'exec' | 'hookAim' | 'lassoAim' | 'volleyMark' | 'volley' | 'square' | 'hook' | 'swords' | 'lanes' | 'duel' | 'feign' | 'ambush' | 'lasso' | 'phase2' | 'rest'
   | 'edictAim' | 'edict' | 'summon' | 'awe' | 'throne' | 'shieldBreak' | 'chandAim' | 'chand'; // 4장 왕궁 결전: the king's
 
@@ -237,7 +242,7 @@ export type BattleEvent =
   | { type: 'charging'; id: number; target: number } // a rider at full gallop on a foe: its charge is coming
   | { type: 'shatter'; id: number; by: number } // 도끼 부대: a foe's shield broken to pieces
   | { type: 'counter'; id: number; word: string } // 상성: a matchup won, called out over the one it beat // shoved off a cliff
-  | { type: 'boss'; id: number; move: GeneralMove; facing?: number; x?: number; z?: number; target?: number; r?: number; len?: number } // the general's moves (x, z: where the jarl's axe will land)
+  | { type: 'boss'; id: number; move: GeneralMove; delay?: number; facing?: number; x?: number; z?: number; target?: number; r?: number; len?: number } // the general's moves (x, z: where the jarl's axe will land)
   | { type: 'perk'; id: number; perk: Perk } // a hero's auto skill fires
   | { type: 'heroSkill'; id: number; name: string; passive?: boolean } // 장수 기술 (or a passive that just saved someone)
   | { type: 'relic'; relic: RelicId; id?: number } // a relic does its work at a moment worth showing (on someone, with id)
@@ -1414,6 +1419,7 @@ function rise(b: Battle) {
     const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
     place(b, u, u.x + Math.cos(a) * r, u.z + Math.sin(a) * r);
     u.rising = inland ? (b.mode !== 'breach' ? entryTime(b, kind) : 0) : boats ? sail + i * RAID.disembark + (u.wade = wadeFor(b, at)) : 1.2;
+    if (isIsleBoss(kind) && !inland && !boats) u.walkIn = { ...toWorld(b.island.graves[at]), t:u.rising };
     if (inland) u.entryAt = at;
     if (boats) u.landAt = at;
     u.facing = Math.atan2(c.x - u.x, c.z - u.z);
@@ -2642,6 +2648,11 @@ function act(b: Battle, u: Unit, dt: number) {
   }
   if (u.stun > 0 && u.hk === 'gunter') u.stun = 0; // 바위 같은
   if ((u.slowUntil ?? 0) > b.t) breakCharge(u); // slowed by a foe: no charge
+  // Interrupt a captain's wind-up on stun. A broadside already fired still lands on time.
+  if (u.stun > 0 && u.gen?.islandMove) {
+    if (u.gen.islandMove.kind === 'barrage') islandGeneral(b,u,u.gen);
+    else { u.gen.islandMove = undefined; genEvent(b,u,'interrupted'); }
+  }
   if (u.stun > 0) { u.lanceDash = undefined; if (u.leap) leapStep(b, u); if(u.commandMove)u.commandMove.at=undefined; breakCharge(u); if (u.wheelPhase) endEnemyWheel(b,u,true); u.stun -= dt; if (u.gen) { u.gen.windUntil = 0; u.gen.act = undefined; } u.lane = undefined; return; } // a stunned general drops its swing
   if (u.leap) { leapStep(b, u); return; } // 피의 도약: in the air, nothing else
   if (u.lanceDash) { lanceRide(b, u, dt); return; }
@@ -4433,7 +4444,7 @@ function might(b: Battle, u: Unit, shoot: boolean) {
 }
 
 // ---------- the general ----------
-const BOSSES = new Set<UnitKind>(['general', ...(Object.keys(BOSS_KITS) as UnitKind[])]);
+const BOSSES = new Set<UnitKind>(['general', ...ISLE_BOSSES, ...(Object.keys(BOSS_KITS) as UnitKind[])]);
 const genEvent = (b: Battle, u: Unit, move: GeneralMove) => { b.events.push({ type: 'boss', id: u.id, move, facing: u.facing }); };
 const spearman = (b: Battle, x: Unit) => UNITS[x.kind].antiCharge || !!x.braced || (x.hBraceUntil ?? 0) > b.t || (x.side === 'ally' && !UNITS[x.kind].ranged && aura(b, x, 'spearLine', 6));
 
@@ -4447,6 +4458,7 @@ function hasten(b: Battle, g: General, dt: number) {
 function general(b: Battle, u: Unit, dt: number): boolean {
   const g = u.gen!, G = GENERAL, J = !!BOSS_KITS[u.kind], K = bossKit(u.kind), st = UNITS[u.kind];
   if (asc(b.level, 8)) hasten(b, g, dt); // 분노한 보스
+  if (isIsleBoss(u.kind)) return islandGeneral(b, u, g);
   if (J) {
     // 증원 선단: a boat lands its crew each time the jarl's health passes a mark
     if (g.ships! < K.shipsAt.length && u.hp < u.maxHp * K.shipsAt[g.ships!]) { g.ships!++; horn(b, u, true); }
@@ -4621,6 +4633,107 @@ function bossMan(b: Battle, u: Unit, named: UnitKind, x: number, z: number) {
   n.tier = GENERAL.hornTier; n.summoned = true; n.facing = u.facing;
   b.events.push({ type: 'rise', id: n.id });
   return n;
+}
+
+/** The two island captains use ordinary melee between their own telegraphed moves.
+ * Lock the heading at wind-up. Resolve against current positions, never the old target. */
+function islandGeneral(b: Battle, u: Unit, g: General): boolean {
+  const crow = u.kind === 'varkan', M = ISLE_MOVES, move = g.islandMove;
+  if (move) {
+    if (move.kind !== 'barrage') u.facing = move.facing;
+    if (b.t < move.at) return true;
+    g.islandMove = undefined;
+    if (move.kind === 'barrage') {
+      const p = move.spots.shift()!;
+      b.events.push({ type: 'boss', id: u.id, move: 'shellHit', ...p });
+      for (const o of b.units)
+        if (alive(o) && o.side !== u.side && o.rising <= 0 && d2(o, p) <= M.barrage.radius) hurt(b, o, M.barrage.damage * u.power, u, true);
+      if (move.spots.length) {
+        move.at += M.barrage.gap;
+        g.islandMove = move;
+      }
+    } else if (move.kind === 'bolt' || move.kind === 'hook') {
+      const shot = move.kind === 'bolt', p = M[move.kind];
+      const dx = Math.sin(move.facing), dz = Math.cos(move.facing);
+      const along = (o: Unit) => (o.x-u.x)*dx + (o.z-u.z)*dz;
+      const hit = foesNear(b, u, p.reach + p.width)
+        .filter(o => along(o) > 0 && along(o) <= p.reach && Math.abs((o.x-u.x)*dz - (o.z-u.z)*dx) <= p.width && sight(b,u,o))
+        .sort((a,c) => along(a)-along(c))[0];
+      const len = hit ? along(hit) : p.reach;
+      b.events.push({ type: 'boss', id: u.id, move: shot ? 'boltFire' : 'grapple', facing: move.facing,
+        x: hit?.x ?? u.x + dx*len, z: hit?.z ?? u.z + dz*len, len, target: hit?.id });
+      if (hit) {
+        hurt(b, hit, p.damage * u.power, u, shot);
+        if (!shot && alive(hit) && !hit.gen && len > 1) {
+          // Use normal displacement so a hook can't teleport a soldier through a wall.
+          shove(hit, u.x-hit.x, u.z-hit.z, Math.min(len-1, M.hook.pull), u);
+          hit.stun = Math.max(hit.stun, .45);
+          g.sweepAt = b.t + .5;
+        }
+      }
+    } else {
+      const spin = move.kind === 'whirl', p = M[move.kind];
+      genEvent(b, u, spin ? 'whirlHit' : 'bladeHit');
+      for (const o of foesNear(b, u, p.reach)) {
+        if (!spin && Math.cos(Math.atan2(o.x-u.x, o.z-u.z) - move.facing) < M.blades.arc) continue;
+        if (sight(b,u,o)) hurt(b, o, p.damage * u.power, u, false);
+      }
+      if (!spin && !move.second) g.islandMove = { ...move, at: b.t + M.blades.gap, second: true };
+      if (spin) {
+        pose(b,g,'spin',.5);
+        g.islandRest = b.t + M.whirl.recovery;
+      }
+    }
+    u.cd = Math.max(u.cd, .5);
+    return true;
+  }
+  if (b.t < (g.islandRest ?? 0)) return true;
+  const foes = foesNear(b,u,M.barrage.reach).sort((a,c) => d2(u,a)-d2(u,c));
+  if (!foes.length) return false;
+  if (!g.phase2 && u.hp <= u.maxHp * .5) {
+    g.phase2 = true;
+    if (crow) {
+      genEvent(b,u,'ravens');
+      for (const side of [-1,1]) {
+        const a = u.facing + side * Math.PI / 2;
+        const p = rideEnd(b,u,{ x: u.x + 2*Math.sin(a), z: u.z + 2*Math.cos(a) },0);
+        const man = addUnitAt(b,u.side,'banditAssassin',p.x,p.z,1);
+        man.summoned = true; man.tier = UNITS[man.kind].tier!; man.facing = u.facing;
+        man.rising = .8; man.walkIn = { x:u.x, z:u.z, t:man.rising };
+        b.events.push({ type:'rise', id: man.id });
+        b.events.push({ type:'boss', id:u.id, move:'ambush', x:p.x, z:p.z });
+      }
+      g.islandRest = b.t + .8;
+    } else {
+      const p = M.barrage, center = thickest(b,u,0,p.reach)!;
+      const spots = [{ x:center.x, z:center.z }];
+      // Prefer separate groups. Against one group, bracket its flanks instead of stacking shells.
+      const add = (x: number, z: number) => {
+        if (spots.length < 3 && walkable(b,x,z) && spots.every(s => d2(s,{x,z}) >= 2*p.radius)) spots.push({x,z});
+      };
+      for (const o of foes) add(o.x,o.z);
+      for (const radius of [3.5,5,7]) for (let i=0; i<12 && spots.length<3; i++) {
+        const angle = u.facing + Math.PI/2 + (i%2)*Math.PI + Math.floor(i/2)*Math.PI/6;
+        add(center.x+Math.sin(angle)*radius, center.z+Math.cos(angle)*radius);
+      }
+      genEvent(b,u,'broadside');
+      spots.forEach((s,i) => b.events.push({type:'boss', id:u.id, move:'shellAim', ...s, delay:p.wind + i*p.gap}));
+      g.islandMove = { kind:'barrage', at:b.t+p.wind, spots };
+    }
+    return true;
+  }
+  const melee = crow ? 'blades' : 'whirl', ranged = crow ? 'bolt' : 'hook';
+  const close = b.t >= g.sweepAt && d2(u,foes[0]) <= M[melee].reach;
+  const target = close ? foes[0] : b.t >= g.chargeAt && (crow ? [...foes].reverse() : foes)
+    .find(o => d2(u,o) > 2 && d2(u,o) <= M[ranged].reach && sight(b,u,o));
+  if (!target) return false;
+  const kind = close ? melee : ranged, p = M[kind];
+  u.facing = Math.atan2(target.x-u.x, target.z-u.z);
+  g.islandMove = { kind, at:b.t+p.wind, facing:u.facing };
+  if (close) g.sweepAt = b.t + p.every;
+  else g.chargeAt = b.t + p.every;
+  genEvent(b,u,close ? (crow ? 'bladesAim' : 'whirlAim') : (crow ? 'boltAim' : 'grappleAim'));
+  return true;
 }
 
 /** The boss's own moves, before the shared ones. True while one holds it. */
