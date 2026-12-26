@@ -154,7 +154,7 @@ let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), perkPick: (all = false) => choosePerk(all), deedUnlock: (ids: DoctrineId[]) => showDeedUnlocks(ids), firstName: (s: Soldier) => showFirstName(s), guideCard: (g: GuideStep) => showGuide(g), runSummary: (h: import('./runHistory.ts').RunHistory) => showRunSummary(h), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), perkPick: (all = false) => choosePerk(all), deedUnlock: (ids: DoctrineId[]) => showDeedUnlocks(ids), firstName: (s: Soldier) => showFirstName(s), guideCard: (g: GuideStep) => showGuide(g), tutBattle: () => startTutorialBattle(), coach: (n: number) => coach(n), runSummary: (h: import('./runHistory.ts').RunHistory) => showRunSummary(h), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
 let briefingTimer = 0;
 const SCREENS = ['title', 'settings', 'notes', 'share', 'test', 'codex', 'run-history', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
@@ -295,7 +295,7 @@ function tipsFromArmy() {
 // ---------- 입문 해금 (0단계) ----------
 const GUIDE_INFO: Record<GuideStep, { title: string; line: string; where: string; tips: TipId[]; pics?: () => [string, string, string][] }> = {
   hire: { title: '병사 모집', where: '첫 마을', tips: ['village'], line: '마을에서 세 민족의 병사를 고용한다. 칸을 한 번 누르면 강점과 기질이 보이고, 한 번 더 누르면 고용한다. 마우스를 올려도 보인다.' },
-  delegate: { title: '위임', where: '1장 세 번째 칸', tips: ['delegate'], line: '전투 중 숫자 키(1~9)로 부대 전체를 고르고 Z나 오른쪽 「위임」 버튼을 누르면 그 부대에게 전투를 맡긴다(부대 일부만은 안 된다). 위임 중에도 병사를 골라 명령할 수 있고, 마치면 다시 부대로 돌아간다. 진형 위임은 대열을 갖춰 발맞춰 전진하고 다가온 적만 상대하며, 한 번 더 누르면 돌진 위임으로 각자 가까운 적에게 간다. 위임해도 이동·공격 명령은 그대로 먹히고, 부대째 맡기면 다음 전투에도 이어진다.' },
+  delegate: { title: '위임', where: '1장 세 번째 칸', tips: ['delegate'], line: '전투 중 숫자 키(1~9)로 부대 전체를 고르고 W나 오른쪽 「위임」 버튼을 누르면 그 부대에게 전투를 맡긴다(부대 일부만은 안 된다). Alt+숫자나 부대 카드 우클릭이면 한 번에 된다. 위임 중에도 병사를 골라 명령할 수 있고, 마치면 다시 부대로 돌아간다. 진형 위임은 대열을 갖춰 발맞춰 전진하고 다가온 적만 상대하며, 한 번 더 누르면 돌진 위임으로 각자 가까운 적에게 간다. 위임해도 이동·공격 명령은 그대로 먹히고, 부대째 맡기면 다음 전투에도 이어진다.' },
   relic: { title: '유물', where: '첫 정예 전투', tips: ['relic'], line: '유물은 정예 전투의 전리품이나 길 위의 이벤트·행상인에게서 얻는다. 얻은 유물은 이번 원정이 끝날 때까지 부대 전체에 효과를 준다.' },
   gear: { title: '장비와 여관', where: '1장 일곱 번째 칸 이후 마을', tips: ['gear', 'shop'], line: '마을에 장비 상점과 여관이 열린다. 장비는 편성 화면에서 병사 카드에 끌어다 입히고, 여관에서는 장수를 고용한다.' },
   formation: { title: '진형', where: '1장 중간 목표', tips: [], line: '전투 중 화면 위 진형 단추(PC는 F1~F4)로 고른 병사의 대형을 바꾼다. 넓은 방진과 돌파가 새로 열린다. 진형은 서는 모양만 바꾸고 능력치는 바꾸지 않는다.',
@@ -4258,7 +4258,7 @@ function renderCards() {
   $('stance').replaceChildren(...prison,
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     ...(guideOpen(army, 'delegate') ? [] : [el('i', { id: 'auto-btn', hidden: true }, el('small'))]), // 입문 해금: shut till its step (a stub keeps the HUD's lookups whole)
-    ...(!guideOpen(army, 'delegate') ? [] : [el('button', { className: 'uc hold-btn auto-btn', id: 'auto-btn', title: '위임 (Z): 부대 단위로만(숫자 키로 부대 전체 선택). 누를 때마다 꺼짐 → 진형 위임 → 돌진 위임. 위임 중에도 명령할 수 있고, 마치면 다시 부대로 돌아갑니다. 진형 위임은 대열을 갖춘 채 발맞춰 전진하고, 대열에 다가온 적만 상대합니다. 돌진 위임은 각자 가장 가까운 적에게 달려갑니다. 어느 쪽이든 병종에 맞게 싸웁니다. 투창병은 물러섰다 던지고, 궁기병은 돌며 쏘고, 기병은 들이받고 빠졌다 다시 돌격합니다. 이동·공격 명령은 그대로 먹히고, 끝나면 다시 스스로 싸웁니다. 부대 단위로 다음 전투에도 이어집니다', onclick: () => toggleAuto() }, el('b', { className: 'fi' }, '⚙'), el('span', { className: 'nm' }, '위임'), el('small', {}, '꺼짐'))]),
+    ...(!guideOpen(army, 'delegate') ? [] : [el('button', { className: 'uc hold-btn auto-btn', id: 'auto-btn', title: '위임 (W, Alt+숫자, 부대 카드 우클릭): 부대 단위로만(숫자 키로 부대 전체 선택). 누를 때마다 꺼짐 → 진형 위임 → 돌진 위임. 위임 중에도 명령할 수 있고, 마치면 다시 부대로 돌아갑니다. 진형 위임은 대열을 갖춘 채 발맞춰 전진하고, 대열에 다가온 적만 상대합니다. 돌진 위임은 각자 가장 가까운 적에게 달려갑니다. 어느 쪽이든 병종에 맞게 싸웁니다. 투창병은 물러섰다 던지고, 궁기병은 돌며 쏘고, 기병은 들이받고 빠졌다 다시 돌격합니다. 이동·공격 명령은 그대로 먹히고, 끝나면 다시 스스로 싸웁니다. 부대 단위로 다음 전투에도 이어집니다', onclick: () => toggleAuto() }, el('b', { className: 'fi' }, '⚙'), el('span', { className: 'nm' }, '위임'), el('small', {}, '꺼짐'))]),
     el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: (e: MouseEvent) => toggleHold(false, e.shiftKey) }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
     el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: '발걸음 맞춤 (G): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동', onclick: () => togglePace() }, el('b', { className: 'fi' }, cmdPic('pace')), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
   // the heroes in this fight, top left: face, name and level, health; a tap picks that hero
@@ -4530,8 +4530,8 @@ const COACH = {
         title: '전투를 맡길 수도 있습니다',
         body: coarse
           ? '위임은 부대 단위로만 됩니다. 아래 부대 카드로 부대 전체를 고른 뒤 오른쪽 「위임」 버튼을 누르면 진형 위임: 대열을 갖춰 전진하며 스스로 싸웁니다. 한 번 더 누르면 돌진 위임, 또 누르면 해제. 위임 중에도 병사를 골라 명령할 수 있고, 명령을 마치면 다시 부대로 돌아갑니다.'
-          : '위임은 부대 단위로만 됩니다. 숫자 키(1~9)로 부대 전체를 고른 뒤 Z(또는 오른쪽 「위임」 버튼)를 누르면 진형 위임: 대열을 갖춰 전진하며 스스로 싸웁니다. 한 번 더 누르면 돌진 위임, 또 누르면 해제. 위임 중에도 병사를 골라 명령할 수 있고, 명령을 마치면 다시 부대로 돌아갑니다.',
-        hint: coarse ? '👆 부대 카드 누르고 위임 버튼' : '⌨ 1 눌러 부대 선택 → Z',
+          : '위임은 부대 단위로만 됩니다. 숫자 키(1~9)로 부대 전체를 고른 뒤 W(또는 오른쪽 「위임」 버튼)를 누르면 진형 위임: 대열을 갖춰 전진하며 스스로 싸웁니다. 한 번 더 누르면 돌진 위임, 또 누르면 해제. 위임 중에도 병사를 골라 명령할 수 있고, 명령을 마치면 다시 부대로 돌아갑니다.',
+        hint: coarse ? '👆 부대 카드 누르고 위임 버튼' : '⌨ 1 → W, 또는 Alt+1 한 번에 (부대 카드 우클릭도 됨)',
       },
       {
         title: '이제 실제 전투입니다',
@@ -5226,6 +5226,8 @@ for (const type of ['pointerdown', 'pointerup', 'auxclick', 'contextmenu'] as co
       e.preventDefault();
       e.stopPropagation();
     }
+    const squad = type === 'contextmenu' && e.target instanceof Element ? e.target.closest<HTMLElement>('#cards .uc[data-g^="q"]') : null;
+    if (squad) { select(cardUnits(squad.dataset.g!).filter((u) => !u.fallen && !selfSteered(u)).map((u) => u.id)); toggleAuto(); } // 부대 카드 우클릭: 그 부대 위임
   }, { capture: true });
 }
 document.addEventListener('contextmenu', (e) => { e.preventDefault(); }, { capture: true });
@@ -5677,7 +5679,7 @@ addEventListener('keydown', (e) => {
   else if (k === 't') { terrainAidInput.checked = !terrainAidInput.checked; terrainAidInput.onchange?.(e); }
   else if (k === 'h') toggleHold(true, e.shiftKey);
   else if (k === 'g') togglePace();
-  else if (k === 'z' && !e.ctrlKey && !e.metaKey) toggleAuto();
+  else if (k === 'w' && !e.ctrlKey && !e.metaKey && !e.altKey) toggleAuto();
   else if (k === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) callPrisonerSquad();
   else if (k === 'l' && !lockBtn.hidden) lockBtn.click(); // 마우스 가두기 (전체화면 + 잠금) 켜기/끄기
   else if (k === '+' || k === '=') view.zoom(1.12);
@@ -5686,6 +5688,11 @@ addEventListener('keydown', (e) => {
   else if (/^f[1-4]$/.test(k) && !e.ctrlKey && !e.altKey) { // F1~F4: 진형 for whoever is selected, as the bar shows them
     e.preventDefault();
     applyForm(FORMATION_KEYS[Number(k.slice(1)) - 1]);
+  }
+  else if (/^Digit[1-9]$/.test(e.code) && e.altKey && !e.ctrlKey && !e.metaKey) { // Alt + 1~9: that squad picked and its 위임 turned on in one go
+    e.preventDefault();
+    const squad = $('cards').querySelector<HTMLElement>(`.uc[data-g="q${e.code.slice(5)}"]`);
+    if (squad) { select(cardGroup(squad)); toggleAuto(); }
   }
   else if (/^[1-9]$/.test(e.code.replace('Digit', '')) && /^Digit[1-9]$/.test(e.code) && (e.ctrlKey || e.metaKey)) { // Ctrl + 1~9: 부대 지정
     e.preventDefault();
@@ -5714,7 +5721,7 @@ addEventListener('keydown', (e) => {
     } else { lastSquadKey.k = k; lastSquadKey.at = now; }
   }
 });
-addEventListener('keyup', (e) => held.delete(e.key));
+addEventListener('keyup', (e) => { held.delete(e.key); if (e.key === 'Alt' && fighting) e.preventDefault(); }); // Alt+숫자 위임: no browser menu bar from the Alt let go
 addEventListener('blur', () => { held.clear(); mouse.in = false; });
 /** The mouse on the page: at a screen edge the view slides that way (a mouse only, the pointer in the window). */
 const mouse = { x: 0, y: 0, in: false };

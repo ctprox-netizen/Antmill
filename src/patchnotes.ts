@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.229.16', d: '2026-12-26', items: [
+    '위임 단축키를 Z에서 W로 변경.',
+    'Alt+숫자 키로 부대 선택과 위임을 한 번에 하는 기능 추가.',
+    '부대 카드 우클릭으로 그 부대 위임 전환 추가.',
+  ] },
   { v: '0.229.15', d: '2026-12-26', items: [
     '튜토리얼 전투 안내에 위임 단계 추가.',
     '0단계 입문 해금에 위임 추가: 1장 세 번째 칸에서 열림.',
