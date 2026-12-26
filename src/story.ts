@@ -24,7 +24,7 @@ export const STORIES: Record<StoryId, Scene[]> = {
   ending: [ // 4장 왕궁 결전, won: the end of the voyage
     { img: 'crown-throne.webp', text: '검은왕관의 왕 모르반이 왕좌 아래에 쓰러졌다.\n알현실을 지키던 근위대는 무기를 내려놓았다.' },
     { img: 'crown-fallen.webp', text: '검은 왕관이 대리석 바닥을 굴러 멈췄다.\n바다를 떠돌던 병사들은 텅 빈 왕좌를 오래도록 바라보았다.' },
-    { img: 'crown-dawn.webp', text: '새벽, 우리는 왕관을 바다에 던졌다.\n이 땅에 더는 왕좌 없는 바다를 건너는 자가 없기를 바라며.' },
+    { img: 'crown-dawn.webp', text: '새벽, 우리는 검은 왕관을 바다에 던졌다.\n이제 이 바다엔 왕좌가 없다. 누구도 다시 떠돌지 않아도 된다.' },
   ],
   prologue: [ // a new run, before the first voyage: how the band came to be
     { img: 'dead-1.webp', text: '왕국은 긴 전쟁 끝에 무너졌다.\n왕의 깃발은 떨어졌고, 병사들은 뿔뿔이 흩어졌다.' },
