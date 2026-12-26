@@ -1778,7 +1778,7 @@ export const CONVOY = {
   raidAt: [0.33, 0.68], raidBand: 4, // when riders come down the road behind it for the carts, and how many
   footKinds: ['crownShield', 'crownMace', 'crownPike', 'crownShield', 'crownCrossbow', 'crownMace'] as UnitKind[],
   raidKind: 'crownKnight' as UnitKind,
-  foePower: 1,
+  foePower: 0.9,
   mistWalk: 6, // how far out of the woods past the edge an ambusher walks in from
   prune: 25,
 };

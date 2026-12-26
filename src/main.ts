@@ -214,7 +214,8 @@ function show(id: (typeof SCREENS)[number]) {
     sfx.musicIn();
   } else if (army?.route) {
     sfx.musicOut();
-    sfx.mapMusicIn(army.route.chapter === 4 ? (id === 'hud' ? (battle?.island.clash ? 'crownClash' : 'crownSiege') : 'crown') : realmOf(army.route)); // 4장: its own crossing theme, and the siege's in battle
+    const isl = battle?.island, fieldTrack = isl?.coastAssault ? 'crownCoast' : isl?.convoy ? 'crownConvoy' : isl?.clash ? 'crownClash' : isl?.street ? 'crownStreet' : isl?.throne ? 'crownThrone' : 'crownSiege';
+    sfx.mapMusicIn(id === 'end' && endingTrack ? endingTrack : army.route.chapter === 4 ? (id === 'hud' ? fieldTrack : 'crown') : realmOf(army.route)); // 4장: its crossing theme on the map, each field its own in battle; the endings theirs
   } else {
     sfx.musicOut();
     sfx.mapMusicOut();
@@ -478,6 +479,8 @@ async function enterNextChapter() {
   go.focus();
 }
 
+/** The ending's theme, once a run is won (played over the results and the ending's scenes). */
+let endingTrack: 'crownEnding' | 'crownHome' | null = null;
 /** 3장 보스를 쓰러뜨린 뒤: into the old capital (4장, the true ending), or the voyage ends here. */
 function askOldCapital(): Promise<boolean> {
   return new Promise((resolve) => {
@@ -2590,7 +2593,7 @@ function enter(col: number, row?: number) {
     practiceHint('5/5 · 승급과 최종 편성: 경험치가 찬 병사에 「승급」이 떴습니다. 눌러서 승급하고, 보관함의 장비를 병사에게 끌어 장착한 뒤 부대를 정리하세요. 끝나면 「전투 훈련 ▶」.', 'equip');
     return;
   }
-  if (p.clash) { void playStory('clash').then(() => showSetup(true)); return; } // 능선 대회전: the scene on the ridge first
+  { const id = p.clash ? 'clash' : p.convoy ? 'convoy' : p.street ? 'street' : p.throne ? 'throne' : null; if (id) { void playStory(id).then(() => showSetup(true)); return; } } // 4장's fields: each its scene first
   if (p.type === 'village') { keep('here'); showVillage(p); }
   else if (p.type === 'camp' || p.type === 'event') showStop(p);
   else showSetup(true);
@@ -5041,6 +5044,7 @@ function finish(won: boolean) {
   // A route node is complete only after its encounter is actually won.
   const completedPlace = here();
   if (won && completedPlace && isCombatPlace(completedPlace)) completedPlace.cleared = true;
+  endingTrack = won && completedPlace?.throne ? 'crownEnding' : null;
   if (won && completedPlace?.throne) void playStory('ending'); // 왕궁 결전: the ending's three scenes, over the results
   const storyFight = !!completedPlace?.storyWin; // a meeting turned fight: only its promised prize, no spoils of its own
   const storyGot = won && completedPlace ? storyPrize(army, completedPlace) : null;
@@ -5068,7 +5072,7 @@ function finish(won: boolean) {
   for (const x of ready) if (!readyBefore.has(x)) fresh.set(x.kind, (fresh.get(x.kind) ?? 0) + 1);
   const next = $<HTMLButtonElement>('next'), again = $<HTMLButtonElement>('again'), body = $('end-body'), title = $('end-title');
   const done = won && campaignWon(army);
-  if (done && army.route.chapter === 3 && army.endAt3) void playStory('home'); // the plain ending's scenes, over the results
+  if (done && army.route.chapter === 3 && army.endAt3) { endingTrack = 'crownHome'; void playStory('home'); } // the plain ending's scenes, over the results
   if (tracking()) recordAttempt(army, res, rep, ((army.runHistory?.elapsedMs ?? 0) - attemptStart) / 1000, enemiesMet(battle, coastFor(battle) ? coastHost().waves.flat() : clashFor(battle) ? clashHost().waves.flat() : convoyFor(battle) ? convoyHost().waves.flat() : streetFor(battle) ? streetHost().waves.flat() : throneFor(battle) ? throneHost().waves.flat() : battle.waves.flat()));
   if (won && !army.developerMode) for (const key of rep.fallenLegends ?? []) loseLegend(localStorage, key); // 전설의 용사: fallen in a won fight, gone for good
   if (done && !army.developerMode) noteCleared(army.level ?? 1); // 승천: the next level opens

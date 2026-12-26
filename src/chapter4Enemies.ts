@@ -64,7 +64,7 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
       const t=tileAt(b,x,z);
       if(!t || t.wall || t.h!==h || t.ramp>=0) throw new Error('Invalid crown deployment '+type+' '+x+' '+z+' '+JSON.stringify(t));
       const def=COAST_ENEMY_TYPES[type];
-      const u=addUnitAt(b,'enemy',def.kind,x,z,def.power);
+      const u=addUnitAt(b,'enemy',def.kind,x,z,def.power*CHAPTER4_COAST_RULES.foePower);
       u.tier=UNITS[def.kind].tier??1;
       u.home={x:u.x,z:u.z}; u.guard=true; u.guardRole=def.role;
       u.facing=0; // face the beach; engine updates on acquisition

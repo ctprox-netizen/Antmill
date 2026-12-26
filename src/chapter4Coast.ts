@@ -9,6 +9,7 @@ export const CHAPTER4_COAST_RULES = {
   deployedSoldiers: 20,
   firstLine: 16, reserve: 14, objectiveGuard: 2,
   captureSeconds: 3,
+  foePower: 1.35, // every defender's strength, on top of its own (the first fight of the last chapter: no walkover)
   targetSeconds: [90, 140] as const, // tuning target, not a time limit
 } as const;
 export interface Chapter4Coast {
