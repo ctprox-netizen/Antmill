@@ -112,8 +112,8 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
   // ---- 부족 ----
   coastLine: { name: '해안 연대', group: 'people', origin: 'coast', at: DOCTRINE.peopleAt, who: '해안 도시 병사', counts: of('coast'), steps: [
     ['방어 +2', { def: 2 }],
-    ['방어 +2, 사수 피해 +20%', { def: 4, rangedDmg: 0.2 }],
-    ['방어 +1, 사수 피해 +10%, 방진·돌파 대형(자유 제외) 중 받는 피해 −30%', { def: 5, rangedDmg: 0.3, formTaken: -0.3 }],
+    ['방어 +2, 원거리병(투창·석궁 계열) 피해 +20%', { def: 4, rangedDmg: 0.2 }],
+    ['방어 +1, 원거리병(투창·석궁 계열) 피해 +10%, 방진·돌파 대형(자유 제외) 중 받는 피해 −30%', { def: 5, rangedDmg: 0.3, formTaken: -0.3 }],
   ] },
   mountainBlood: { name: '산의 피', group: 'people', origin: 'mountain', at: DOCTRINE.peopleAt, who: '산악 부족 병사', counts: of('mountain'), steps: [
     ['체력 +20%', { hp: 0.2 }],
