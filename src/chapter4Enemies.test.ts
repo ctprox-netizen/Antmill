@@ -152,3 +152,48 @@ test('crown shield rank has directional defense, not rear immunity',async()=>{
   };
   assert.ok(damage(true)<damage(false),'frontal shield-neighbor protection should matter');
 });
+
+test('clearing the right watch does not signal the center; breach releases infantry before knights',()=>{
+ const c=startCoastBattle(army()),hero=c.battle.units.find(u=>u.hero)!;
+ const watch=c.enemies.filter(m=>m.ridge&&m.unit.x>0);
+ assert.equal(watch.length,2);
+ assert.equal(c.enemies.filter(m=>m.ridge&&m.unit.x<0).length,3);
+ move(hero,c.map.beacon);
+ stepCoastBattle(c,.05);
+ assert.equal(c.policy.beaconHeld,0);
+ watch.forEach(m=>down(m.unit));
+ for(let i=0;i<62;i++)stepCoastBattle(c,.05);
+ assert.ok(c.policy.beaconBroken);
+ assert.equal(c.policy.supportReleased,false);
+ assert.equal(c.policy.breached,false);
+ move(hero,c.map.reservePoint);
+ stepCoastBattle(c,.05);
+ assert.ok(c.policy.breached);
+ assert.ok(c.enemies.filter(m=>m.type==='pike'&&m.group==='front').every(m=>!m.unit.guard));
+ const knights=c.enemies.filter(m=>m.type==='knight');
+ assert.ok(knights.every(m=>m.unit.guard));
+ c.policy.delayLeft=.05;
+ stepCoastBattle(c,.05);
+ assert.ok(knights.every(m=>!m.unit.guard));
+});
+
+test('the left shelf provides clear shots at both lines without triggering a breach',async()=>{
+ const {sight}=await import('./battle.ts');
+ const {UNITS}=await import('./data.ts');
+ for(const seed of [401,402,403,987]){
+  const c=startCoastBattle(army(),seed);
+  const shelf=c.map.firingLedge;
+  assert.ok(shelf.length>=8 && shelf.every(t=>t.h===2&&!t.tree&&!t.rock&&!t.wall));
+  for(const group of ['front','reserve']){
+   const targets=c.enemies.filter(m=>m.group===group&&m.type==='pike');
+   const perch=shelf.find(tile=>{
+    const u={...toWorld(tile),tile,kind:'marksman' as const};
+    return targets.some(({unit})=>Math.hypot(unit.x-u.x,unit.z-u.z)<=UNITS.marksman.range&&sight(c.battle,u,unit));
+   });
+   assert.ok(perch,group);
+   move(c.battle.units.find(u=>u.hero)!,perch);
+   stepCoastBattle(c,.05);
+   assert.equal(c.policy.breached,false);
+  }
+ }
+});

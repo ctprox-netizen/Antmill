@@ -9,7 +9,7 @@ import { convoyFor, type Chapter4Convoy } from './chapter4Convoy.ts';
 import { streetFor, type Chapter4Street } from './chapter4Street.ts';
 import { throneFor } from './chapter4Throne.ts';
 import { throneWorks, crownMesh, throneMist, type ThroneWorks } from './throneView.ts';
-import { type Chapter4Coast } from './chapter4Coast.ts';
+import { CHAPTER4_COAST_RULES, type Chapter4Coast } from './chapter4Coast.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
@@ -107,6 +107,7 @@ export class View {
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
   /** 4장 상륙: one boat per 부대, beached below the landing; playLanding() sails them in from the open sea first. */
   private fleet: { g: THREE.Group; crew: number[]; x: number; z: number; bow: number; from: number; sail: number; leave: number; oars?: Oar[]; seats?: THREE.Vector3[]; exit?: { mid: THREE.Vector3; inside: THREE.Vector3; out: THREE.Vector3; rail: number } }[] = [];
+  private coastSignal?: { model: THREE.Object3D; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> };
   private wake: Wake | null = null; // 4장 상륙: the foam the boats cut and leave behind them
   private fleetT = -1; private fleetSail = 7; // seconds since the landing began (-1: not sailing); how long a boat takes in
   private waterTex: THREE.CanvasTexture | null = null; // 4장: the sea's ripples, drifting
@@ -418,7 +419,7 @@ export class View {
     if (this.intro) { const done = this.intro.done; this.intro = null; done(); } // a new field: the old landing is over
     if (this.march) { const done = this.march.done; this.march = null; done(); }
     if (this.tour) { const done = this.tour.done; this.tour = null; done(); }
-    this.fleet = []; this.wake = null; this.fleetT = -1; this.waterTex = this.glintTex = this.creekTex = null; this.dist = this.distTarget = 40;
+    this.fleet = []; this.coastSignal = undefined; this.wake = null; this.fleetT = -1; this.waterTex = this.glintTex = this.creekTex = null; this.dist = this.distTarget = 40;
     const haze=b.realm==='south'?DESERT_HAZE:HAZE;
     this.scene.background=haze;
     if(this.scene.fog instanceof THREE.Fog)this.scene.fog.color.copy(haze);
@@ -936,6 +937,19 @@ export class View {
       });
       this.wake = makeWake(); this.world.add(this.wake.mesh);
       const coast = coastFor(b);
+      if (coast) {
+        const post = coast.map.beacon, w = toWorld(post), y = groundAt(b.island,w.x,w.z,post);
+        const r = CHAPTER4_COAST_RULES.beaconRadius;
+        const ring = new THREE.Mesh(new THREE.RingGeometry(r-.12,r,48),
+          new THREE.MeshBasicMaterial({color:0xffb747, side:THREE.DoubleSide}));
+        ring.rotation.x = -Math.PI/2;
+        ring.position.set(w.x,y+.06,w.z);
+        const model = lateModels.ch4 ? piece(lateModels.ch4,'beacon',{h:2}) :
+          new THREE.Mesh(new THREE.CylinderGeometry(.48,.25,1.8,6),new THREE.MeshStandardMaterial({color:0xb55b22}));
+        model.position.set(w.x+1,y+(lateModels.ch4 ? 0 : .9),w.z-.5);
+        this.world.add(model,ring);
+        this.coastSignal = {model,ring};
+      }
       if (lateModels.ch4 && coast) { // the men's ways up the sand from where they climb down, kept clear
         const lanes = this.fleet.flatMap((f) => f.crew.flatMap((id) => { const u = b.units.find((w) => w.id === id); if (!u) return [];
           const out = f.exit?.out ?? new THREE.Vector3(0, 0, -BOAT_LEN * 0.5); return [-1, 1].map((s) => ({ ax: f.x + s * out.x, az: f.z + out.z, bx: u.x, bz: u.z })); }));
@@ -1430,6 +1444,12 @@ diffuseColor *= texture2D(map, wuv);
       if (boss && v && boss.rising <= 0 && v.root.visible) this.startShow(boss);
     }
     if (this.entry) this.showFrame(real);
+    if (this.coastSignal) {
+      const s = coastFor(b)!.policy;
+      this.coastSignal.model.visible = !s.beaconBroken;
+      this.coastSignal.ring.visible = !s.beaconBroken && !s.breached;
+      this.coastSignal.ring.material.color.setHex(s.beaconHeld>0 ? 0x69dcff : 0xffb747);
+    }
     if (this.fleetT >= 0) this.fleetFrame(real);
     if (this.intro) this.landingFrame(real);
     if (this.march) this.marchFrame(real);
@@ -3803,14 +3823,14 @@ function crownYard(group: THREE.Group, island: Island, U: { x: number; z: number
 }
 /** 4장 상륙지의 꾸밈 (public/models/ch4.glb): what the Crown has put in the way of a landing and what the shore had before.
  *  The sand: rows of stake hedgehogs out on the flanks, a wreck half in the water at one end with oars and rocks washed up
- *  round it, a fishermen's net rack and stores at the other. Each goat path's watch post: a beacon and a breastwork. Behind
+ *  round it, a fishermen's net rack and stores at the other. Each ridge has a breastwork. Behind
  *  the palisade and the stone wall: stores, spear racks, braziers, the Crown's banners by the gate; a watchtower in an upper
  *  corner. Nothing stands on a road, a ramp, a defence, a goat path, a tree or a rock, where a man starts the battle, or where
  *  a boat runs in and its men walk up. */
 function coastDecor(island: Island, map: Chapter4Coast, units: Unit[], boats: { x: number; z: number }[], lanes: { ax: number; az: number; bx: number; bz: number }[], props: GLTF) {
   const group = new THREE.Group(), rand = rng(island.seed * 7 + 41);
   const used: { x: number; z: number; r: number }[] = [];
-  const path = new Set(map.flankPaths.flat().map(key)), starts = units.filter((u) => !u.fallen).map((u) => ({ x: u.x, z: u.z }));
+  const path = new Set([...map.flankPaths.flat(), ...map.firingLedge].map(key)), starts = units.filter((u) => !u.fallen).map((u) => ({ x: u.x, z: u.z }));
   const col = (t: Hex) => t.q + t.r / 2;
   const toLane = (p: { x: number; z: number }, l: { ax: number; az: number; bx: number; bz: number }) => {
     const dx = l.bx - l.ax, dz = l.bz - l.az, k = Math.max(0, Math.min(1, ((p.x - l.ax) * dx + (p.z - l.az) * dz) / (dx * dx + dz * dz || 1)));
@@ -3853,12 +3873,11 @@ function coastDecor(island: Island, map: Chapter4Coast, units: Unit[], boats: { 
   for (const t of sand) if (t.coast && Math.abs(col(t)) >= 3.5 && rand() < 0.4) { const w = toWorld(t); put(rand() < 0.5 ? 'rock' : 'boulder', { h: 0.4 + rand() * 0.4 }, { x: w.x + (rand() - 0.5) * 1.2, z: w.z + 0.6 + rand() * 0.8 }, 0.45, rand() * Math.PI * 2, { sea: true, rocky: true }); }
   const other = sand.filter((t) => Math.sign(col(t)) === -end && Math.abs(col(t)) >= 4 && t.r >= 6).sort((a, b) => a.r - b.r);
   for (const t of other) if (put('netRack', { len: 1.6 }, spot(t), 0.9, toSea + (rand() - 0.5) * 0.5)) { const w = toWorld(t); put('crates', { h: 0.55 }, { x: w.x - end * 1.3, z: w.z + 0.4 }, 0.55, rand() * 3); put('barrels', { h: 0.55 }, { x: w.x - end * 0.4, z: w.z + 1.3 }, 0.5, rand() * 3); break; }
-  // each goat path's watch: a beacon by the post (not on the path) and a breastwork facing down to the beach
+  // each goat path's watch: a breastwork facing down to the beach
   for (const post of map.flankPosts) {
     const w = toWorld(post), side = Math.sign(col(post)) || 1;
-    // the ridge is one spot wide and the path runs all along it: both stand at its outer edge, off the line men walk
+    // Keep the right breastwork clear of the beacon.
     const watch = { rocky: true, near: 0.15, onPath: true, sea: true };
-    for (const [dx, dz] of [[1.05, -0.5], [1.0, 0.4], [0.95, -1.2]]) if (put('beacon', { h: 1.5 }, { x: w.x + side * dx, z: w.z + dz }, 0.35, 0, watch)) break;
     for (const [dx, dz] of [[0.95, 1.1], [1.0, 1.7], [0.9, -1.9]]) if (put('breastwork', { len: 1.5 }, { x: w.x + side * dx, z: w.z + dz }, 0.35, side * Math.PI / 2, watch)) break;
   }
   // behind each line: stores, spear racks, braziers; banners either side of the stone wall's gap

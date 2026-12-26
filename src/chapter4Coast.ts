@@ -8,7 +8,7 @@ export const CHAPTER4_COAST_RULES = {
   retainedSoldiers: 32, // chapter 3 cap retained; heroes separate
   deployedSoldiers: 20,
   firstLine: 16, reserve: 14, objectiveGuard: 2,
-  captureSeconds: 3,
+  captureSeconds: 3, beaconSeconds: 3, beaconRadius: 2.2, knightDelay: 45,
   foePower: 1.35, // every defender's strength, on top of its own (the first fight of the last chapter: no walkover)
   targetSeconds: [90, 140] as const, // tuning target, not a time limit
 } as const;
@@ -21,6 +21,8 @@ export interface Chapter4Coast {
   finalGate: Tile;
   objective: Tile;
   defenses: CoastDefense[];
+  beacon: Tile;
+  firingLedge: Tile[];
   flankPaths: Tile[][]; // each side's goat path: up off the beach onto the ridge, along it, and down behind the first line
   flankPosts: Tile[]; // where a few of the Crown watch each path, on the ridge
 }
@@ -45,7 +47,8 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
     const level = r >= 5 ? 0 : r >= -4 ? 1 : 2;
     for (let q = -22; q <= 22; q++) {
       const x = q + r / 2, a = Math.abs(x);
-      if (a > flank(r)) continue;
+      // Keep the left shelf two to three tiles across even on a narrow shoreline.
+      if (a > flank(r) && !(x < 0 && a <= 7.5 && r >= -3 && r <= 3)) continue;
       const central = a <= 5;
       if (r > shore(x)) continue; // the sea's edge
       if (!central && r <= -9 && a > 6 + Math.sin(x * 0.8 + ph[4]) + (r + 10)) continue; // the back corners worn round
@@ -97,6 +100,12 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
     const post=ridge.filter(t=>t.r===2||t.r===1).sort((p,q)=>Math.abs(col(p))-Math.abs(col(q)))[0];
     if(post) flankPosts.push(post);
   }
+  // The tip looks onto the second approach, but ends before the stone wall.
+  const innerEdge = new Map([[-3,-2.5],[-2,-3],[-1,-3.5],[1,-3.5]]);
+  const firingLedge = [...tiles.values()].filter(t => t.r >= -3 && t.r <= 3 &&
+    col(t) >= -7.5 && col(t) <= (innerEdge.get(t.r) ?? -5.5));
+  for (const t of firingLedge) { t.h=2; t.tree=false; delete t.rock; }
+  const beacon = get(5.5,1);
   const landing=get(0,9), approach=get(0,6), firstGate=get(0,2),
     reservePoint=get(0,-1), finalGate=get(0,-6), objective=get(0,-9);
   // The land goes on past the field, as on the mainland: the sea only off the beach (shallow by the sand, deeper out), rock
@@ -110,20 +119,22 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
     else if(r<-10 || (r<5 && a>5)) massif.add(k);
   }
   const island:Island={seed,coastAssault:true,continental:true,field:'coast',tiles,camp:landing,graves:[firstGate,reservePoint],water,massif,seabed};
-  return {island,landing,approach,firstGate,reservePoint,finalGate,objective,defenses,flankPaths,flankPosts};
+  return {island,landing,approach,firstGate,reservePoint,finalGate,objective,defenses,flankPaths,flankPosts,beacon,firingLedge};
 }
 
 // Isolated encounter policy; the eventual combat adapter owns spawning,
 // combat, elapsed-time calculation and detection of units in each zone.
 export interface CoastAssaultState {
+  beaconHeld:number; beaconBroken:boolean; breached:boolean; delayLeft:number;
   supportReleased:boolean; reserveReleased:boolean; heldSeconds:number; won:boolean; lost:boolean;
 }
 export interface CoastAssaultObservation {
   dt:number; livingAllies:number; livingFirstLine:number;
+  beaconClear?:boolean;
   frontUnderAttack:boolean; allyBeyondFirstLine:boolean; alliesAtObjective:number; enemiesAtObjective:number;
 }
 export const initialCoastAssault = ():CoastAssaultState =>
-  ({supportReleased:false,reserveReleased:false,heldSeconds:0,won:false,lost:false});
+  ({beaconHeld:0,beaconBroken:false,breached:false,delayLeft:0,supportReleased:false,reserveReleased:false,heldSeconds:0,won:false,lost:false});
 export function advanceCoastAssault(state:CoastAssaultState,obs:CoastAssaultObservation):
   {state:CoastAssaultState; releaseSupport:boolean; releaseReserve:boolean} {
   if(state.won || state.lost) return {state,releaseSupport:false,releaseReserve:false};
@@ -132,10 +143,19 @@ export function advanceCoastAssault(state:CoastAssaultState,obs:CoastAssaultObse
   // for an actual breach. Rear crossbows and objective guards never sortie.
   const releaseSupport=!state.supportReleased &&
     (obs.frontUnderAttack || obs.allyBeyondFirstLine || obs.livingFirstLine<CHAPTER4_COAST_RULES.firstLine);
-  const releaseReserve=!state.reserveReleased && obs.allyBeyondFirstLine;
+  // Sabotage closes at the breach. Only the knights wait, even if the army retreats.
+  const dt = Math.max(0, obs.dt);
+  const rules = CHAPTER4_COAST_RULES;
+  const beaconHeld = state.beaconBroken ? rules.beaconSeconds :
+    !state.breached && obs.beaconClear ? Math.min(rules.beaconSeconds, state.beaconHeld + dt) : 0;
+  const beaconBroken = beaconHeld >= rules.beaconSeconds;
+  const breached = state.breached || obs.allyBeyondFirstLine;
+  const delayLeft = state.breached ? Math.max(0, state.delayLeft - dt) :
+    breached && beaconBroken ? rules.knightDelay : 0;
+  const releaseReserve = !state.reserveReleased && breached && delayLeft <= 1e-8;
   const supportReleased=state.supportReleased||releaseSupport;
   const reserveReleased=state.reserveReleased||releaseReserve;
   const heldSeconds=obs.alliesAtObjective>0 && obs.enemiesAtObjective===0
     ? Math.min(CHAPTER4_COAST_RULES.captureSeconds,state.heldSeconds+Math.max(0,obs.dt)) : 0;
-  return {state:{supportReleased,reserveReleased,heldSeconds,won:heldSeconds>=CHAPTER4_COAST_RULES.captureSeconds,lost:false},releaseSupport,releaseReserve};
+  return {state:{beaconHeld,beaconBroken,breached,delayLeft,supportReleased,reserveReleased,heldSeconds,won:heldSeconds>=CHAPTER4_COAST_RULES.captureSeconds,lost:false},releaseSupport,releaseReserve};
 }
