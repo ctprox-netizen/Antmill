@@ -363,13 +363,17 @@ export class View {
     const c = Math.abs(Math.cos(this.yaw)), s = Math.abs(Math.sin(this.yaw));
     return { x: across * c + deep * s, z: across * s + deep * c };
   }
-  private minZoom() { if (this.walled()) { const r = this.reachAt(1); return Math.max(0.40, Math.max(r.x, r.z) / this.groundEdge()); } return BATTLE_MIN_ZOOM; }
+  /** The box the picture must stay inside: the drawn ground's square, or 왕궁 결전's palace walls (nothing outside is ever seen there). */
+  private walledBox() { const e = this.groundEdge(); return this.b?.island.throne ? { x0: -38, x1: 38, z0: -57, z1: 53.5 } : { x0: -e, x1: e, z0: -e, z1: e }; }
+  private minZoom() { if (this.walled()) { const r = this.reachAt(1), w = this.walledBox(); return Math.max(this.b?.island.throne ? 0 : 0.40, r.x / ((w.x1 - w.x0) / 2), r.z / ((w.z1 - w.z0) / 2)); } return BATTLE_MIN_ZOOM; }
   /** Keep the focus where the picture stays on the drawn ground. */
   private keepOnGround() {
-    if (!this.walled() || this.intro || this.march) return;
-    const r = this.reachAt(this.camera.zoom), lx = Math.max(0, this.groundEdge() - r.x), lz = Math.max(0, this.groundEdge() - r.z);
-    this.focus.x = THREE.MathUtils.clamp(this.focus.x, -lx, lx); this.focus.z = THREE.MathUtils.clamp(this.focus.z, -lz, lz);
-    if (this.glideTo) { this.glideTo.x = THREE.MathUtils.clamp(this.glideTo.x, -lx, lx); this.glideTo.z = THREE.MathUtils.clamp(this.glideTo.z, -lz, lz); }
+    if (!this.walled() || this.intro || this.march || this.tour) return;
+    if (this.camera.zoom < this.minZoom()) { this.camera.zoom = this.minZoom(); this.camera.updateProjectionMatrix(); } // the window grown or the view turned: still nothing past the walls
+    const r = this.reachAt(this.camera.zoom), w = this.walledBox();
+    const cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2, lx = Math.max(0, (w.x1 - w.x0) / 2 - r.x), lz = Math.max(0, (w.z1 - w.z0) / 2 - r.z);
+    this.focus.x = THREE.MathUtils.clamp(this.focus.x, cx - lx, cx + lx); this.focus.z = THREE.MathUtils.clamp(this.focus.z, cz - lz, cz + lz);
+    if (this.glideTo) { this.glideTo.x = THREE.MathUtils.clamp(this.glideTo.x, cx - lx, cx + lx); this.glideTo.z = THREE.MathUtils.clamp(this.glideTo.z, cz - lz, cz + lz); }
   }
   zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, this.minZoom(), 5); this.camera.updateProjectionMatrix(); }
 
@@ -1212,7 +1216,7 @@ diffuseColor *= texture2D(map, wuv);
   playThroneIntro(): Promise<void> { return this.throneTour(true); }
   /** The doors down: the camera goes in through them, up the nave to the king rising from his throne, and back to the army. */
   playHallShot(): Promise<void> { return this.throneTour(false); }
-  skipTour() { if (this.tour) this.tour.t = this.tour.end; }
+  skipTour() { if (this.tour) { this.tour.t = this.tour.end; this.tour.said = true; } } // skipped: no line said after it
   private throneTour(intro: boolean): Promise<void> {
     const b = this.b, th = b?.throne;
     if (!b || !th) return Promise.resolve();
@@ -4313,6 +4317,7 @@ function chapel(island: Island, at: { x: number; z: number }, model: GLTF) {
 function buildings(island: Island, model: GLTF, realm: Realm) {
   const out: THREE.Group[] = [];
   for (const t of island.tiles.values()) {
+    if (island.throne) break; // 왕궁 결전: the palace's stone is drawn on its own (throneView)
     if (!t.wall || t.house !== undefined || t.barricade !== undefined) continue; // 시가전: its houses and barricades are drawn on their own
     let { x, z } = toWorld(t);
     if (t.coastDefense) {
@@ -4421,7 +4426,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'white' && island.field === 'forest') { grass.set('#566345'); grass2.set('#697950'); darkGrass.set('#394632'); }
   if (realm === 'wolf' && island.field === 'forest') { grass.set('#5e5a30'); grass2.set('#6e6838'); darkGrass.set('#40401f'); } // 자작나무 숲: fallen birch leaves over moss
   if (realm === 'lion' && island.field === 'forest') { grass.set('#5e5a34'); grass2.set('#6e6236'); darkGrass.set('#3e3c24'); } // 왕실 사냥림: oak leaves over moss
-  if (island.throne) { grass.set('#4a4440'); grass2.set('#524b45'); darkGrass.set('#3a3530'); dirt.set('#5a4c3c'); cobble.set('#8a867c'); sand.set('#d8d2c6'); }
+  if (island.throne) { grass.set('#4a4440'); grass2.set('#524b45'); darkGrass.set('#3a3530'); dirt.set('#5a4c3c'); cobble.set('#8a867c'); sand.set('#a8a297'); }
   if (island.street) { grass.set('#504639'); grass2.set('#5a5042'); darkGrass.set('#3f372d'); dirt.set('#5a4c3c'); cobble.set('#7d7b71'); } // 4장 왕도: war-torn earth and rubble off the streets, old flagstones on them
   // 4장 상륙지: how far a point lies out from the island (in tiles, smoothed), for the shallows' colour; and whether a beach is close by
   const shallow = new THREE.Color('#b8d6b3'), deep = new THREE.Color('#3f7782'), pebble = new THREE.Color('#8c8578');

@@ -24,7 +24,7 @@ test('the palace: the hall shut behind its great doors till they fall, the side 
   assert.ok(m.doorTiles.length>0&&m.doorTiles.every(t=>t.wall));
   assert.equal(walk(m.island,m.camp,t=>t===seat),null,'the hall is shut');
   assert.ok(walk(m.island,m.camp,t=>m.doorFront.includes(t)),'the terrace before the doors is reached');
-  const side=tiles.find(t=>{const p=toWorld(t); return !t.wall&&Math.abs(p.x)>18&&p.z>14&&p.z<30;})!;
+  const side=tiles.find(t=>{const p=toWorld(t); return !t.wall&&Math.abs(p.x)>27&&p.z>20&&p.z<45;})!;
   assert.ok(side,'a side yard'); assert.equal(walk(m.island,m.camp,t=>t===side),null,'the side yards are for looking at');
   for(const t of m.doorTiles) t.wall=false;
   assert.ok(walk(m.island,m.camp,t=>t===seat),'the doors down, the throne is reached');

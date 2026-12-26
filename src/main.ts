@@ -4405,8 +4405,8 @@ function updateHud() {
   const left = b.waves.length - b.wave;
   const secs = Math.max(0, b.nextWave - b.t);
   const glass = wave.querySelector<HTMLElement>('.glass')!;
-  glass.hidden = !!coast || !left;
-  (shields as HTMLElement).style.display = coast ? 'none' : '';
+  glass.hidden = !!coast || !left || !Number.isFinite(secs); // 4장's set battles: no wave clock
+  (shields as HTMLElement).style.display = coast || b.throne ? 'none' : '';
   const byCart = b.mode === 'escort' && b.nextWave === Infinity && left > 0; // 호송: the next wave waits on the cart, not the clock
   if (left && !byCart && !b.hunt && b.phase === 'fight' && secs <= 5 && secs > 0 && (hornedWave !== b.wave || hornedIn !== b)) { hornedWave = b.wave; hornedIn = b; sfx.horn(); } // 0.197: a horn five seconds before each wave
   const cartAt = byCart ? escortWaveAt(b.wave, b.waves.length) : 0, cartNow = byCart ? cartProgress(b) : 0;
