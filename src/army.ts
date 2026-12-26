@@ -14,6 +14,7 @@ export interface Soldier { id: number; kind: UnitKind; xp: number; cut?: number;
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level?: number; xp?: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
+  endAt3?: boolean; // 3장의 끝: true, the voyage ended there (the plain ending); false, on into 4장 (the true ending waits there)
   seenEvents?: EventId[]; // road meetings the maps of earlier chapters held: a later map does not deal them again
   level?: number; // 난이도 단계: 0 쉬움, 1 기본 (none: 1); 승천 단계는 그 위로
   storyFlags?: { id: string; row: number; chapter: number; done?: true }[]; // 이벤트의 뒷이야기: what a road meeting set going, paid out some steps later
@@ -710,7 +711,7 @@ export function takeDoctrine(army: Army, d: DoctrineId) {
   army.offer = undefined; army.docOffer = undefined;
 }
 /** Has the army beaten the last general of the last chapter? */
-export const campaignWon = (army: Army) => !army.developerMode && finished(army.route) && army.route.chapter >= CAMPAIGN.released && army.route.rows[army.route.row]?.[army.route.col]?.type === 'boss';
+export const campaignWon = (army: Army) => !army.developerMode && finished(army.route) && (army.route.chapter >= CAMPAIGN.released || (army.route.chapter === 3 && !!army.endAt3)) && army.route.rows[army.route.row]?.[army.route.col]?.type === 'boss';
 
 /** Gold is inexhaustible only for separately flagged developer expeditions. A finite
  * getter avoids Infinity becoming null in JSON saves; all existing economy operations work. */

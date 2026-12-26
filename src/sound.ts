@@ -11,7 +11,7 @@ const VOL_KEY = 'isles-vol';
 export type VolumeKey = 'master' | 'music' | 'map' | 'ui' | 'battle';
 const VOL_DEFAULT: Record<VolumeKey, number> = { master: 1, music: 0.2, map: 0.2, ui: 1, battle: 1 };
 /** A realm's map theme, or 4장's own two: the crossing to the shore and the siege of the keep. */
-export type Track = Realm | 'crown' | 'crownSiege' | 'crownClash';
+export type Track = Realm | 'crown' | 'crownSiege' | 'crownClash' | 'crownCoast' | 'crownConvoy' | 'crownStreet' | 'crownThrone' | 'crownEnding' | 'crownHome';
 const MAP_TRACKS: Record<Track, string> = {
   dead: 'Cold Archipelago.mp3',
   north: 'Frozen fjord path.mp3',
@@ -23,12 +23,22 @@ const MAP_TRACKS: Record<Track, string> = {
   crown: 'The Conquest of the Tide.mp3',
   crownSiege: 'Siege of the Iron Keep.mp3',
   crownClash: 'Clash Beneath the Crown.mp3', // 4장 능선 대회전
+  // 4장's other fields and the two endings: each its own piece once its file is in; till then the fallback below plays
+  crownCoast: 'Siege of the Iron Keep.mp3', // 1 해안 상륙
+  crownConvoy: 'Mist Ambush.mp3', // 2 숲길 호송
+  crownStreet: 'Embers of the Capital.mp3', // 4 왕도 시가전
+  crownThrone: "The King's Last Stand.mp3", // 5 왕궁 결전
+  crownEnding: 'First Light on the Ruins.mp3', // 진 엔딩 (4장)
+  crownHome: 'Island Harbor at Dusk.mp3', // 3장에서 마무리한 엔딩
 };
+/** What plays while a track's own file is missing. */
+const MAP_TRACK_FALLBACK: Partial<Record<Track, Track>> = { crownConvoy: 'crownSiege', crownStreet: 'crownSiege', crownThrone: 'crownSiege', crownEnding: 'crown', crownHome: 'crown' };
 // Alpine Passes is -17.8 LUFS versus the former west track at -14.3 LUFS.
 // +2.9 dB brings them close while leaving peak headroom and preserving the shared music slider.
 // Feudal March is -15.4 LUFS: +0.7 dB brings it level with the other map tracks (about -14.7 LUFS).
 // Gathering of the Horde is -13.9 LUFS: -0.8 dB brings it to the same level.
-const MAP_TRACK_GAIN: Partial<Record<Track, number>> = { white: 1.4, lion: 1.08, wolf: 0.91 };
+// Embers of the Capital is -15.9 LUFS: +1.3 dB brings it level with the other 4장 tracks (about -14.6 LUFS).
+const MAP_TRACK_GAIN: Partial<Record<Track, number>> = { white: 1.4, lion: 1.08, wolf: 0.91, crownStreet: 1.16 };
 const XBOWS = new Set(['crossbow', 'arbalest', 'repeater', 'heroXbow', 'ironRetainer', 'ironOathguard', 'ironHouseGuard','whiteXbow','whitePavise','whiteVeteranXbow','marshCrossbow']);
 /** The menu sounds: a plain press, a menu opening and closing, a choice made, a step back, a refusal, a tab, a thing picked. */
 export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | 'tab' | 'item';
@@ -52,6 +62,7 @@ export class Sound {
   private musicLoading = false;
   private mapBuffers = new Map<Track, AudioBuffer>();
   private mapLoading = new Set<Track>();
+  private mapMissing = new Set<Track>(); // tracks whose file is not there (yet): their fallback plays
   private mapRequested: Track | null = null;
   private mapActive: { realm: Track; source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private bus: Partial<Record<Exclude<VolumeKey, 'master'>, GainNode>> = {};
@@ -166,7 +177,11 @@ export class Sound {
       if (this.ctx !== ctx) return;
       this.mapBuffers.set(realm, buffer);
       if (this.mapRequested === realm) this.startMapLoop(realm);
-    } catch { /* missing optional regional music never blocks the game */ }
+    } catch { // missing optional music never blocks the game: a track still to come gives way to its fallback
+      this.mapLoading.delete(realm);
+      const alt = MAP_TRACK_FALLBACK[realm];
+      if (alt && this.ctx === ctx) { this.mapBuffers.delete(realm); this.mapMissing.add(realm); if (this.mapRequested === realm) this.mapMusicIn(alt); }
+    }
     finally { this.mapLoading.delete(realm); }
   }
 
@@ -204,6 +219,7 @@ export class Sound {
 
   /** Start or crossfade to the map theme for the current realm. */
   mapMusicIn(realm: Track) {
+    if (this.mapMissing.has(realm)) realm = MAP_TRACK_FALLBACK[realm] ?? realm; // known missing: straight to its fallback
     this.mapRequested = realm;
     this.wake();
     if (this.ctx?.state === 'suspended') void this.ctx.resume();

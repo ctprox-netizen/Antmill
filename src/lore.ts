@@ -223,4 +223,6 @@ export const LORE: Partial<Record<UnitKind, string>> = {
   crownHeavy: '두꺼운 판금. 성벽이 무너져도 그는 서 있다.',
   crownKnight: '성문이 열리면 예비대가 쏟아져 나온다.',
   crownGuard: '왕관 아래 마지막 거점. 그들은 물러날 곳이 없다.',
+  crownPriest: '화로의 불이 꺼지지 않는 한, 왕은 쓰러지지 않는다.',
+  crownKing: '"왕좌 없는 바다라. 그런 바다는 없다."',
 };

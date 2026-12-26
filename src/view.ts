@@ -2,12 +2,18 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { type WoundId, BATTLE, CLASH, STREET, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { type WoundId, BATTLE, CLASH, STREET, THRONE, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
+import { coastFor } from './chapter4Enemies.ts';
+import { convoyFor, type Chapter4Convoy } from './chapter4Convoy.ts';
+import { streetFor, type Chapter4Street } from './chapter4Street.ts';
+import { throneFor } from './chapter4Throne.ts';
+import { throneWorks, crownMesh, throneMist, type ThroneWorks } from './throneView.ts';
+import { type Chapter4Coast } from './chapter4Coast.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
-import { DIRS, TILE, fromWorld, key, ring, toWorld } from './hex.ts';
+import { DIRS, TILE, fromWorld, key, ring, rng, toWorld, type Hex } from './hex.ts';
 import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
 import { tileAt, plannedWay, wavePoints, silentWave, type General, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
@@ -21,6 +27,9 @@ const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
 const UNIT_MODELS: UnitKind[] = [];
 type ModelName = (typeof MODELS)[number];
 export type Assets = Record<ModelName, GLTF>;
+/** Models wanted only later in a run (4장's props, public/models/ch4.glb): fetched in the background once the game is open,
+ *  so they cost the first load nothing. A battle drawn before one has come simply goes without it. */
+export const lateModels: { ch4?: GLTF; city?: GLTF; throne?: GLTF } = {};
 
 export async function loadAssets(onProgress: (done: number, total: number) => void): Promise<Assets> {
   const loader = new GLTFLoader();
@@ -33,6 +42,9 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
     onProgress(++done, total);
     return [m, g] as const;
   }));
+  void loader.loadAsync(`${import.meta.env.BASE_URL}models/ch4.glb`).then((g) => { lateModels.ch4 = g; }, () => { /* the battles draw without them */ });
+  void loader.loadAsync(`${import.meta.env.BASE_URL}models/city.glb`).then((g) => { lateModels.city = g; }, () => { /* the old town's own houses then */ });
+  void loader.loadAsync(`${import.meta.env.BASE_URL}models/throne.glb`).then((g) => { lateModels.throne = g; }, () => { /* the palace goes without */ });
   void Promise.all(UNIT_MODELS.map(async (k) => {
     try {
       const g = await loader.loadAsync(`${import.meta.env.BASE_URL}models/units/${k}.glb`);
@@ -94,14 +106,15 @@ export class View {
   private flora: Flora | null = null;
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
   /** 4장 상륙: one boat per 부대, beached below the landing; playLanding() sails them in from the open sea first. */
-  private fleet: { g: THREE.Group; crew: number[]; x: number; z: number; bow: number; from: number; sail: number; leave: number }[] = [];
+  private fleet: { g: THREE.Group; crew: number[]; x: number; z: number; bow: number; from: number; sail: number; leave: number; oars?: Oar[]; seats?: THREE.Vector3[]; exit?: { mid: THREE.Vector3; inside: THREE.Vector3; out: THREE.Vector3; rail: number } }[] = [];
   private wake: Wake | null = null; // 4장 상륙: the foam the boats cut and leave behind them
   private fleetT = -1; private fleetSail = 7; // seconds since the landing began (-1: not sailing); how long a boat takes in
   private waterTex: THREE.CanvasTexture | null = null; // 4장: the sea's ripples, drifting
+  private creekTex: THREE.Texture | null = null; // 호송 골짜기의 개울: its ripples run downstream
   private glintTex: THREE.CanvasTexture | null = null; // …and the finer glints over them, the other way
   private seaTime = { value: 0 };
   private march: { t: number; hold: number; cam: number; end: number; units: Map<number, { at: number; walk: number; x: number; z: number }>; zoom: number; from: { x: number; z: number }; home: { x: number; z: number }; done: () => void } | null = null; // 능선 대회전 진입
-  private intro: { t: number; sail: number; units: Map<number, { at: number; walk: number; x: number; z: number; boat: number }>; end: number; zoom: number; done: () => void } | null = null;
+  private intro: { t: number; sail: number; units: Map<number, { at: number; walk: number; x: number; z: number; boat: number; seat: number; start: number; deck: number }>; end: number; zoom: number; done: () => void } | null = null;
   private dist = 40; private distTarget = 40;
   private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; hx: number; hz: number; gx: number; gz: number; S: number; t: number; sail: number }[] = [];
   private seals: { fill: THREE.Mesh; rim: THREE.Mesh; done: boolean }[] = []; // 무덤 봉인: a gold disc fills each grave as it is shut
@@ -149,6 +162,10 @@ export class View {
   // health bars drawn as page elements over the canvas: crisp text at any zoom (allies; enemies get a thin line)
   private huts: THREE.Group[] = []; // 오두막, by b.huts index
   private barricades: THREE.Group[] = []; // 시가전: each barricade's timber, hidden once it falls
+  private tour: { t: number; end: number; stops: { x: number; z: number; zoom: number; at: number }[]; zoom: number; said: boolean; done: () => void } | null = null; // 왕궁 결전: the camera's way through the palace
+  private throneW: ThroneWorks | null = null; // 왕궁 결전: the palace's moving parts
+  private throneFx: { beams: THREE.Mesh[]; drops: Map<number, { t: number; g: THREE.Group }>; crown: { g: THREE.Group; t: number; dx: number; dz: number; x: number; z: number; y0: number } | null; dark: boolean; doorsDown: boolean } = { beams: [], drops: new Map(), crown: null, dark: false, doorsDown: false };
+  private districtFlags: { ours: THREE.Object3D; theirs: THREE.Object3D }[] = []; // 시가전: each district's banner, blue once the army holds it, red while the Crown does
   private cart: THREE.Group | null = null; // 호송: the supply cart, rolled along with b.shrine
   private cartRing: THREE.Mesh | null = null; // ...and the ground it must be stood within to roll
   private fires: { flames: THREE.Mesh[]; light: THREE.PointLight; x: number; y: number; z: number }[] = []; // 모닥불 진지
@@ -352,13 +369,17 @@ export class View {
     const c = Math.abs(Math.cos(this.yaw)), s = Math.abs(Math.sin(this.yaw));
     return { x: across * c + deep * s, z: across * s + deep * c };
   }
-  private minZoom() { if (this.walled()) { const r = this.reachAt(1); return Math.max(0.40, Math.max(r.x, r.z) / this.groundEdge()); } return BATTLE_MIN_ZOOM; }
+  /** The box the picture must stay inside: the drawn ground's square, or 왕궁 결전's palace walls (nothing outside is ever seen there). */
+  private walledBox() { const e = this.groundEdge(); return this.b?.island.throne ? { x0: -38, x1: 38, z0: -57, z1: 53.5 } : { x0: -e, x1: e, z0: -e, z1: e }; }
+  private minZoom() { if (this.walled()) { const r = this.reachAt(1), w = this.walledBox(); return Math.max(this.b?.island.throne ? 0 : 0.40, r.x / ((w.x1 - w.x0) / 2), r.z / ((w.z1 - w.z0) / 2)); } return BATTLE_MIN_ZOOM; }
   /** Keep the focus where the picture stays on the drawn ground. */
   private keepOnGround() {
-    if (!this.walled() || this.intro || this.march) return;
-    const r = this.reachAt(this.camera.zoom), lx = Math.max(0, this.groundEdge() - r.x), lz = Math.max(0, this.groundEdge() - r.z);
-    this.focus.x = THREE.MathUtils.clamp(this.focus.x, -lx, lx); this.focus.z = THREE.MathUtils.clamp(this.focus.z, -lz, lz);
-    if (this.glideTo) { this.glideTo.x = THREE.MathUtils.clamp(this.glideTo.x, -lx, lx); this.glideTo.z = THREE.MathUtils.clamp(this.glideTo.z, -lz, lz); }
+    if (!this.walled() || this.intro || this.march || this.tour) return;
+    if (this.camera.zoom < this.minZoom()) { this.camera.zoom = this.minZoom(); this.camera.updateProjectionMatrix(); } // the window grown or the view turned: still nothing past the walls
+    const r = this.reachAt(this.camera.zoom), w = this.walledBox();
+    const cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2, lx = Math.max(0, (w.x1 - w.x0) / 2 - r.x), lz = Math.max(0, (w.z1 - w.z0) / 2 - r.z);
+    this.focus.x = THREE.MathUtils.clamp(this.focus.x, cx - lx, cx + lx); this.focus.z = THREE.MathUtils.clamp(this.focus.z, cz - lz, cz + lz);
+    if (this.glideTo) { this.glideTo.x = THREE.MathUtils.clamp(this.glideTo.x, cx - lx, cx + lx); this.glideTo.z = THREE.MathUtils.clamp(this.glideTo.z, cz - lz, cz + lz); }
   }
   zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, this.minZoom(), 5); this.camera.updateProjectionMatrix(); }
 
@@ -396,7 +417,8 @@ export class View {
     else if (b.clash?.dir || b.island.axis) { const d = (b.clash?.dir ?? b.island.axis)!; this.yaw = this.yawTarget = Math.atan2(-(d.x + d.z), d.x - d.z); }
     if (this.intro) { const done = this.intro.done; this.intro = null; done(); } // a new field: the old landing is over
     if (this.march) { const done = this.march.done; this.march = null; done(); }
-    this.fleet = []; this.wake = null; this.fleetT = -1; this.waterTex = this.glintTex = null; this.dist = this.distTarget = 40;
+    if (this.tour) { const done = this.tour.done; this.tour = null; done(); }
+    this.fleet = []; this.wake = null; this.fleetT = -1; this.waterTex = this.glintTex = this.creekTex = null; this.dist = this.distTarget = 40;
     const haze=b.realm==='south'?DESERT_HAZE:HAZE;
     this.scene.background=haze;
     if(this.scene.fog instanceof THREE.Fog)this.scene.fog.color.copy(haze);
@@ -465,7 +487,7 @@ export class View {
     this.entryMist?.dispose(); this.entryMist = null;
     const sharedGeometry = new Set<THREE.BufferGeometry>();
     const sharedMaterials = new Set<THREE.Material>();
-    for (const asset of Object.values(this.assets)) {
+    for (const asset of [...Object.values(this.assets), ...Object.values(lateModels)]) {
       asset.scene.traverse((object) => {
         const mesh = object as THREE.Mesh;
         if (!mesh.isMesh) return;
@@ -498,8 +520,84 @@ export class View {
     this.cartRing = null;
     this.flagRing = null;
     this.fires = [];
+    this.throneW = null; this.throneFx = { beams: [], drops: new Map(), crown: null, dark: false, doorsDown: false };
   }
 
+  /** 왕궁 결전, each frame: the doors down, the chandeliers falling, the shield's beams, the braziers gone dark, the crown rolling. */
+  private throneFrame(b: Battle, real: number) {
+    const th = b.throne!, w = this.throneW!, fx = this.throneFx, floor = groundAt(b.island, 0, -12);
+    if (th.doors.broken && !fx.doorsDown) {
+      fx.doorsDown = true; w.doors.visible = false; w.broken.visible = true;
+      this.shake = Math.max(this.shake, 0.55);
+      this.burst(new THREE.Vector3(th.doors.x, floor + 1, th.doors.z), '#bfb5a2', 40, 4, null, 0.14, 1.2, floor);
+    }
+    th.chandeliers.forEach((ch, i) => {
+      const g = w.chandeliers[i];
+      if (ch.warnUntil !== undefined && !ch.fallen) { g.rotation.z = Math.sin(this.clock * 18) * 0.06; g.rotation.x = Math.cos(this.clock * 15) * 0.05; } // it sways, about to give
+      if (ch.fallen && g.visible && !fx.drops.has(i)) fx.drops.set(i, { t: 0, g });
+    });
+    for (const [i, d] of fx.drops) {
+      if (d.t < 0) continue;
+      d.t += real;
+      const y = floor + w.hang - 0.5 * 22 * d.t * d.t;
+      if (y > floor + 0.2) { d.g.position.y = y; continue; }
+      d.t = -1; d.g.visible = false; w.fallen[i].visible = true;
+      const p = th.chandeliers[i];
+      this.shake = Math.max(this.shake, 0.4);
+      this.burst(new THREE.Vector3(p.x, floor + 0.3, p.z), '#cbbfa6', 28, 3.4, null, 0.12, 1, floor);
+      this.burst(new THREE.Vector3(p.x, floor + 0.4, p.z), '#ffcf6a', 10, 2.2, null, 0.05, 0.5, floor); // its candles
+    }
+    // the shield: a purple beam from each priest's altar to the king, broken as each priest falls
+    const king = b.units.find((u) => u.id === th.king);
+    w.altars.forEach((a, n) => {
+      const on = th.shield && !!th.priests[n]?.alive && !!king && !king.fallen;
+      let m = fx.beams[n];
+      if (on && !m) { m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 6, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#b07aff', transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending })); m.userData.noMirror = true; this.world.add(m); fx.beams[n] = m; }
+      if (!m) return;
+      m.visible = on;
+      if (!on || !king) return;
+      const to = new THREE.Vector3(king.x, groundAt(b.island, king.x, king.z) + 1.6, king.z), from = new THREE.Vector3(a.x, a.y + 0.3, a.z);
+      m.position.copy(from); m.lookAt(to); m.scale.set(1, 1, from.distanceTo(to));
+      (m.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.25 * Math.sin(this.clock * 9 + n);
+    });
+    // 최후의 왕좌: every brazier in the hall burns black while the shield stands
+    if (th.shield !== fx.dark) {
+      fx.dark = th.shield;
+      for (const f of this.fires) {
+        f.flames.forEach((m, i) => (m.material as THREE.MeshBasicMaterial).color.set(fx.dark ? (i ? '#5a2a8a' : '#8a5ac0') : (i ? '#ff8a2a' : '#ffd36a')));
+        f.light.color.set(fx.dark ? '#7a4ad0' : '#ff9a4a');
+      }
+    }
+    // the king down: his crown falls from his head and rolls away across the floor
+    if (king?.fallen && !fx.crown) {
+      const g = crownMesh(), a = Math.random() * Math.PI * 2, y0 = groundAt(b.island, king.x, king.z);
+      g.position.set(king.x, y0 + 2.2, king.z); g.userData.noMirror = true; this.world.add(g);
+      fx.crown = { g, t: 0, dx: Math.cos(a), dz: Math.sin(a), x: king.x, z: king.z, y0 };
+    }
+    if (fx.crown) {
+      const c = fx.crown, k = Math.min(real, 0.05) * (this.finisher ? 0.45 : 1);
+      c.t += k;
+      const g = c.g, t = c.t;
+      if (t < 0.5) { g.position.y = c.y0 + 2.2 - (2.2 - 0.24) * (t / 0.5) ** 2; g.rotation.x = t * 3; } // it drops
+      else if (t < 2.4) { // it rolls on its rim, slowing
+        const s = (t - 0.5) / 1.9, d = 2.2 * (1 - (1 - s) ** 2), gy = groundAt(b.island, c.x + c.dx * d, c.z + c.dz * d);
+        g.position.set(c.x + c.dx * d, gy + 0.24, c.z + c.dz * d);
+        g.rotation.set(0, Math.atan2(c.dx, c.dz), 0); g.rotateZ(Math.PI / 2 * Math.min(1, s * 4)); g.rotateY(d * 4.2);
+      } else if (t < 3) { const s = (t - 2.4) / 0.6; g.rotation.set(0, Math.atan2(c.dx, c.dz), 0); g.rotateZ(Math.PI / 2 * (1 - s) + 0.12 * s); g.position.y = groundAt(b.island, g.position.x, g.position.z) + 0.24 - 0.12 * s; } // and topples over
+    }
+  }
+  /** A brazier's flame with its warm light (as a bonfire's). */
+  private addFlame(x: number, y: number, z: number) {
+    const flames: THREE.Mesh[] = [];
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(FLAME_GEO, new THREE.MeshBasicMaterial({ color: i ? '#ff8a2a' : '#ffd36a', transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const a = i * 2.1, r = i ? 0.1 : 0;
+      m.position.set(x + Math.cos(a) * r, y, z + Math.sin(a) * r); m.scale.setScalar(0.7);
+      m.userData.noMirror = true; this.world.add(m); flames.push(m);
+    }
+    const light = new THREE.PointLight('#ff9a4a', 1.6, 7, 1.6); light.position.set(x, y + 0.6, z); light.userData.noMirror = true; this.world.add(light);
+    this.fires.push({ flames, light, x, y, z });
+  }
   /** Fog meshes share one geometry per wave but own their materials. */
   private clearFog() {
     const geometries = new Set<THREE.BufferGeometry>();
@@ -595,7 +693,7 @@ export class View {
     this.camera.updateProjectionMatrix();
     if (!sh.struck && sh.t >= 2.15) { // its own move: the swing in the air, the war cry, the horse up
       sh.struck = true;
-      const move: Partial<Record<UnitKind, Parameters<Figure['play']>[0]>> = { general: 'sweep', jarl: 'heavySpin', ironMarshal: 'chop', whiteCaptain: 'deepStab', sandLord: 'cheer', lionCommander: 'cheer', wolfKhan: 'cheer' };
+      const move: Partial<Record<UnitKind, Parameters<Figure['play']>[0]>> = { general: 'sweep', jarl: 'heavySpin', ironMarshal: 'chop', crownKing: 'chop', whiteCaptain: 'deepStab', sandLord: 'cheer', lionCommander: 'cheer', wolfKhan: 'cheer' };
       v.fig.play(move[u.kind] ?? 'cheer');
       this.shake = Math.max(this.shake, 0.3);
       this.burst(v.root.position.clone().setY(v.y + 0.1), '#cdbf9a', 18, 2.6, null, 0.1, 0.8, v.y);
@@ -708,6 +806,11 @@ export class View {
         }
         ladders.position.z = -4.6; ladders.traverse((o) => { o.castShadow = true; }); this.cart.add(ladders);
         this.cart.userData.train = [ram, ladders];
+        const convoy = convoyFor(b);
+        if (lateModels.ch4 && convoy) {
+          this.world.add(bakeStatic(convoyDecor(b.island, convoy.map, b.units, lateModels.ch4)));
+          const creek = creekMesh(b.island, convoy.map.creek); this.world.add(creek.group); this.creekTex = creek.tex;
+        }
       }
       this.cartRing = new THREE.Mesh(new THREE.RingGeometry(MODE.cartNear - 0.07, MODE.cartNear, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.45, depthWrite: false }));
       this.cartRing.userData.noMirror = true;
@@ -776,15 +879,32 @@ export class View {
         }
       }
       if (b.clash) this.world.add(bakeStatic(castleGate(b.island, b.clash.gate, b.clash.facing))); // 능선 대회전: the capital's gate at the ridge's top
-      if (b.clash) this.world.add(bakeStatic(siegeField(b.island, b.clash.dir ?? { x: 1, z: 0 }, Math.round(Math.abs(b.clash.gate.x * 131 + b.clash.gate.z * 71)) + 7))); // the field before the wall: a fight already some days on
+      if (b.clash) this.world.add(bakeStatic(siegeField(b.island, b.clash.dir ?? { x: 1, z: 0 }, Math.round(Math.abs(b.clash.gate.x * 131 + b.clash.gate.z * 71)) + 7, lateModels.ch4))); // the field before the wall: a fight already some days on
       if (b.clash) { const w = siegeWorks(b.island, b.clash.dir ?? { x: 1, z: 0 }); this.world.add(w.group); this.siege = { doors: w.doors, rubble: w.rubble, gate: w.gate }; this.rams.clear(); } // 공성: the curtain wall, its towers, gate and ladders
       if (b.island.street && b.island.gate && b.island.axis) { // 시가전: the town's houses (and the prison), the barricades across it, the palace gate at the end
         const ax = b.island.axis;
-        this.world.add(castleGate(b.island, b.island.gate, Math.atan2(-ax.x, -ax.z)));
-        const w = siegeWorks(b.island, ax, true); this.world.add(w.group); this.siege = { doors: [], rubble: w.rubble, gate: null };
-        this.barricades = barricadeWorks(b.island); for (const g of this.barricades) if (g) this.world.add(g);
-        this.world.add(bakeStatic(townHouses(b.island)));
-      } else this.barricades = [];
+        const city = lateModels.city, sv = streetFor(b);
+        if (city && sv) { // the old capital in its own models: its houses, the stores and wreckage of each district, the palace at the end
+          const town = cityWorks(b.island, sv.map, b.units, city, lateModels.ch4);
+          this.world.add(bakeStatic(town.still));
+          this.barricades = town.bars; for (const g of this.barricades) if (g) this.world.add(g);
+          this.districtFlags = town.flags; for (const f of town.flags) { this.world.add(f.ours); this.world.add(f.theirs); }
+          this.siege = { doors: [], rubble: new THREE.Group(), gate: null };
+        } else {
+          this.world.add(castleGate(b.island, b.island.gate, Math.atan2(-ax.x, -ax.z)));
+          const w = siegeWorks(b.island, ax, true); this.world.add(w.group); this.siege = { doors: [], rubble: w.rubble, gate: null };
+          this.barricades = barricadeWorks(b.island); for (const g of this.barricades) if (g) this.world.add(g);
+          this.world.add(bakeStatic(townHouses(b.island)));
+        }
+      } else if (b.island.throne && lateModels.throne && throneFor(b)) { // 왕궁 결전: the courtyard, the stairs, the palace and its throne hall
+        this.barricades = []; this.districtFlags = [];
+        const w = throneWorks(b.island, throneFor(b)!.map, lateModels.throne, lateModels.city);
+        this.world.add(bakeStatic(w.still)); this.world.add(w.doors); this.world.add(w.broken);
+        for (const g of [...w.chandeliers, ...w.fallen]) { g.userData.noMirror = true; this.world.add(g); }
+        this.throneW = w;
+        for (const f of w.fires) this.addFlame(f.x, f.y, f.z);
+        this.siege = { doors: [], rubble: new THREE.Group(), gate: null };
+      } else { this.barricades = []; this.districtFlags = []; }
       this.campBanners = (b.clash?.outposts ?? []).map((o) => { const g = banner(b.island, o, b.realm); g.scale.setScalar(TILE * 1.3); g.visible = !o.taken; this.world.add(g); return g; }); // and the Crown's small camps short of it
       if (!b.island.coastAssault) return; // no ships, sea or water reflection on inland battlefields
     }
@@ -802,16 +922,25 @@ export class View {
       const boats = Math.min(5, Math.max(1, Math.ceil(allies.length / 4))), per = Math.max(4, Math.ceil(allies.length / boats));
       const crews = Array.from({ length: boats }, (_, i) => allies.slice(i * per, (i + 1) * per).map((u) => u.id)).filter((c, i) => c.length || i === 0);
       const shoreAt = (x: number) => { let z = home.z; while (z < home.z + 12 && groundAt(b.island, x, z) > SEA_Y) z += 0.25; return z; }; // the water's edge out from the landing
-      const gap = 2.7;
+      const gap = lateModels.ch4 ? 5.0 : 2.7;
       crews.forEach((crew, i) => {
-        const g = longship(b.island, b.island.camp, 'north'), S = 1.25, x = home.x + (i - (crews.length - 1) / 2) * gap, z = shoreAt(x) + 1.15 * S - 0.25;
-        g.scale.setScalar(S); g.position.set(x, SEA_Y, z); g.rotation.y = 0; // bow on to the beach
+        const built = lateModels.ch4 ? landingBoat(lateModels.ch4, crew.length, b.oarsmen ?? 'conscript') : null;
+        const S = 1.25, x = home.x + (i - (crews.length - 1) / 2) * gap, z = shoreAt(x) + (built ? BOAT_LEN * 0.42 : 1.15 * S) - 0.25;
+        const g = built?.g ?? longship(b.island, b.island.camp, 'north');
+        if (!built) g.scale.setScalar(S);
+        g.position.set(x, SEA_Y, z); g.rotation.y = 0; // bow on to the beach
         this.world.add(g);
         // every boat under way from the first moment, each at its own pace: they come in strung out, not in step
         const own = Math.abs(Math.sin(b.island.seed * 12.9898 + i * 78.233) * 43758.5453) % 1;
-        this.fleet.push({ g, crew, x, z, bow: z - 1.2 * S, from: 43 + own * 7, sail: 9.4 + ((i * 0.618 + own) % 1) * 2.4, leave: Infinity }); // farther out and longer under way (0.201.2): the camera waits for them over open water first
+        this.fleet.push({ g, crew, oars: built?.oars, seats: built?.seats, exit: built?.exit, x, z, bow: z - (built ? BOAT_LEN * 0.5 + 0.5 : 1.2 * S), from: 43 + own * 7, sail: 9.4 + ((i * 0.618 + own) % 1) * 2.4, leave: Infinity }); // farther out and longer under way (0.201.2): the camera waits for them over open water first
       });
       this.wake = makeWake(); this.world.add(this.wake.mesh);
+      const coast = coastFor(b);
+      if (lateModels.ch4 && coast) { // the men's ways up the sand from where they climb down, kept clear
+        const lanes = this.fleet.flatMap((f) => f.crew.flatMap((id) => { const u = b.units.find((w) => w.id === id); if (!u) return [];
+          const out = f.exit?.out ?? new THREE.Vector3(0, 0, -BOAT_LEN * 0.5); return [-1, 1].map((s) => ({ ax: f.x + s * out.x, az: f.z + out.z, bx: u.x, bz: u.z })); }));
+        this.world.add(bakeStatic(coastDecor(b.island, coast.map, b.units, this.fleet.map((f) => ({ x: f.x, z: f.z })), lanes, lateModels.ch4)));
+      }
       // the sea off the beach: rippled water drifting slowly, see-through enough to show the sand of the shallows
       const cv = document.createElement('canvas'); cv.width = cv.height = 256;
       const cx = cv.getContext('2d');
@@ -1008,18 +1137,24 @@ diffuseColor *= texture2D(map, wuv);
   playLanding(): Promise<void> {
     const b = this.b;
     if (!b || !this.fleet.length) return Promise.resolve();
-    const units = new Map<number, { at: number; walk: number; x: number; z: number; boat: number }>();
+    const units = new Map<number, { at: number; walk: number; x: number; z: number; boat: number; seat: number; start: number; deck: number }>();
     const STEP = 0.42, PACE = 1.9;
     let end = 0;
     this.fleet.forEach((boat, i) => {
       const crew = b.units.filter((u) => !u.fallen && boat.crew.includes(u.id))
         .sort((x, y) => Math.hypot(x.x - boat.x, x.z - boat.bow) - Math.hypot(y.x - boat.x, y.z - boat.bow)); // the nearest stand first: nobody walks through the line
+      let last = 0;
       crew.forEach((u, j) => {
-        const x = boat.x + ((j % 3) - 1) * 0.25, z = boat.bow, at = boat.sail + 0.5 + j * STEP, walk = Math.hypot(u.x - x, u.z - z) / PACE;
-        units.set(u.id, { at, walk, x, z, boat: i });
-        end = Math.max(end, at + walk);
+        const side = j % 2 ? 1 : -1, ex = boat.exit; // over the side by the bow, port and starboard by turns
+        const x = ex ? boat.x + side * ex.out.x : boat.x + ((j % 3) - 1) * 0.25, z = ex ? boat.z + ex.out.z : boat.bow, walk = Math.hypot(u.x - x, u.z - z) / PACE;
+        // a big boat: up the deck to the bow from his place (the nearest the bow first, so nobody walks through another),
+        // over the rail, and down; in the old longship, straight off the bow
+        const seat = boat.seats?.[j], deck = seat && ex ? deckPath(seat, ex, side).length / DECK_PACE : 0;
+        const start = boat.sail + 0.3 + j * STEP * (boat.exit ? 1.6 : 1), at = start + deck + (boat.exit ? HOP : 0.2);
+        units.set(u.id, { at, walk, x, z, boat: i, seat: j, start, deck });
+        end = Math.max(end, at + walk); last = Math.max(last, at);
       });
-      boat.leave = boat.sail + 0.5 + Math.max(0, crew.length - 1) * STEP + 1.6; // the last man off and clear: it turns for home
+      boat.leave = last + 1.6; // the last man off and clear: it turns for home
     });
     this.fleetT = 0;
     const zoom = this.camera.zoom;
@@ -1083,6 +1218,57 @@ diffuseColor *= texture2D(map, wuv);
   /** How close an entrance starts before it draws back to the battle's view: closer on a phone, where the same step in reads small. */
   private introClose(desk: number, phone: number) { const el = this.renderer.domElement; return Math.min(el.clientWidth, el.clientHeight) < 600 ? phone : desk; }
   skipMarch() { if (this.march) this.march.t = this.march.end; }
+  /** 왕궁 결전 진입: the camera on the king upon his throne (his line), then out over the hall, the doors, the stairs, down to the army. */
+  playThroneIntro(): Promise<void> { return this.throneTour(true); }
+  /** The doors down: the camera goes in through them, up the nave to the king rising from his throne, and back to the army. */
+  playHallShot(): Promise<void> { return this.throneTour(false); }
+  /** 숲길 호송·왕도 시가전 진입: the camera from the far end of the way (the road's end; the palace square), back along it over
+   *  what waits there, to the army where it starts. */
+  playRoadIntro(): Promise<void> {
+    const b = this.b;
+    if (!b) return Promise.resolve();
+    const aim = (x: number, z: number) => { const h = groundAt(b.island, x, z), back = h / Math.tan(0.6); return { x: x - Math.sin(this.yawTarget) * back, z: z - Math.cos(this.yawTarget) * back }; };
+    const own = b.units.filter((u) => u.side === 'ally' && !u.fallen);
+    const home = own.length ? { x: own.reduce((a, u) => a + u.x, 0) / own.length, z: own.reduce((a, u) => a + u.z, 0) / own.length } : toWorld(b.island.camp);
+    const z0 = this.camera.zoom;
+    let way: { x: number; z: number }[] = [];
+    if (b.cart) { const p = b.cart.path, at = (k: number) => p[Math.min(p.length - 1, Math.round(k * (p.length - 1)))]; way = [at(1), at(0.72), at(0.42), at(0.15)]; }
+    else if (b.street) way = [...b.street.districts].reverse();
+    if (!way.length) return Promise.resolve();
+    const stops = [{ ...aim(way[0].x, way[0].z), zoom: z0 * 1.35, at: 0 }, { ...aim(way[0].x, way[0].z), zoom: z0 * 1.35, at: 1.4 }];
+    way.slice(1).forEach((w, i) => stops.push({ ...aim(w.x, w.z), zoom: z0 * (1.2 - 0.06 * i), at: 1.4 + 2.1 * (i + 1) }));
+    stops.push({ ...aim(home.x, home.z), zoom: z0, at: stops[stops.length - 1].at + 1.8 });
+    return new Promise((done) => { this.tour = { t: 0, end: stops[stops.length - 1].at, stops, zoom: z0, said: true, done }; });
+  }
+  skipTour() { if (this.tour) { this.tour.t = this.tour.end; this.tour.said = true; } } // skipped: no line said after it
+  private throneTour(intro: boolean): Promise<void> {
+    const b = this.b, th = b?.throne;
+    if (!b || !th) return Promise.resolve();
+    const aim = (x: number, z: number) => { const h = groundAt(b.island, x, z), back = h / Math.tan(0.6); return { x: x - Math.sin(this.yawTarget) * back, z: z - Math.cos(this.yawTarget) * back }; };
+    const own = b.units.filter((u) => u.side === 'ally' && !u.fallen && !u.sideshow);
+    const home = own.length ? { x: own.reduce((a, u) => a + u.x, 0) / own.length, z: own.reduce((a, u) => a + u.z, 0) / own.length } : toWorld(b.island.camp);
+    const z0 = this.camera.zoom, king = aim(th.seat.x, th.seat.z);
+    const stops = intro
+      ? [{ ...king, zoom: z0 * 1.5, at: 0 }, { ...king, zoom: z0 * 1.5, at: 3.2 }, { ...aim(0, -12), zoom: z0 * 1.05, at: 5.4 }, { ...aim(0, 4), zoom: z0 * 0.95, at: 7.6 }, { ...aim(home.x, home.z), zoom: z0, at: 9.6 }]
+      : [{ ...aim(th.doors.x, th.doors.z), zoom: z0 * 1.1, at: 0 }, { ...aim(0, -18), zoom: z0 * 1.25, at: 1.6 }, { ...king, zoom: z0 * 1.45, at: 3.0 }, { ...king, zoom: z0 * 1.45, at: 4.4 }, { ...aim(home.x, home.z), zoom: z0, at: 6.2 }];
+    return new Promise((done) => { this.tour = { t: 0, end: stops[stops.length - 1].at, stops, zoom: z0, said: !intro, done }; });
+  }
+  private tourFrame(real: number) {
+    const m = this.tour!, b = this.b!;
+    m.t += real;
+    const s = m.stops; let i = 0;
+    while (i < s.length - 2 && m.t > s[i + 1].at) i++;
+    const a = s[i], c = s[i + 1], k0 = THREE.MathUtils.clamp((m.t - a.at) / Math.max(0.01, c.at - a.at), 0, 1), k = k0 * k0 * (3 - 2 * k0);
+    this.focus.set(a.x + (c.x - a.x) * k, 0, a.z + (c.z - a.z) * k); this.glideTo = null;
+    this.camera.zoom = a.zoom + (c.zoom - a.zoom) * k; this.camera.updateProjectionMatrix();
+    if (!m.said && m.t > 0.6) { // the king, from his throne
+      m.said = true;
+      const kv = [...this.units.values()].find((v) => v.unit.kind === 'crownKing');
+      if (kv) { this.shoutText(kv, '바다를 건너온 떠돌이들이 왕좌를 탐하는가.'); const p = this.pops[this.pops.length - 1]; if (p) p.life = 3.2; }
+    }
+    if (m.t >= m.end) { this.camera.zoom = m.zoom; this.camera.updateProjectionMatrix(); const done = m.done; this.tour = null; done(); }
+    void b;
+  }
   private marchFrame(real: number) {
     const m = this.march!, b = this.b!;
     m.t += real;
@@ -1138,13 +1324,18 @@ diffuseColor *= texture2D(map, wuv);
         g.position.set(boat.x, SEA_Y + (k < 1 ? bob : 0), boat.z + seaOut(boat, k));
         const sea = k < 1 ? 1 - Math.max(0, (k - 0.85) / 0.15) : 0; // rocking, easing off as it runs up the sand
         g.rotation.set(pitch * sea, yaw * sea, roll * sea); // rolling on the swell till it grounds
+        rowOars(boat.oars, c, sea);
         sailing = true;
         continue;
       }
-      const d = t - boat.leave, turn = Math.min(1, d / 2.2), ease = turn * turn * (3 - 2 * turn), away = Math.max(0, d - 1.4) ** 2 * 0.8;
-      // pushed off and swung round, bow to the sea, then rowing out faster and faster
-      g.position.set(boat.x + Math.sin(ease * Math.PI) * 0.8, SEA_Y + bob * ease, boat.z + 0.9 * ease + away);
+      // pushed off stern first, swung round, bow to the sea, then rowing out faster and faster. The big boats each back off
+      // their own distance (one more boat length each down the line), so no two swing round side by side and hit
+      const rank = this.fleet.indexOf(boat) % 3, far = 1.15 + rank * 1.2, backT = 2.4 + rank * 1.6;
+      const big = !!boat.oars, back = big ? Math.min(1, (t - boat.leave) / backT) : 0, d = t - boat.leave - (big ? backT - 0.2 : 0);
+      const turn = Math.min(1, Math.max(0, d) / 2.2), ease = turn * turn * (3 - 2 * turn), away = Math.max(0, d - 1.4) ** 2 * 0.8;
+      g.position.set(boat.x + Math.sin(ease * Math.PI) * 0.8, SEA_Y + bob * Math.max(ease, back), boat.z + back * back * (3 - 2 * back) * BOAT_LEN * (big ? far : 0) + 0.9 * ease + away);
       g.rotation.set(pitch * ease, Math.PI * ease + yaw * ease, roll * ease);
+      rowOars(boat.oars, c, ease);
       g.visible = away < 46;
       if (g.visible) sailing = true;
     }
@@ -1189,8 +1380,35 @@ diffuseColor *= texture2D(map, wuv);
     const it = this.intro!, u = v.unit, plan = it.units.get(u.id), b = this.b!;
     if (!plan) return false;
     const k = (it.t - plan.at) / Math.max(0.1, plan.walk);
-    v.root.visible = k >= 0; v.ring.visible = k >= 1;
-    if (k < 0) return true;
+    const boat = this.fleet[plan.boat], seat = boat?.seats?.[plan.seat];
+    v.root.visible = k >= 0 || !!seat; v.ring.visible = k >= 1;
+    if (k < 0) {
+      if (seat && boat) {
+        boat.g.updateMatrixWorld();
+        const s = it.t - plan.start, ex = boat.exit, inside = ex ? ex.inside.clone().setX(plan.seat % 2 ? ex.inside.x : -ex.inside.x) : null;
+        if (s <= 0 || !ex || !inside) { // standing in the boat as it comes in, facing the beach, riding its roll
+          const w = boat.g.localToWorld(seat.clone());
+          v.root.position.copy(w); v.sx = w.x; v.sz = w.z; v.y = w.y;
+          v.root.rotation.y = boat.g.rotation.y + Math.PI;
+          v.fig.update(real, false);
+        } else if (s < plan.deck) { // walking up the deck to the bow, on the boards
+          const path = deckPath(seat, ex, plan.seat % 2 ? 1 : -1), here = path.at(s / plan.deck), w = boat.g.localToWorld(here.p);
+          v.root.position.copy(w); v.sx = w.x; v.sz = w.z; v.y = w.y;
+          v.root.rotation.y = here.yaw + boat.g.rotation.y;
+          v.fig.update(real, true);
+        } else { // one hop over the rail, just clearing it, and down onto the sand past the tip
+          const h = Math.min(1, (s - plan.deck) / HOP), from = boat.g.localToWorld(inside.clone());
+          const to = new THREE.Vector3(plan.x, Math.max(groundAt(b.island, plan.x, plan.z), SEA_Y - 0.25), plan.z);
+          const top = boat.g.localToWorld(new THREE.Vector3(0, ex.rail + 0.12, 0)).y; // the rail's height, a little over
+          const lift = Math.max(0, top - (from.y + to.y) / 2) * 4; // a parabola whose peak clears it, no higher
+          const x = from.x + (to.x - from.x) * h, z = from.z + (to.z - from.z) * h, y = from.y + (to.y - from.y) * h + lift * h * (1 - h);
+          v.root.position.set(x, y, z); v.sx = x; v.sz = z; v.y = y;
+          v.root.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
+          v.fig.update(real, false);
+        }
+      }
+      return true;
+    }
     const f = Math.min(1, k), x = plan.x + (u.x - plan.x) * f, z = plan.z + (u.z - plan.z) * f;
     v.sx = x; v.sz = z; v.last.set(x, 0, z);
     v.y = Math.max(groundAt(b.island, x, z), SEA_Y - 0.25 + 0.25 * f); // down into the shallows off the bow, then up the sand
@@ -1206,8 +1424,8 @@ diffuseColor *= texture2D(map, wuv);
     const b = this.b;
     if (!b) return;
     for (const e of b.events.splice(0)) this.onEvent(e);
-    if (this.showBoss && b.boss && !this.shownBoss && !this.finisher && !this.intro && !this.march) {
-      const boss = b.units.find((u) => u.gen && !u.fallen && u.side === 'enemy');
+    if (this.showBoss && (b.boss || b.throne?.phase === 2) && !this.shownBoss && !this.finisher && !this.intro && !this.march) {
+      const boss = b.units.find((u) => (u.gen || u.kind === 'crownKing') && !u.fallen && u.side === 'enemy');
       const v = boss && this.units.get(boss.id);
       if (boss && v && boss.rising <= 0 && v.root.visible) this.startShow(boss);
     }
@@ -1215,10 +1433,13 @@ diffuseColor *= texture2D(map, wuv);
     if (this.fleetT >= 0) this.fleetFrame(real);
     if (this.intro) this.landingFrame(real);
     if (this.march) this.marchFrame(real);
+    if (this.tour) this.tourFrame(real);
     if (b.clash?.rams) this.ramFrame(b);
+    if (b.throne && this.throneW) this.throneFrame(b, real);
     if ((this.intro || this.march) && !this.warmed) this.warmUp();
     this.seaTime.value = this.clock;
     if (this.waterTex) { this.waterTex.offset.x = this.clock * 0.012; this.waterTex.offset.y = Math.sin(this.clock * 0.15) * 0.02; }
+    if (this.creekTex) this.creekTex.offset.y = -this.clock * 0.35;
     if (this.glintTex) { this.glintTex.offset.x = -this.clock * 0.02; this.glintTex.offset.y = this.clock * 0.011 }
     for (const sh of this.ships) if (sh.t >= 0) { // 상륙: in from beyond the screen, slowing as it runs up on the beach
       sh.t += dt;
@@ -1757,11 +1978,15 @@ diffuseColor *= texture2D(map, wuv);
     // 오두막: the homes to keep, always marked with a name and their health while they stand
     b.huts?.forEach((h, i) => { if (h.hp > 0) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.75, h.z, h.hp, h.max, '민가'); });
     if (b.street) { // 시가전: the barricade in the way, and the prison door till it is opened
-      for (let lane = 0; lane < STREET.lanes.length; lane++) { // each lane's barricade in the way
-        const k = b.street.bars.findIndex((x) => x.lane === lane && !x.broken);
-        if (k >= 0) { const x = b.street.bars[k], l = STREET.lanes[lane]; tag(`bar${k}`, 'hero shrine', x.x, groundAt(b.island, x.x, x.z) + 2.4, x.z, x.hp, x.max, `${l.name} ${l.title}`); }
-      }
-      const pr = b.street.prison; if (!pr.freed) tag('prison', 'hut', pr.x, groundAt(b.island, pr.x, pr.z) + 2.6, pr.z, pr.held, STREET.freeTime, '감옥');
+      b.street.districts.forEach((d, i) => { const f = this.districtFlags[i]; if (f) { f.ours.visible = d.ours; f.theirs.visible = !d.ours; } });
+      const ds = b.street.districts; let front = 0; while (front + 1 < ds.length && ds[front + 1].ours) front++;
+      b.street.bars.forEach((x, k) => { if (x.k === front && !x.broken) tag(`bar${k}`, 'hero shrine', x.x, groundAt(b.island, x.x, x.z) + 2.4, x.z, x.hp, x.max, x.lane ? '골목 바리케이드' : '큰길 바리케이드'); });
+      const next = ds[front + 1], here = ds[front];
+      if (next) tag(`district${front + 1}`, 'hut', next.x, groundAt(b.island, next.x, next.z) + 2.8, next.z, next.held, front + 1 === ds.length - 1 ? STREET.finalCapture : STREET.capture, `${STREET.districts[front + 1].name} 점령`);
+      if (front > 0 && here.retake > 0) tag(`district${front}`, 'hut', here.x, groundAt(b.island, here.x, here.z) + 2.8, here.z, STREET.retake - here.retake, STREET.retake, `${STREET.districts[front].name} 탈환 위기`);
+      const ct = b.street.counter; if (ct) tag('counter', 'hut', ct.x, groundAt(b.island, ct.x, ct.z) + 1.8, ct.z, Math.max(0, ct.at - b.t), STREET.counterWarn, '반격 예고');
+      b.street.stores.forEach((sp, n) => { if (!sp.taken) tag(`store${n}`, 'hut', sp.x, groundAt(b.island, sp.x, sp.z) + 2.4, sp.z, 0, 1, '보급'); });
+      b.street.prisons.forEach((pr, n) => { if (!pr.freed) tag(`prison${n}`, 'hut', pr.x, groundAt(b.island, pr.x, pr.z) + 2.6, pr.z, pr.held, STREET.freeTime, '감옥'); });
     }
     if (b.clash && !b.clash.breached && this.siege?.gate) { const g = this.siege.gate; tag('siegeGate', 'hero shrine', g.x, g.y + 3.1, g.z, b.clash.gateHp ?? 0, b.clash.gateMax ?? 1, '성문'); } // 공성: the gate's strength
     for (const r of b.clash?.rams ?? []) if (r.wreck === undefined) { const n = b.units.filter((u) => u.crew === r.id && !u.fallen).length; tag(`ram${r.id}`, 'hut', r.x, groundAt(b.island, r.x, r.z) + 1.9, r.z, n, Math.max(n, r.crewMax ?? CLASH.ramCrew), '충차 인원'); }
@@ -2650,6 +2875,23 @@ diffuseColor *= texture2D(map, wuv);
         } else if (e.move === 'cry') {
           v.fig.play('cheer');
           this.burst(v.root.position.clone().setY(v.y + 1.2), '#e8dcc4', 12, 3.0, null, 0.05, 0.6, v.y); // breath in the cold
+        } else if (e.move === 'edictAim' && e.x !== undefined) { // 검은 칙령: the line he will run down, orange on the floor
+          const len = e.len ?? 6, mx = (v.unit.x + e.x) / 2, mz = (v.unit.z + e.z!) / 2;
+          this.mark(new THREE.PlaneGeometry(THRONE.edictWidth * 2, len + 1).rotateX(-Math.PI / 2), mx, mz, THRONE.edictWind, THRONE.edictWind + 0.25, ORANGE, 0.55, undefined, e.facing ?? 0);
+          v.fig.play('cheer');
+        } else if (e.move === 'edict') {
+          this.shake = Math.max(this.shake, 0.25);
+          this.burst(v.root.position.clone().setY(v.y + 0.1), '#cdbf9a', 14, 2.4, null, 0.09, 0.7, v.y);
+        } else if (e.move === 'chandAim' && e.x !== undefined) { // a chandelier about to come down: an orange ring under it
+          this.mark(new THREE.CircleGeometry(e.r ?? 2, 36).rotateX(-Math.PI / 2), e.x, e.z!, THRONE.chandWind, THRONE.chandWind + 0.2, ORANGE, 0.5);
+        } else if (e.move === 'awe' && e.x !== undefined) { // 왕관의 위압: a dark blast all round him
+          this.shake = Math.max(this.shake, 0.5);
+          this.mark(this.ringAt(e.r ?? 6), e.x, e.z!, 0.15, 0.7, '#8a5ad0', 0.6);
+          this.burst(v.root.position.clone().setY(v.y + 0.8), '#3a2a4a', 34, 5.2, null, 0.12, 0.9, v.y);
+          v.fig.play('cheer');
+        } else if (e.move === 'throne' || e.move === 'shieldBreak') { // 최후의 왕좌: back on the throne in a purple flare; the shield breaking in white
+          this.shake = Math.max(this.shake, 0.4);
+          this.burst(v.root.position.clone().setY(v.y + 1), e.move === 'throne' ? '#9a5ae0' : '#f4ecff', 30, 3.6, null, 0.1, 1, v.y);
         }
         this.shout(v, e.move);
         break;
@@ -2955,6 +3197,11 @@ const MESH = { half: 17 * TILE, cell: (34 * TILE) / Math.round(170 * TILE) }; //
  * down in jumps as it walks; a grid point across a cliff from the unit's own tile counts at the unit's own height,
  * so at the lip of a drop it neither sinks down the face nor is lifted toward the plateau above. */
 export function standAt(island: Island, x: number, z: number, on: Tile) {
+  if (on.ladder && on.ramp >= 0) { // 공성: up a scaling ladder, from its foot to the top of the wall it leans on
+    const c = toWorld(on), d = toWorld(DIRS[on.ramp]), top = island.tiles.get(key({ q: on.q + DIRS[on.ramp].q, r: on.r + DIRS[on.ramp].r }));
+    const k = Math.min(1, Math.max(0, (((x - c.x) * d.x + (z - c.z) * d.z) / (2 * TILE * TILE) + 0.6) / 1.6)), foot = groundAt(island, x, z, on);
+    if (top) { const t = toWorld(top); return foot + (groundAt(island, t.x, t.z, top) - foot) * k * k * (3 - 2 * k); }
+  }
   if (island.continental) return groundAt(island,x,z,on);
   const gx = (x + MESH.half) / MESH.cell, gz = (z + MESH.half) / MESH.cell;
   const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
@@ -2977,7 +3224,7 @@ function onCliff(island: Island, x: number, z: number) {
   if (!here) return false;
   for (const [dx, dz] of BLUR) {
     const o = island.tiles.get(key(fromWorld(wx + dx * 0.45, wz + dz * 0.45)));
-    if (o && o !== here && o.h !== here.h && !linked(here, o)) return true;
+    if (o && o !== here && o.h !== here.h && (!linked(here, o) || here.ladder || o.ladder)) return true;
   }
   return false;
 }
@@ -3001,6 +3248,126 @@ function shipYaw(sh: { dx: number; dz: number; hx: number; hz: number }, k: numb
 }
 
 /** 북방: a longship run in at a landing, its striped sail still up, riding clear of the shore. */
+const BOAT_LEN = 6.2, DECK_PACE = 1.7, HOP = 0.55;
+type Oar = { pivot: THREE.Object3D; side: number; phase: number; rower: THREE.Object3D; fig: Figure };
+/** 상륙선 (public/models/ch4.glb's landingBoatBare, the oars it was made with cut off): about the old longship's size, bow
+ *  (the banner) toward -z, sitting in the water to its waterline; three oars a side at the rowlocks that row while it is
+ *  under way, and a place on its floor for each of its men. */
+/** The hull's own shape, read off the model: along its length (z, in steps of 0.2), how far out its side reaches, how high
+ *  its gunwale rail stands, and the level of the floor inside, so the rowlocks sit on the rail and nothing pokes through it. */
+/** A man's way up the deck from where he stands to just inside the bow on his side: down the middle first (past the rowers'
+ *  rows) when he starts behind them, then across. `at(k)` gives the point and the way he faces, k from 0 to 1. */
+function deckPath(seat: THREE.Vector3, ex: { mid: THREE.Vector3; inside: THREE.Vector3 }, side: number) {
+  const end = ex.inside.clone().setX(side * ex.inside.x), pts = seat.z > ex.mid.z ? [seat, ex.mid, end] : [seat, end];
+  const legs = pts.slice(1).map((p, i) => p.distanceTo(pts[i])), length = legs.reduce((a, d) => a + d, 0) || 1e-6;
+  return { length, at(k: number) {
+    let d = Math.min(1, Math.max(0, k)) * length;
+    for (let i = 0; i < legs.length; i++) {
+      if (d <= legs[i] || i === legs.length - 1) { const a = pts[i], b = pts[i + 1]; return { p: a.clone().lerp(b, legs[i] ? Math.min(1, d / legs[i]) : 1), yaw: Math.atan2(b.x - a.x, b.z - a.z) }; }
+      d -= legs[i];
+    }
+    return { p: end.clone(), yaw: 0 };
+  } };
+}
+function hullProfile(hull: THREE.Object3D, into: THREE.Object3D) {
+  into.updateMatrixWorld(true);
+  const inv = into.matrixWorld.clone().invert(), v = new THREE.Vector3();
+  const rows = new Map<number, { half: number; rail: number; deck: number; keel: number }>();
+  hull.traverse((m) => {
+    if (!(m instanceof THREE.Mesh)) return;
+    const p = m.geometry.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+      const k = Math.round(v.z / 0.2), r = rows.get(k) ?? { half: 0, rail: -9, deck: 9, keel: 9 };
+      r.half = Math.max(r.half, Math.abs(v.x));
+      if (Math.abs(v.x) < 0.35) r.keel = Math.min(r.keel, v.y);
+      rows.set(k, r);
+    }
+  });
+  // the rail: the highest point within a hand's breadth of the side (the flagpole in the middle does not count)
+  hull.traverse((m) => {
+    if (!(m instanceof THREE.Mesh)) return;
+    const p = m.geometry.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+      const r = rows.get(Math.round(v.z / 0.2));
+      if (r && Math.abs(v.x) > r.half - 0.2) r.rail = Math.max(r.rail, v.y);
+      // the floor: the lowest surface down the middle that stands clear above the hull's bottom (the boards, not the keel)
+      if (r && Math.abs(v.x) < 0.35 && v.y > r.keel + 0.15) r.deck = Math.min(r.deck, v.y);
+    }
+  });
+  return (z: number) => rows.get(Math.round(z / 0.2)) ?? { half: 1, rail: 0.8, deck: 0.3, keel: 0 };
+}
+function landingBoat(model: GLTF, crew: number, oarsman: UnitKind) {
+  const g = new THREE.Group(), L = BOAT_LEN;
+  const hull = piece(model, 'landingBoat', { len: L });
+  hull.rotation.y = -Math.PI / 2; hull.position.y = -0.16; // length along z, bow forward; the keel under the water
+  g.add(hull);
+  const at = hullProfile(hull, g);
+  const wood = new THREE.MeshLambertMaterial({ color: '#6b4a2c' }), blade = new THREE.MeshLambertMaterial({ color: '#7a5634' });
+  // the loom runs inboard past the rowlock to a handle in the rower's hands; short enough outboard that no blade reaches
+  // over the next boat
+  const shaft = new THREE.CylinderGeometry(0.025, 0.025, 1.85, 5); shaft.rotateZ(Math.PI / 2); shaft.translate(0.175, 0, 0);
+  const paddle = new THREE.BoxGeometry(0.3, 0.02, 0.13); paddle.translate(1.0, 0, 0);
+  const oars: Oar[] = [], rowsZ = [-0.2, 0.0, 0.2].map((f) => f * L);
+  for (const side of [-1, 1]) for (const [i, z] of rowsZ.entries()) {
+    const h = at(z), lock = h.half - 0.07; // on the rail, just in from its outer face
+    const pivot = new THREE.Group(); pivot.position.set(side * lock, h.rail + 0.04, z); // the rowlock, between its two thole pins
+    const arm = new THREE.Group(); pivot.add(arm);
+    const o = new THREE.Mesh(shaft, wood), p = new THREE.Mesh(paddle, blade); o.castShadow = p.castShadow = true; arm.add(o, p);
+    // the thole pins: two short pegs standing up out of the rail either side of the loom, which turns between them
+    for (const dz of [-0.06, 0.06]) { const pin = new THREE.Mesh(THOLE, wood); pin.position.set(side * lock, h.rail + 0.06, z + dz); pin.castShadow = true; g.add(pin); }
+    // its rower: one of the coalition's levies, unarmed, sat on a thwart well in from the side (his shoulders clear of the
+    // planking) facing the stern, legs out of sight under him, both hands on the loom a little above the rail
+    const fig = new Figure(oarsman, 1); fig.update(0, false); fig.rower();
+    const seatZ = z + 0.3, hs = at(seatZ), seatY = Math.max(hs.deck + 0.06, hs.rail - 0.3);
+    const rower = new THREE.Group(); rower.position.set(side * (Math.min(hs.half, h.half) - 0.52), seatY, seatZ); rower.rotation.order = 'YXZ'; rower.rotation.y = Math.PI;
+    rower.add(fig.root); fig.root.scale.setScalar(FIG);
+    const thwart = new THREE.Mesh(THWART, wood); thwart.position.set(side * (hs.half - 0.5), seatY - 0.03, seatZ); thwart.castShadow = true; g.add(thwart);
+    g.add(pivot, rower); oars.push({ pivot: arm, side, phase: i * 0.12, rower, fig });
+  }
+  // the army stands down the middle in the gaps between the rowers' rows (and before the first and after the last), clear of
+  // them: one to a gap, two abreast in a crowded boat
+  const gaps = [-0.33, -0.1, 0.1, 0.31].map((f) => f * L + 0.15), seats: THREE.Vector3[] = [];
+  const n = Math.max(4, crew), abreast = n > gaps.length ? 2 : 1;
+  for (let j = 0; j < n; j++) {
+    const z = gaps[Math.floor(j / abreast) % gaps.length], x = abreast === 2 ? ((j % 2) - 0.5) * 0.56 : 0;
+    seats.push(new THREE.Vector3(x, at(z).deck, z));
+  }
+  // the way off (for the starboard side; the port side mirrors it): up the deck to just inside the bow, over the side rail
+  // there (clear of the flagpole on the stem) and down beside the bow, a pace out from the hull
+  const inZ = -0.34 * L, outZ = -0.4 * L;
+  // down the middle of the boat until past the foremost rowers, then over to the side
+  const midZ = -0.25 * L;
+  const exit = { mid: new THREE.Vector3(0, at(midZ).deck, midZ), inside: new THREE.Vector3(0.3, at(inZ).deck, inZ), out: new THREE.Vector3(Math.max(at(inZ).half, at(outZ).half) + 0.45, 0, outZ),
+    rail: Math.max(at(inZ).rail, at(outZ).rail) };
+  return { g, oars, seats, exit };
+}
+/** The oars' stroke: swept fore and aft, dipped in for the pull and lifted for the return; `amount` 0 ships them: swung
+ *  aft to lie along the gunwale, just clear of the water and the sand. */
+const THOLE = new THREE.CylinderGeometry(0.025, 0.03, 0.16, 5), THWART = new THREE.BoxGeometry(0.75, 0.06, 0.3);
+const OAR_OUT = new THREE.Vector3(1, 0, 0), OAR_REST = new THREE.Quaternion(), OAR_HELD = new THREE.Quaternion();
+const GRIP_R = new THREE.Vector3(), GRIP_L = new THREE.Vector3(), OAR_TMP = new THREE.Vector3();
+/** The stroke, led by the rower: his hands go round their loop (forward and up to catch, back to the chest on the pull, down
+ *  for the return) and the oar is laid through them from its rowlock, so the blade sweeps and dips on the other side of the
+ *  pivot and the loom never leaves the hands. `amount` 0 ships the oars, swung aft along the gunwale, hands on the knees. */
+function rowOars(oars: Oar[] | undefined, clock: number, amount: number) {
+  if (!oars) return;
+  for (const o of oars) {
+    const a = clock * 2.6 + o.phase, rest = 1 - amount;
+    o.rower.rotation.x = Math.sin(a) * 0.3 * amount; // leaning in to the catch, back on the pull
+    const y = 0.62 + Math.cos(a) * 0.05, z = 0.17 + Math.sin(a) * 0.06; // the hands' loop, in the body's units
+    o.rower.updateWorldMatrix(true, true);
+    const [r, l] = o.fig.reachHands(GRIP_R.set(0.17, y, z), GRIP_L.set(-0.17, y, z), Math.min(1, amount * 1.5));
+    const pivot = o.pivot.parent!; // the rowlock; the oar turns on it
+    OAR_REST.setFromEuler(new THREE.Euler(0, (o.side > 0 ? 0 : Math.PI) - 1.4 * o.side, -0.04));
+    pivot.updateWorldMatrix(true, false);
+    // the loom out through the middle of the two hands: its outboard end points away from them
+    const mid = pivot.worldToLocal(OAR_TMP.copy(r).add(l).multiplyScalar(0.5));
+    OAR_HELD.setFromUnitVectors(OAR_OUT, mid.negate().normalize());
+    o.pivot.quaternion.copy(OAR_REST).slerp(OAR_HELD, Math.min(1, amount * 1.5));
+  }
+}
 function longship(island: Island, t: Tile, realm: Realm = 'north') {
   const { x, z, hx, hz, S } = shipSpot(island, t);
   const g = new THREE.Group();
@@ -3227,7 +3594,29 @@ function fortProp(island: Island, o: { x: number; z: number; kind: 'stakes' | 'c
 /** 공성: the ground short of the wall dressed as a siege some days old: the coalition's tents and fires at its own end,
  *  arrows stuck all over the slope under the wall, scorched patches, broken ladders, wrecked carts and shields, banners on
  *  poles, smoke going up. Drawing only: nothing here stands in anyone's way. */
-function siegeField(island: Island, dir: { x: number; z: number }, seed: number) {
+/** A burnt patch seen from above: soot thickest at its heart, ragged and fading out at the edge, flecks of ash on it. Made once. */
+let soot: THREE.CanvasTexture | null = null;
+function sootTexture() {
+  if (soot) return soot;
+  const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d')!; let r = 7;
+  const rand = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 26; i++) { // overlapping soft blobs make a ragged outline, never a circle
+    const a = rand() * Math.PI * 2, d = rand() * S * 0.22, x = S / 2 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d, rad = S * (0.12 + rand() * 0.16);
+    const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+    grad.addColorStop(0, 'rgba(24,18,12,0.32)'); grad.addColorStop(0.6, 'rgba(34,26,16,0.16)'); grad.addColorStop(1, 'rgba(40,30,18,0)');
+    g.fillStyle = grad; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+  }
+  for (let i = 0; i < 70; i++) { // ash and cinders
+    const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * S * 0.3;
+    g.fillStyle = rand() < 0.7 ? 'rgba(150,140,128,0.5)' : 'rgba(20,14,10,0.6)';
+    g.fillRect(S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, 1 + rand() * 2, 1 + rand() * 2);
+  }
+  soot = new THREE.CanvasTexture(c); soot.colorSpace = THREE.SRGBColorSpace;
+  return soot;
+}
+
+function siegeField(island: Island, dir: { x: number; z: number }, seed: number, props?: GLTF) {
   const group = new THREE.Group(); group.userData.noMirror = true;
   let r = (seed * 9301 + 49297) % 233280; const rand = () => (r = (r * 9301 + 49297) % 233280) / 233280;
   const l = Math.hypot(dir.x, dir.z) || 1, U = { x: dir.x / l, z: dir.z / l }, N = { x: -U.z, z: U.x };
@@ -3242,7 +3631,7 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
   const y = (x: number, z: number) => groundAt(island, x, z);
   const mat = (c: string, o?: Partial<THREE.MeshLambertMaterialParameters>) => new THREE.MeshLambertMaterial({ color: c, ...o });
   const canvas = mat('#cdbb94'), canvas2 = mat('#b49a6c'), wood = mat('#5b3e24'), dark = mat('#2d2419'), iron = mat('#6c6a66'), cloth = mat('#2f5d8c'), red = mat('#8a2f24');
-  const scorch = new THREE.MeshBasicMaterial({ color: '#1d1710', transparent: true, opacity: 0.45, depthWrite: false });
+  const scorch = new THREE.MeshBasicMaterial({ map: sootTexture(), transparent: true, opacity: 0.55, depthWrite: false });
   const smoke = new THREE.MeshBasicMaterial({ color: '#8d8a84', transparent: true, opacity: 0.22, depthWrite: false });
   const add = (m: THREE.Object3D, x: number, z: number, lift = 0, yaw = rand() * Math.PI * 2) => { m.position.set(x, y(x, z) + lift, z); m.rotation.y = yaw; group.add(m); return m; };
   const jit = (p: { x: number; z: number }, d = TILE * 0.6) => ({ x: p.x + (rand() - 0.5) * d * 2, z: p.z + (rand() - 0.5) * d * 2 });
@@ -3258,27 +3647,60 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
   }
   if (arrows.length) { const im = new THREE.InstancedMesh(shaft, mat('#4a3a26'), arrows.length); arrows.forEach((m4, i) => im.setMatrixAt(i, m4)); group.add(im); }
   // scorched ground and the things the fight has left
-  const disc = new THREE.CircleGeometry(1, 14); disc.rotateX(-Math.PI / 2);
-  for (const { p } of open) {
+  const disc = new THREE.PlaneGeometry(2.4, 2.4); disc.rotateX(-Math.PI / 2);
+  for (const { t, p } of open) {
     const d = wallAt - along(p), k = rand();
-    if (d < 14 && k < 0.16) { const m = add(new THREE.Mesh(disc, scorch), jit(p).x, jit(p).z, 0.03); m.scale.setScalar(0.8 + rand() * 1.4); }
-    else if (d < 12 && k < 0.22) { // a broken ladder down on the ground
+    if (d < 14 && k < 0.16) { const m = add(new THREE.Mesh(disc, scorch), jit(p).x, jit(p).z, 0.03); const s = 0.7 + rand() * 1.2; m.scale.set(s * (0.8 + rand() * 0.6), 1, s); }
+    else if (props && k >= 0.16 && k < 0.217 && !t.road && !t.tree) { // the sculpted leavings: ladders, a shield-cart, carts, fascines, a wrecked catapult
+      const q = jit(p, TILE * 0.4), pick = d < 12 ? (k < 0.18 ? 'brokenLadder' : k < 0.195 ? 'mantlet' : null) : (k < 0.195 ? 'fascines' : k < 0.205 ? 'brokenCart' : k < 0.209 ? 'catapultWreck' : null);
+      const size: Record<string, { h?: number; len?: number }> = { brokenLadder: { len: 2.4 }, mantlet: { h: 1.0 }, fascines: { len: 1.3 }, brokenCart: { len: 1.5 }, catapultWreck: { len: 2.2 } };
+      if (pick) add(piece(props, pick, size[pick]), q.x, q.z);
+    } else if (d < 12 && k >= 0.16 && k < 0.18) { // a broken ladder down on the ground (each kind its own slice of k: 2%)
       const g = new THREE.Group();
       for (const side of [-0.28, 0.28]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 2.2 + rand()), wood); rail.position.x = side; g.add(rail); }
       for (let i = 0; i < 5; i++) { const rung = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.05), wood); rung.position.z = -0.9 + i * 0.42; g.add(rung); }
       g.rotation.z = (rand() - 0.5) * 0.3; const q = jit(p); add(g, q.x, q.z, 0.05);
-    } else if (d < 12 && k < 0.24) { // a round shield lying where it fell, near the wall: weathered wood with an iron boss, half in the mud (not a bright disc on the grass)
+    } else if (d < 12 && k >= 0.18 && k < 0.195) { // a round shield lying where it fell, near the wall: weathered wood with an iron boss, half in the mud (not a bright disc on the grass)
       const g = new THREE.Group(), face = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), rand() < 0.5 ? wood : dark), boss = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.06, 8), iron);
       boss.position.y = 0.04; g.add(face, boss); g.rotation.set((rand() - 0.5) * 0.5, rand() * Math.PI, (rand() - 0.5) * 0.5); const q = jit(p); add(g, q.x, q.z, 0.02);
-    } else if (d > 10 && k < 0.29) { // a wrecked cart: a box on its side, a wheel off
-      const g = new THREE.Group(); const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 0.7), wood); box.position.y = 0.25; box.rotation.z = 0.5; g.add(box);
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 10), dark); wheel.position.set(0.9, 0.04, 0.3); g.add(wheel);
+    } else if (d > 10 && k >= 0.195 && k < 0.205) { // a wrecked cart (1%): its bed tipped on the broken axle, plank sides, one wheel still on, one flat on the ground
+      const g = new THREE.Group(), tip = new THREE.Group(); tip.rotation.z = 0.32; tip.position.y = 0.22; g.add(tip);
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.78), wood); tip.add(bed);
+      for (const s of [-0.37, 0.37]) { const side = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.22, 0.05), dark); side.position.set(0, 0.14, s); tip.add(side); }
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 0.06), wood); shaft.position.set(-1.05, -0.12, 0.2); shaft.rotation.set(0, 0.25, -0.3); g.add(shaft);
+      const wheel = new THREE.CylinderGeometry(0.34, 0.34, 0.07, 10); wheel.rotateX(Math.PI / 2);
+      const on = new THREE.Mesh(wheel, dark); on.position.set(0.35, 0.34, 0.45); g.add(on);
+      const off = new THREE.Mesh(wheel, dark); off.rotation.x = Math.PI / 2; off.position.set(-0.2, 0.04, -0.9); g.add(off);
       const q = jit(p); add(g, q.x, q.z);
-    } else if (d > 6 && k < 0.31) { // a stack of fascines and stakes for the next push
+    } else if (d > 6 && k >= 0.205 && k < 0.217) { // a stack of fascines and stakes for the next push
       const g = new THREE.Group();
       for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.4, 6), wood); b.rotation.z = Math.PI / 2; b.position.set(0, 0.14 + (i % 2) * 0.24, -0.3 + i * 0.2 - (i % 2) * 0.1); g.add(b); }
       const q = jit(p); add(g, q.x, q.z);
     }
+  }
+  // the coalition's siege towers that never reached the wall: burnt out short of it, leaning, still smoking (one either side of the road)
+  const char = mat('#241c15');
+  for (const side of [-1, 1]) {
+    const spot = open.find(({ t, p }) => !t.road && !t.tree && !t.ladder && wallAt - along(p) > 5.5 && wallAt - along(p) < 9 && across(p) * side > 5 && across(p) * side < 12);
+    if (!spot) continue;
+    if (props) { // the sculpted tower, burnt and leaning, its smoke over it
+      const m = add(piece(props, 'siegeTower', { h: 4.4 }), spot.p.x, spot.p.z, 0, Math.atan2(-U.x, -U.z) + (rand() - 0.5) * 0.4);
+      m.rotation.order = 'YXZ'; m.rotation.x = -0.12;
+      for (let i = 0; i < 4; i++) { const puff = new THREE.Mesh(new THREE.SphereGeometry(0.5 + i * 0.3, 7, 5), smoke); puff.position.set(i * 0.3, 4.6 + i * 1.2, i * 0.2); m.add(puff); }
+      continue;
+    }
+    const g = new THREE.Group(), H = 4.2, w = 0.8;
+    for (const [x, z] of [[-w, -w], [w, -w], [-w, w], [w, w]]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, H * (0.75 + rand() * 0.25), 0.16), char); post.position.set(x, post.geometry.parameters.height / 2, z); g.add(post); }
+    for (let lv = 1; lv <= 3; lv++) for (const [x, z, ry] of [[0, -w, 0], [0, w, 0], [-w, 0, Math.PI / 2], [w, 0, Math.PI / 2]]) {
+      if (rand() < 0.25) continue; // burnt through
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 0.12), lv === 3 ? char : dark); beam.position.set(x, lv * H / 3.4, z); beam.rotation.y = ry; g.add(beam);
+    }
+    for (let i = 0; i < 5; i++) { const plank = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.6 + rand(), 0.06), rand() < 0.5 ? wood : char); plank.position.set(-0.6 + i * 0.3, 1.0, w + 0.06); plank.rotation.z = (rand() - 0.5) * 0.2; g.add(plank); } // the hide-and-plank face toward the wall, half gone
+    for (const [x, z] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) { const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.1, 10), char); wheel.rotation.z = Math.PI / 2; wheel.position.set(x * 1.1, 0.3, z); g.add(wheel); }
+    for (let i = 0; i < 4; i++) { const puff = new THREE.Mesh(new THREE.SphereGeometry(0.5 + i * 0.3, 7, 5), smoke); puff.position.set(i * 0.3, H + 0.3 + i * 1.2, i * 0.2); g.add(puff); }
+    g.rotation.order = 'YXZ'; g.rotation.x = -0.22; // leaning back from the wall
+    const m = add(g, spot.p.x, spot.p.z, 0, Math.atan2(U.x, U.z));
+    m.rotation.z = (rand() - 0.5) * 0.2;
   }
   // the coalition's camp at its own end: tents in rough rows, a fire before each few, banners, smoke
   const camp = open.filter(({ p }) => along(p) < back + 9 && Math.abs(across(p)) > 2.4);
@@ -3305,6 +3727,7 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
       const q = jit(p); add(g, q.x, q.z);
     }
   }
+  if (props) crownYard(group, island, U, N, along, across, wallTiles, props, rand);
   // smoke rising from the burnt ground under the wall
   for (let i = 0; i < 5; i++) {
     const { p } = open[Math.floor(rand() * open.length)]; if (wallAt - along(p) > 12) continue;
@@ -3312,6 +3735,246 @@ function siegeField(island: Island, dir: { x: number; z: number }, seed: number)
     add(g, p.x, p.z);
   }
   return group;
+}
+/** The yard behind the siege wall, the Crown's camp (public/models/ch4.glb): a ballista and racks of spears behind the wall,
+ *  rows of black tents either side of the road with braziers and banners down it, stores at the rows' ends, a stable with its
+ *  trough, training dummies, the commander's pavilion at the far end. The road and the foot of each stair are left clear for
+ *  the men coming up to the wall; nothing stands on a wall, stair, tree or off the land. */
+function crownYard(group: THREE.Group, island: Island, U: { x: number; z: number }, N: { x: number; z: number },
+  along: (p: { x: number; z: number }) => number, across: (p: { x: number; z: number }) => number, wallTiles: Tile[], props: GLTF, rand: () => number) {
+  const tiles = [...island.tiles.values()];
+  const wallEnd = Math.max(...wallTiles.map((t) => along(toWorld(t))));
+  const beyond = tiles.filter((t) => along(toWorld(t)) > wallEnd);
+  if (!beyond.length) return;
+  const yardEnd = Math.max(...beyond.map((t) => along(toWorld(t))));
+  const stairs = tiles.filter((t) => t.stair).map(toWorld);
+  const roads = tiles.filter((t) => t.road || t.gate).map(toWorld);
+  const roadAt = (s: number) => { // the road's line across, this far along (the nearest road tiles)
+    const near = roads.filter((p) => Math.abs(along(p) - s) < 2.2);
+    return near.length ? near.reduce((a, p) => a + across(p), 0) / near.length : 0;
+  };
+  const spot = (s: number, x: number) => { const c = roadAt(s) + x; return { x: U.x * s + N.x * c, z: U.z * s + N.z * c }; };
+  const used: { x: number; z: number; r: number }[] = [];
+  /** May a thing of this radius stand here: on open yard ground, clear of the road, the stairs and whatever is already put. */
+  const free = (p: { x: number; z: number }, r: number) => {
+    for (let k = 0; k < 7; k++) {
+      const a = k * 0.9, d = k ? r : 0, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+      const t = island.tiles.get(key(fromWorld(x, z)));
+      if (!t || t.wall || t.rampart || t.tower || t.gate || t.stair || t.ladder || t.tree || t.road || t.coast) return false;
+      if (along({ x, z }) < wallEnd + 0.9) return false;
+    }
+    return stairs.every((s) => Math.hypot(s.x - p.x, s.z - p.z) > r + 1.6) && roads.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > r + 0.7)
+      && used.every((u) => Math.hypot(u.x - p.x, u.z - p.z) > r + u.r);
+  };
+  const face = (toward: { x: number; z: number }) => Math.atan2(toward.x, toward.z);
+  const put = (name: string, size: { h?: number; len?: number }, p: { x: number; z: number }, r: number, yaw: number) => {
+    if (!free(p, r)) return false;
+    const m = piece(props, name, size);
+    m.position.set(p.x, groundAt(island, p.x, p.z), p.z); m.rotation.y = yaw;
+    group.add(m); used.push({ ...p, r });
+    return true;
+  };
+  const toWall = face({ x: -U.x, z: -U.z }), toRoad = (x: number) => face({ x: -N.x * Math.sign(x), z: -N.z * Math.sign(x) });
+  // behind the wall: a ballista each side, its bolt over the wall; spear racks and a brazier by each stair foot
+  for (const x of [-6.5, 6.5]) put('ballista', { len: 1.5 }, spot(wallEnd + 2.6, x), 0.9, toWall);
+  for (const st of stairs) {
+    const s = along(st), x = across(st) - roadAt(s), side = Math.sign(x) || 1;
+    put('spearRack', { h: 0.95 }, spot(s + 1.2, x + side * 2.1), 0.6, toWall);
+    put('brazier', { h: 0.6 }, spot(s + 0.2, x - side * 2.0), 0.35, 0);
+  }
+  // the camp: rows of tents either side of the road, each facing it
+  let row = 0;
+  for (let s = wallEnd + 5.5; s < yardEnd - 7; s += 5.2, row++) {
+    // one big tent each side by the road, a second farther out on alternate rows (staggered side to side)
+    for (const side of [-1, 1]) {
+      put('crownTent', { h: 1.5 }, spot(s + (rand() - 0.5) * 0.5, side * (4 + (rand() - 0.5) * 0.4)), 1.5, toRoad(side) + (rand() - 0.5) * 0.15);
+      if ((row + (side > 0 ? 1 : 0)) % 2 === 0) put('crownTent', { h: 1.5 }, spot(s + 1.4 + (rand() - 0.5) * 0.6, side * (7.8 + (rand() - 0.5) * 0.6)), 1.5, toRoad(side) + (rand() - 0.5) * 0.25);
+    }
+    if (row % 2 === 0) for (const side of [-1, 1]) put('brazier', { h: 0.6 }, spot(s + 1.6, side * 1.7), 0.35, 0);
+    else for (const side of [-1, 1]) put('crownBanner', { h: 2.4 }, spot(s + 1.8, side * 1.6), 0.4, toRoad(side));
+    const side = row % 2 ? 1 : -1; // stores at a row's outer end, on alternate sides
+    put(rand() < 0.5 ? 'crates' : 'barrels', { h: 0.6 }, spot(s - 0.6, side * 7.4), 0.6, rand() * Math.PI * 2);
+  }
+  // a stable with its trough and the training ground, about the middle; the commander's pavilion at the far end
+  const mid = (wallEnd + yardEnd) / 2;
+  for (const s of [mid, mid + 3, mid - 3]) if (put('stable', { h: 1.6 }, spot(s, -11), 2.0, toRoad(-11))) { put('trough', { len: 0.9 }, spot(s + 2.2, -9.4), 0.5, toRoad(-11)); break; }
+  for (const [ds, x] of [[0, 10.5], [1.1, 11.4], [-1.1, 11.6]]) put('dummy', { h: 0.8 }, spot(mid + ds, x), 0.4, toRoad(-1));
+  for (const x of [5.5, -5.5, 8]) if (put('commandTent', { h: 2.3 }, spot(yardEnd - 4.5, x), 2.0, toWall)) break;
+}
+/** 4장 상륙지의 꾸밈 (public/models/ch4.glb): what the Crown has put in the way of a landing and what the shore had before.
+ *  The sand: rows of stake hedgehogs out on the flanks, a wreck half in the water at one end with oars and rocks washed up
+ *  round it, a fishermen's net rack and stores at the other. Each goat path's watch post: a beacon and a breastwork. Behind
+ *  the palisade and the stone wall: stores, spear racks, braziers, the Crown's banners by the gate; a watchtower in an upper
+ *  corner. Nothing stands on a road, a ramp, a defence, a goat path, a tree or a rock, where a man starts the battle, or where
+ *  a boat runs in and its men walk up. */
+function coastDecor(island: Island, map: Chapter4Coast, units: Unit[], boats: { x: number; z: number }[], lanes: { ax: number; az: number; bx: number; bz: number }[], props: GLTF) {
+  const group = new THREE.Group(), rand = rng(island.seed * 7 + 41);
+  const used: { x: number; z: number; r: number }[] = [];
+  const path = new Set(map.flankPaths.flat().map(key)), starts = units.filter((u) => !u.fallen).map((u) => ({ x: u.x, z: u.z }));
+  const col = (t: Hex) => t.q + t.r / 2;
+  const toLane = (p: { x: number; z: number }, l: { ax: number; az: number; bx: number; bz: number }) => {
+    const dx = l.bx - l.ax, dz = l.bz - l.az, k = Math.max(0, Math.min(1, ((p.x - l.ax) * dx + (p.z - l.az) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(p.x - l.ax - dx * k, p.z - l.az - dz * k);
+  };
+  type Opt = { sea?: boolean; rocky?: boolean; near?: number; onPath?: boolean };
+  const free = (p: { x: number; z: number }, r: number, o: Opt = {}) => {
+    for (let k = 0; k < 7; k++) {
+      const a = k * 0.9, d = k ? r : 0, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+      const t = island.tiles.get(key(fromWorld(x, z)));
+      if (!t) { if (o.sea) continue; return false; }
+      if (t.wall || t.coastDefense || t.road || t.ramp >= 0 || t.tree || (t.rock && !o.rocky) || (path.has(key(t)) && !o.onPath)) return false;
+    }
+    return starts.every((s) => Math.hypot(s.x - p.x, s.z - p.z) > r + (o.near ?? 0.9))
+      && boats.every((b) => Math.abs(b.x - p.x) > r + 1.5 || p.z < b.z - BOAT_LEN * 0.5 - 1.2) // where a boat lies beached
+      && lanes.every((l) => toLane(p, l) > r + 0.45)
+      && used.every((u) => Math.hypot(u.x - p.x, u.z - p.z) > r + u.r);
+  };
+  const put = (name: string, size: { h?: number; len?: number }, p: { x: number; z: number }, r: number, yaw: number, o: Opt = {}) => {
+    if (!free(p, r, o)) return false;
+    const sea = !!o.sea;
+    const m = piece(props, name, size);
+    m.position.set(p.x, Math.max(groundAt(island, p.x, p.z), sea ? SEA_Y - 0.3 : -9), p.z); m.rotation.y = yaw;
+    group.add(m); used.push({ ...p, r });
+    return true;
+  };
+  const tiles = [...island.tiles.values()], spot = (t: Tile, jx = 0.4) => { const w = toWorld(t); return { x: w.x + (rand() - 0.5) * jx, z: w.z + (rand() - 0.5) * jx }; };
+  const toSea = 0, toLand = Math.PI; // facing down the beach (+z) / up it
+  // the sand: hedgehogs in two staggered rows out on each flank, turned every which way
+  const sand = tiles.filter((t) => t.beach || (t.h === 0 && t.r >= 5 && Math.abs(col(t)) <= 8)).sort((a, b) => col(a) - col(b));
+  for (const t of sand) if (Math.abs(col(t)) >= 1.5 && rand() < 0.75) put('hedgehog', { h: 1.0 }, spot(t, 0.8), 0.6, rand() * Math.PI);
+  // a wreck at one end, half in the water, with the sea's leavings round it; the fishers' racks at the other
+  const end = rand() < 0.5 ? -1 : 1, shore = sand.filter((t) => t.coast && Math.sign(col(t)) === end).sort((a, b) => Math.abs(col(b)) - Math.abs(col(a)));
+  for (const t of shore) { const w = toWorld(t); if (put('shipwreck', { len: 4.2 }, { x: w.x + end * 0.6, z: w.z + 1.2 }, 1.9, end * 0.9 + (rand() - 0.5) * 0.3, { sea: true })) {
+    for (const [dx, dz] of [[-1.6, -0.6], [-2.2, 0.4], [0.4, -1.8], [-1.2, -1.8]]) if (put('oars', { len: 1.6 }, { x: w.x + end * dx, z: w.z + dz }, 0.6, rand() * Math.PI)) break;
+    for (let i = 0; i < 4; i++) put(i % 2 ? 'rock' : 'boulder', { h: i % 2 ? 0.45 : 0.7 }, { x: w.x + (rand() - 0.5) * 5, z: w.z + (rand() - 0.2) * 2.5 }, 0.5, rand() * Math.PI * 2, { sea: true, rocky: true });
+    break;
+  } }
+  // rocks along the water's edge out on the flanks, some half in the sea
+  for (const t of sand) if (t.coast && Math.abs(col(t)) >= 3.5 && rand() < 0.4) { const w = toWorld(t); put(rand() < 0.5 ? 'rock' : 'boulder', { h: 0.4 + rand() * 0.4 }, { x: w.x + (rand() - 0.5) * 1.2, z: w.z + 0.6 + rand() * 0.8 }, 0.45, rand() * Math.PI * 2, { sea: true, rocky: true }); }
+  const other = sand.filter((t) => Math.sign(col(t)) === -end && Math.abs(col(t)) >= 4 && t.r >= 6).sort((a, b) => a.r - b.r);
+  for (const t of other) if (put('netRack', { len: 1.6 }, spot(t), 0.9, toSea + (rand() - 0.5) * 0.5)) { const w = toWorld(t); put('crates', { h: 0.55 }, { x: w.x - end * 1.3, z: w.z + 0.4 }, 0.55, rand() * 3); put('barrels', { h: 0.55 }, { x: w.x - end * 0.4, z: w.z + 1.3 }, 0.5, rand() * 3); break; }
+  // each goat path's watch: a beacon by the post (not on the path) and a breastwork facing down to the beach
+  for (const post of map.flankPosts) {
+    const w = toWorld(post), side = Math.sign(col(post)) || 1;
+    // the ridge is one spot wide and the path runs all along it: both stand at its outer edge, off the line men walk
+    const watch = { rocky: true, near: 0.15, onPath: true, sea: true };
+    for (const [dx, dz] of [[1.05, -0.5], [1.0, 0.4], [0.95, -1.2]]) if (put('beacon', { h: 1.5 }, { x: w.x + side * dx, z: w.z + dz }, 0.35, 0, watch)) break;
+    for (const [dx, dz] of [[0.95, 1.1], [1.0, 1.7], [0.9, -1.9]]) if (put('breastwork', { len: 1.5 }, { x: w.x + side * dx, z: w.z + dz }, 0.35, side * Math.PI / 2, watch)) break;
+  }
+  // behind each line: stores, spear racks, braziers; banners either side of the stone wall's gap
+  const behind = (r: number) => tiles.filter((t) => t.r === r && Math.abs(col(t)) >= 2.5 && Math.abs(col(t)) <= 5);
+  for (const t of [...behind(0), ...behind(1)]) { const k = rand(); if (k < 0.25) put('crates', { h: 0.6 }, spot(t, 0.8), 0.6, rand() * 3); else if (k < 0.45) put('barrels', { h: 0.6 }, spot(t, 0.8), 0.55, rand() * 3); else if (k < 0.55) put('spearRack', { h: 0.95 }, spot(t, 0.6), 0.6, toSea); }
+  for (const t of [...behind(-7), ...behind(-8)]) { const k = rand(); if (k < 0.22) put('crates', { h: 0.6 }, spot(t, 0.8), 0.6, rand() * 3); else if (k < 0.4) put('barrels', { h: 0.6 }, spot(t, 0.8), 0.55, rand() * 3); else if (k < 0.5) put('brazier', { h: 0.6 }, spot(t, 0.6), 0.35, 0); }
+  const gap = toWorld(map.finalGate);
+  // the gap is the road (|col| <= 1.5) with one open spot either side before the wall: the banners stand there, just behind it
+  for (const side of [-1, 1]) for (const [dx, dz] of [[5.0, -1.4], [5.2, -0.6], [4.6, -2.2], [5.6, -2.6]]) if (put('crownBanner', { h: 2.4 }, { x: gap.x + side * dx, z: gap.z + dz }, 0.35, toSea, { near: 0.5 })) break;
+  for (const side of [-1, 1]) for (const [dx, dz] of [[4.4, -3.2], [5.4, -3.6], [3.8, -4.2]]) if (put('brazier', { h: 0.6 }, { x: gap.x + side * dx, z: gap.z + dz }, 0.35, 0, { near: 0.5 })) break;
+  // a watchtower in an upper corner, looking out to sea
+  const corner = tiles.filter((t) => t.h === 2 && t.r <= -7 && Math.abs(col(t)) >= 3).sort((a, b) => Math.abs(col(b)) - Math.abs(col(a)) || a.r - b.r);
+  for (const t of corner) if (put('watchtower', { h: 3.6 }, spot(t, 0.2), 1.3, toSea)) break;
+  return group;
+}
+/** 4장 호송의 골짜기 (public/models/ch4.glb): the way the train goes tells what has gone before it. A signpost where it
+ *  sets out and one near the wall; a cart wrecked by the road early on, its stores strewn; two farms burnt out on the valley
+ *  floor; a creek across the floor halfway with the road's bridge over it; trees felled along the slopes, rocks. Nothing on
+ *  the road, near the train's way, on the woods' edge where ambushers break out, or where a man starts. */
+function convoyDecor(island: Island, map: Chapter4Convoy, units: Unit[], props: GLTF) {
+  const group = new THREE.Group(), rand = rng(island.seed * 11 + 3);
+  const used: { x: number; z: number; r: number }[] = [];
+  const edge = new Set(map.edges.flat().map(key)), starts = units.filter((u) => !u.fallen).map((u) => ({ x: u.x, z: u.z }));
+  const U = island.axis ?? { x: 1, z: 0 }, roadYaw = Math.atan2(U.x, U.z);
+  const free = (p: { x: number; z: number }, r: number, onRoad = false) => {
+    for (let k = 0; k < 7; k++) {
+      const a = k * 0.9, d = k ? r : 0, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+      const t = island.tiles.get(key(fromWorld(x, z)));
+      if (!t || t.wall || t.tree || t.rock || edge.has(key(t)) || (t.road && !onRoad)) return false;
+    }
+    return starts.every((s) => Math.hypot(s.x - p.x, s.z - p.z) > r + 1.0)
+      && (onRoad || map.path.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > r + 1.5))
+      && used.every((u) => Math.hypot(u.x - p.x, u.z - p.z) > r + u.r);
+  };
+  const put = (name: string, size: { h?: number; len?: number }, p: { x: number; z: number }, r: number, yaw: number, onRoad = false) => {
+    if (!free(p, r, onRoad)) return false;
+    const m = piece(props, name, size);
+    m.position.set(p.x, groundAt(island, p.x, p.z), p.z); m.rotation.y = yaw;
+    group.add(m); used.push({ ...p, r });
+    return true;
+  };
+  /** The first of these spots (along, across) that is free. */
+  const first = (name: string, size: { h?: number; len?: number }, r: number, tries: [number, number][], yaw: (s: number, d: number) => number) => {
+    for (const [s, d] of tries) if (put(name, size, map.at(s, d), r, yaw(s, d))) return map.at(s, d);
+    return null;
+  };
+  const L = map.length, facing = (d: number) => roadYaw + (d > 0 ? -Math.PI / 2 : Math.PI / 2); // turned to face the road
+  // signposts: where the train sets out, and short of the wall
+  first('signpost', { h: 1.5 }, 0.4, [[9, 2.0], [10, -2.0], [11, 2.2]], (_, d) => facing(d));
+  first('signpost', { h: 1.5 }, 0.4, [[L - 10, -2.0], [L - 11, 2.0], [L - 9, 2.2]], (_, d) => facing(d));
+  // a cart caught early on: on its side by the road, its load strewn round it
+  const wreck = first('brokenCart', { len: 1.6 }, 0.9, [[19, -2.6], [21, 2.6], [17, 2.8], [23, -2.8]], () => roadYaw + 0.4 + rand() * 0.6);
+  if (wreck) for (let i = 0; i < 4; i++) { const a = rand() * Math.PI * 2, d = 1.2 + rand() * 0.8; put(i % 2 ? 'barrels' : 'crates', { h: 0.5 }, { x: wreck.x + Math.cos(a) * d, z: wreck.z + Math.sin(a) * d }, 0.5, rand() * 3); }
+  // two farms burnt out, one on each side of the floor, a little apart
+  for (const [s0, side] of [[30, -1], [62, 1]] as const) {
+    const farm = first('burntFarm', { h: 1.7 }, 2.0, [[s0, side * 3.8], [s0 + 3, side * 3.9], [s0 - 3, side * 3.7], [s0 + 6, side * 4.0], [s0, -side * 3.8]], (_, d) => facing(d) + (rand() - 0.5) * 0.4);
+    if (farm) for (let i = 0; i < 3; i++) { const a = rand() * Math.PI * 2, d = 2.6 + rand() * 0.8; put(['barrels', 'crates', 'fascines'][i], i === 2 ? { len: 1.1 } : { h: 0.5 }, { x: farm.x + Math.cos(a) * d, z: farm.z + Math.sin(a) * d }, 0.55, rand() * 3); }
+  }
+  // the creek and the road's bridge over it: a winding ribbon of water on a muddy bed, stones and reeds along its banks
+  const cs = map.length * 0.52;
+  put('bridge', { len: 2.8 }, map.at(cs, 0), 0.6, roadYaw, true);
+  for (const [i, c] of map.creek.entries()) {
+    if (i % 12 || rand() < 0.35) continue;
+    const k = i + 1 < map.creek.length ? map.creek[i + 1].p : c.p, dx = k.x - c.p.x, dz = k.z - c.p.z, n = Math.hypot(dx, dz) || 1, side = rand() < 0.5 ? -1 : 1;
+    const p = { x: c.p.x - (dz / n) * side * (c.w * 0.55 + 0.25), z: c.p.z + (dx / n) * side * (c.w * 0.55 + 0.25) };
+    put(rand() < 0.5 ? 'rock' : 'boulder', { h: 0.25 + rand() * 0.25 }, p, 0.25, rand() * 6);
+  }
+  // trees felled along the slopes by the road, lying roughly along it
+  for (let s = 14; s < L - 8; s += 9 + rand() * 6) { const side = rand() < 0.5 ? -1 : 1; first('fallenTree', { len: 2.6 }, 1.0, [[s, side * (3.2 + rand())], [s + 2, side * 3.6], [s, -side * 3.4]], () => roadYaw + (rand() - 0.5) * 0.8); }
+  // rocks on the floor's edges
+  for (let s = 12; s < L - 6; s += 5 + rand() * 5) { const d = (rand() < 0.5 ? -1 : 1) * (2.4 + rand() * 2); put(rand() < 0.5 ? 'rock' : 'boulder', { h: 0.4 + rand() * 0.4 }, map.at(s, d), 0.45, rand() * 6); }
+  return group;
+}
+/** The convoy's creek in painted pictures: a band of wet mud and moss fading out into the grass, and over it the water with
+ *  its pale current strokes drifting downstream; the water's edges fade too, so it lies in the ground rather than on it. */
+function creekMesh(island: Island, line: { p: { x: number; z: number }; w: number }[]) {
+  const group = new THREE.Group(), COLS = [-1, -0.66, -0.33, 0, 0.33, 0.66, 1];
+  // the ground plateaus to sharp cliffs, and a cliff's line crosses the stream aslant: each row across the stream takes the
+  // highest ground under it, so the water lies level across and drops over a cliff as a little fall, never torn along its edge
+  const rawY = line.map((c, i) => {
+    const a = line[Math.max(0, i - 1)].p, b = line[Math.min(line.length - 1, i + 1)].p, n = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const nx = -(b.z - a.z) / n, nz = (b.x - a.x) / n, half = c.w * 0.5 + 0.35;
+    return Math.max(...[-1, -0.5, 0, 0.5, 1].map((k) => groundAt(island, c.p.x + nx * half * k, c.p.z + nz * half * k)));
+  });
+  // where it runs along a cliff's line it would hop up and down it row by row: the highest of the rows round each, so it
+  // keeps to the upper side there and drops once
+  const highY = rawY.map((_, i) => Math.max(...rawY.slice(Math.max(0, i - 5), i + 6)));
+  // and the ground climbs in small steps: averaged over the same rows the water runs down a slope smoothly (every row it
+  // averages is at least as high as the ground under this one, so it never sinks below it)
+  const rowY = highY.map((_, i) => { const w = highY.slice(Math.max(0, i - 5), i + 6); return w.reduce((a, b) => a + b, 0) / w.length; });
+  const ribbon = (extra: number, lift: number, shade: (k: number) => [number, number, number, number], mat: THREE.Material) => {
+    const pos: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = [];
+    let run = 0;
+    for (const [i, c] of line.entries()) {
+      const a = line[Math.max(0, i - 1)].p, b = line[Math.min(line.length - 1, i + 1)].p, dx = b.x - a.x, dz = b.z - a.z, n = Math.hypot(dx, dz) || 1;
+      if (i) run += Math.hypot(c.p.x - line[i - 1].p.x, c.p.z - line[i - 1].p.z);
+      const nx = -dz / n, nz = dx / n, taper = Math.min(1, i / 12, (line.length - 1 - i) / 12), half = (c.w * 0.5 + extra) * (0.4 + 0.6 * taper);
+      for (const k of COLS) {
+        const x = c.p.x + nx * half * k, z = c.p.z + nz * half * k;
+        pos.push(x, rowY[i] + lift, z); col.push(...shade(k)); uv.push((k * half + 2) / 2.4, run / 2.4);
+      }
+      const w = COLS.length; if (i) for (let j = 0; j < w - 1; j++) { const o = (i - 1) * w + j, q = i * w + j; idx.push(o, q, o + 1, o + 1, q, q + 1); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = lift > 0.05 ? 3 : 2; return m; // the water over its bed
+  };
+  const pic = (name: string) => { const t = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}assets/terrain/${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  group.add(ribbon(0.45, 0.03, (k) => [1, 1, 1, 0.9 * (1 - Math.abs(k) ** 3)],
+    new THREE.MeshLambertMaterial({ map: pic('creek-bank'), vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+  // painted pictures (public/assets/terrain/creek-*.webp, tiling): the water's strokes run along the stream
+  const tex = pic('creek-water');
+  group.add(ribbon(0, 0.08, (k) => { const e = Math.abs(k); return [0.86 - e * 0.16, 0.88 - e * 0.13, 0.88 - e * 0.1, e > 0.9 ? 0.4 : 0.95]; },
+    new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
+  return { group, tex };
 }
 /** Scenery that never moves, drawn as one mesh per material (and shadow setting) rather than one per stake, shield and
  *  stone: hundreds of draws become a few. `keep`: the parts that do move or change (gate doors, rubble), left as they are. */
@@ -3408,8 +4071,11 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false)
     const ground = groundAt(island, c.x, c.z), side = { x: -dir.z, z: dir.x }, yaw = Math.atan2(dir.x, dir.z);
     const pier = (k: number) => { const top = groundAt(island, c.x + side.x * k * 2.4, c.z + side.z * k * 2.4); box(1.1, top - ground + 2.1, 2.2, c.x + side.x * k * 1.75, ground + (top - ground + 2.1) / 2 - 0.3, c.z + side.z * k * 1.75, yaw, tower); };
     pier(-1); pier(1);
-    box(4.6, 0.7, 2.3, c.x, ground + 2.55, c.z, yaw, tower);
-    for (let i = 0; i < 5; i++) box(0.4, 0.5, 0.3, c.x + side.x * (i - 2) * 1.0, ground + 3.15, c.z + side.z * (i - 2) * 1.0 - dir.z * 0, yaw, stone);
+    // over the doorway, masonry up to the wall's top (공성's wall stands three men high), battlements on it
+    const wallTop = Math.max(groundAt(island, c.x + side.x * 2.4, c.z + side.z * 2.4), groundAt(island, c.x - side.x * 2.4, c.z - side.z * 2.4));
+    const lo = ground + 2.2, hi = Math.max(ground + 2.9, wallTop + (wallTop - ground > 3 ? 1.1 : 0.35)); // a tall wall's gatehouse stands over it
+    box(4.6, hi - lo, 2.3, c.x, (lo + hi) / 2, c.z, yaw, tower);
+    for (let i = 0; i < 5; i++) box(0.4, 0.5, 0.3, c.x + side.x * (i - 2) * 1.0, hi + 0.25, c.z + side.z * (i - 2) * 1.0 - dir.z * 0, yaw, stone);
     for (const k of [-1, 1]) {
       const d = box(1.18, 2.2, 0.22, c.x + side.x * k * 0.6, ground + 1.1, c.z + side.z * k * 0.6, yaw + Math.PI / 2, wood); doors.push(d);
       for (const y of [0.5, 1.7]) doors.push(box(1.2, 0.1, 0.26, c.x + side.x * k * 0.6, ground + y, c.z + side.z * k * 0.6, yaw + Math.PI / 2, iron));
@@ -3418,14 +4084,23 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false)
     gate = { x: c.x, z: c.z, y: ground };
   }
   // the ladders: from the ground a little out from each tower's foot up to the top of its wall
-  for (const t of island.tiles.values()) if (t.ladder && t.ramp >= 0) {
+  for (const t of island.tiles.values()) if (t.stair && t.ramp >= 0) { // 공성: stone steps up the back of the wall, the Crown's way up
+    const c = toWorld(t), d = nb[t.ramp], l = Math.hypot(d.x, d.z), ux = d.x / l, uz = d.z / l, yaw = Math.atan2(ux, uz);
+    const y0 = groundAt(island, c.x, c.z), y1 = groundAt(island, c.x + d.x * 0.62, c.z + d.z * 0.62), n = Math.max(4, Math.round((y1 - y0) / 0.35));
+    for (let k = 0; k < n; k++) { // each step a block from the ground up, set further toward the wall the higher it is
+      const top = y0 + (y1 - y0) * (k + 1) / n, f = -0.75 + (k + 0.5) * 1.25 / n;
+      box(1.2, top - y0 + 0.05, 1.25 / n + 0.02, c.x + ux * f * TILE, (y0 + top) / 2, c.z + uz * f * TILE, yaw, k % 2 ? stone : tower);
+    }
+  }
+  for (const t of island.tiles.values()) if (t.ladder && !t.stair && t.ramp >= 0) {
     const c = toWorld(t), d = nb[t.ramp], foot = { x: c.x - d.x * 0.1, z: c.z - d.z * 0.1 }, head = { x: c.x + d.x * 0.42, z: c.z + d.z * 0.42 };
     const y0 = groundAt(island, foot.x, foot.z), y1 = groundAt(island, c.x + d.x * 0.62, c.z + d.z * 0.62) + 0.5;
     const len = Math.hypot(head.x - foot.x, y1 - y0, head.z - foot.z), g = new THREE.Group();
     g.position.set((foot.x + head.x) / 2, (y0 + y1) / 2, (foot.z + head.z) / 2);
     g.rotation.order = 'YXZ'; g.rotation.y = Math.atan2(d.x, d.z); g.rotation.x = -Math.atan2(y1 - y0, Math.hypot(head.x - foot.x, head.z - foot.z)) + Math.PI / 2;
     for (const s of [-0.3, 0.3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.08, len, 0.08), wood); r.position.x = s; r.castShadow = true; g.add(r); }
-    for (let k = 0; k < 6; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.06), wood); r.position.y = -len / 2 + (k + 0.5) * len / 6; g.add(r); }
+    const rungs = Math.max(6, Math.round(len / 0.4));
+    for (let k = 0; k < rungs; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.06), wood); r.position.y = -len / 2 + (k + 0.5) * len / rungs; g.add(r); }
     group.add(g);
   }
   bakeStatic(group, [...doors, rubble]);
@@ -3464,6 +4139,101 @@ function townHouses(island: Island) {
     group.add(g);
   }
   return group;
+}
+
+/** 4장 왕도 (public/models/city.glb): the old capital built of its own models, all its houses to one scale.
+ *  Each house row of the map filled along its length with the six town houses side by side, fronts to its street (none on a
+ *  banner's square). Each district dressed for what it is, in its yards behind the rows and round its banner's square: the square
+ *  inside the gate fought over already (rubble, burnt timber, a tipped cart), the market (stalls standing and fallen, sacks,
+ *  carts, a well), the nobles' quarter (a fountain, lanterns, a scaffold), the palace square (the fallen king's statue, lanterns,
+ *  the palace across its north side). Lanterns at the street corners. Barricades of tipped carts, crate heaps and rubble across
+ *  their streets; the prisons over their raised blocks; a store (crates, sacks and a blue banner) in its back street. Each
+ *  district's banner in red and in blue, one shown at a time. */
+const HOUSE_SCALE = 12; // world units per model unit, for every house alike (0.230: was 8.5, a house no taller than a man): mostly one to a spot now
+function cityWorks(island: Island, map: Chapter4Street, units: Unit[], city: GLTF, props?: GLTF) {
+  const still = new THREE.Group(), rand = rng(island.seed * 13 + 5);
+  const facing = (fx: number, fz: number) => Math.atan2(fx, fz);
+  const flagsAt = map.flags.map(toWorld), starts = units.filter((u) => !u.fallen).map((u) => ({ x: u.x, z: u.z }));
+  const size = (name: string) => { const n = city.scene.getObjectByName(name); if (!n) return null; const bb = new THREE.Box3().setFromObject(n); return { w: bb.max.x - bb.min.x, d: bb.max.z - bb.min.z, h: bb.max.y - bb.min.y }; }; // with the node's own scale (the meshes are quantized)
+  const put0 = (model: GLTF, name: string, sz: { h?: number; len?: number }, p: { x: number; z: number }, yaw: number, y?: number) => {
+    const m = piece(model, name, sz); m.position.set(p.x, (y ?? groundAt(island, p.x, p.z)) - 0.03, p.z); m.rotation.y = yaw; still.add(m); return m;
+  };
+  // houses: on each house spot by a street, one or two side by side along it, each at its own slight angle, fronts to the street
+  const HOUSES: [string, number][] = [['townHouse', 1], ['shopHouse', 0.8], ['cornerHouse', 1], ['rowHouse', 0.7], ['burntHouse', 0.3], ['ruinHouse', 0.3]];
+  const dims = new Map(HOUSES.map(([n]) => [n, size(n)] as const));
+  const pick = (room: number) => {
+    const fit = HOUSES.filter(([n]) => { const d = dims.get(n); return d && d.w * HOUSE_SCALE <= room; });
+    if (!fit.length) return null;
+    let r = rand() * fit.reduce((a, [, w]) => a + w, 0);
+    for (const [n, w] of fit) { r -= w; if (r <= 0) return n; }
+    return fit[0][0];
+  };
+  for (const lot of map.lots) {
+    const picks: { name: string; w: number; d: number }[] = [];
+    let room = 2.9 + rand() * 0.4;
+    for (let k = 0; k < 2; k++) { const n = pick(room); if (!n) break; const d = dims.get(n)!; picks.push({ name: n, w: d.w * HOUSE_SCALE, d: d.d * HOUSE_SCALE }); room -= d.w * HOUSE_SCALE + 0.15; if (rand() < 0.35) break; }
+    const total = picks.reduce((a, h) => a + h.w, 0) + (picks.length - 1) * 0.15;
+    let off = -total / 2 + (rand() - 0.5) * 0.4;
+    for (const h of picks) {
+      const o = off + h.w / 2, fwd = 0.55 - h.d / 2 + (rand() - 0.5) * 0.25; off += h.w + 0.15;
+      const at = { x: lot.x + lot.along.x * o + lot.face.x * fwd, z: lot.z + lot.along.z * o + lot.face.z * fwd };
+      put0(city, h.name, { len: Math.max(h.w, h.d) }, at, facing(lot.face.x, lot.face.z) + (rand() - 0.5) * 0.3);
+    }
+    if (rand() < 0.08) { const p = { x: lot.x + lot.face.x * 1.55 + lot.along.x * 1.2, z: lot.z + lot.face.z * 1.55 + lot.along.z * 1.2 }; put0(city, 'lantern', { h: 1.5 }, p, 0); }
+  }
+  // the prisons over their raised spots, the palace at the back of its square
+  for (const pr of map.prisons) { const door = toWorld(pr.door); put0(city, 'prison', { len: pr.size }, pr.at, facing(door.x - pr.at.x, door.z - pr.at.z), groundAt(island, door.x, door.z)); }
+  { const pl = map.palace; put0(city, 'palace', { len: pl.len }, pl, pl.yaw, groundAt(island, pl.x + Math.sin(pl.yaw) * 6, pl.z + Math.cos(pl.yaw) * 6)); }
+  // decor: in the gardens behind the houses (house spots with no house or tree) and round each banner's square
+  const lotAt = new Set(map.lots.map((l) => key(fromWorld(l.x, l.z))));
+  const yards = [...island.tiles.values()].filter((t) => t.house !== undefined && !t.tree && !lotAt.has(key(t))).map(toWorld);
+  const used: { x: number; z: number; r: number }[] = [];
+  const free = (p: { x: number; z: number }, r: number, open: boolean) => {
+    const t = island.tiles.get(key(fromWorld(p.x, p.z)));
+    if (!t || t.barricade !== undefined || t.rampart || (open && t.wall) || (!open && (t.house === undefined || t.tree))) return false;
+    return flagsAt.every((f) => Math.hypot(f.x - p.x, f.z - p.z) > STREET.flagR + r + 0.4) && starts.every((s) => Math.hypot(s.x - p.x, s.z - p.z) > r + 1)
+      && used.every((u) => Math.hypot(u.x - p.x, u.z - p.z) > r + u.r);
+  };
+  type Deco = [string, { h?: number; len?: number }, number, number]; // name, size, radius, how many
+  const dress = (i: number, yard: Deco[], plaza: Deco[], model = city) => {
+    const mine = yards.filter((p) => map.district(p) === i), f = flagsAt[i];
+    for (const [name, sz, r, many] of yard) for (let n = 0, tries = 0; n < many && tries < 30 && mine.length; tries++) {
+      const b = mine[Math.floor(rand() * mine.length)], p = { x: b.x + (rand() - 0.5) * 1.2, z: b.z + (rand() - 0.5) * 1.2 };
+      if (free(p, r, false)) { put0(model, name, sz, p, rand() * Math.PI * 2); used.push({ ...p, r }); n++; }
+    }
+    for (const [name, sz, r, many] of plaza) for (let n = 0, tries = 0; n < many && tries < 40; tries++) {
+      const a = rand() * Math.PI * 2, d = STREET.flagR + r + 0.4 + rand() * 1.4, p = { x: f.x + Math.cos(a) * d, z: f.z + Math.sin(a) * d };
+      if (free(p, r, true)) { put0(model, name, sz, p, a + Math.PI); used.push({ ...p, r }); n++; }
+    }
+  };
+  dress(0, [['rubble', { len: 1.2 }, 0.6, 4], ['burntHeap', { len: 1.3 }, 0.6, 3], ['brokenWall', { len: 1.6 }, 0.7, 3], ['cartTipped', { len: 1.3 }, 0.6, 2]], [['noticeBoard', { h: 1.2 }, 0.4, 1], ['rubble', { len: 1.1 }, 0.5, 2]]);
+  dress(1, [['sacks', { len: 1.0 }, 0.5, 4], ['handCart', { len: 1.3 }, 0.6, 3], ['crateHeap', { len: 1.2 }, 0.6, 3], ['well', { h: 1.3 }, 0.6, 2]],
+    [['stall', { len: 1.5 }, 0.7, 4], ['stallFallen', { len: 1.5 }, 0.7, 1], ['sacks', { len: 0.9 }, 0.45, 2], ['handCart', { len: 1.3 }, 0.6, 1]]);
+  dress(2, [['scaffold', { len: 1.8 }, 0.8, 1], ['well', { h: 1.3 }, 0.6, 1], ['crateHeap', { len: 1.1 }, 0.5, 2]], [['fountain', { len: 2.0 }, 1.0, 1], ['lantern', { h: 1.6 }, 0.3, 4], ['noticeBoard', { h: 1.2 }, 0.4, 1]]);
+  dress(3, [['rubble', { len: 1.2 }, 0.6, 2]], [['fallenStatue', { len: 2.6 }, 1.2, 1], ['lantern', { h: 1.7 }, 0.3, 8], ['rubble', { len: 1.1 }, 0.5, 3]]);
+  if (props) for (const i of [0, 1, 2]) dress(i, [['barrels', { h: 0.5 }, 0.4, 3], ['crates', { h: 0.5 }, 0.4, 3]], [], props);
+  // the stores: crates, sacks and a blue banner, in their back streets
+  for (const st of map.stores) {
+    put0(city, 'crateHeap', { len: 1.2 }, { x: st.at.x + 0.7, z: st.at.z + 0.4 }, rand() * 6);
+    put0(city, 'sacks', { len: 0.9 }, { x: st.at.x - 0.6, z: st.at.z - 0.3 }, rand() * 6);
+    put0(city, 'bannerBlue', { h: 1.9 }, { x: st.at.x, z: st.at.z - 0.9 }, 0);
+  }
+  // barricades: across each one's spots, a tipped cart, a crate heap and rubble turned across the street, by turns
+  const bars: THREE.Group[] = [], BAR = ['cartTipped', 'crateHeap', 'rubble'];
+  for (const t of island.tiles.values()) {
+    if (t.barricade === undefined) continue;
+    const g = (bars[t.barricade] ??= Object.assign(new THREE.Group(), { userData: { noMirror: true } }));
+    const c = toWorld(t), seed = Math.abs(t.q * 31 + t.r * 17), name = BAR[seed % 3], dir = map.bars[t.barricade].dir;
+    const m = piece(city, name, { len: name === 'rubble' ? 1.6 : 1.7 }); m.position.set(c.x, groundAt(island, c.x, c.z) - 0.02, c.z); m.rotation.y = facing(dir.x, dir.z) + ((seed % 5) - 2) * 0.12;
+    g.add(m);
+  }
+  // each district's banner, by its ring: blue for the army, red for the Crown
+  const flags = flagsAt.map((f, i) => {
+    const p = { x: f.x + 1.3, z: f.z + 1.3 }, y = groundAt(island, p.x, p.z) - 0.02;
+    const mk = (name: string) => { const m = piece(city, name, { h: 2.4 }); m.position.set(p.x, y, p.z); m.rotation.y = Math.PI / 4; m.userData.noMirror = true; return m; };
+    const ours = mk('bannerBlue'), theirs = mk('bannerRed'); ours.visible = i === 0; theirs.visible = i !== 0; return { ours, theirs };
+  });
+  return { still, bars, flags };
 }
 
 /** 4장 시가전: each barricade drawn on its spots: crates, an overturned cart's planks and sharpened stakes leaning toward the gate end. */
@@ -3586,6 +4356,7 @@ function chapel(island: Island, at: { x: number; z: number }, model: GLTF) {
 function buildings(island: Island, model: GLTF, realm: Realm) {
   const out: THREE.Group[] = [];
   for (const t of island.tiles.values()) {
+    if (island.throne) break; // 왕궁 결전: the palace's stone is drawn on its own (throneView)
     if (!t.wall || t.house !== undefined || t.barricade !== undefined) continue; // 시가전: its houses and barricades are drawn on their own
     let { x, z } = toWorld(t);
     if (t.coastDefense) {
@@ -3639,7 +4410,7 @@ const GROUND = { grass: 7, forest: 7, pass: 9, dirt: 6, sand: 6, mud: 7, cobble:
   'lion-grass': 7, 'lion-dirt': 7, 'lion-sand': 6, 'lion-mud': 7, 'lion-cobble': 3.6, 'lion-cliff': 4, 'lion-forest': 6,
   'wolf-grass': 7, 'wolf-dirt': 6, 'wolf-sand': 6, 'wolf-mud': 7, 'wolf-cobble': 3.6, 'wolf-cliff': 4, 'wolf-forest': 6,
   shore: 6, 'south-shore': 6, 'wolf-shore': 6, 'lion-shore': 6, 'white-shore': 4, reeds: 4.5, 'south-cliff': 4, 'west-cliff': 4,
-  'west-dirt': 6, 'west-sand': 5, 'west-forest': 6, canyon: 6, plateau: 7 } as const;
+  'west-dirt': 6, 'west-sand': 5, 'west-forest': 6, canyon: 6, plateau: 7, 'city-plaza': 4.5, 'city-rubble': 7, 'palace-marble': 7 } as const;
 /** 0.195: the ground along a lake or river bank, by realm */
 const SHORE_PIC: Partial<Record<Realm, GroundPic>> = { south: 'south-shore', wolf: 'wolf-shore', lion: 'lion-shore', white: 'white-shore' };
 /** 0.174: the 2장 south and west lay their own ground: base colours (the pictures' own average) and pictures; a missing one falls back to the first chapter's. */
@@ -3694,6 +4465,8 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'white' && island.field === 'forest') { grass.set('#566345'); grass2.set('#697950'); darkGrass.set('#394632'); }
   if (realm === 'wolf' && island.field === 'forest') { grass.set('#5e5a30'); grass2.set('#6e6838'); darkGrass.set('#40401f'); } // 자작나무 숲: fallen birch leaves over moss
   if (realm === 'lion' && island.field === 'forest') { grass.set('#5e5a34'); grass2.set('#6e6236'); darkGrass.set('#3e3c24'); } // 왕실 사냥림: oak leaves over moss
+  if (island.throne) { grass.set('#4a4440'); grass2.set('#524b45'); darkGrass.set('#3a3530'); dirt.set('#5a4c3c'); cobble.set('#8a867c'); sand.set('#a8a297'); }
+  if (island.street) { grass.set('#504639'); grass2.set('#5a5042'); darkGrass.set('#3f372d'); dirt.set('#5a4c3c'); cobble.set('#7d7b71'); } // 4장 왕도: war-torn earth and rubble off the streets, old flagstones on them
   // 4장 상륙지: how far a point lies out from the island (in tiles, smoothed), for the shallows' colour; and whether a beach is close by
   const shallow = new THREE.Color('#b8d6b3'), deep = new THREE.Color('#3f7782'), pebble = new THREE.Color('#8c8578');
   const seaRing = new Map<string, number>();
@@ -3729,6 +4502,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
     if (y < SEA_Y + 0.17) { c.copy(sand); toward(2, 1); }
     if (island.field === 'town' && (!island.continental || tile?.road) && y > SEA_Y + 0.17) { const k = 0.75 + 0.03 * Math.sin(x * 5) * Math.sin(z * 5); c.lerp(cobble, k); toward(4, k); } // paved streets
     if (tile?.trail && y > SEA_Y + 0.17) { const k = tile.trail === 'paved' ? 0.72 : 0.58; c.lerp(tile.trail === 'paved' ? cobble : dirt, k); toward(tile.trail === 'paved' ? 4 : 1, k); } // 3장의 진입로: the trail or road a host comes in by
+    if (island.throne && tile?.hall && !tile.wall) { c.copy(sand); toward(2, 1); } // 왕궁 결전: the hall's marble
     if (onCliff(island, x, z) || (!island.continental && nrm.getY(i) < 0.75 && rampAt(island, x, z) === null)) { rockAt(y, x); toward(5, 1); } // cliffs and the shore wall; a ramp's slope stays grass
     if (island.massif && (island.massif.has(key(fromWorld(x, z))) || y > SHORE + 2.3 * (island.relief ?? INLAND_LEVEL))) { rockAt(y, x); toward(5, 1); } // 내륙 맵의 모양: the rock walls that bound the field
     if (bank(tile)) { c.lerp(sand, .55); toward(2, .8); } // 내륙 맵의 물가: a lake or river bank
@@ -3758,6 +4532,8 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'lion' && island.field === 'forest') pics[0] = 'lion-forest';
   if (realm === 'wolf' && island.field === 'forest') pics[0] = 'wolf-forest';
   if (realm === 'west' && island.field === 'forest') pics[0] = 'west-forest';
+  if (island.street) { pics[0] = 'city-rubble'; pics[4] = 'city-plaza'; }
+  if (island.throne) { pics[0] = 'city-rubble'; pics[4] = 'city-plaza'; pics[2] = 'palace-marble'; }
   const lay = island.inlandLayout;
   if (!cold && island.continental) {
     if (island.water?.size) pics[2] = SHORE_PIC[realm] ?? 'shore'; // lake and river banks
@@ -3796,7 +4572,7 @@ diffuseColor.rgb *= mix(vec3(1.0), painted, groundOn);`);
   }
   if (island.continental && !preview) {
     const mist = new Float32Array(pos.count);
-    for (let i = 0; i < pos.count; i++) mist[i] = island.coastAssault ? coastMist(pos.getX(i), pos.getZ(i)) : longField(island) ? clashMist(pos.getX(i), pos.getZ(i), island.gate) : continentalMist(pos.getX(i), pos.getZ(i));
+    for (let i = 0; i < pos.count; i++) mist[i] = island.coastAssault ? coastMist(pos.getX(i), pos.getZ(i)) : island.street ? streetMist(pos.getX(i), pos.getZ(i)) : island.throne ? throneMist(pos.getX(i), pos.getZ(i)) : longField(island) ? clashMist(pos.getX(i), pos.getZ(i), island.gate) : continentalMist(pos.getX(i), pos.getZ(i));
     geo.setAttribute('boundaryMist', new THREE.BufferAttribute(mist, 1));
     const terrainShader = mat.onBeforeCompile;
     mat.onBeforeCompile = (sh, renderer) => {
@@ -3931,7 +4707,15 @@ function seaOut(boat: { from: number }, k: number) { return boat.from * (1 - k) 
 /** 4장 상륙지: the land past the field fades into mist behind the keep and along the flanks; the sea side stays clear. */
 /** 능선 대회전: mist past the field's own rounded outline, kept off the forecourt and the gatehouse at the ridge's top. */
 /** 4장's long fields (the forest valley, the ridge, the streets): one outline, one reach for the camera. */
-const longField = (island?: Island) => !!(island?.clash || island?.convoy || island?.street);
+const longField = (island?: Island) => !!(island?.clash || island?.convoy || island?.street || island?.throne);
+
+/** 4장 왕도: mist past the town's ragged round edge (chapter4Street's edgeOf). */
+function streetMist(x: number, z: number) {
+  const a = Math.atan2(z, x), edge = 40 * (1 + 0.05 * Math.sin(a * 3 + 1) + 0.035 * Math.sin(a * 7 + 2));
+  const noise = .35 * Math.sin(x * .47 + z * .18) + .22 * Math.cos(z * .64 - x * .15);
+  const t = Math.max(0, Math.min(1, (Math.hypot(x, z) / edge - 0.97 + noise * 0.03) / 0.12));
+  return t * t * (3 - 2 * t);
+}
 
 function clashMist(x: number, z: number, gate?: { x: number; z: number }) {
   const r = z / (TILE * Math.sqrt(3)), c = x / (TILE * 2);
@@ -4087,6 +4871,7 @@ const BIT = new THREE.BoxGeometry(1, 1, 1);
 const SHARD_MATS = new Map<string, THREE.MeshLambertMaterial>(), SHARD_MAX = 64;
 const DUST_GEO = new THREE.IcosahedronGeometry(0.12, 1);
 const FLAME_GEO = new THREE.ConeGeometry(0.22, 0.85, 6).translate(0, 0.3, 0);
+const ORANGE = '#ff8a1e'; // a danger mark the colour-blind can tell (not red on green)
 const BIT_MATS = new Map<string, THREE.Material>();
 
 

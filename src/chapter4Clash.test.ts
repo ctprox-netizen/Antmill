@@ -21,16 +21,18 @@ test('the ridge: walkable entries, the camp low at one end and the castle gate h
     for(const t of [...m.foeEntries,...m.allyEntries,m.camp,m.gate]) assert.ok(!t.wall&&!t.tree&&!t.rampart&&m.island.tiles.get(`${t.q},${t.r}`)===t);
     assert.ok(toWorld(m.camp).x<0&&toWorld(m.gate).x>0);
     assert.ok(m.gate.h>m.camp.h);
-    assert.ok([...m.island.tiles.values()].some(t=>t.rampart&&t.h===3));
+    assert.ok([...m.island.tiles.values()].some(t=>t.rampart&&t.h===2+CLASH.wallRise)); assert.ok(m.stairs.length>=2&&m.stairs.every(t=>t.stair&&t.ladder));
     assert.equal(m.towers.length,2); assert.ok(m.ladders.length>=2); assert.ok(m.wallGate.length>=1&&m.wallGate.every(t=>t.wall&&t.gate));
   }
 });
 test('the wall cannot be walked round or through: from the camp the yard is reached only up a ladder (onto the wall, no further) or through the broken gate',()=>{
   const m=makeChapter4Clash(431),isl=m.island;
-  const yard=(t:Tile)=>!t.rampart&&!t.wall&&(toWorld(t).x-m.from.x)*m.dir.x+(toWorld(t).z-m.from.z)*m.dir.z>m.wallAt+2;
-  assert.equal(walk(isl,m.camp,yard),null);
+  const yard=(t:Tile)=>!t.rampart&&!t.wall&&!t.stair&&(toWorld(t).x-m.from.x)*m.dir.x+(toWorld(t).z-m.from.z)*m.dir.z>m.wallAt+2;
+  const stairs=(t:Tile)=>!!t.stair; // the Crown's own stairs: the army is barred from them till the gate is down
+  assert.equal(walk(isl,m.camp,yard,stairs),null);
+  assert.ok(walk(isl,m.gate,(t)=>!!t.rampart)); // from the castle, up the stairs onto the wall
   for(const t of m.wallGate)t.wall=false;
-  assert.ok(walk(isl,m.camp,yard));
+  assert.ok(walk(isl,m.camp,yard,stairs));
   for(const t of m.wallGate)t.wall=true;
   assert.ok(walk(isl,m.camp,(t)=>!!t.tower)); // up a ladder onto a tower
 });
@@ -54,15 +56,20 @@ test('won only with the commander down and the banner held',()=>{
   for(let i=0;i<100&&b.phase==='fight';i++)stepClashBattle(c,.05);
   assert.equal(b.won,true);
 });
-test('the wall manned from the start; a tower is taken when it and its stretch of wall are cleared, and no longer refilled',()=>{
+test('the wall manned from the start; a tower is taken when it and its stretch of wall are cleared; its top is no longer refilled, its walk slowly is, on foot up the stairs',()=>{
   const c=startClashBattle(army()),b=c.battle;
   assert.equal(c.garrisons.length,2); assert.ok(c.garrisons.every(g=>g.length>=CLASH.towerKinds.length&&g.every(u=>u.guard)));
   assert.ok(c.held.every(u=>u&&!u.fallen));
   for(const u of c.garrisons[0]){u.fallen=true;u.hp=0;}
   stepClashBattle(c,.05);
   assert.equal(b.clash!.outposts![0].taken,true); assert.equal(b.clash!.outposts![1].taken,false);
-  for(let i=0;i<40*20;i++)stepClashBattle(c,.05);
-  assert.ok(c.garrisons[0].every(u=>u.fallen)); // nobody comes back onto a taken stretch
+  const tops=c.map.posts.map((p,i)=>i).filter(i=>c.map.posts[i].tower===0&&!c.map.posts[i].wall);
+  const first=new Set(c.garrisons[0]); let up=false;
+  for(let i=0;i<90*20;i++){stepClashBattle(c,.05); up||=c.garrisons[0].some(u=>!first.has(u)&&!u.fallen&&u.tile.rampart);}
+  assert.ok(tops.every(i=>!c.held[i]||first.has(c.held[i]!))); // nobody sent to a taken tower's top
+  const sent=c.garrisons[0].filter(u=>!first.has(u)).length;
+  assert.ok(sent>=1&&sent<=6,`walk refilled slowly: ${sent} in 90s`);
+  assert.ok(up,'one walked from the castle and got up the stairs onto the wall');
 });
 test('the coalition alone never breaks the gate while the towers stand, and never holds the wall',()=>{
   const c=startClashBattle(army()),b=c.battle;
@@ -76,7 +83,7 @@ test('with both towers taken a ram gets to the gate and breaks it, and the way i
   const c=startClashBattle(army()),b=c.battle;
   for(const u of b.units)if(u.side==='ally'&&!u.legion)u.rising=1e9;
   for(const g of c.garrisons)for(const u of g){u.fallen=true;u.hp=0;}
-  for(let i=0;i<150*20&&!b.clash!.breached;i++)stepClashBattle(c,.05);
+  for(let i=0;i<300*20&&!b.clash!.breached;i++)stepClashBattle(c,.05);
   assert.equal(b.clash!.breached,true);
   assert.ok(c.map.wallGate.every(t=>!t.wall));
 });
@@ -106,7 +113,7 @@ test('4장 road: five fights, a rest of two ways between each; older saves laid 
   const r=makeRoute(1,4);
   assert.equal(r.rows.length,9);
   assert.ok(r.rows[0][0].coastAssault&&r.rows[2][0].convoy&&r.rows[4][0].clash&&r.rows[6][0].street);
-  assert.ok(r.rows[8][0].type==='boss'&&r.rows[8][0].locked);
+  assert.ok(r.rows[8][0].type==='boss'&&r.rows[8][0].throne);
   for(const i of [1,3,5,7]) { assert.equal(r.rows[i].length,2); for(const p of r.rows[i]) assert.deepEqual(p.next,[0]); }
   for(const i of [0,2,4,6]) assert.deepEqual(r.rows[i][0].next,[0,1]);
   assert.deepEqual(r.rows[1].map(p=>p.type),['camp','village']); assert.equal(r.rows[3][1].event,'siegePrep'); assert.equal(r.rows[7][1].event,'royalSpy');

@@ -9556,3 +9556,9 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #end .meter-list.got .meter-bar i { background: linear-gradient(90deg, #c46a1f, #f0a04b); }
 #end .meter-num { text-align: right; font-variant-numeric: tabular-nums; color: #cdbf9f; }
 #end .meter-none { margin: 4px 0; color: #9d927b; font-size: 12px; }
+
+/* 왕궁 결전: black bars over and under the picture while the camera tours the palace */
+body.letterbox::before, body.letterbox::after { content: ''; position: fixed; left: 0; right: 0; height: 11vh; background: #000; z-index: 40; pointer-events: none; animation: letterbox-in .5s ease-out both; }
+body.letterbox::before { top: 0; transform-origin: top; }
+body.letterbox::after { bottom: 0; transform-origin: bottom; }
+@keyframes letterbox-in { from { transform: scaleY(0); } to { transform: scaleY(1); } }

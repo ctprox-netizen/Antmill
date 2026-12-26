@@ -23,3 +23,10 @@ test('all three Chapter 3 prologues contain separate artwork and Korean two-line
   assert.equal(files.size, 9);
   assert.deepEqual(realmsForChapter(3), ['white', 'lion', 'wolf']);
 });
+
+test('every scene that is not marked optional has its picture on disk', () => {
+  for (const [id, scenes] of Object.entries(STORIES)) for (const s of scenes) {
+    if (s.optional) continue;
+    assert.doesNotThrow(() => readFileSync(new URL(`../public/assets/story/${s.img}`, import.meta.url)), `${id}: ${s.img}`);
+  }
+});
