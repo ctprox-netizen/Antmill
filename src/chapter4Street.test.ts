@@ -49,6 +49,7 @@ test('the army takes the town district by district, frees the prison on the way 
 test('the Crown takes the district last taken back when it stands at the banner with no one to stop it',()=>{
   const c=startStreetBattle(army(),617),b=c.battle,st=b.street!;
   st.districts[1].ours=true; // as if taken
+  c.nextAlly=Infinity; // no coalition coming up to stand in the way
   const back=st.districts[0];
   for(const u of b.units) if(u.side==='ally'&&!u.fallen){ u.x=back.x; u.z=back.z; u.post=null; } // the army away
   const foe=b.units.find(u=>u.side==='enemy'&&!u.fallen&&!u.captain)!;

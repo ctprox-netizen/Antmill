@@ -7,7 +7,7 @@
 // enough; then the coalition comes up into it and leaves some of its men to hold it. The Crown does not let go: now and then it
 // comes out of the houses of the district last taken for its banner, and stood on long enough with no one to stop it, the banner
 // is the Crown's again. The palace square's banner is taken once its captain is down: won.
-import { addUnitAt, PRISON_SQUAD, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
+import { addUnitAt, order, PRISON_SQUAD, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
 import { type Army, type Soldier } from './army.ts';
 import { CLASH, STREET, UNITS, type UnitKind } from './data.ts';
 import { key, neighbours, rng, toWorld } from './hex.ts';
@@ -142,6 +142,8 @@ export interface StreetBattle {
   freed: Unit[];
   people: ReturnType<typeof legionPeople>; legionKinds: UnitKind[];
   nextAlly: number; nextCounter: number;
+  legionThink: number; // when the coalition's men are next sent on (an ally walks only by order: they are given one, as on the ridge)
+  palaceAt: number; // when the army first came into the palace square (its guard comes on in two waves from then)
   garrison: Map<Unit, number>; // the coalition men left to hold a district
   taken: number; lost: number; // districts taken and lost back, for the record
   dead: Map<Unit, number>;
@@ -231,7 +233,7 @@ export function startStreetBattle(army: Army, seed = 617): StreetBattle {
   const front = map.barTiles.map((list, i) => [...new Set(list.flatMap((t) => neighbours(t).map((n) => map.island.tiles.get(key(n)))
     .filter((o): o is Tile => { if (!o || o.wall || o.rampart || o.barricade !== undefined) return false; const w = toWorld(o), bar = map.bars[i]; return (w.x - bar.at.x) * bar.dir.x + (w.z - bar.at.z) * bar.dir.z < 0; })))]);
   const c: StreetBattle = { battle: b, map, defenders, guards, front, wanted: new Map(), held: new Map(), seen: new WeakMap(), jailers, patrols, captain, freed: [],
-    people, legionKinds: legionKindsOf(people), nextAlly: 1, nextCounter: Infinity, garrison: new Map(), taken: 0, lost: 0, dead: new Map() };
+    people, legionKinds: legionKindsOf(people), nextAlly: 1, nextCounter: Infinity, palaceAt: Infinity, legionThink: 0, garrison: new Map(), taken: 0, lost: 0, dead: new Map() };
   encounters.set(b, c);
   return c;
 }
@@ -249,7 +251,9 @@ function frontPoint(c: StreetBattle): P {
 /** One coalition fighter comes in at the gate end: to hold a district taken that wants men, else for the front. */
 function arrive(c: StreetBattle) {
   const b = c.battle, kind = c.legionKinds[Math.floor(b.rand() * c.legionKinds.length)];
-  const cp = toWorld(c.map.camp), p = { x: cp.x + (b.rand() - 0.5) * 3, z: cp.z + (b.rand() - 0.5) * 3 }, t = tileAt(b, p.x, p.z);
+  // in at the gate while the army holds only the gate's quarter; after, up through the streets taken, out by the banner last taken
+  const f = frontDistrict(b), cp = f > 0 ? b.street!.districts[f] : toWorld(c.map.camp), a = b.rand() * Math.PI * 2, r = f > 0 ? 3.6 + b.rand() * 3 : b.rand() * 1.5;
+  const p = { x: cp.x + Math.cos(a) * r, z: cp.z + Math.sin(a) * r }, t = tileAt(b, p.x, p.z);
   if (!t || t.wall || t.rampart) return;
   const u = addUnitAt(b, 'ally', kind, p.x, p.z, STREET.legionPower * (CLASH.peoplePower[c.people] ?? 1));
   u.tier = UNITS[kind].tier ?? 1; u.legion = true; u.armyId = -2; u.squad = LEGION_SQUAD; u.post = null;
@@ -258,7 +262,8 @@ function arrive(c: StreetBattle) {
   if (want > 0) c.garrison.set(u, want);
   u.roam = { ...(want > 0 ? st.districts[want] : frontPoint(c)), sight: STREET.sight };
   const d = STREET.mistWalk;
-  u.walkIn = { x: p.x - d * Math.SQRT1_2, z: p.z + d * Math.SQRT1_2, t: d / 2.3 }; u.rising = u.walkIn.t; // in from the gate, at the town's south west corner
+  if (f > 0) { u.rising = 0.6; b.events.push({ type: 'rise', id: u.id }); } // out of the streets behind
+  else { u.walkIn = { x: p.x - d * Math.SQRT1_2, z: p.z + d * Math.SQRT1_2, t: d / 2.3 }; u.rising = u.walkIn.t; } // in from the gate, at the town's south west corner
 }
 
 /** The Crown comes back for a district: out of its houses at the spot made ready, for its banner. */
@@ -368,7 +373,7 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
       if (d.held >= (i === last ? STREET.finalCapture : STREET.capture)) {
         d.ours = true; d.held = 0; d.retake = 0; c.taken++;
         b.events.push({ type: 'gate', x: d.x, z: d.z, broken: true });
-        for (const u of c.guards[i]) if (living(u)) { u.guard = false; u.home = undefined; u.guardRole = undefined; if (i < last) u.roam = { ...st.districts[i + 1], sight: STREET.sight }; }
+        for (const u of c.guards[i]) if (living(u)) { u.guard = false; u.home = undefined; u.guardRole = undefined; u.roam = { x: d.x, z: d.z, sight: STREET.sight }; } // they fight on where they stood, not back to the next banner
       }
     } else if (i === frontBefore) {
       if (foes > 0 && ours + helpers === 0) d.retake += dt; else d.retake = Math.max(0, d.retake - dt * 2);
@@ -401,6 +406,15 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
     if (j !== undefined && !st.districts[j].ours) c.garrison.delete(u);
     u.roam.x = p.x; u.roam.z = p.z;
   }
+  if (b.t >= c.legionThink) {
+    c.legionThink = b.t + 1;
+    for (const u of b.units) {
+      if (!u.legion || !living(u) || !u.roam || u.rising > 0) continue;
+      const to = u.roam;
+      if (dist(u, to) < 1.5 || (u.march && u.post && dist(u.post, to) < 0.5) || !tileAt(b, to.x, to.z)) continue; // there, or on its way
+      order(b, [u.id], { x: to.x, z: to.z }, false, true); // an attack-move: whoever of the Crown is met on the way is fought
+    }
+  }
   // each prison: its jailers down and an army man at its door, long enough
   st.prisons.forEach((p, n) => {
     if (p.freed) return;
@@ -429,7 +443,15 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
     men.forEach((u, j) => { if (u.roam) { u.roam.x = next.x + (j % 2) * 0.7; u.roam.z = next.z + Math.floor(j / 2) * 0.7; } });
   }
   // the palace square: its guard and captain go for whoever of the army comes into it
-  if (b.units.some((o) => own(o) && c.map.district(o) === last)) for (const u of [c.captain, ...c.guards[last]]) if (living(u) && u.guard) { u.guard = false; u.home = undefined; u.guardRole = undefined; }
+  // the palace square: once the army is in it, the first half of its guard comes on; the rest with the captain when the first is all
+  // but down, or after a while
+  if (c.palaceAt === Infinity && b.units.some((o) => own(o) && c.map.district(o) === last)) c.palaceAt = b.t;
+  if (c.palaceAt < Infinity) {
+    const g = c.guards[last], half = Math.ceil(g.length / 2), first = g.slice(0, half), second = [...g.slice(half), c.captain];
+    const go = (list: Unit[]) => { for (const u of list) if (living(u) && u.guard) { u.guard = false; u.home = undefined; u.guardRole = undefined; } };
+    go(first);
+    if (first.filter(living).length <= 1 || b.t - c.palaceAt >= STREET.palaceSecond) go(second);
+  }
   if (!b.units.some(own)) { b.phase = 'over'; b.won = false; b.events.push({ type: 'end', won: false }); }
   for (const u of b.units) if (u.fallen && (u.side === 'enemy' || u.legion) && !c.dead.has(u)) c.dead.set(u, b.t);
   if (c.dead.size > 30) {
