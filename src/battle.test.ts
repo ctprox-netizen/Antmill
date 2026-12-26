@@ -2176,3 +2176,23 @@ test('진형 위임: the squad goes forward drawn up and in step, shooters behin
   assert.ok(men.filter((u) => u.kind === 'hunter').every((h) => men.filter((u) => u.kind === 'spearman').some((s) => d(s) < d(h))), 'blades before the bows');
   assert.ok(foe.hp < 9000, 'and fought it');
 });
+
+test('진형 위임: one man sent off by the player goes and gets there, then falls in with his squad again', () => {
+  const army = start('coast', 1, 17);
+  const b = startBattle(makeIsland(17, 'plain'), army, 17); quiet(b);
+  for (const u of b.units) if (u.side === 'ally') { u.hp = 0; u.fallen = true; }
+  const c = toWorld(b.island.camp);
+  const open = [...b.island.tiles.values()].filter((t) => !t.wall && !t.tree && t.ramp < 0 && t.h === b.island.camp.h).map(toWorld)
+    .sort((p, q) => Math.abs(Math.hypot(p.x - c.x, p.z - c.z) - 6) - Math.abs(Math.hypot(q.x - c.x, q.z - c.z) - 6));
+  const men = [0, 1, 2, 3].map((i) => addUnitAt(b, 'ally', 'spearman', c.x + i * 0.5, c.z));
+  setAuto(b, men.map((u) => u.id), true, true);
+  for (let i = 0; i < 60; i++) step(b, 0.05);
+  const away = men[0];
+  order(b, [away.id], open[0]);
+  let got = false;
+  for (let i = 0; i < 400; i++) { step(b, 0.05); if (Math.hypot(away.x - open[0].x, away.z - open[0].z) < 1.2) got = true; }
+  assert.ok(got, 'the order was carried out');
+  const mx = (men[1].x + men[2].x + men[3].x) / 3, mz = (men[1].z + men[2].z + men[3].z) / 3;
+  assert.ok(Math.hypot(away.x - mx, away.z - mz) < 3, 'and he came back to the ranks');
+  assert.ok(away.auto, 'still delegated');
+});
