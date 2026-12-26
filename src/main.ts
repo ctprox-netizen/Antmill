@@ -987,6 +987,7 @@ updateButton.onclick = () => { void checkOrApplyGameUpdate(); };
 
 $('settings-close').onclick = () => {
   $('settings').hidden = true;
+  keyCapture = null; // a key asked for and the sheet shut: the next key is a key again, not a new binding
   document.body.classList.remove('settings-open');
   if (fighting) setPaused(settingsPaused);
 };
@@ -4534,7 +4535,7 @@ const COACH = {
         body: coarse
           ? '위임은 부대 단위로만 됩니다. 아래 부대 카드로 부대 전체를 고른 뒤 오른쪽 「위임」 버튼을 누르면 진형 위임: 대열을 갖춰 전진하며 스스로 싸웁니다. 한 번 더 누르면 돌진 위임, 또 누르면 해제. 위임 중에도 병사를 골라 명령할 수 있고, 명령을 마치면 다시 부대로 돌아갑니다.'
           : '위임은 부대 단위로만 됩니다. 숫자 키(1~9)로 부대 전체를 고른 뒤 W(또는 오른쪽 「위임」 버튼)를 누르면 진형 위임: 대열을 갖춰 전진하며 스스로 싸웁니다. 한 번 더 누르면 돌진 위임, 또 누르면 해제. 위임 중에도 병사를 골라 명령할 수 있고, 명령을 마치면 다시 부대로 돌아갑니다.',
-        hint: coarse ? '👆 부대 카드 누르고 위임 버튼' : `⌨ 1 → ${keysOf(keyMap, 'delegate')}, 또는 Alt+1 한 번에 (부대 카드 우클릭도 됨)`,
+        get hint() { return coarse ? '👆 부대 카드 누르고 위임 버튼' : `⌨ 1 → ${keysOf(keyMap, 'delegate')}, 또는 Alt+1 한 번에 (부대 카드 우클릭도 됨)`; },
       },
       {
         title: '이제 실제 전투입니다',
@@ -5573,8 +5574,8 @@ function applyForm(f: Formation) {
 const FORM_BAR: Formation[] = FORMATION_KEYS.slice(0, 4);
 function buildFormBar() {
   $('form-bar').replaceChildren(...FORM_BAR.filter(formOpen).map((f) => { const k = FORM_BAR.indexOf(f);
-    const b = el('button', { type: 'button', className: 'uc', title: `${FORMATIONS[f].name} (F${k + 1})`, onclick: (ev: Event) => { ev.stopPropagation(); if (!(ev instanceof MouseEvent) || primaryPress(ev.button)) applyForm(f); } },
-      el('b', { className: 'fi' }, formPic(f)), el('span', { className: 'nm' }, FORMATIONS[f].name), el('small', {}, `F${k + 1}`));
+    const b = el('button', { type: 'button', className: 'uc', title: `${FORMATIONS[f].name} (${keysOf(keyMap, `form${k + 1}` as KeyAction)})`, onclick: (ev: Event) => { ev.stopPropagation(); if (!(ev instanceof MouseEvent) || primaryPress(ev.button)) applyForm(f); } },
+      el('b', { className: 'fi' }, formPic(f)), el('span', { className: 'nm' }, FORMATIONS[f].name), el('small', {}, keysOf(keyMap, `form${k + 1}` as KeyAction)));
     b.dataset.f = f;
     return b;
   }));
@@ -5658,7 +5659,7 @@ function renderKeyBinds() {
   const box = document.getElementById('key-binds');
   if (!box) return;
   box.replaceChildren(
-    el('p', { className: 'key-binds-note' }, '바꿀 동작을 누른 뒤 새 키를 누르세요 (Esc: 취소). 이미 쓰는 키를 고르면 두 동작의 키가 서로 바뀝니다. 숫자 1~9(부대), Ctrl·Shift·Alt 조합, Esc는 바꿀 수 없습니다.'),
+    el('p', { className: 'key-binds-note' }, '바꿀 동작을 누른 뒤 새 키를 누르세요 (Esc: 취소). 이미 쓰는 키를 고르면 두 동작의 키가 서로 바뀝니다. 숫자 1~9(부대), Ctrl·Shift·Alt 조합, Esc·Enter·F5·F11·F12는 쓸 수 없습니다.'),
     el('div', { className: 'key-binds-list' }, ...KEY_ACTIONS.map((a) => {
       const b = el('button', { type: 'button', className: 'key-bind' + (keyCapture === a.id ? ' waiting' : ''), onclick: () => { keyCapture = keyCapture === a.id ? null : a.id; renderKeyBinds(); } },
         el('span', {}, a.name), el('kbd', {}, keyCapture === a.id ? '키를 누르세요…' : keysOf(keyMap, a.id)));
@@ -5669,9 +5670,8 @@ function renderKeyBinds() {
 }
 /** Every key written on screen (the 단축키 sheet, the battle buttons' notes) follows the settings. */
 function refreshKeyLabels() {
-  buildFormBar();
   for (const n of document.querySelectorAll<HTMLElement>('[data-key]')) n.textContent = keysOf(keyMap, n.dataset.key as KeyAction);
-  if (battle && fighting) renderCards();
+  if (battle && fighting) { buildFormBar(); renderCards(); }
 }
 queueMicrotask(() => { for (const n of document.querySelectorAll<HTMLElement>('[data-key]')) n.textContent = keysOf(keyMap, n.dataset.key as KeyAction); }); // the sheet as saved
 addEventListener('keydown', (e) => { // the new key for the action waiting for one: taken before anything else hears it
@@ -5705,8 +5705,8 @@ addEventListener('keydown', (e) => {
   const act = e.ctrlKey || e.metaKey || e.altKey ? null : actionOf(keyMap, e.code); // 설정의 전투 단축키 (Ctrl/Alt 조합은 부대 번호 몫)
   if (act === 'all') { e.preventDefault(); select(allies().map((u) => u.id)); return; }
   if (act === 'panUp' || act === 'panDown' || act === 'panLeft' || act === 'panRight') { e.preventDefault(); held.add(e.code); return; }
+  if (act) e.preventDefault(); // held down too: no page scroll (Space) or browser help (F1) from the repeats
   if (e.repeat) return;
-  if (act) e.preventDefault();
   if (act === 'pause') $('pause').click();
   else if (act === 'attack') aim('attack');
   else if (act === 'move') aim('move');

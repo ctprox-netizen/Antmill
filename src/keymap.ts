@@ -37,7 +37,7 @@ export const KEY_ACTIONS: { id: KeyAction; name: string; keys: string[] }[] = [
 ];
 
 /** Keys no action may take: the squad numbers, Esc, Enter and the modifiers keep their own work. */
-export const RESERVED = new Set(['Escape', 'Enter', 'NumpadEnter', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'ContextMenu',
+export const RESERVED = new Set(['Escape', 'Enter', 'F5', 'F11', 'F12', 'NumpadEnter', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'ContextMenu',
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `Digit${n}`)]);
 
 export type KeyMap = Record<KeyAction, string[]>;
@@ -81,7 +81,7 @@ const NAMES: Record<string, string> = {
   Space: 'Space', Backquote: '~', Minus: '-', Equal: '=', Slash: '/', Backslash: '\\', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'",
   Comma: ',', Period: '.', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Tab: 'Tab', CapsLock: 'Caps', Backspace: '⌫', Delete: 'Del',
   Insert: 'Ins', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadMultiply: 'Num *',
-  NumpadDivide: 'Num /', NumpadDecimal: 'Num .', Digit0: '0',
+  NumpadDivide: 'Num /', NumpadDecimal: 'Num .', Digit0: '0', Lang1: '한/영', Lang2: '한자', IntlBackslash: '\\',
 };
 /** How a key is written on screen: KeyA → A, Numpad5 → Num 5. */
 export function keyName(code: string): string {

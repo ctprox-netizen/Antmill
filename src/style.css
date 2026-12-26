@@ -6027,7 +6027,10 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 .unit-card .card-actions button { min-height: 34px; padding: 6px 12px; font-size: 13px; }
 
 /* 전투 단축키: a sheet, the game paused while it is open */
-.keys-sheet { width: min(580px, calc(100% - 28px)); max-height: calc(100% - 24px); overflow: auto; }
+.keys-sheet { width: min(1120px, calc(100% - 28px)); max-height: calc(100% - 24px); overflow: auto; }
+.keys-sheet .keys-list { grid-template-columns: max-content 1fr max-content 1fr; column-gap: 12px; }
+.keys-sheet .keys-list dd:nth-of-type(odd) { padding-right: 14px; border-right: 1px solid rgba(247, 217, 143, .18); }
+@media (max-width: 900px) { .keys-sheet .keys-list { grid-template-columns: max-content 1fr; } .keys-sheet .keys-list dd:nth-of-type(odd) { padding-right: 0; border-right: 0; } }
 .keys-list { display: grid; grid-template-columns: max-content 1fr; gap: 5px 14px; margin: 0 0 14px; text-align: left; font-size: 13px; }
 .keys-list dt { color: #f7d98f; font-weight: 700; white-space: nowrap; }
 .keys-list dd { margin: 0; color: #e8d6ae; }
