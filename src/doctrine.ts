@@ -13,6 +13,7 @@ export interface DoctrineFx {
   dmg?: number; rangedDmg?: number; shieldDmg?: number; chargeDmg?: number; vsMounted?: number; lowHpDmg?: number; slowedDmg?: number;
   taken?: number; formTaken?: number; arrowTaken?: number; thorns?: number;
   cd?: number; range?: number; speed?: number; hp?: number; def?: number; eva?: number; ammo?: number; pierce?: number;
+  saveThrow?: number; // 투창 세례: the chance a throw costs no weapon
   anchor?: true; mudFree?: true; extraShot?: number; boltPierce?: number; boltCut?: number; spearPierce?: number; hitStun?: number;
   braceStun?: number; chargeStun?: number; runMul?: number; hold?: number; slowHit?: number;
   shatter?: number; // 도끼 부대: this many blows on one shield bearer break its shield (SHATTER)
@@ -77,7 +78,7 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
   javelinStorm: { name: '투창 세례', group: 'role', who: '투척 병사', counts: (k) => hasSkill(k, 'throw'), steps: [
     ['던질 무기 +1, 투척 피해 +15%', { ammo: 1, rangedDmg: 0.15 }],
     ['던질 무기 +1, 투척 피해 +20%', { ammo: 2, rangedDmg: 0.35 }],
-    ['던질 무기 +1, 투척 피해 +15%, 맞은 적 1초 기절', { ammo: 3, rangedDmg: 0.5, hitStun: 1 }],
+    ['던질 무기 +1, 투척 피해 +15%, 던질 때마다 30% 확률로 무기가 줄지 않음', { ammo: 3, rangedDmg: 0.5, saveThrow: 0.3 }],
   ] },
   cavalryCharge: { name: '기병 돌격', group: 'role', who: '기마 병사', counts: (k) => hasSkill(k, 'mounted'), steps: [
     ['돌격 피해 +40%, 이동 +10%', { chargeDmg: 0.4, speed: 0.1 }],

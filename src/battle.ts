@@ -4231,7 +4231,10 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (st.mounted && st.charge) resetMountedRun(u);
   const shotEvent: Extract<BattleEvent, { type: 'shoot' }> | null = shoot ? { type: 'shoot', id: u.id, target: o.id, ...(flame ? { fire: true } : {}) } : null;
   b.events.push(shotEvent ?? { type: 'attack', id: u.id, target: o.id, ...(mountedImpact ? {charge: true} : {}) });
-  if (shoot && u.ammo !== undefined) u.ammo = Math.max(0, u.ammo - 1);
+  if (shoot && u.ammo !== undefined) { // 투창 세례: now and then a throw costs nothing (the weapon kept back)
+    if (u.docFx?.saveThrow && b.rand() < u.docFx.saveThrow) b.events.push({ type: 'counter', id: u.id, word: '+1' });
+    else u.ammo = Math.max(0, u.ammo - 1);
+  }
   if (shoot && u.arrows !== undefined) u.arrows = Math.max(0, u.arrows - 1); // 화살통: one draw, one arrow (a double draw too)
   let dmg = (u.power * blow.dmg * (u.hb?.dmg ?? 1) + (u.gearDmgFlat ?? 0)) * (1 + liftOver(u, o) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot)
     * (shoot ? 1 : Math.max(BATTLE.uphillMin, 1 - Math.max(0, o.tile.h - u.tile.h) * BATTLE.uphillMelee)); // 오르막 근접: striking up a slope is harder
