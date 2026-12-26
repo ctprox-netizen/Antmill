@@ -1749,7 +1749,7 @@ diffuseColor *= texture2D(map, wuv);
     const sh = b.shrine;
     if (sh) tag('shrine', 'hero shrine', sh.x, groundAt(b.island, sh.x, sh.z) + 2.1, sh.z, sh.hp, sh.max, b.mode === 'escort' ? '수레' : REALMS[b.realm].goals?.hold?.count ?? '성당');
     // 오두막: the homes to keep, always marked with a name and their health while they stand
-    b.huts?.forEach((h, i) => { if (h.hp > 0) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.5, h.z, h.hp, h.max, '민가'); });
+    b.huts?.forEach((h, i) => { if (h.hp > 0) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.75, h.z, h.hp, h.max, '민가'); });
     if (b.street) { // 시가전: the barricade in the way, and the prison door till it is opened
       for (let lane = 0; lane < STREET.lanes.length; lane++) { // each lane's barricade in the way
         const k = b.street.bars.findIndex((x) => x.lane === lane && !x.broken);
@@ -3037,7 +3037,7 @@ function longship(island: Island, t: Tile, realm: Realm = 'north') {
 function hut(island: Island, at: { x: number; z: number }, model: GLTF, realm: Realm) {
   const g = new THREE.Group(), y = groundAt(island, at.x, at.z), k = Math.abs(Math.round(at.x * 7 + at.z * 13));
   const home = realm === 'dead' ? (k % 2 ? 'cottageThatch' : 'cottageShingle') : 'fisherHut';
-  g.add(piece(model, home, { len: 1.35 }), piece(model, realm === 'dead' ? 'cottageBurnt' : 'fisherBurnt', { len: 1.35 })); // standing, and what is left once burnt
+  g.add(piece(model, home, { len: 1.65 }), piece(model, realm === 'dead' ? 'cottageBurnt' : 'fisherBurnt', { len: 1.65 })); // standing, and what is left once burnt
   g.children[1].visible = false;
   g.position.set(at.x, y, at.z);
   g.rotation.y = (at.x * 7.3 + at.z * 3.1) % (Math.PI * 2);
