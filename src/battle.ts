@@ -460,7 +460,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   for (const u of b.units) {
     if (u.side !== 'ally') continue; // heroes too: a relic goes by what a unit does, not by rank
     const st = UNITS[u.kind];
-    if (rel(b, 'canteen') && !st.ranged) u.hp = u.maxHp *= 1.1;
+    if (rel(b, 'canteen') && meleeClass(u.kind)) u.hp = u.maxHp *= 1.1;
     if (rel(b, 'javQuiver') && u.ammo !== undefined) u.ammo++;
     if (rel(b, 'horn') && st.ranged) u.highShot = true;
     if (st.ranged) u.relicRange = (rel(b, 'royalBow') ? 1 : 0) + (XBOWS.has(u.kind) && rel(b, 'siegeXbow') ? 1.5 : 0);
@@ -2343,7 +2343,7 @@ export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero
   if (hb) hp *= hb.hp;
   hp *= Math.max(0.2, 1 + (m.hp ?? 0));
   if (o.hero && has('cloak')) hp *= 1.15;
-  if (sold && !st.ranged && has('canteen')) hp *= 1.1;
+  if (sold && meleeClass(kind) && has('canteen')) hp *= 1.1;
   let dmg = st.dmg * pow * (hb?.dmg ?? 1) * (1 + (g.dmg ?? 0)) * Math.max(0.2, 1 + (m.dmg ?? 0)) + (g.dmgFlat ?? 0);
   if (sold && !st.ranged && has('whetstone')) dmg *= 1.08;
   if (sold && st.antiCharge) dmg *= (has('spearhead') ? 1.12 : 1) * (has('coastFlag') ? 1.2 : 1);
@@ -2354,7 +2354,7 @@ export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero
   if (has('boots')) speed *= 1.08;
   if (st.mounted) speed *= (has('sandDrum') ? 1.1 : 1) * (has('wolfPelt') ? 1.15 : 1);
   if (sold && st.origin === 'forest' && has('feather')) speed *= 1.15;
-  if (sold && !st.ranged && has('mail')) speed *= 0.85;
+  if (sold && meleeClass(kind) && has('mail')) speed *= 0.85;
   return { hp, dmg, cooldown, speed, def: (st.def ?? 0) + (g.def ?? 0) + (m.def ?? 0) + (o.star ? MASTERY.def : 0) + (hb?.def ?? 0), eva: (st.eva ?? 0) + (g.eva ?? 0) + (m.eva ?? 0) + (hb?.eva ?? 0), range: st.range + (g.fx?.range ?? 0) + (hb?.range ?? 0) + (sold && st.ranged ? (has('royalBow') ? 1 : 0) + (XBOWS.has(kind) && has('siegeXbow') ? 1.5 : 0) : 0) };
 }
 
@@ -2400,7 +2400,7 @@ function relicPace(b: Battle, u: Unit) {
   if ((u.docRushUntil ?? 0) > b.t) m *= u.docFx!.killRush!.speed;
   if (b.t < b.drumUntil) m *= 1.3;
   if (soldier(u) && UNITS[u.kind].origin === 'forest' && rel(b, 'feather')) m *= 1.15;
-  if (u.side === 'ally' && !UNITS[u.kind].ranged && rel(b, 'mail')) m *= 0.85;
+  if (u.side === 'ally' && meleeClass(u.kind) && rel(b, 'mail')) m *= 0.85;
   if (rel(b, 'redSail') && b.t < 8) m *= 1.4; // 붉은 돛: into place before the foe is on them
   if (UNITS[u.kind].mounted) m *= (rel(b, 'sandDrum') ? 1.1 : 1) * (rel(b, 'wolfPelt') ? 1.15 : 1) * wolfBannerPace(b, u);
   return m;
@@ -2551,6 +2551,9 @@ function waves(b: Battle) {
 }
 
 // Timed hybrids draw at their existing closeIn distance, not just when their current target is near.
+/** 근접 병종: those who fight only hand to hand, and the throwers (javelins, slings, axes) who close in once they have thrown;
+ *  원거리 병종: bows and crossbows. What a blow is (원거리 or 근접 공격) is a separate matter: by how it is dealt. */
+export const meleeClass = (kind: UnitKind) => !UNITS[kind].ranged || UNITS[kind].ammo !== undefined;
 export const hasSwordSwap = (kind: UnitKind) => kind === 'swordbow' || kind === 'heroBuckler' || UNITS[kind].origin === 'citadel' || UNITS[kind].ammo !== undefined || (!!UNITS[kind].mounted && UNITS[kind].quiver !== undefined); // 궁기병: the blade on its back
 export const CITADEL_SWAP = { draw: .75, sheath: .65 } as const;
 export function citadelWeaponBlend(u: Unit, now: number) {
@@ -5203,7 +5206,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (ranged && o.hk === 'odo') dmg *= 1 - HF.odo.arrowCut; // 파비스: the board on his back takes the arrows
   if (o.side === 'ally') { // the army's spoils that guard whoever has the ability, heroes too
     if (ot.shield !== undefined) dmg *= (rel(b, 'strap') ? 0.9 : 1) * (rel(b, 'clanShield') ? 0.8 : 1);
-    if (!ot.ranged && rel(b, 'mail')) dmg *= 0.8;
+    if (meleeClass(o.kind) && rel(b, 'mail')) dmg *= 0.8;
   }
   if (soldier(o) && rel(b, 'royalBanner')) dmg *= 0.85; // 왕의 군기: the soldiers' own
   if (o.docFx) { // 교리: what it guards, on its own soldiers alone

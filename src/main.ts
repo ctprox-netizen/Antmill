@@ -37,7 +37,7 @@ for (const d of loadDeeds(localStorage).open) openDoctrine(d); // 해금 기록:
 import { HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KEY_ACTIONS, type KeyAction, type KeyMap } from './keymap.ts';
-import { defOf, setAuto, silentWave, hireMercs, addFoeHero, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { meleeClass, defOf, setAuto, silentWave, hireMercs, addFoeHero, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { GEAR_TAG, Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -1447,7 +1447,7 @@ const HERO_KINDS = new Set<UnitKind>(HERO_DEFS.map((d) => d.kind as UnitKind));
 /** What a kind's stats do, one short line each. */
 const traitsOf = (k: UnitKind): string[] => skillsOf(k).map((x) => `${x.name}: ${x.text}`);
 /** 특수 기술 chips: the names in a row, a click opens the exact numbers in a bubble. */
-const skillChips = (k: UnitKind): Node[] => { const list = skillsOf(k); return list.length ? [el('div', { className: 'traits skills' }, ...list.map((x) => tipChip('skill', x.name, x.text)))] : []; };
+const skillChips = (k: UnitKind): Node[] => { const list = skillsOf(k); return [el('div', { className: 'traits skills' }, ...classChips(k), ...list.map((x) => tipChip('skill', x.name, x.text)))]; }; // its 분류 칩 first, then its 특수 기술
 
 /** A unit's full card over the codex: stats, what they do, where it comes from and leads to. Tap anywhere to close. */
 /** One kind of the dead waiting on an island: the strength its strongest member fights at. */
@@ -3049,7 +3049,10 @@ const doctrineCount = (d: DoctrineId, kinds: UnitKind[]) => {
   return countOf(d, kinds, doctrineCtx(army, Math.max(0, cap - kinds.length)));
 };
 /** One plain rule for every relic and doctrine: 원거리 is any blow shot or thrown, 근접 any struck hand to hand, whoever deals it. */
-const termNote = (text: string) => /원거리|근접 공격/.test(text) ? [el('small', { className: 'term-note' }, '원거리 공격 = 쏘거나 던지는 모든 공격(활·쇠뇌·투창·투석·투척 도끼) · 근접 공격 = 붙어서 치는 공격')] : [];
+const termNote = (text: string) => [
+  ...(/원거리 공격|근접 공격/.test(text) ? [el('small', { className: 'term-note' }, '원거리 공격 = 쏘거나 던지는 모든 공격(활·쇠뇌·투창·투석·투척 도끼) · 근접 공격 = 붙어서 치는 공격(활병이 칼을 뽑아 칠 때도)')] : []),
+  ...(/병종/.test(text) ? [el('small', { className: 'term-note' }, '근접 병종 = 근접만 하는 병종과 투척 병종 · 원거리 병종 = 활·석궁 병종')] : []),
+];
 /** A doctrine as a banner card: who it counts, how many of them now, its three steps with the reached ones lit. */
 function doctrineCard(d: DoctrineId, kinds: UnitKind[], extra: { held?: boolean } = {}) {
   const D = DOCTRINES[d], n = doctrineCount(d, kinds), tier = doctrineTier(n, d);
@@ -3325,6 +3328,13 @@ function statBar(k: UnitKind, s: PeerStat, label: string, pic: IconName, text?: 
 addEventListener('keydown', (e) => { if (e.key === 'Shift') document.body.classList.add('stats-open'); });
 addEventListener('keyup', (e) => { if (e.key === 'Shift') document.body.classList.remove('stats-open'); });
 addEventListener('blur', () => document.body.classList.remove('stats-open'));
+/** How a soldier fights, as relics and doctrines read it: 근접 or 원거리 병종, 투척 (its throws are 원거리 공격), 근접 전환 (a bow or
+ *  crossbow that draws a blade close in: those blows are 근접 공격). One chip each, the same everywhere a soldier is shown. */
+function classChips(k: UnitKind) {
+  // 투척 and 근접 전환 are 특수 기술 of their own (in the same row, after this): the one chip says only which 병종 it is
+  const melee = meleeClass(k);
+  return [el('span', { className: `trait class-chip ${melee ? 'melee' : 'ranged'}`, title: melee ? '근접 병종: 근접 병종 효과를 받음 (투척 병종 포함)' : '원거리 병종: 원거리 병종 효과를 받음 (활·석궁)' }, melee ? '근접 병종' : '원거리 병종')];
+}
 function hireCard(k: UnitKind, slot: HireSlot, cost: number, block: string | null): (Node | string)[] {
   const u = UNITS[k], role = roleOf(k), grow = PROMOTIONS[k] ?? [];
   // 기질 as the status card has them: names only (a mouse on a cell's chip shows the note)
@@ -3839,7 +3849,7 @@ function openPromotion(soldier: Soldier) {
           el('div', { className: 'promo2-name' }, el('b', {}, u.name), el('small', {}, tags.join(' · '))),
           el('span', { className: 'promo2-flag' }, locked ? `경험치 부족 ${soldier.xp} / ${cost}` : on ? '한 번 더 누르면 승급' : `경험치 ${cost}`)),
         el('div', { className: 'promo2-stats' }, ...PROMO_STATS.map((s) => bar(k, s))),
-        ...(skillsOf(k).length ? skillChips(k) : [el('div', { className: 'traits skills' }, el('span', { className: 'trait none' }, '특수 기술 없음'))]), // the row kept, so every card's 승급 계통 starts level
+        ...skillChips(k), // the row kept, so every card's 승급 계통 starts level
         lineOf(k));
       return card;
     });

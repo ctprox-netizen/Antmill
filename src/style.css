@@ -9589,3 +9589,11 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 
 /* 원거리·근접 기준 한 줄 */
 .term-note { display: block; margin-top: 4px; font-size: 11px; line-height: 1.4; color: #a9b4c2; opacity: .85; }
+
+/* 병종 분류 칩: 근접 · 원거리 · 투척 · 근접 전환 (색맹 배려: 색 + 글자) */
+.class-chip { border: 1px solid; }
+.class-chip.melee { color: #ffd2a6; background: #4a2c14; border-color: #b8743a; }
+.class-chip.ranged { color: #9fd0ff; background: #17324f; border-color: #3f78b0; }
+.class-chip.throw { color: #e8e1c8; background: #3b3726; border-color: #8e8559; }
+.class-chip.swap { color: #e2d4ff; background: #2f2547; border-color: #7a62b5; }
+.class-chips { margin-top: 2px; }
