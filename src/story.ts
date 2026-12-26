@@ -9,13 +9,13 @@ export interface Scene { img: string; text: string; optional?: true } // optiona
 export type StoryId = Realm | 'lion' | 'wolf' | 'crown' | 'clash' | 'prologue' | 'ending' | 'home' | 'convoy' | 'street' | 'throne';
 export const STORIES: Record<StoryId, Scene[]> = {
   convoy: [ // 4장 2번 노드: the forest road with the siege train
-    { img: 'crown-convoy.webp', optional: true, text: '공성 자재를 실은 수레가 숲길로 들어섰다.\n나무 사이 어딘가에서 검은왕관의 매복이 우리를 지켜보고 있었다.' },
+    { img: 'crown-convoy.webp', text: '공성 자재를 실은 수레가 숲길로 들어섰다.\n나무 사이 어딘가에서 검은왕관의 매복이 우리를 지켜보고 있었다.' },
   ],
   street: [ // 4장 4번 노드: inside the broken gate
-    { img: 'crown-street.webp', optional: true, text: '부서진 성문 너머로 옛 왕도의 거리가 펼쳐졌다.\n골목마다 바리케이드가 쌓였고, 감옥에는 붙잡힌 동포들이 갇혀 있었다.' },
+    { img: 'crown-street.webp', text: '부서진 성문 너머로 옛 왕도의 거리가 펼쳐졌다.\n골목마다 바리케이드가 쌓였고, 감옥에는 붙잡힌 동포들이 갇혀 있었다.' },
   ],
   throne: [ // 4장 5번 노드: before the palace
-    { img: 'crown-palace.webp', optional: true, text: '마침내 왕궁의 계단 아래에 섰다.\n저 대문 너머, 검은왕관의 왕이 왕좌에 앉아 우리를 기다리고 있었다.' },
+    { img: 'crown-palace.webp', text: '마침내 왕궁의 계단 아래에 섰다.\n저 대문 너머, 검은왕관의 왕이 왕좌에 앉아 우리를 기다리고 있었다.' },
   ],
   home: [ // 3장에서 여정을 마무리: the plain ending, the old capital left to the Black Crown
     { img: 'home-1.webp', text: '우리는 되찾은 옛 국경의 항구에 닻을 내렸다.\n검을 벽에 걸고, 무너진 집들에 다시 지붕을 올렸다.' },
