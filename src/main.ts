@@ -36,7 +36,7 @@ for (const d of loadDeeds(localStorage).open) openDoctrine(d); // 해금 기록:
 import { HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KEY_ACTIONS, type KeyAction, type KeyMap } from './keymap.ts';
-import { setAuto, silentWave, hireMercs, addFoeHero, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { defOf, setAuto, silentWave, hireMercs, addFoeHero, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { GEAR_TAG, Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -4317,7 +4317,7 @@ function updateUnitPanel() {
     const num = (v: number) => (Math.round(v * 10) / 10).toString();
     const stats: [string, string][] = [
       ['공격', num(st.dmg * (u.power ?? 1) * (1 + (m.dmg ?? 0)) + (u.gearDmgFlat ?? 0))],
-      ['방어', num((st.def ?? 0) + (u.gearDef ?? 0) + (m.def ?? 0))],
+      ['방어', num(defOf(u))], // what a blow truly meets: gear, traits, doctrine, the heroes' auras (kept fresh below)
       ['간격', `${num(st.cooldown)}초`],
       ['사거리', num(st.range)],
       ['이동', num(st.speed * (1 + (m.speed ?? 0)))],
@@ -4358,6 +4358,7 @@ function updateUnitPanel() {
   (panel.querySelector('.up-hp i') as HTMLElement).style.width = `${frac * 100}%`;
   panel.querySelector('.up-hp span')!.textContent = `${Math.ceil(u.hp)} / ${Math.round(u.maxHp)}`;
   panel.querySelectorAll('.up-stats b')[5].textContent = String(u.kills ?? 0);
+  panel.querySelectorAll('.up-stats b')[1].textContent = String(Math.round(defOf(u) * 10) / 10); // 성문지기 and the like come and go as it moves
   const ammo = panel.querySelector<HTMLElement>('.up-ammo');
   if (ammo) {
     const st = UNITS[u.kind], quiver = st.quiver !== undefined, left = Math.max(0, Math.floor(quiver ? u.arrows ?? 0 : u.ammo ?? 0)), most = quiver ? st.quiver! : Math.max(st.ammo!, left);
