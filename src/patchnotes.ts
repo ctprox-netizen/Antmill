@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.238.1', d: '2026-12-27', items: [
+    '새 지도 10장 오른쪽 아래에 희미하게 남아 있던 별 모양 표시 제거',
+  ] },
   { v: '0.238.0', d: '2026-12-27', items: [
     '1~4장 지도 10장 새 그림: 모든 세력이 같은 화풍. 물을 없애 노드가 바다·강 위에 놓이지 않음. 왼쪽 상륙지에서 오른쪽 적 요새로 갈수록 짙어져, 보스 노드가 요새 위에 놓임',
     '항해 화면 섬 10개 새 그림: 지도와 같은 화풍·같은 요새, 섬마다 다른 모양',
