@@ -9001,7 +9001,7 @@ body[data-tut="stop"] .evb-side:has(.evb-go:disabled) .evb-cards { animation: tu
 .lv-dialog .lv-go:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(.6); }
 .lv-dialog .lv-link { flex: none; width: 14px; height: 4px; background: #7a5c36; }
 .lv-dialog .lv-link.lock { opacity: .3; }
-.lv-dialog .lv-detail { margin-top: 18px; text-align: center; min-height: 82px; }
+.lv-dialog .lv-detail { margin-top: 18px; text-align: center; min-height: 82px; width: 100%; box-sizing: border-box; justify-content: flex-start; }
 .lv-dialog .lv-detail b { font-size: 22px; color: #f7dc96; }
 .lv-dialog .lv-detail { display: flex; flex-direction: column; align-items: center; }
 .lv-dialog .lv-detail p { margin: 4px 0 0; width: 100%; font-size: 15px; color: #d6c39c; text-align: center; }
@@ -9798,3 +9798,4 @@ img.crest-stand-in { transform: scale(1.7); transform-origin: 50% 60%; }
 @media (pointer: coarse) {
   .tutorial-pointer span { margin: -11px; font-size: 24px; }
 }
+.lv-dialog .lv-detail p { max-width: none; white-space: nowrap; }

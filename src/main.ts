@@ -2121,7 +2121,7 @@ function pickDifficulty(): Promise<number | null> {
     const replayBox = el('input', { type: 'checkbox', checked: guideReplay(), onchange: () => setGuideReplay(replayBox.checked) }) as HTMLInputElement;
     const replay = el('label', { className: 'lv-guide' }, replayBox, ' 입문 해금 다시 체험 ', el('small', {}, '(기능이 원정을 따라 하나씩 열린다)'));
     const mark = () => {
-      replay.hidden = sel !== 0 || !hasPlayed();
+      replay.style.visibility = sel !== 0 || !hasPlayed() ? 'hidden' : ''; // its room kept on every step, so the window never grows or shrinks
       meds.forEach((m, i) => { m.classList.toggle('on', i === sel); m.setAttribute('aria-pressed', String(i === sel)); });
       title.textContent = `${sel}단계 · ${LEVELS[sel].name}${sel > open ? ' 🔒' : ''}`; line.textContent = LEVELS[sel].line;
       go.disabled = sel > open;
@@ -2130,17 +2130,22 @@ function pickDifficulty(): Promise<number | null> {
       const told = new Map(levelRules(sel).map((A) => [A.name, A.chip])); // a mouse on a rule's name tells what it does
       chips.replaceChildren(...(sel >= 2 ? [] : cs.map((t) => el('span', { title: told.get(t) ?? '' }, t)))); // an ascension step tells its own rule alone (the ones before it carry on, unsaid)
     };
+    const detail = el('div', { className: 'lv-detail' }, title, line, chips);
     mark();
     const best = clearedLevel();
     overlay.append(el('section', { className: 'game-confirm-dialog lv-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '난이도 단계' },
       el('small', { className: 'game-confirm-kicker' }, 'DIFFICULTY'), el('h2', {}, '난이도 단계'),
-      track, el('div', { className: 'lv-detail' }, title, line, chips), replay,
+      track, detail, replay,
       el('p', { className: 'lv-best' }, localStorage.getItem('isles.cleared') === null ? '원정을 끝까지 마치면 다음 단계가 열립니다' : `최고 기록: ${best}단계 승리`),
       el('div', { className: 'lv-actions' },
         el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '돌아가기'),
         go)));
     overlay.addEventListener('click', (e) => { if (e.target === overlay) done(null); });
     document.body.append(overlay);
+    // one height for every step: the tallest step's text, measured once, so the window stays put as the steps are looked through
+    const keep = sel; let tall = 0;
+    for (let i = 0; i < LEVELS.length; i++) { sel = i; mark(); tall = Math.max(tall, detail.offsetHeight); }
+    sel = keep; mark(); detail.style.height = `${tall}px`;
   });
 }
 $('map-title').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.diff-tag')) showLevelRules(); });
