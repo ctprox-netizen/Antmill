@@ -19,6 +19,9 @@ export interface Tile extends Hex {
   yard?: true; // 4장 시가전: house ground no house stands on, a yard (walled, its clutter drawn)
   barricade?: number; // 4장 시가전: which barricade (0, 1, 2) this spot is part of, while it stands (a wall)
   carpet?: boolean; hall?: boolean; // 왕궁 결전: the red runner, the throne hall's marble
+  low?: true; // 1~3장: a low stone wall across the field (a wall to walk, not to shoot: cover behind it)
+  watch?: true; watchBase?: number; // 1~3장: a wooden watchtower; h is its top's (two up), watchBase the ground's under it
+  stream?: true; bridge?: true; // 1~3장: a stream (slow to wade), and a bridge over it
   rampart?: boolean; tower?: boolean; gate?: boolean; ladder?: boolean; stair?: boolean; curtain?: boolean; // curtain: 공성's tall stone wall (its height counts as one level for shots)
   // 4장 공성: the curtain wall's walk, its towers, its gate, a scaling ladder up to a tower
 }

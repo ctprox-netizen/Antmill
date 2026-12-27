@@ -1,0 +1,45 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeContinentalBattlefield, makeIsland, linked } from './island.ts';
+import { addFeatures } from './features.ts';
+import { key, neighbours, toWorld } from './hex.ts';
+import type { Island, Tile } from './island.ts';
+
+const fields = ['plain', 'meadow', 'forest', 'openfield'] as const;
+const maps = (): Island[] => [
+  ...(['west', 'south', 'lion', 'wolf', 'white', 'bandits'] as const).flatMap((realm) => fields.flatMap((f) => [1, 2, 3].map((s) => addFeatures(makeContinentalBattlefield(s * 911 + f.length, f as any, undefined, false, realm), s)))),
+  ...fields.flatMap((f) => [1, 2, 3, 4].map((s) => addFeatures(makeIsland(s * 331, f as any), s))),
+];
+
+test('1~3장 구조물: every field gets at least one work, and the ground stays whole', () => {
+  for (const isl of maps()) {
+    const ts = [...isl.tiles.values()];
+    assert.ok(ts.some((t) => t.low || t.watch || t.stream), 'a field with nothing on it');
+    // every hex a man can stand on is reached from the camp, round the walls and up the ladders
+    const camp = isl.tiles.get(key(isl.camp))!, seen = new Set<Tile>([camp]), todo = [camp];
+    while (todo.length) { const t = todo.pop()!; for (const h of neighbours(t)) { const o = isl.tiles.get(key(h)); if (o && !o.wall && !seen.has(o) && linked(t, o)) { seen.add(o); todo.push(o); } } }
+    for (const g of isl.graves) assert.ok(seen.has(isl.tiles.get(key(g))!), 'a grave walled off');
+    for (const t of ts) if (t.watch) assert.ok(seen.has(t), 'a watchtower no one can climb');
+  }
+});
+
+test('1~3장 구조물: a low wall runs whole with one way through; a tower has one ladder; a stream a bridge on its own level', () => {
+  for (const isl of maps()) {
+    const ts = [...isl.tiles.values()], at = (h: { q: number; r: number }) => isl.tiles.get(key(h));
+    const low = ts.filter((t) => t.low);
+    if (low.length) assert.ok(low.length >= 4, `a scrap of wall (${low.length})`);
+    for (const w of ts.filter((t) => t.watch)) {
+      const ladders = neighbours(w).map(at).filter((o) => o?.ladder);
+      assert.equal(ladders.length, 1, 'a tower with no ladder, or more than one');
+      assert.equal((w.watchBase ?? 0) + 2, w.h);
+    }
+    const wet = ts.filter((t) => t.stream);
+    if (wet.length) {
+      const bridges = wet.filter((t) => t.bridge);
+      assert.ok(bridges.length >= 1, 'a stream with no bridge');
+      for (const b of bridges) assert.ok([0, 1, 2].some((j) => [j, j + 3].every((k) => { const o = at(neighbours(b)[k]); return o && !o.stream && o.h === b.h; })), 'a bridge to nowhere');
+      for (const t of wet) assert.ok(!neighbours(t).some((h) => at(h)?.watch), 'a stream under a tower');
+    }
+    for (const t of ts) if (t.low || t.watch) { const p = toWorld(t), c = toWorld(isl.camp); assert.ok(Math.hypot(p.x - c.x, p.z - c.z) > 2, 'a work on the camp'); }
+  }
+});

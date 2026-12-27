@@ -9,6 +9,15 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const smoothstep = (v: number, a: number, b: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const SEA_LEVEL = -0.6; // in levels, what the sea floor near land counts as
 export const SEA_Y = -0.2; // the water surface
+/** 망루: how high its platform stands over the ground under it (world units), and where that is. */
+export const WATCH_RISE = 2.5;
+export function watchTop(island: Island, t: Tile) { const c = toWorld(t); return groundAt(island, c.x, c.z, t) + WATCH_RISE; }
+/** 개울의 다리: its deck, level with the banks it joins (the stream's bed runs on under it). */
+export function deckAt(island: Island, t: Tile) {
+  const c = toWorld(t);
+  const banks = DIRS.map((d) => island.tiles.get(key({ q: t.q + d.q, r: t.r + d.r }))).filter((o): o is Tile => !!o && !o.stream && !o.wall && !o.watch && o.h === t.h).map((o) => { const p = toWorld(o); return groundAt(island, (p.x + c.x) / 2, (p.z + c.z) / 2, o); });
+  return (banks.length ? Math.max(...banks) : groundAt(island, c.x, c.z, t)) + 0.12;
+}
 
 /** Terrain level (not world height) of the tile under a point; ramps rise across their tile. */
 export function levelAt(island: Island, x: number, z: number) {
@@ -20,6 +29,9 @@ export function levelAt(island: Island, x: number, z: number) {
     if (set !== undefined) return set;
     return island.water?.has(k) ? WATER_LEVEL : island.massif?.has(k) ? MASSIF_LEVEL : 0; // 내륙 맵의 모양: a lake or the sea's edge, a wall of rock
   }
+  if (t.watch) return t.watchBase ?? t.h; // 망루: the ground under it (its top is a platform, view standAt)
+  if (t.low) return t.h + 0.45; // 돌담: the low bank it stands on
+  if (t.stream) return t.h - 0.6; // 개울: its bed
   if (t.ramp < 0 || t.ladder) return t.h; // a ladder stands on flat ground: only the men on it climb (view standAt)
   const c = toWorld(t), d = toWorld(DIRS[t.ramp]);
   const along = ((x - c.x) * d.x + (z - c.z) * d.z) / (2 * TILE * TILE); // -1 at the low edge .. 1 at the high edge
@@ -121,7 +133,7 @@ export function siegeLadder(island: Island, tile: Tile, stairs = false) {
     const P=(u0:number)=>({x:wf.ux*u0+nx*a,z:wf.uz*u0+nz*a});
     foot=P(face+out*Math.max(1.1,Math.abs(cu-face)+.75)); head=P(face);
   }
-  const y0=groundAt(island,foot.x,foot.z,tile), y1=groundAt(island,t.x,t.z,top);
+  const y0=groundAt(island,foot.x,foot.z,tile), y1=top.watch?watchTop(island,top):groundAt(island,t.x,t.z,top);
   const dx=head.x-foot.x, dz=head.z-foot.z, run=Math.hypot(dx,dz);
   const len=Math.hypot(run,y1-y0), rungs=Math.max(6,Math.round(len/.4)), yaw=Math.atan2(dx,dz);
   return {foot,head,y0,y1,len,rungs,yaw,run,at(x:number,z:number){

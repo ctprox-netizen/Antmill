@@ -45,6 +45,7 @@ import { GEAR_TAG, Preview, View, setTerrainDetail, kindColor, loadAssets, portr
 import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment, perkEarned, earnPerk, spendPerk, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
+import { addFeatures } from './features.ts';
 import { FOE_UNLOCK, foeBossKills, foeSlots, forgetFoeBosses, noteFoeBoss, unlockedFoes } from './unlocks.ts';
 import { playStory } from './story.ts';
 import { sail, type Isle } from './voyage.ts';
@@ -1235,11 +1236,15 @@ function fitTree(box: HTMLElement | null, space: HTMLElement | null = box, fill 
   const tall = () => Math.max(root.scrollHeight, root.getBoundingClientRect().height) * Math.max(1, 4 / Math.max(1, depth));
   const fit = () => Math.min(1.8, (w * fill - 12) / wide(), (h - 12) / tall());
   const byHeight = (h - 12) / tall();
-  for (const step of [56, 46, 36, 28]) {
+  // the widest steps that still let the cards come out as large as they may; failing that, whichever lets them come out largest
+  let pick = 0, most = -1;
+  for (const step of [56, 46, 36, 28, 22, 18]) {
     root.style.setProperty('--step', `${step}px`);
-    if ((w * fill - 12) / wide() >= Math.min(1.8, byHeight)) break;
-    root.style.removeProperty('--step');
+    const k = Math.min(cap, fit());
+    if ((w * fill - 12) / wide() >= Math.min(1.8, byHeight, cap)) { pick = step; break; }
+    if (k > most + .001) { most = k; pick = step; }
   }
+  root.style.setProperty('--step', `${pick}px`);
   const floor = innerHeight <= 500 ? .85 : .05; // a phone on its side: readable cards, the tree scrolls instead
   const k = Math.max(floor, Math.min(cap, fit()));
   root.style.zoom = (Math.floor(k * 1000) / 1000).toFixed(3);
@@ -1264,6 +1269,9 @@ function originCap(box: HTMLElement, space: HTMLElement, fill: number) {
   return cap;
 }
 /** Keep the enemy commander and troop tree at exactly the same scale. */
+/** 적군 병종: the card size a realm's host is shown at as met, kept so its tree as the army would raise it reads the same */
+const foeZoom = new Map<string, number>();
+const foeZoomKey = (body: HTMLElement) => `${foeRealm}:${body.clientWidth}x${body.clientHeight}`;
 function fitFoeBoard(body: HTMLElement) {
   const board = body.querySelector<HTMLElement>('.foe-board');
   if (!board || !body.clientWidth || !body.clientHeight) return;
@@ -1283,12 +1291,18 @@ function fitFoeBoard(body: HTMLElement) {
   }
   board.style.setProperty('--step', `${step}px`);
   board.style.zoom = (Math.floor(Math.max(.05, best) * 1000) / 1000).toFixed(3);
+  foeZoom.set(foeZoomKey(body), Number(board.style.zoom));
 }
 function fitCodexTree() {
   if (!$('codex').hidden) {
     const body = $('codex-body');
     if (codexTab === 'foes' && !foeAsAlly) fitFoeBoard(body);
-    else { const box = body.querySelector<HTMLElement>('.tree'); fitTree(box, body, .9, box && (codexTab === 'units' || foeAsAlly) ? originCap(box, body, .9) : Infinity); }
+    else {
+      const box = body.querySelector<HTMLElement>('.tree');
+      // 아군으로 쓸 때: as large as the same host's cards as met (a short tree is not shrunk to the largest people's size)
+      const cap = !box ? Infinity : codexTab === 'foes' && foeAsAlly ? (foeZoom.get(foeZoomKey(body)) ?? Math.max(1, originCap(box, body, .9))) : codexTab === 'units' ? originCap(box, body, .9) : Infinity;
+      fitTree(box, body, .9, cap);
+    }
   }
   if (!$('tree').hidden) fitTree($('tree-body'), $('tree-body'), 1, originCap($('tree-body'), $('tree-body'), 1));
 }
@@ -1458,7 +1472,9 @@ function renderCodex() {
       $('codex-hint').hidden = false;
       $('codex-hint').replaceChildren(foeViewToggle()); // the same switch in the same place in both views: nothing beside it to push it about
       treeFromTitle = true;
-      $('codex-body').replaceChildren(el('div', { className: 'tree' }, treeOf(o, true)));
+      const tree = el('div', { className: 'tree' }, treeOf(o, true));
+      tree.style.width = '100%'; // the whole page across: sized to the space, not shrunk to its own cards and then fitted to that
+      $('codex-body').replaceChildren(tree);
       codexWatermark(foeRealm);
       fitCodexTree(); requestAnimationFrame(fitCodexTree); return;
     }
@@ -1488,8 +1504,9 @@ const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[ar
 function campaignIsland() {
   const realm = realmOf(army.route), field = here()?.field ?? 'coast', mode = here()?.mode, boss = here()?.type === 'boss';
   // The simulation previously discarded a generated coastal map in non-boss inland battles.
-  return inlandRealm(realm) ? makeContinentalBattlefield(islandSeed(), field, mode, boss, realm)
+  const isl = inlandRealm(realm) ? makeContinentalBattlefield(islandSeed(), field, mode, boss, realm)
     : northOwn(makeIsland(islandSeed(), field, army.developerMode ? routeStage(army.route) <= 3 : army.island <= 3, REALMS[realm].landing, mode, boss ? realm : undefined)); // 해적단: 붉은돛 포구 (its own cove arena)
+  return !boss && !mode && army.route.chapter <= 3 ? addFeatures(isl, islandSeed()) : isl; // 1~3장의 구조물: an ordinary field's low wall, watchtower, stream
   function northOwn(isl: Island) { return realm === 'north' && !boss && mode !== 'breach' && mode !== 'height' ? northGround(isl, islandSeed()) : isl; }
 }
 /** The dead a place on the map will send, fixed from the start: scouted at the fork, met in the fight. */
