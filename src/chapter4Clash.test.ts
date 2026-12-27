@@ -27,7 +27,7 @@ test('the ridge: walkable entries, the camp low at one end and the castle gate h
 });
 test('the wall cannot be walked round or through: from the camp the yard is reached only up a ladder (onto the wall, no further) or through the broken gate',()=>{
   const m=makeChapter4Clash(431),isl=m.island;
-  const yard=(t:Tile)=>!t.rampart&&!t.wall&&!t.stair&&(toWorld(t).x-m.from.x)*m.dir.x+(toWorld(t).z-m.from.z)*m.dir.z>m.wallAt+2;
+  const wf=isl.wallFace!,yard=(t:Tile)=>!t.rampart&&!t.wall&&!t.stair&&toWorld(t).x*wf.ux+toWorld(t).z*wf.uz>wf.in+0.5;
   const stairs=(t:Tile)=>!!t.stair; // the Crown's own stairs: the army is barred from them till the gate is down
   assert.equal(walk(isl,m.camp,yard,stairs),null);
   assert.ok(walk(isl,m.gate,(t)=>!!t.rampart)); // from the castle, up the stairs onto the wall
@@ -160,14 +160,14 @@ test('marching onto the tower uses the slower climbing pace and clears it on arr
  const {order,step}=await import('./battle.ts');
  const {DIRS}=await import('./hex.ts');
  const c=startClashBattle(army()),b=c.battle,t=c.map.ladders[0];
- const {foot}=siegeLadder(b.island,t)!;
+ const L=siegeLadder(b.island,t)!,{foot}=L;
  const d=DIRS[t.ramp], goal=toWorld({q:t.q+d.q,r:t.r+d.r});
  const u=b.units.find(o=>o.side==='ally'&&!o.hero&&!o.legion)!;
  b.units=[u]; Object.assign(u,foot,{tile:t});
  order(b,[u.id],goal);
  step(b,.05);
  assert.equal(u.scaling,t);
- const pace=Math.hypot(u.x-foot.x,u.z-foot.z)/.05;
+ const pace=((u.x-foot.x)*(L.head.x-foot.x)+(u.z-foot.z)*(L.head.z-foot.z))/L.run/.05; // up the rungs (the ladder stands square to the wall, aslant the way to the tile it leads onto)
  assert.ok(Math.abs(pace-UNITS[u.kind].speed*CLASH.ladderPace)<.01,String(pace));
  for(let i=0;i<100 && u.tile===t;i++)step(b,.05);
  assert.ok(u.tile.rampart);

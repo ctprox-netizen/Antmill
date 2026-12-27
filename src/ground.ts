@@ -113,11 +113,14 @@ export function siegeLadder(island: Island, tile: Tile, stairs = false) {
   const c=toWorld(tile), d=toWorld(dir), t=toWorld(top);
   let foot={x:c.x-d.x*.3,z:c.z-d.z*.3}; let head={x:c.x+d.x*.5,z:c.z+d.z*.5};
   const wf=island.wallFace;
-  if(wf?.gaps?.length){ const nx=-wf.uz, nz=wf.ux, a=foot.x*nx+foot.z*nz; // into the nearest gap between the battlements, never against a merlon
-    const g=wf.gaps.reduce((m,x)=>Math.abs(x-a)<Math.abs(m-a)?x:m), s=g-a;
-    if(Math.abs(s)<2.2){ foot={x:foot.x+nx*s,z:foot.z+nz*s}; head={x:head.x+nx*s,z:head.z+nz*s}; } } // 공성: its top laid against the wall's face itself, wherever the hexes put the step
-  if(wf){ const fu=foot.x*wf.ux+foot.z*wf.uz, aim=fu<(wf.out+wf.in)/2?wf.out:wf.in, t=aim-fu; // straight at the face, square to it
-    if(Math.abs(t)>.25&&Math.abs(t)<9) head={x:foot.x+wf.ux*t,z:foot.z+wf.uz*t}; }
+  if(wf){ // 공성: square to the wall's face as drawn, half a hex toward the tile it climbs onto (square from the hex's middle, it ran
+    // up between two of the wall's hexes and never came onto the one it leads to), into a gap between the battlements if one is that near
+    const nx=-wf.uz, nz=wf.ux, ac=c.x*nx+c.z*nz, lt=(t.x-c.x)*nx+(t.z-c.z)*nz; let a=ac+lt*.5;
+    if(wf.gaps?.length){ const g=wf.gaps.reduce((m,x)=>Math.abs(x-a)<Math.abs(m-a)?x:m); if(Math.sign(g-ac)===Math.sign(lt)&&Math.abs(g-ac)>.25&&Math.abs(g-ac)<1.3) a=g; }
+    const cu=c.x*wf.ux+c.z*wf.uz, inner=cu>(wf.out+wf.in)/2, face=inner?wf.in:wf.out, out=inner?1:-1;
+    const P=(u0:number)=>({x:wf.ux*u0+nx*a,z:wf.uz*u0+nz*a});
+    foot=P(face+out*Math.max(1.1,Math.abs(cu-face)+.75)); head=P(face);
+  }
   const y0=groundAt(island,foot.x,foot.z,tile), y1=groundAt(island,t.x,t.z,top);
   const dx=head.x-foot.x, dz=head.z-foot.z, run=Math.hypot(dx,dz);
   const len=Math.hypot(run,y1-y0), rungs=Math.max(6,Math.round(len/.4)), yaw=Math.atan2(dx,dz);

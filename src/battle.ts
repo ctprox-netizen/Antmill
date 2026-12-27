@@ -4038,8 +4038,8 @@ function onLadder(b: Battle, u: Unit, t: Tile, px: number, pz: number): [number,
   const l = siegeLadder(b.island, t, true); if (!l) return [px, pz];
   const dx = l.head.x - l.foot.x, dz = l.head.z - l.foot.z, rr = l.run * l.run;
   const along = (x: number, z: number) => ((x - l.foot.x) * dx + (z - l.foot.z) * dz) / rr;
-  const was = along(u.x, u.z), want = along(px, pz);
-  let k = want;
+  const was = along(u.x, u.z), want = along(px, pz), stride = Math.hypot(px - u.x, pz - u.z) / l.run;
+  let k = want > was ? was + stride : want < was ? was - stride : want; // the whole step up or down the rungs, whichever way the goal lies off the ladder's line
   if (k > was) for (const o of b.units) {
     if (o === u || o.fallen || (o.scaling !== t && !(t.stair && o.tile === t))) continue;
     const ko = along(o.x, o.z);
