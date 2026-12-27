@@ -1871,7 +1871,7 @@ export class Figure {
           if (geo.cloth) { const mesh = new THREE.Mesh(geo.cloth, this.cloth); mesh.castShadow = true; g.add(mesh); }
           this.body.add(g); return g;
         };
-        const slung = kind === 'swordbow' || !!this.spec.horseMelee;
+        const slung = this.spec.weapon === 'swordbow' || !!this.spec.horseMelee;
         this.citadelXbow = part(b.swapXbow, this.spec.throwKind === 'javelin' ? 'held-javelin' : this.spec.throwKind ? 'held-throwable' : slung ? 'swordbow-bow' : 'citadel-crossbow');
         this.citadelBlade = part(b.swapSword, slung ? 'swordbow-sword' : 'citadel-greatsword');
       }
@@ -1885,7 +1885,7 @@ export class Figure {
         }
       }
     }
-    if (this.kind === 'swordbow' || this.spec.horseMelee) this.bowPart = this.citadelXbow;
+    if (this.spec.weapon === 'swordbow' || this.spec.horseMelee) this.bowPart = this.citadelXbow;
     if (this.bowPart) {
       for (let i=0;i<2;i++) {
         const line = new THREE.Mesh(BOW_STRING_GEO,BOW_STRING_MAT); line.name = 'bowstring-'+i;
@@ -1956,7 +1956,7 @@ export class Figure {
     if (!this.citadelBlade) return;
     const next = clamp01(blend);
     // Drop a previous attack pose as soon as the swordbow actually switches weapon.
-    if ((this.kind === 'swordbow' || this.spec.throwKind || this.spec.horseMelee || this.spec.hipSword) && next !== this.citadelBlend && next > 0 && next < 1) {
+    if ((this.spec.weapon === 'swordbow' || this.spec.throwKind || this.spec.horseMelee || this.spec.hipSword) && next !== this.citadelBlend && next > 0 && next < 1) {
       this.move = null; this.preparing = this.retreatingPose = this.contactFrame = false; this.lunge = -1;
     }
     this.citadelBlend = next;
@@ -2400,7 +2400,7 @@ export class Figure {
         if (head) { head.rotation.x = 0.5 * k; head.rotation.z = 0.35 * k * Math.sign(Math.sin(this.seed)); }
         if (hh) hh.rotation.x = 0.6 * k;
       }
-      if ((this.kind === 'swordbow' || this.spec.horseMelee) && this.citadelBlade) this.poseSwordbow(false);
+      if ((this.spec.weapon === 'swordbow' || this.spec.horseMelee) && this.citadelBlade) this.poseSwordbow(false);
       else if (this.citadelBlade) this.poseHybridWeapon();
       this.poseGripWeapon();
       this.poseBow();
@@ -2992,7 +2992,7 @@ export class Figure {
   private poseBow() {
     const bow=this.bowPart;
     if (!bow) return;
-    const hybrid=this.kind==='swordbow'||!!this.spec.horseMelee, stowed=hybrid && this.citadelBlend>0;
+    const hybrid=this.spec.weapon==='swordbow'||!!this.spec.horseMelee, stowed=hybrid && this.citadelBlend>0;
     const grip=(arm: THREE.Group)=>CANONICAL_HAND.clone().applyQuaternion(arm.quaternion).add(arm.position);
     const shot=!stowed && this.fell<0 && this.move && ['shoot','shootBrace','shootTwist'].includes(this.move);
     const k=shot?clamp01(this.t*this.tempo/this.moveLength(this.move!)+1e-8):0;
@@ -3150,7 +3150,7 @@ export class Figure {
   }
 
   private poseHybridWeapon() {
-    if (this.kind === 'swordbow' || this.spec.horseMelee) this.poseSwordbow();
+    if (this.spec.weapon === 'swordbow' || this.spec.horseMelee) this.poseSwordbow();
     else this.poseCitadel();
   }
 

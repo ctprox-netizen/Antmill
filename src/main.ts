@@ -35,7 +35,7 @@ import { soldierMods, shownTraits } from './traits.ts';
 import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, doctrineCount as countOf, doctrineTier, stepsAt, countUnit, openDoctrine, isOpen, type DoctrineId, type Doctrine } from './doctrine.ts';
 import { DEED_NOTE, judgeDeeds, loadDeeds, saveDeeds } from './deeds.ts';
 for (const d of loadDeeds(localStorage).open) openDoctrine(d); // 해금 기록: the later doctrines opened in earlier runs
-import { HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
+import { SWORD_BOWS, HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KEY_ACTIONS, type KeyAction, type KeyMap } from './keymap.ts';
 import { meleeClass, defOf, setAuto, silentWave, hireMercs, addFoeHero, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
@@ -1773,14 +1773,14 @@ function openCodexDetail(k: UnitKind, tier: number, stats: HTMLElement, look = 0
   stats.classList.add('codex-detail-stats');
   const moves: [PreviewMotion, string][] = [['idle', '대기'], ['run', st.mounted ? '질주' : '이동']];
   // a shooter or thrower with a hand weapon fights with that one, drawn first, as in battle: never with the bow or the javelin in its hand
-  if (!st.ranged || st.melee) moves.push(st.origin === 'citadel' ? ['sword', '양손검 공격'] : k === 'swordbow' ? ['sword', '검 공격'] : st.ranged && hasSwordSwap(k) ? ['sword', '근접 공격'] : ['attack', '근접 공격']);
+  if (!st.ranged || st.melee) moves.push(st.origin === 'citadel' ? ['sword', '양손검 공격'] : SWORD_BOWS.has(k) ? ['sword', '검 공격'] : st.ranged && hasSwordSwap(k) ? ['sword', '근접 공격'] : ['attack', '근접 공격']);
   if (st.ranged || st.ammo) moves.push(['shoot', st.ammo ? '투척' : '사격']);
   if (st.pavise) moves.push(['plant', '파비스 세우기']);
   else if (st.bigWall) moves.push(['plant', '방패 박기']);
   if (k === 'heroBuckler') moves.push(['skill', '방패 쳐내기']);
   if (k === 'heroStaff') moves.push(['skill', '회전 휩쓸기']);
   if (st.charge || BOSS_SKILLS[k]) moves.push(['charge', '돌격']);
-  if (hasSwordSwap(k)) moves.push(['draw', '발검'], ['sheathe', k === 'swordbow' ? '납도' : '납검']);
+  if (hasSwordSwap(k)) moves.push(['draw', '발검'], ['sheathe', SWORD_BOWS.has(k) ? '납도' : '납검']);
   if (st.shield !== undefined || st.guard) moves.push(['guard', '방패 방어']);
   if (st.herald || BOSS_SKILLS[k] || k.startsWith('hero')) moves.push(['cheer', '함성']);
   moves.push(['hit', '피격'], ['fall', '전투불능']);
@@ -5037,6 +5037,12 @@ const TEST_GROUPS: [string, UnitKind[]][] = [
   ['황금사자 왕가군', [...treeKinds('lion'), 'lionHound']],
   ['푸른늑대 칸국군', treeKinds('wolf')],
 ];
+/** 모의전투: a tab's side, where a people is found as both (a played foe people as the army raises it, every foe host as met); none for the army's own peoples and 장수. */
+const testGroupSide = (i: number): 'ally' | 'foe' | null => {
+  const g = TEST_GROUPS[i]; if (!g) return null;
+  if (i >= TEST_GROUPS.findIndex(([name]) => name === '망자')) return 'foe';
+  return g[1].some((k) => isFoeOrigin(UNITS[k].origin)) ? 'ally' : null;
+};
 const TEST_KEY = 'isles-test';
 let testSetup: TestSetup = (() => {
   try {
@@ -5110,11 +5116,16 @@ function testCatalogCounts() {
 }
 function renderTestCatalog() {
   const heroTab = TEST_GROUPS.length; // 장수 sits after the realms' tabs, its own list
-  $('test-groups').replaceChildren(...[...TEST_GROUPS.map(([name]) => name), TEST_HEROES].map((name, i) => {
-    const button = el('button', { className: i === testGroup ? 'on' : '', onclick: () => { testGroup = i; renderTestCatalog(); } }, name);
+  const firstFoe = TEST_GROUPS.findIndex(([name]) => name === '망자');
+  const buttons = [...TEST_GROUPS.map(([name]) => name), TEST_HEROES].map((name, i) => {
+    const kind = testGroupSide(i);
+    const button = el('button', { className: `${i === testGroup ? 'on' : ''} ${kind ? `side-${kind}` : ''}`.trim(), onclick: () => { testGroup = i; renderTestCatalog(); } }, name);
     button.setAttribute('aria-pressed', String(i === testGroup));
     return button;
-  }));
+  });
+  // 아군 병종 / 적 병종: a heading over each half, so a people found in both is never mistaken for the other
+  $('test-groups').replaceChildren(el('div', { className: 'test-group-head ally' }, '아군 병종'), ...buttons.slice(0, firstFoe),
+    el('div', { className: 'test-group-head foe' }, '적 병종'), ...buttons.slice(firstFoe, TEST_GROUPS.length), el('div', { className: 'test-group-head' }, '장수'), ...buttons.slice(TEST_GROUPS.length));
   if (testGroup === heroTab) {
     $('test-catalog').replaceChildren(...HERO_DEFS.map(d => {
       const card = el('button', { className: 'test-unit-card', ariaLabel: `${d.name} 추가`, onclick: () => {
@@ -5136,6 +5147,7 @@ function renderTestCatalog() {
     testCatalogCounts();
     return;
   }
+  const side = testGroupSide(testGroup);
   $('test-catalog').replaceChildren(...TEST_GROUPS[testGroup][1].map(k => {
     const card = el('button', { className: 'test-unit-card', ariaLabel: `${UNITS[k].name} 추가`, onclick: () => {
       if (!testPickSide) return;
@@ -5144,8 +5156,10 @@ function renderTestCatalog() {
       if (row) row[2]++;
       else list.push([k, 1, 1]);
       saveTest(); testCatalogCounts();
-    } }, testPicture(k), el('span', { className: 'test-card-name' }, UNITS[k].name), el('span', { className: 'test-added', hidden: true }));
+    } }, testPicture(k), el('span', { className: 'test-card-name' }, UNITS[k].name), el('span', { className: 'test-added', hidden: true }),
+      ...(side ? [el('em', { className: 'test-side-tag' }, side === 'ally' ? '아군' : '적')] : []));
     card.dataset.kind = k;
+    if (side) card.classList.add(`side-${side}`);
     card.oncontextmenu = (e) => { // 우클릭: 한 명 빼기 (가장 마지막에 넣은 줄부터)
       e.preventDefault();
       if (!testPickSide) return;
@@ -6290,7 +6304,7 @@ function updateGameCursor(x = locked() ? vc.x : mouse.x, y = locked() ? vc.y : m
   const rangedOnly = selected && selectedUnits.every(u => {
     const stats = UNITS[u.kind];
     return !!stats.ranged && (stats.ammo === undefined || (u.ammo ?? 0) > 0) && (stats.quiver === undefined || (u.arrows ?? 0) > 0)
-      && (u.kind === 'swordbow' ? !(u.citadelSwap?.toSword ?? u.citadelSword)
+      && (SWORD_BOWS.has(u.kind) ? !(u.citadelSwap?.toSword ?? u.citadelSword)
         : !foe || !stats.closeIn || Math.hypot(u.x - foe.x, u.z - foe.z) >= stats.closeIn);
   });
   setGameCursor(resolveCursor({ loading, nativeDrag: rosterDrag.active, gesture, ui, field, selected, aim: battleActive ? aiming : null, ground, foe: !!foe, ally, rangedOnly }));
