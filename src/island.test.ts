@@ -11,7 +11,7 @@ test('same seed gives the same island', () => {
 });
 
 test('each chapter boss has a distinct, connected realm arena and a reachable landing approach', () => {
-  for (const lair of ['dead', 'north', 'south', 'west'] as const) {
+  for (const lair of ['dead', 'pirates', 'north', 'south', 'west'] as const) {
     for (let seed = 1; seed <= 128; seed++) {
       const landing = lair !== 'dead';
       const isl = makeIsland(seed, 'coast', false, landing, undefined, lair);

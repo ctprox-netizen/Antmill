@@ -10,7 +10,7 @@ export type DoctrineId = 'shieldWall' | 'spearForest' | 'arrowRain' | 'boltLine'
 
 /** What a step does, on the soldiers it counts and no one else. Fractions: dmg 0.2 is +20%. */
 export interface DoctrineFx {
-  dmg?: number; rangedDmg?: number; shieldDmg?: number; chargeDmg?: number; vsMounted?: number; lowHpDmg?: number; slowedDmg?: number;
+  dmg?: number; rangedDmg?: number; throwDmg?: number; /* 투척 피해: 투척만 (근접·원거리 보정은 투척에 안 붙는다) */ shieldDmg?: number; chargeDmg?: number; vsMounted?: number; lowHpDmg?: number; slowedDmg?: number;
   taken?: number; formTaken?: number; arrowTaken?: number; thorns?: number;
   cd?: number; range?: number; speed?: number; hp?: number; def?: number; eva?: number; ammo?: number; pierce?: number;
   saveThrow?: number; // 투창 세례: the chance a throw costs no weapon
@@ -76,9 +76,9 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['사거리 +0.5, 볼트가 바로 뒤 적까지 관통(피해 50%)', { cd: -0.2, rangedDmg: 0.25, range: 1.5, boltPierce: 2, boltCut: 0.5 }],
   ] },
   javelinStorm: { name: '투창 세례', group: 'role', who: '투척 병사', counts: (k) => hasSkill(k, 'throw'), steps: [
-    ['던질 무기 +1, 투척 피해 +15%', { ammo: 1, rangedDmg: 0.15 }],
-    ['던질 무기 +1, 투척 피해 +20%', { ammo: 2, rangedDmg: 0.35 }],
-    ['던질 무기 +1, 투척 피해 +15%, 던질 때마다 30% 확률로 무기가 줄지 않음', { ammo: 3, rangedDmg: 0.5, saveThrow: 0.3 }],
+    ['던질 무기 +1, 투척 피해 +15%', { ammo: 1, throwDmg: 0.15 }],
+    ['던질 무기 +1, 투척 피해 +20%', { ammo: 2, throwDmg: 0.35 }],
+    ['던질 무기 +1, 투척 피해 +15%, 던질 때마다 30% 확률로 무기가 줄지 않음', { ammo: 3, throwDmg: 0.5, saveThrow: 0.3 }],
   ] },
   cavalryCharge: { name: '기병 돌격', group: 'role', who: '기마 병사', counts: (k) => hasSkill(k, 'mounted'), steps: [
     ['돌격 피해 +40%, 이동 +10%', { chargeDmg: 0.4, speed: 0.1 }],
@@ -202,7 +202,7 @@ export function doctrineOffer(kinds: UnitKind[], held: DoctrineId[], open: Doctr
   return out;
 }
 
-const MUL = new Set(['dmg', 'rangedDmg', 'shieldDmg', 'stunMul', 'stunnedDmg', 'sweep', 'xp', 'heroCd', 'chargeDmg', 'vsMounted', 'lowHpDmg', 'slowedDmg', 'taken', 'formTaken', 'arrowTaken', 'cd', 'speed', 'hp']);
+const MUL = new Set(['dmg', 'rangedDmg', 'throwDmg', 'shieldDmg', 'stunMul', 'stunnedDmg', 'sweep', 'xp', 'heroCd', 'chargeDmg', 'vsMounted', 'lowHpDmg', 'slowedDmg', 'taken', 'formTaken', 'arrowTaken', 'cd', 'speed', 'hp']);
 const CHANCE = new Set(['pierce', 'extraShot', 'thorns']); // shares of one: 1 − (1 − a)(1 − b)
 const FLAT = new Set(['def', 'eva', 'range', 'ammo']); // plain amounts, added
 /** Two or three steps on one soldier, all at work: the percents multiplied ((1 + a)(1 + b) − 1, so the cuts close in on nothing more

@@ -98,6 +98,12 @@ Object.assign(SPECS, {
   // 회색 탑 가문: blue-grey and white, the grey tower on the shield; the helm grows with rank
   greyRetainer: { body: '#9aa2ac', trim: '#8a97a6', helm: 'sallet', weapon: 'sword', shield: 'kite', cape: '#8a97a6', size: 0.82, house: '#3a4048' },
   greyOathKnight: { body: '#8a929c', trim: '#7c8a9a', helm: 'great', weapon: 'sword', shield: 'kite', cape: '#7c8a9a', gold: false, size: 0.88, house: '#3a4048' },
+  oakWarden: { body: '#5b6a3a', trim: '#3c4a26', helm: 'hood', weapon: 'swordbow', cape: '#6d7f3c', size: 0.82, house: '#3e5a2a' },
+  oakLongbow: { body: '#6b7860', trim: '#3c4a26', helm: 'sallet', weapon: 'swordbow', cape: '#6d7f3c', gold: false, size: 0.88, house: '#3e5a2a' },
+  oakMarksman: { body: '#8a9280', trim: '#2e3d1e', helm: 'crest', weapon: 'swordbow', cape: '#3e5a2a', gold: true, plate: true, size: 0.94, plume: '#d8c98a', house: '#3e5a2a' },
+  beaconSpear: { body: '#5d7f99', trim: '#2f4a63', helm: 'kettle', weapon: 'spear', shield: 'round', cape: '#c9a646', size: 0.82, house: '#24384d' },
+  beaconMarine: { body: '#7a8e9e', trim: '#2f4a63', helm: 'sallet', weapon: 'spear', shield: 'round', cape: '#c9a646', gold: false, size: 0.88, house: '#24384d' },
+  beaconGuard: { body: '#a9b6c0', trim: '#24384d', helm: 'crest', weapon: 'spear', shield: 'round', cape: '#24384d', gold: true, plate: true, size: 0.96, plume: '#e0b040', house: '#24384d' },
   greyGuard: { body: '#b4bcc6', trim: '#6e7d8e', helm: 'crest', weapon: 'sword', shield: 'kite', cape: '#6e7d8e', gold: true, plate: true, size: 0.96, plume: '#3a4048', house: '#3a4048' },
   retainer: { body: '#3c4a66', trim: '#1f2a44', helm: 'kettle', weapon: 'mace', shield: 'round', cape: '#1f2a44', size: 0.8, house: '#dfe4ee' },
   oathshield: { body: '#2e3a56', trim: '#16203a', helm: 'great', weapon: 'mace', shield: 'kite', cape: '#16203a', gold: true, size: 0.88, house: '#dfe4ee' },
@@ -335,6 +341,8 @@ const HERO_SPECS: Record<HeroKey, Partial<Spec>> = {
   isabel: { body: '#1e2a4a', trim: '#141a2c', cape: undefined, gold: true, look: { head: 'beret', hatColor: '#141a2c', feather: '#e0b040', hair: '#2a1810', long: true, beard: null, accent: '#b8202a', gear: ['ruff', 'chestBand', 'shoulderCloth'] } },
   nico: { body: '#46566a', trim: '#2a3446', helm: 'bare', cape: undefined, gold: false, metal: '#9aa0a8', look: { head: 'coif', accent: '#2f6fb8', gear: ['brigandine', 'chestBand', 'boltBag'] } },
   hagen: { body: '#7e7262', trim: '#5e5244', helm: 'bare', cape: undefined, gold: false, look: { head: 'cowl', hatColor: '#6e6252', beard: '#a8a296', accent: '#d2bf92', gear: ['robe', 'ropeBelt', 'beads', 'gourd'] } },
+  rena: { body: '#3a4a2a', trim: '#1e1e1e', helm: 'bare', cape: '#1c1c20', gold: false, look: { hair: '#2a1c14', long: true, beard: null, band: '#1e1e1e', bowColor: '#3a2a18', accent: '#1e1e1e', gear: ['quiver', 'bracer', 'pouch'] } },
+  drek: { body: '#7a2a24', trim: '#2a2a2e', helm: 'bare', cape: undefined, gold: false, metal: '#9aa0a8', look: { hair: '#1a1410', beard: '#1a1410', band: '#b02a24', scar: true, accent: '#d8b048', gear: ['armRings', 'pouch'] } },
   matilda: { body: '#5a6a3a', trim: '#8a5a2c', helm: 'bare', cape: '#4a5a30', gold: false, look: { hair: '#8a4a24', long: true, beard: null, band: '#a8322b', bowColor: '#5a3a1e', gear: ['quiver', 'bracer', 'pouch'] } },
 };
 const HERO_BY_LOOK = new Map(HERO_DEFS.map((d) => [heroLook(d.id), d.key]));

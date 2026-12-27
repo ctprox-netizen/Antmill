@@ -37,7 +37,7 @@ test('a failed attempt leaves no lasting record and the highest island is retain
   recordBattleHistory(army, result(true, [soldier.id], [[soldier.id, 50]], []));
   assert.equal(soldier.history?.bestIsland, 6);
   assert.equal(soldier.history?.kills, 100);
-  assert.equal(honorTitle(soldier.history), '망자 학살자');
+  assert.equal(honorTitle(soldier.history), '전장의 학살자');
 });
 
 test('honor titles progress by battlefield service', () => {

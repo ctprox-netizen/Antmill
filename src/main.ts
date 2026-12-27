@@ -1198,7 +1198,7 @@ const atVillage = () => army.route.rows[army.route.row]?.[army.route.col]?.type 
 /** 도감: who a relic is for, by the ability it works through */
 const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { melee: '근접 아군', ranged: '원거리 아군', shield: '방패 능력 아군', spear: '돌격 저지 능력 아군', xbow: '쇠뇌 능력 아군', mounted: '기마 능력 아군', charge: '돌격 능력 아군', thrown: '투척 능력 아군', forest: '숲 출신 병사', hero: '장수' }; // 대상: heroes count wherever the ability does
 const gearLines = (id: EquipmentId) => { const f = gearFit(id); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...equipEffects(EQUIPMENT[id].stats)]; };
-let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'doctrines' | 'equipment' | 'skills' | 'traits' = 'units';
+let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'doctrines' | 'equipment' | 'skills' | 'traits' | 'rules' = 'units';
 let crownCodex = false;
 let foeRealm: Realm = 'dead'; // 적군 병종: whose tree is shown
 /** 적군 병종: the switch between a realm's host as met and as the army would raise it, plain to see above the tree */
@@ -1293,7 +1293,7 @@ let codexFold = true;
 function renderCodex() {
   document.querySelector('.holder-pop')?.remove(); $('codex-body').onscroll = null;
   const fold = el('div', { className: 'codex-fold' });
-  $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['skills', '특수 기술'], ['traits', '기질'], ['relics', '유물'], ['doctrines', '교리'], ['equipment', '장비']] as const).flatMap(([t, name]) => {
+  $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['skills', '특수 기술'], ['traits', '기질'], ['relics', '유물'], ['doctrines', '교리'], ['equipment', '장비'], ['rules', '공격 규칙']] as const).flatMap(([t, name]) => {
     const tab = el('button', { onpointerenter: () => warmCodex(t === 'foes' ? `r:${foeRealm}` : t === 'heroes' ? 'heroes' : t === 'units' ? `o:${treeOrigin}` : undefined), className: `${t === codexTab ? 'on' : ''}${(t === 'units' || t === 'foes') ? ` has-fold${t === codexTab && codexFold ? ' open' : ''}` : ''}`, onclick: () => { codexFold = t === codexTab ? !codexFold : true; codexTab = t; renderCodex(); } }, name);
     return t === codexTab && codexFold && (t === 'units' || t === 'foes') ? [tab, fold] : [tab];
   }));
@@ -1337,6 +1337,29 @@ function renderCodex() {
     $('codex-body').replaceChildren(head('아군 병종 기술', `${ally.length}종 · 병종 화면에서 기술 이름을 누르면 그 병종의 수치`), el('div', { className: 'skill-grid' }, ...ally.map(card)),
       head('적 전용 기술', `${foe.length}종`), el('div', { className: 'skill-grid' }, ...foe.map(card)));
     $('codex-body').onscroll = () => document.querySelector('.holder-pop')?.remove();
+  } else if (codexTab === 'rules') {
+    // 근접·원거리·투척: which bonus reaches which blow
+    $('codex-hint').textContent = '';
+    $('codex-body').className = 'codex skill-book trait-book';
+    const group = (title: string, note: string, list: [string, string][]) => [el('h3', { className: 'book-head' }, el('span', {}, title), el('small', {}, note)),
+      el('div', { className: 'skill-grid' }, ...list.map(([b, t]) => el('div', { className: 'skill-entry trait-entry' }, el('b', {}, b), el('p', {}, t))))];
+    $('codex-body').replaceChildren(
+      el('p', { className: 'trait-book-lead' }, '공격은 근접·원거리·투척 세 가지다. 공격력을 올리는 장비·유물·교리는 적힌 공격에만 붙는다. 병사 자신의 능력치(승급·레벨·기질)는 모든 공격에 함께 오른다.'),
+      ...group('근접 병종', '칼·창·도끼·철퇴', [
+        ['근접 공격력 보정', '근접 공격력이 오르는 장비·유물·교리는 근접 공격에 붙는다.'],
+        ['원거리 보정', '원거리 공격력·사격 속도 보정은 받지 않는다.']]),
+      ...group('원거리 병종', '활·석궁', [
+        ['원거리 공격력 보정', '원거리 공격력·사격 속도 보정은 쏠 때만 붙는다.'],
+        ['근접으로 싸울 때', '적이 붙어 칼을 들면 자기 능력치만큼 근접 피해가 오른다. 원거리 공격력 보정은 근접 공격에 붙지 않는다. 근접 공격력 보정은 근접 공격에 붙는다.']]),
+      ...group('투척 병종', '투창·투척도끼·투석', [
+        ['투척병은 근접 병종', '근접 병종으로 분류된다. 던질 무기를 다 쓰면 근접으로 싸우고, 근접 공격에는 근접 공격력 보정이 붙는다.'],
+        ['투척 피해', '투척 피해는 자기 능력치와 「투척 피해」 옵션(투척 장비·투창 세례 교리)에만 오른다.'],
+        ['투척에 붙지 않는 것', '근접 공격력, 원거리 공격력, 그 밖의 공격력 보정 장비·유물·교리는 투척 피해에 붙지 않는다.'],
+        ['투척 장비', '투척 장비의 공격력 보정은 투척에만 붙고 근접 공격에는 붙지 않는다.'],
+        ['장수의 버프 기술', '주변 아군에게 거는 장수 기술(마무리 일격·집결·전투 함성·멀리 쏘기 등)은 투척에 붙지 않는다.']]),
+      ...group('장수', '병사와 같은 규칙', [
+        ['장수의 공격', '장수도 근접·원거리·투척 규칙을 똑같이 따른다.'],
+        ['장수 공격 기술', '장수가 직접 때리는 기술은 근접·원거리·투척으로 나뉘어 그 공격의 규칙을 따른다. 작살 던지기·세 자루 연투는 투척 기술이다.']]));
   } else if (codexTab === 'traits') {
     // every 기질 a soldier can be born with, the scars wounds leave, and the wounds themselves
     $('codex-body').className = 'codex skill-book trait-book';
@@ -1412,7 +1435,7 @@ function renderCodex() {
         el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(d.id), 256), alt: '' }), el('b', {}, d.name))))];
     $('codex-body').replaceChildren(
       ...group('공용 장수', HERO_DEFS.filter((d) => !d.region)),
-      ...(['dead', 'north', 'south', 'west', 'white', 'lion', 'wolf'] as const).flatMap((r) => group(`지역 장수 · ${REALMS[r].name}`, HERO_DEFS.filter((d) => d.region === r))));
+      ...(['dead', 'bandits', 'pirates', 'north', 'south', 'west', 'white', 'lion', 'wolf'] as const).filter((r) => HERO_DEFS.some((d) => d.region === r)).flatMap((r) => group(`지역 장수 · ${REALMS[r].name}`, HERO_DEFS.filter((d) => d.region === r))));
   } else {
     // 적군 병종: each foe on one tree, like the army's: the leader at the root, every kind beside it in the order they come,
     // each running on through its three tiers
@@ -1461,7 +1484,7 @@ function campaignIsland() {
   const realm = realmOf(army.route), field = here()?.field ?? 'coast', mode = here()?.mode, boss = here()?.type === 'boss';
   // The simulation previously discarded a generated coastal map in non-boss inland battles.
   return inlandRealm(realm) ? makeContinentalBattlefield(islandSeed(), field, mode, boss, realm)
-    : northOwn(makeIsland(islandSeed(), field, army.developerMode ? routeStage(army.route) <= 3 : army.island <= 3, REALMS[realm].landing, mode, boss ? (realm === 'pirates' ? 'north' : realm) : undefined)); // 해적왕의 포구: the landing bay arena
+    : northOwn(makeIsland(islandSeed(), field, army.developerMode ? routeStage(army.route) <= 3 : army.island <= 3, REALMS[realm].landing, mode, boss ? realm : undefined)); // 해적단: 붉은돛 포구 (its own cove arena)
   function northOwn(isl: Island) { return realm === 'north' && !boss && mode !== 'breach' && mode !== 'height' ? northGround(isl, islandSeed()) : isl; }
 }
 /** The dead a place on the map will send, fixed from the start: scouted at the fork, met in the fight. */
@@ -2053,7 +2076,7 @@ function showLevelRules() {
   document.body.append(overlay);
 }
 /** A played foe people's own pictures: until its map coin and village scene are drawn, the nearest islanders' stand in. */
-const FOE_ART_READY = new Set<string>([...FOE_PEOPLES.filter((r) => r !== 'bandits' && r !== 'pirates').map((r) => `village-f_${r}`), 'scene-f_dead']); // 1장's bandits and pirates: no map icon drawn yet // map icons for all seven; of the village scenes only the dead's is its own (the rest stand in a realm's)
+const FOE_ART_READY = new Set<string>([...FOE_PEOPLES.map((r) => `village-f_${r}`), 'scene-f_dead', 'scene-f_bandits', 'scene-f_pirates']); // map icons for all seven; of the village scenes only the dead's is its own (the rest stand in a realm's)
 const FOE_COIN_STAND_IN: Record<FoeOrigin, Origin> = { f_dead: 'wetland', f_bandits: 'forest', f_pirates: 'coast', f_north: 'forest', f_south: 'nomad', f_west: 'mountain', f_white: 'mountain', f_lion: 'coast', f_wolf: 'nomad' };
 const villageArt = (o?: Origin | null) => !o ? 'village-coast' : isFoeOrigin(o) && !FOE_ART_READY.has(`village-${o}`) ? `village-${FOE_COIN_STAND_IN[o]}` : `village-${o}`;
 /** The village scene behind the hire board: a played foe people's from its realm's own villages (the dead's own is still to be drawn). */
@@ -2366,6 +2389,8 @@ const REALM_MAP_ART: Partial<Record<Realm, Set<string>>> = {
   white: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
   lion: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
   wolf: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
+  bandits: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
+  pirates: new Set(['landing', 'battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
 };
 /** 전투 유형·목표·진형 아이콘 (assets/ui): 예전의 글자 기호(⚑ ⛟ ▣ …) 대신 그린 그림 */
 const UI_ART = `${import.meta.env.BASE_URL}assets/ui/`;
@@ -2403,6 +2428,10 @@ const CHAPTER_NAMES = ['안개 낀 군도', '잿빛 해협', '마지막 성채']
 const BOSS_KINDS = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 const crownRealm = {...REALMS.west,name:'검은왕관',foe:COAST_ENEMY_FACTION.name,fields:{...REALMS.west.fields,coast:'해안 상륙지'}};
 const realmNow = () => army.route.chapter === 4 ? crownRealm : REALMS[realmOf(army.route)];
+/** 보스 전용 전장: its own name and note on the muster screen instead of the drawn field's. */
+const LAIR_INFO: Partial<Record<Realm, { name: string; note: string }>> = {
+  pirates: { name: '붉은돛 포구', note: '두 곶 사이 만으로 상륙. 부두 위 해적왕 진영' },
+};
 const fieldName = (f: Field) => realmNow().fields?.[f] ?? FIELDS[f].name;
 const goalName = (g: GoalKind) => realmNow().goals?.[g]?.name ?? GOALS[g].name;
 const goalNote = (g: GoalKind) => realmNow().goals?.[g]?.note ?? GOALS[g].note;
@@ -2415,6 +2444,8 @@ const REALM_ART: Partial<Record<Realm, Record<string, string>>> = {
   white: { 'village-coast': 'village-white', 'village-mountain': 'village-white', 'village-forest': 'village-white', 'camp-night': '-white', 'trader-stall': '-white' }, // 백십자: 알프스 산간 마을·야영·행상인
   lion: { 'village-coast': 'village-lion', 'village-mountain': 'village-lion', 'village-forest': 'village-lion', 'camp-night': '-lion', 'trader-stall': '-lion' }, // 황금사자: 왕령 농경 마을·야영·행상인
   wolf: { 'village-coast': 'village-wolf', 'village-mountain': 'village-wolf', 'village-forest': 'village-wolf', 'camp-night': '-wolf', 'trader-stall': '-wolf' }, // 푸른늑대: 목책 유목 마을·초원 야영·대상 천막
+  pirates: { 'camp-night': '-pirates', 'trader-stall': '-pirates' }, // 해적단: 밤 해변 야영·부두 밀수 노점
+  bandits: { 'camp-night': '-bandits', 'trader-stall': '-bandits' }, // 도적단: 숲속 야영·장물 노점 (마을은 1장 그림 그대로)
   west: { 'village-coast': '-west', 'village-mountain': 'village-coast-west', 'village-forest': '-west', 'camp-night': '-west', 'trader-stall': '-west' },
 };
 const realmArt = (base: string) => { if (army.route.chapter === 4 && base === 'camp-night') return 'camp-night-crown'; const v = REALM_ART[realmOf(army.route)]?.[base] ?? ''; return v.startsWith('-') || !v ? base + v : v; };
@@ -2886,7 +2917,7 @@ function showVillage(v: Place) {
     return el('div', { className: 'hire-row' }, head, ...cells);
   });
   // the gear stall stands at the board's right; the tree opens from beside 떠나기
-  const codex = el('button', { id: 'village-tree-btn', className: 'plate-btn', type: 'button', onclick: () => { hireArmed = ''; treeFromTitle = true; treeBack = () => showVillage(v); show('tree'); renderTree(); } }, '병종 트리');
+  const codex = el('button', { id: 'village-tree-btn', className: 'plate-btn', type: 'button', onclick: () => { hireArmed = ''; treeFromTitle = true; treeScope = 'village'; treeBack = () => showVillage(v); show('tree'); renderTree(); } }, '병종 트리');
   $('leave').before(codex);
   $('village-hire').replaceChildren(el('div', { className: 'hire-board' + (rows.length > 4 ? ' hire-board-expanded' : '') }, ...rows), ...(guideOpen(army, 'gear') ? [el('div', { className: 'village-side' }, villageShop(v), heroTavern(v))] : [])); // 입문 해금: the stalls come with 장비
 }
@@ -3019,12 +3050,13 @@ function confirmDismiss(h: Army['heroes'][number], incoming: string, cost: numbe
 }
 
 /** A people's mark (public/assets/crests): the anchor of the coast towns, the horned peak of the mountain clans, the oak of the forest folk, the cross and mace of the fjord lord's house; and the foes': the bone hand of the dead, the red shield of the raiders. */
-const CRESTS = ['coast', 'mountain', 'forest', 'wetland','nomad', 'noble', 'greytower', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'dead', 'bandits', 'pirates', 'north', 'south', 'west', 'white', 'lion', 'wolf', 'crown'] as const;
+const CRESTS = ['coast', 'mountain', 'forest', 'wetland','nomad', 'noble', 'greytower', 'oakhill', 'beacon', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'dead', 'bandits', 'pirates', 'north', 'south', 'west', 'white', 'lion', 'wolf', 'crown'] as const;
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
 const CREST_FILE: Partial<Record<(typeof CRESTS)[number], string>> = { south: 'south-sun', west: 'west-sword', crescent: 'south-sand', citadel: 'west-iron', alpine: 'alpine-pavise' }; // renamed so no old cached picture shows
 /** 도감: the faction's crest, big and faint behind its tree (cleared on the other tabs). */
 function codexWatermark(o: string | null, id = 'codex-body') {
   const body = $(id);
+  if (o && isFoeOrigin(o as Origin)) o = foePeopleOf(o as FoeOrigin); // a played foe people wears its realm's mark
   const ok = !!o && (CRESTS as readonly string[]).includes(o);
   body.classList.toggle('crested', ok);
   // an absolute address: a relative url() inside a custom property resolves against the stylesheet (assets/), not the page, in the built game
@@ -3832,7 +3864,7 @@ $('back').onclick = () => {
 // ---------- the promotion tree, one origin at a time ----------
 let treeOrigin: keyof typeof ORIGINS = 'coast';
 $('tree-btn').onclick = () => {
-  treeFromTitle = false; treeBack = null;
+  treeFromTitle = false; treeBack = null; treeScope = 'roster';
   const k = picked && 'kind' in picked ? picked.kind : army.soldiers[0]?.kind;
   if (k && UNITS[k].origin) treeOrigin = UNITS[k].origin!;
   show('tree');
@@ -3840,13 +3872,24 @@ $('tree-btn').onclick = () => {
 };
 const backToRoster = () => { show('setup'); renderSetup(); }; // preserve beforeBattle
 $('tree-close').onclick = () => { const back = treeBack; treeBack = null; if (back) return back(); if (treeFromTitle) show('title'); else backToRoster(); };
+/** Tabs of the run's tree screen. Roster: the peoples of the soldiers on hand (a played foe people too). Village: the run's five peoples and the chapter's houses, beside those on hand. */
+let treeScope: 'roster' | 'village' = 'roster';
+function treeTabOrigins(): Origin[] {
+  const own = new Set(army.soldiers.map((s) => UNITS[s.kind].origin).filter((o): o is Origin => !!o && o in ORIGINS));
+  const order = [...new Set([...peoplesOf(army), ...codexOriginOrder(), ...own])];
+  const pool = treeScope === 'roster' ? own : new Set([...peoplesOf(army), ...realmsForChapter(army.route.chapter).map(houseOf), ...own]);
+  const out = order.filter((o) => pool.has(o));
+  return out.length ? out : peoplesOf(army);
+}
 function renderTree() {
-  $('tree-tabs').replaceChildren(...originTabs(renderTree));
+  const tabs = treeTabOrigins();
+  if (!tabs.includes(treeOrigin)) treeOrigin = tabs[0];
+  $('tree-tabs').replaceChildren(...originTabs(renderTree, tabs));
   $('tree-body').replaceChildren(treeOf(treeOrigin));
   codexWatermark(treeOrigin, 'tree-body');
   fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
 }
-const originTabs = (redo: () => void) => codexOriginOrder().map((o) =>
+const originTabs = (redo: () => void, list: Origin[] = codexOriginOrder()) => list.map((o) =>
   el('button', { className: o === treeOrigin ? 'on' : '', onclick: () => { treeOrigin = o; redo(); } }, crest(o, 'tab-crest'), ORIGINS[o].name));
 /** One origin's promotion tree. From the title (the codex) a tap tells what a kind does; in a run it picks that kind in the roster. */
 /** bare (도감): the name and tier alone on the cards, what each does is in its popup. */
@@ -4235,7 +4278,7 @@ function renderSetup() {
     if (army.developerMode && !add) { add = el('button', { id: 'dev-add-units', className: 'plate-btn', type: 'button', onclick: openDeveloperUnits }, '병종 추가'); $('tree-btn').before(add); }
     if (add) add.hidden = !army.developerMode;
   }
-  const boss = here()?.type === 'boss', elite = here()?.type === 'elite';
+  const boss = here()?.type === 'boss', elite = here()?.type === 'elite', lairHere = boss ? LAIR_INFO[realmOf(army.route)] : undefined;
   const goal = here()?.goal;
   const mode = here()?.mode;
   const warn = boss ? `${bossName()}이 온다` : elite ? '정예' : goal ? `${GOALS[goal].icon} ${goalName(goal)}` : mode ? `${MODES[mode].icon} ${MODES[mode].name}` : '';
@@ -4243,7 +4286,7 @@ function renderSetup() {
   $('setup-title').innerHTML = beforeBattle
     ? promised ? `<span class="plaque">⚔ 이야기 전투</span><small class="note">이기면 약속된 보상: <b>${promised}</b> · 일반 전투 보상(금·전리품)은 없습니다</small>`
     : here()?.throne ? `<span class="plaque">4장 · 왕궁 결전</span>${mission('대문을 부수고 알현실의 왕 모르반 처치', '', '주황 줄(돌진)·원(샹들리에) 피하기 · 왕의 방벽은 화로 곁 사제를 쓰러뜨리면 깨짐')}`
-    : here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span>${mission(`구역 깃발을 차례로 점령(${STREET.capture}초) → 근위대장 처치 후 왕궁 광장 점령`, `보급 지점: 연합군 ${STREET.storeBand}명 · 감옥 해방: 포로 ${STREET.prisoners}명씩`, '마지막 구역은 반격으로 뺏길 수 있음 · 바리케이드는 부숴서 통과')}` : here()?.convoy ? `<span class="plaque">4장 · 공성 자재 호위</span>${mission('수레를 숲길 끝까지 호송 · 성벽 앞 수비선 격파', '수레를 지킬수록 공성전 충차 강화', '수레는 아군이 곁에 있어야 움직임 · 수비선에 닿으면 양쪽에서 기병대')}` : here()?.coastAssault ? `<span class="plaque">4장 · 해안 관문 돌파</span>${mission('두 방어선을 뚫고 고지의 수비대장 처치', `오른쪽 봉화대 ${CHAPTER4_COAST_RULES.beaconSeconds}초 확보 → 적 창기병 ${CHAPTER4_COAST_RULES.knightDelay}초 지연`, '왼쪽 능선은 사격 고지')}` : here()?.clash ? `<span class="plaque">4장 · 공성전</span>${mission('망루 2곳 점령 → 충차로 성문 파괴 → 기사단장 처치 → 군기 3초 점령', '', '연합군과 함께 공략')}` : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
+    : here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span>${mission(`구역 깃발을 차례로 점령(${STREET.capture}초) → 근위대장 처치 후 왕궁 광장 점령`, `보급 지점: 연합군 ${STREET.storeBand}명 · 감옥 해방: 포로 ${STREET.prisoners}명씩`, '마지막 구역은 반격으로 뺏길 수 있음 · 바리케이드는 부숴서 통과')}` : here()?.convoy ? `<span class="plaque">4장 · 공성 자재 호위</span>${mission('수레를 숲길 끝까지 호송 · 성벽 앞 수비선 격파', '수레를 지킬수록 공성전 충차 강화', '수레는 아군이 곁에 있어야 움직임 · 수비선에 닿으면 양쪽에서 기병대')}` : here()?.coastAssault ? `<span class="plaque">4장 · 해안 관문 돌파</span>${mission('두 방어선을 뚫고 고지의 수비대장 처치', `오른쪽 봉화대 ${CHAPTER4_COAST_RULES.beaconSeconds}초 확보 → 적 창기병 ${CHAPTER4_COAST_RULES.knightDelay}초 지연`, '왼쪽 능선은 사격 고지')}` : here()?.clash ? `<span class="plaque">4장 · 공성전</span>${mission('망루 2곳 점령 → 충차로 성문 파괴 → 기사단장 처치 → 군기 3초 점령', '', '연합군과 함께 공략')}` : `<span class="plaque">${army.island}번째 섬 · ${lairHere ? lairHere.name : fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${lairHere ? lairHere.note : mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
     : `<span class="plaque">부대</span><small class="note">평판 ${routePeoples(army.route).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;

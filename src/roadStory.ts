@@ -90,7 +90,14 @@ export const STORY_WINS: Record<string, { chips: (a: Army) => Chip[]; give: (a: 
 };
 /** The prize a meeting's fight is for, as chips (shown on the battle setup). */
 export const storyPrizeChips = (a: Army, p: Place): Chip[] => (p.storyWin && STORY_WINS[p.storyWin] ? STORY_WINS[p.storyWin].chips(a) : []);
-const fight = (prize: keyof typeof STORY_WINS, say: string): Outcome => ({ fx: () => say, fight: prize });
+const fight = (prize: keyof typeof STORY_WINS, say: string | ((a: Army, p: Place) => string)): Outcome => ({ fx: typeof say === 'function' ? say : () => say, fight: prize });
+/** 공용 사건이 그 지역의 적을 부르는 말 (망자 지역에서만 망자). */
+const FOE_WORD: Record<string, string> = { dead: '망자', bandits: '도적', pirates: '해적', north: '침략자', south: '연맹군', west: '철왕국군', white: '용병', lion: '왕가군', wolf: '칸국군' };
+const foeWord = (a: Army) => FOE_WORD[realmOf(a.route)] ?? '적';
+const isDeadLand = (a: Army) => realmOf(a.route) === 'dead';
+const batchim = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 !== 0; };
+const wa = (w: string) => w + (batchim(w) ? '과' : '와');
+const eul = (w: string) => w + (batchim(w) ? '을' : '를');
 const end = (fx: Outcome['fx']): Outcome => ({ fx });
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
@@ -106,20 +113,20 @@ export const STORIES: Partial<Record<EventId | 'camp', Story>> = {
       { ic: 'pray', title: '다친 병사를 눕혀 쉬게 한다', need: { label: '부상자', ok: (a) => [...a.soldiers, ...a.heroes].some((s) => s.hurt) },
         chips: () => [{ t: '부상자 모두 회복', c: 'g' }], win: end((a) => { healAll(a); return '고요한 예배당에서 하룻밤을 쉬었다.'; }) },
     ] },
-    crypt: { line: '지하 납골당', text: '관이 줄지어 있다. 그중 하나가 안에서 긁히는 소리를 낸다.', choices: [
-      { ic: 'loot', title: '조용히 관을 연다', chips: () => [{ t: '50%: 유물 1개', c: 'b' }, { t: '50%: 망자와 전투', c: 'f' }],
-        odds: () => 0.5, win: end((a, p) => { relic(a, p); return '잠든 기사의 부장품이 그대로 남아 있었다.'; }), lose: fight('crypt', '뚜껑이 튕겨 나가고 망자들이 일어선다!') },
+    crypt: { line: '지하 납골당', text: (a) => isDeadLand(a) ? '관이 줄지어 있다. 그중 하나가 안에서 긁히는 소리를 낸다.' : `관이 줄지어 있다. 관 사이로 숨죽인 숨소리가 들린다. ${foeWord(a)} 몇이 이곳에 숨어든 모양이다.`, choices: [
+      { ic: 'loot', title: '조용히 관을 연다', chips: (a) => [{ t: '50%: 유물 1개', c: 'b' }, { t: `50%: ${wa(foeWord(a))} 전투`, c: 'f' }],
+        odds: () => 0.5, win: end((a, p) => { relic(a, p); return '잠든 기사의 부장품이 그대로 남아 있었다.'; }), lose: fight('crypt', (a) => isDeadLand(a) ? '뚜껑이 튕겨 나가고 망자들이 일어선다!' : `관 뒤에 숨어 있던 ${foeWord(a)}들이 칼을 뽑는다!`) },
       { ic: 'escort', title: '횃불을 들고 쓸어버린다', chips: (a) => [{ t: '⚔ 전투 · 이기면', c: 'f' }, ...STORY_WINS.crypt.chips(a)], win: fight('crypt', '병사들이 횃불을 들고 납골당으로 내려간다.') },
       { ic: 'fast', title: '조용히 물러난다', chips: (a) => [{ t: `금 +${goldOf(a, 20)}`, c: 'g' }], win: end((a) => { gainGold(a, 20); return '계단에 떨어진 헌금 몇 닢만 줍고 올라왔다.'; }) },
     ] },
   } },
   refugees: { start: 'road', scenes: {
-    road: { line: '싸울 사람을 찾는 무리', text: '굶주린 피난민들이 길을 막고 도움을 청한다. 언덕 너머로 망자 떼의 그림자가 보인다.', choices: [
+    road: { line: '싸울 사람을 찾는 무리', text: (a) => `굶주린 피난민들이 길을 막고 도움을 청한다. 언덕 너머로 ${isDeadLand(a) ? '망자 떼의 그림자가 보인다' : `${foeWord(a)} 무리가 쫓아온다`}.`, choices: [
       { ic: 'recruit', title: '젊은이를 데려간다', gold: 30, chips: () => [{ t: '금 -30', c: 'r' }, { t: '병사 1명 합류', c: 'g' }], win: end((a) => { pay(a, 30); recruit(a, 1); return '가족에게 은화를 쥐여 주고 젊은이 하나를 데려왔다.'; }) },
       { ic: 'food', title: '식량을 나눈다', chips: () => [{ t: '병사 경험치 +10', c: 'g' }, { t: '뒷날 보답이 있을지도', c: 'n' }], win: end((a) => { xpAll(a, 10); flag(a, 'fedRefugees'); later(); return '피난민들이 은혜를 잊지 않겠다고 한다.'; }) },
-      { ic: 'escort', title: '쫓아오는 망자를 막아선다', chips: (a) => [{ t: '⚔ 전투 · 이기면', c: 'f' }, ...STORY_WINS.refugees.chips(a)], win: fight('refugees', '부대가 피난민 앞을 막아선다.') },
+      { ic: 'escort', title: (a) => `쫓아오는 ${eul(foeWord(a))} 막아선다`, chips: (a) => [{ t: '⚔ 전투 · 이기면', c: 'f' }, ...STORY_WINS.refugees.chips(a)], win: fight('refugees', '부대가 피난민 앞을 막아선다.') },
       { ic: 'escort', title: '창벽을 세워 무사히 호위한다', need: { label: '창병 3명 이상', ok: (a) => count(a, spears) >= 3 },
-        chips: () => [{ t: '병사 1명 합류', c: 'g' }, { t: '병사 경험치 +10', c: 'g' }], win: end((a) => { recruit(a, 1); xpAll(a, 10); return '창끝이 늘어서자 망자들이 감히 다가오지 못했다.'; }) },
+        chips: () => [{ t: '병사 1명 합류', c: 'g' }, { t: '병사 경험치 +10', c: 'g' }], win: end((a) => { recruit(a, 1); xpAll(a, 10); return `창끝이 늘어서자 ${foeWord(a)}들이 감히 다가오지 못했다.`; }) },
     ] },
   } },
   wreck: { start: 'beach', scenes: {
@@ -805,3 +812,91 @@ const NEW_STORIES: Partial<Record<EventId, Story>> = {
   } },
 };
 Object.assign(STORIES, NEW_STORIES);
+
+// ---------- 1장 도적단·해적단 전용 사건 (그림 ev-<id>.webp 가 들어오면 길에 나온다) ----------
+Object.assign(STORY_WINS, {
+  crowToll: { chips: (a: Army) => [{ t: `금 +${goldOf(a, 80)}`, c: 'g' }, { t: '장비 1개', c: 'b' }], give: (a: Army) => { gainGold(a, 80); gear(a); } },
+  galley: { chips: (a: Army) => [{ t: '병사 2명 합류', c: 'g' }, { t: `금 +${goldOf(a, 60)}`, c: 'g' }], give: (a: Army) => { recruit(a, 2); gainGold(a, 60); } },
+});
+Object.assign(ECHOES, {
+  crowRevenge: { after: 1, line: '장물을 턴 걸 안 도적들이 밤중에 짐수레를 털어 갔다.', give: (a: Army) => { const v = Math.min(a.gold, 40); a.gold -= v; put({ k: 'gold', n: -v }); } },
+  crowReturn: { after: 2, line: '장물을 돌려받은 마을에서 장정 하나가 창을 들고 찾아왔다.', give: (a: Army) => recruit(a, 1) },
+  crowPath: { after: 2, line: '탈주자가 일러 준 비밀길 끝에서 도적단의 숨긴 돈궤를 찾았다.', give: (a: Army) => gainGold(a, 70) },
+  tideMark: { after: 2, line: '다음 썰물에 표시해 둔 모래톱으로 돌아가 상자를 파냈다.', give: (a: Army) => gainGold(a, 80) },
+});
+Object.assign(STORY_WINS, {
+  oakLodge: { chips: () => [{ t: '참나무 사냥터지기 2명 합류', c: 'g' }], give: (a: Army) => hire(a, 'oakWarden', 2) },
+  beaconTower: { chips: () => [{ t: '등대 창병 2명 합류', c: 'g' }], give: (a: Army) => hire(a, 'beaconSpear', 2) },
+});
+Object.assign(ECHOES, {
+  fedOakRangers: { after: 2, line: '빵을 나눠 준 사냥터지기 하나가 장궁을 메고 뒤따라왔다.', give: (a: Army) => hire(a, 'oakWarden') },
+  fedBeaconKeepers: { after: 2, line: '식량을 나눠 준 등대 해병 하나가 창과 방패를 들고 뒤따라왔다.', give: (a: Army) => hire(a, 'beaconSpear') },
+});
+Object.assign(ECHO_TITLES, { fedOakRangers: { title: '사냥터지기의 합류' }, fedBeaconKeepers: { title: '등대 해병의 합류' } });
+Object.assign(ECHO_TITLES, { crowRevenge: { title: '도적단의 보복', bad: true }, crowReturn: { title: '마을의 보답' }, crowPath: { title: '산채 비밀길' }, tideMark: { title: '표시해 둔 모래톱' } });
+const ISLE_STORIES: Partial<Record<EventId, Story>> = {
+  oakRangers: { start: 'woods', scenes: {
+    woods: { line: '빼앗긴 사냥터의 사냥터지기들', text: '검은까마귀 도적단이 참나무 언덕을 차지한 뒤, 영주가의 사냥터지기들이 숲 언저리에 숨어 지낸다. 장궁만은 아직 손에 있다.', choices: [
+      { ic: 'recruit', title: '한 명을 영입한다', gold: hirePrice('oakRangers'), chips: (a) => [{ t: `금 -${eventHirePrice(a, 'oakRangers')}`, c: 'r' }, { t: '참나무 사냥터지기 1명', c: 'g' }],
+        win: end((a) => { pay(a, eventHirePrice(a, 'oakRangers')); hire(a, 'oakWarden'); return '장궁을 멘 사냥터지기가 말없이 대열 끝에 섰다.'; }) },
+      { ic: 'food', title: '식량을 나눈다', chips: () => [xpChip(12), { t: '뒷날 하나가 따라올지도', c: 'n' }], win: end((a) => { xpAll(a, 12); flag(a, 'fedOakRangers'); later(); return '사냥터지기들이 짐승 길을 알려 주고 숲으로 사라졌다.'; }) },
+      { ic: 'escort', title: '사냥터 오두막을 되찾는다', chips: fightChips('oakLodge'), win: fight('oakLodge', '사냥터지기들과 함께 도적이 차지한 오두막으로 향한다.') },
+    ] },
+  } },
+  beaconKeepers: { start: 'cape', scenes: {
+    cape: { line: '꺼진 등대 아래의 해병들', text: '붉은돛 해적단이 곶의 등대 성을 빼앗은 뒤, 등대지기 가문의 해병들이 바위 틈에 모여 있다. 창과 방패는 아직 놓지 않았다.', choices: [
+      { ic: 'recruit', title: '한 명을 영입한다', gold: hirePrice('beaconKeepers'), chips: (a) => [{ t: `금 -${eventHirePrice(a, 'beaconKeepers')}`, c: 'r' }, { t: '등대 창병 1명', c: 'g' }],
+        win: end((a) => { pay(a, eventHirePrice(a, 'beaconKeepers')); hire(a, 'beaconSpear'); return '해병 하나가 원형 방패를 등에 메고 따라나섰다.'; }) },
+      { ic: 'food', title: '식량을 나눈다', chips: () => [xpChip(12), { t: '뒷날 하나가 따라올지도', c: 'n' }], win: end((a) => { xpAll(a, 12); flag(a, 'fedBeaconKeepers'); later(); return '해병들이 말린 생선을 받아 들고 고개를 숙였다.'; }) },
+      { ic: 'escort', title: '등대를 되찾는다', chips: fightChips('beaconTower'), win: fight('beaconTower', '해병들과 함께 해적이 차지한 등대로 향한다.') },
+    ] },
+  } },
+  crowToll: { start: 'logs', scenes: {
+    logs: { line: '쓰러진 나무가 숲길을 막았다', text: '까마귀 깃을 꽂은 도적들이 나무 위에서 통행세를 부른다.', choices: [
+      { ic: 'pouch', title: '통행세를 낸다', gold: 30, chips: () => [{ t: '금 -30', c: 'r' }], win: end((a) => { pay(a, 30); return '도적들이 낄낄대며 길을 비켰다.'; }) },
+      { ic: 'escort', title: '거부한다', chips: fightChips('crowToll'), win: fight('crowToll', '나무 위에서 활시위 당기는 소리가 났다.') },
+      { ic: 'take', title: '궁수들이 숲으로 돌아 뒤를 친다', need: { label: '원거리 병사 3명 이상', ok: (a) => count(a, ranged) >= 3 }, chips: (a) => [{ t: `금 +${goldOf(a, 50)}`, c: 'g' }, xpChip(10)],
+        win: end((a) => { gainGold(a, 50); xpAll(a, 10); return '뒤에서 날아든 화살에 도적들이 돈주머니를 버리고 달아났다.'; }) },
+    ] },
+  } },
+  crowCache: { start: 'cave', scenes: {
+    cave: { line: '덩굴 뒤에 약탈품이 쌓여 있다', text: '마을에서 빼앗은 곡식 자루와 은붙이다. 도적들이 곧 돌아올지도 모른다.', choices: [
+      { ic: 'loot', title: '털어 간다', chips: () => [{ t: '유물 1개', c: 'b' }, { t: '뒷날 도적 보복: 금 -40', c: 'r' }], win: end((a, p) => { relic(a, p); flag(a, 'crowRevenge'); later(); return '쓸 만한 것만 골라 서둘러 동굴을 빠져나왔다.'; }) },
+      { ic: 'pray', title: '마을에 돌려준다', chips: () => [xpChip(10), { t: '뒷날 장정 1명 합류', c: 'n' }], win: end((a) => { xpAll(a, 10); flag(a, 'crowReturn'); later(); return '곡식 자루를 수레에 실어 불탄 마을로 돌려보냈다.'; }) },
+      { ic: 'take', title: '함정을 살피며 꺼낸다', chips: (a) => [{ t: `60%: 금 +${goldOf(a, 70)}`, c: 'g' }, { t: '40%: 덫에 걸려 병사 부상', c: 'r' }], odds: () => 0.6,
+        win: end((a) => { gainGold(a, 70); return '덫 줄을 끊고 은붙이를 꺼냈다. 도적들은 눈치채지 못했다.'; }), lose: end((a) => { gainGold(a, 30); hurt(a); return '바닥의 쇠덫이 한 명의 발목을 물었다.'; }) },
+    ] },
+  } },
+  crowTurncoat: { start: 'fire', scenes: {
+    fire: { line: '젊은 도적이 칼을 내려놓았다', text: '팔뚝의 까마귀 문신을 불로 지우려 한다. 산채로는 돌아갈 수 없다고 한다.', choices: [
+      { ic: 'recruit', title: '받아 준다', chips: () => [{ t: '2티어 병사 1명', c: 'g' }], win: end((a) => { hireUp(a, 1); return '사내가 문신 위에 붕대를 감고 대열 끝에 섰다.'; }) },
+      { ic: 'sell', title: '현상금을 받는다', chips: (a) => [{ t: `금 +${goldOf(a, 60)}`, c: 'g' }], win: end((a) => { gainGold(a, 60); return '마을 촌장이 현상금을 세어 건넸다.'; }) },
+      { ic: 'take', title: '산채 비밀길을 듣는다', chips: (a) => [xpChip(15), { t: `2칸 뒤 금 +${goldOf(a, 70)}`, c: 'n' }], win: end((a) => { xpAll(a, 15); flag(a, 'crowPath'); later(); return '사내가 모닥불 재 위에 산길을 그렸다.'; }) },
+    ] },
+  } },
+  galleyRowers: { start: 'deck', scenes: {
+    deck: { line: '노잡이들이 사슬에 묶여 있다', text: '붉은 돛 노예선이 포구에 닿았다. 갑판의 해적은 몇 되지 않는다.', choices: [
+      { ic: 'escort', title: '배를 친다', chips: fightChips('galley'), win: fight('galley', '부대가 널빤지를 걸치고 갑판으로 뛰어오른다.') },
+      { ic: 'pouch', title: '몸값을 치르고 풀어 준다', gold: 60, chips: () => [{ t: '금 -60', c: 'r' }, { t: '병사 2명 합류', c: 'g' }], win: end((a) => { pay(a, 60); recruit(a, 2); return '사슬이 풀린 노잡이들이 굳은 손으로 창을 받아 들었다.'; }) },
+      { ic: 'take', title: '밤에 몰래 사슬을 끊는다', need: { label: '해안 출신 병사 2명 이상', ok: (a) => count(a, ofPeople('coast')) >= 2 }, chips: () => [{ t: '병사 2명 합류', c: 'g' }, xpChip(10)],
+        win: end((a) => { recruit(a, 2); xpAll(a, 10); return '헤엄쳐 간 해안 사내들이 쇠망치로 사슬을 끊었다.'; }) },
+    ] },
+  } },
+  smugglers: { start: 'cove', scenes: {
+    cove: { line: '럼주와 화약통이 쌓여 있다', text: '해적에게 대던 물건을 싸게 넘기겠다고 한다.', choices: [
+      { ic: 'food', title: '럼주 잔치를 연다', gold: 25, chips: () => [{ t: '금 -25', c: 'r' }, xpChip(25)], win: end((a) => { pay(a, 25); xpAll(a, 25); return '모닥불 둘레로 노래가 밤새 이어졌다.'; }) },
+      { ic: 'relic', title: '화약통을 산다', gold: 50, chips: (a, p) => [{ t: '금 -50', c: 'r' }, ...relicChips(a, p, 0)], art: (a, p) => ware(a, p, 0), win: end((a, p) => { pay(a, 50); relic(a, p); return '밀수꾼이 화약통을 기름 먹인 천으로 감쌌다.'; }) },
+      { ic: 'sell', title: '해안 경비대에 밀고한다', chips: (a) => [{ t: `금 +${goldOf(a, 55)}`, c: 'g' }], win: end((a) => { gainGold(a, 55); return '경비대장이 포상금을 내밀었다. 밀수꾼은 끝내 우리를 쳐다보지 않았다.'; }) },
+    ] },
+  } },
+  tideChest: { start: 'sand', scenes: {
+    sand: { line: '모래톱에 상자 모서리가 보인다', text: '썰물에 드러난 모래톱이다. 밀물이 들기 전에 파내야 한다.', choices: [
+      { ic: 'loot', title: '서둘러 판다', chips: (a) => [{ t: `60%: 유물 1개 · 금 +${goldOf(a, 40)}`, c: 'b' }, { t: '40%: 밀물에 휩쓸려 병사 부상', c: 'r' }], odds: () => 0.6,
+        win: end((a, p) => { relic(a, p); gainGold(a, 40); return '파도가 발목까지 찰 무렵 상자 뚜껑이 열렸다.'; }), lose: end((a) => { hurt(a); return '밀려든 물살에 한 명이 바위에 부딪혔다.'; }) },
+      { ic: 'take', title: '자리만 표시해 둔다', chips: (a) => [{ t: `2칸 뒤 금 +${goldOf(a, 80)}`, c: 'n' }], win: end((a) => { flag(a, 'tideMark'); later(); return '모래톱에 노 한 자루를 꽂아 표시했다.'; }) },
+      { ic: 'fast', title: '해안 병사가 물때를 읽고 판다', need: { label: '해안 출신 병사 2명 이상', ok: (a) => count(a, ofPeople('coast')) >= 2 }, chips: (a) => [{ t: '유물 1개', c: 'b' }, { t: `금 +${goldOf(a, 40)}`, c: 'g' }],
+        win: end((a, p) => { relic(a, p); gainGold(a, 40); return '해안 사내들이 물때를 셈해 넉넉히 파냈다.'; }) },
+    ] },
+  } },
+};
+Object.assign(STORIES, ISLE_STORIES);

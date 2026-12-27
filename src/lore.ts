@@ -111,6 +111,12 @@ export const LORE: Partial<Record<UnitKind, string>> = {
   // 피오르 가문
   greyRetainer: '성은 무너졌어도 탑의 문장은 아직 방패 위에 있다.',
   greyOathKnight: '회색 탑의 서약: 섬에 마지막 등불이 꺼질 때까지.',
+  oakWarden: '사냥터는 빼앗겼어도 짐승 길은 아직 그들의 발밑에 있다.',
+  oakLongbow: '참나무 언덕의 활은 한 번 쏘면 까마귀 깃을 꿰뚫는다.',
+  oakMarksman: '영주가 남긴 마지막 활. 숲을 되찾는 날까지 시위를 풀지 않는다.',
+  beaconSpear: '등대 불은 꺼졌어도 창끝은 아직 바다를 향한다.',
+  beaconMarine: '파도에 젖은 갑판에서 물러서지 않는 법을 배운 자들.',
+  beaconGuard: '등대 성의 열쇠를 지닌 근위. 붉은 돛이 다시 오면 맨 앞에 선다.',
   greyGuard: '백작의 관을 지킨 자들. 이제는 백작가의 이름을 지킨다.',
   retainer: '피오르의 종사는 주인이 쓰러져도 철퇴를 놓지 않는다.',
   oathshield: '서약은 말로 하지 않는다. 피오르에서는 방패로 한다.',

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland, makeContinentalBattlefield, propAt, linked } from './island.ts';
 import { attackArc, realmTargetWeight, activeEnemyCommand, updateEnemyCommands, updateEnemyOperations, commandTargetWeight, commandShotValue, strikeFor, startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, nearTree, type Unit } from './battle.ts';
-import { BATTLE, GOAL, UNITS, codexRealmOrder, codexOriginOrder } from './data.ts';
+import { BATTLE, GOAL, UNITS, codexRealmOrder, codexOriginOrder, CH1_EXTRA_LIVE } from './data.ts';
 import { toWorld, dist } from './hex.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
@@ -522,8 +522,9 @@ test('player attack-move orders close to fight with a lancer or knight and resum
 
 
 test('listed factions follow chapter progression and only lance riders can charge',()=>{
- assert.deepEqual(codexRealmOrder(),['dead','north','south','west','white','lion','wolf']);
- assert.deepEqual(codexOriginOrder(),['coast','mountain','forest','wetland','nomad','greytower','noble','crescent','citadel','alpine','ashen','hawk']);
+ const ch1=CH1_EXTRA_LIVE?['dead','bandits','pirates']:['dead'], h1=CH1_EXTRA_LIVE?['greytower','oakhill','beacon']:['greytower'];
+ assert.deepEqual(codexRealmOrder(),[...ch1,'north','south','west','white','lion','wolf']);
+ assert.deepEqual(codexOriginOrder(),['coast','mountain','forest','wetland','nomad',...h1,'noble','crescent','citadel','alpine','ashen','hawk']);
  assert.equal(!!UNITS.horseRaider.charge,false); assert.equal(!!UNITS.horseArcher.charge,false);
  assert.ok(UNITS.horseScout.charge && UNITS.lancer.charge && UNITS.knight.charge);
 });
