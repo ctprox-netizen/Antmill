@@ -42,7 +42,7 @@ export function addFeatures(isl: Island, seed: number, layout = isl.inlandLayout
       if (cur.length > best.length) best = [...cur];
     }
     if (best.length < 5) continue;
-    const gap = 1 + Math.floor(rand() * (best.length - 2)); // one way through it, never at an end
+    const gap = 2 + Math.floor(rand() * (best.length - 4)); // one way through it, at least two hexes of wall either side
     const wall = best.filter((_, i) => i !== gap);
     const was = wall.map((t) => ({ t, tree: t.tree, rock: t.rock }));
     for (const t of wall) { t.wall = true; t.low = true; t.tree = false; delete t.rock; }

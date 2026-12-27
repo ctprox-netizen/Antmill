@@ -298,6 +298,8 @@ export class View {
   private world = new THREE.Group();
   private b: Battle | null = null;
   private yaw = Math.PI / 4;
+  /** The camera's heading now (전장 미리보기 turns its map to match). */
+  get heading() { return this.yaw; }
   private yawTarget = Math.PI / 4;
   readonly focus = new THREE.Vector3();
   readonly selected = new Set<number>(); // ally unit ids
@@ -5455,3 +5457,121 @@ const ORANGE = '#ff8a1e'; // a danger mark the colour-blind can tell (not red on
 const BIT_MATS = new Map<string, THREE.Material>();
 
 
+
+/** 전장 미리보기 (0.241.0): the camera's opening heading for a field, as show() sets it (else the one it already has). */
+export function openingYaw(b: Battle, held: number) {
+  if (b.island.coastAssault) return Math.PI / 4;
+  const d = b.clash?.dir ?? b.island.axis;
+  return d ? Math.atan2(-(d.x + d.z), d.x - d.z) : held;
+}
+/** 전장 미리보기: which kinds of step between levels the field has (a cliff, a slope), as the map draws them. */
+export function fieldSteps(isl: Island) {
+  let cliff = false, slope = false;
+  const ground = (t: Tile) => (t.watch ? t.watchBase ?? t.h : t.h);
+  for (const t of isl.tiles.values()) for (let i = 0; i < 3; i++) {
+    const o = isl.tiles.get(key({ q: t.q + DIRS[i].q, r: t.r + DIRS[i].r }));
+    if (!o || ground(o) === ground(t)) continue;
+    if (linked(t, o) && !t.ladder && !o.ladder) slope = true; else cliff = true;
+  }
+  return { cliff, slope };
+}
+/** 전장 미리보기 colours, shared with the legend under the map. */
+export const FIELD_KEY = {
+  ally: '#4da3ff', foe: '#ff7a2a', camp: '#ffd45a', cliff: '#1c1712', slope: 'rgba(255,246,214,.85)', wall: '#9a9488', tower: '#a8743e', stream: '#3f86b8', bridge: '#8a5a2e',
+  hut: '#d8b27a', tree: '#2f5a2a', rock: '#8c877d', house: '#5b4636', mud: '#5b583c', road: '#a38c62', water: '#2f6488', massif: '#6f6a62',
+} as const;
+/** 전장 미리보기: the whole field from straight above, turned as the battle's camera will first look at it: its levels (lighter is
+ *  higher, a hard dark edge a cliff, an arrow a slope), mud, what no one crosses, the low walls, watchtowers, streams and bridges,
+ *  where the foe comes on and where the army starts: what the fight turns on, and nothing for show. */
+export function drawFieldMap(cv: HTMLCanvasElement, b: Battle, yaw: number, size: number) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), isl = b.island, K = FIELD_KEY;
+  cv.width = cv.height = Math.round(size * dpr); cv.style.width = cv.style.height = `${size}px`;
+  const c = cv.getContext('2d')!; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const tiles = [...isl.tiles.values()], pts = tiles.map((t) => toWorld(t));
+  const keyOf = (k: string) => { const [q, r] = k.split(',').map(Number); return toWorld({ q, r }); };
+  const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cz = pts.reduce((a, p) => a + p.z, 0) / pts.length;
+  const R = Math.max(...pts.map((p) => Math.hypot(p.x - cx, p.z - cz))) + TILE * 1.2, s = (size / 2 - 6) / R;
+  const hexR = (2 * TILE / Math.sqrt(3)) * s;
+  c.fillStyle = isl.continental ? '#2b2a22' : '#2d536b'; c.fillRect(0, 0, size, size);
+  c.save(); c.translate(size / 2, size / 2); c.rotate(yaw);
+  const at = (x: number, z: number) => [(x - cx) * s, (z - cz) * s] as const;
+  const hexPath = (x: number, z: number, k = 1.03) => { const [px, py] = at(x, z); c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; c.lineTo(px + hexR * k * Math.cos(a), py + hexR * k * Math.sin(a)); } c.closePath(); };
+  for (const k of isl.water ?? []) { const p = keyOf(k); hexPath(p.x, p.z); c.fillStyle = K.water; c.fill(); }
+  for (const k of isl.massif ?? []) { const p = keyOf(k); hexPath(p.x, p.z); c.fillStyle = K.massif; c.fill(); }
+  const cold = b.realm === 'north' || b.realm === 'white';
+  const levels = b.realm === 'south' ? ['#a88a5c', '#c4a572', '#dcc08e', '#f0dcae'] : cold ? ['#7f8a7a', '#a2ad9c', '#c4ccbf', '#e4e8df'] : ['#4f6b38', '#78924f', '#a3b56f', '#cfd79a'];
+  const ground = (t: Tile) => (t.watch ? t.watchBase ?? t.h : t.h);
+  for (const t of tiles) {
+    const p = toWorld(t); hexPath(p.x, p.z);
+    c.fillStyle = t.stream ? K.stream : t.wall && !t.low ? (t.gate ? '#8a5a2e' : t.rampart || t.tower ? '#6a625a' : K.house) : t.mud ? K.mud : levels[Math.max(0, Math.min(3, ground(t)))];
+    c.fill();
+  }
+  // the edges between levels: a cliff hard and dark, a slope none (a ladder: a cliff with its ladder drawn on)
+  c.lineCap = 'round';
+  for (const t of tiles) for (let i = 0; i < 3; i++) {
+    const d = DIRS[i], o = isl.tiles.get(key({ q: t.q + d.q, r: t.r + d.r }));
+    if (!o || ground(o) === ground(t)) continue;
+    const slope = linked(t, o) && !t.ladder && !o.ladder;
+    const a = toWorld(t), bb = toWorld(o), mx = (a.x + bb.x) / 2, mz = (a.z + bb.z) / 2, ux = (bb.x - a.x) / (2 * TILE), uz = (bb.z - a.z) / (2 * TILE), half = TILE / Math.sqrt(3) * 1.02;
+    const [x1, y1] = at(mx - uz * half, mz + ux * half), [x2, y2] = at(mx + uz * half, mz - ux * half);
+    if (slope) { c.setLineDash([Math.max(2, hexR * 0.22), Math.max(2, hexR * 0.18)]); c.strokeStyle = K.slope; c.lineWidth = Math.max(1.5, hexR * 0.13); }
+    else { c.setLineDash([]); c.strokeStyle = K.cliff; c.lineWidth = Math.max(2, hexR * 0.22); }
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+  }
+  c.setLineDash([]);
+  // the low stone walls: a thick pale line from hex to hex along each run
+  c.strokeStyle = K.wall; c.lineWidth = Math.max(3, hexR * 0.5);
+  for (const t of tiles) if (t.low) {
+    const p = toWorld(t), [x, y] = at(p.x, p.z), runs = DIRS.map((d) => isl.tiles.get(key({ q: t.q + d.q, r: t.r + d.r }))).filter((o) => o?.low);
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + 0.01, y); c.stroke();
+    for (const o of runs) { const q = toWorld(o!), [x2, y2] = at(q.x, q.z); c.beginPath(); c.moveTo(x, y); c.lineTo((x + x2) / 2, (y + y2) / 2); c.stroke(); }
+  }
+  // the bridges: planks across the water
+  for (const t of tiles) if (t.bridge) {
+    const p = toWorld(t), [x, y] = at(p.x, p.z);
+    const j = [0, 1, 2].find((i) => [i, i + 3].every((k) => { const o = isl.tiles.get(key({ q: t.q + DIRS[k].q, r: t.r + DIRS[k].r })); return o && !o.stream && o.h === t.h; })) ?? 0;
+    const w = toWorld(DIRS[j]), [ex, ey] = at(cx + w.x * 0.8, cz + w.z * 0.8);
+    c.strokeStyle = K.bridge; c.lineWidth = hexR * 0.9; c.lineCap = 'butt'; c.beginPath(); c.moveTo(x - ex, y - ey); c.lineTo(x + ex, y + ey); c.stroke(); c.lineCap = 'round';
+  }
+  // the watchtowers: a square platform, its ladder's side marked
+  for (const t of tiles) if (t.watch) {
+    const p = toWorld(t), [x, y] = at(p.x, p.z), r = hexR * 0.72;
+    c.save(); c.translate(x, y); c.rotate(-yaw);
+    c.fillStyle = K.tower; c.strokeStyle = '#2a1a0c'; c.lineWidth = 2; c.fillRect(-r, -r, 2 * r, 2 * r); c.strokeRect(-r, -r, 2 * r, 2 * r);
+    c.beginPath(); c.moveTo(-r, -r); c.lineTo(r, r); c.moveTo(r, -r); c.lineTo(-r, r); c.stroke();
+    c.restore();
+  }
+  if (b.shrine) { const [x, y] = at(b.shrine.x, b.shrine.z), r = hexR * 0.62; // 거점 사수: the chapel to hold
+    c.save(); c.translate(x, y); c.rotate(-yaw); c.fillStyle = K.camp; c.strokeStyle = '#000'; c.lineWidth = 1.8;
+    c.beginPath(); c.moveTo(-r, r * 0.8); c.lineTo(-r, -r * 0.1); c.lineTo(0, -r); c.lineTo(r, -r * 0.1); c.lineTo(r, r * 0.8); c.closePath(); c.fill(); c.stroke(); c.restore(); }
+  // the slopes: an arrow up each ramp, so a way up a hill shows where a cliff would stop
+  for (const t of tiles) if (t.ramp >= 0 && !t.ladder) {
+    const p = toWorld(t), d = toWorld(DIRS[t.ramp]), ux = d.x / (2 * TILE), uz = d.z / (2 * TILE), L = TILE * 0.55, W = TILE * 0.38;
+    const [ax, ay] = at(p.x - ux * L, p.z - uz * L), [bx, by] = at(p.x + ux * L, p.z + uz * L), [lx, ly] = at(p.x + ux * L * 0.1 - uz * W, p.z + uz * L * 0.1 + ux * W), [rx, ry] = at(p.x + ux * L * 0.1 + uz * W, p.z + uz * L * 0.1 - ux * W);
+    c.strokeStyle = 'rgba(20,16,10,.8)'; c.lineWidth = Math.max(1.6, hexR * 0.14);
+    c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.moveTo(lx, ly); c.lineTo(bx, by); c.lineTo(rx, ry); c.stroke();
+  }
+  const labels: (() => void)[] = []; // the words go on last, over everything
+  const label = (x: number, y: number, text: string, col: string) => labels.push(() => {
+    c.save(); c.translate(x, y); c.rotate(-yaw);
+    c.font = `800 ${Math.max(12, Math.round(size / 52))}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
+    c.lineWidth = 3.5; c.strokeStyle = 'rgba(0,0,0,.85)'; c.strokeText(text, 0, -hexR * 1.1); c.fillStyle = col; c.fillText(text, 0, -hexR * 1.1);
+    c.restore();
+  });
+  // where the foe comes on: every spot a wave rises at, ringed
+  const spots = new Set<number>();
+  for (let w = 0; w < b.waves.length; w++) if (!silentWave(b, w)) for (const i of wavePoints(b, w)) spots.add(i);
+  for (const i of spots) {
+    const g = isl.graves[i]; if (!g) continue;
+    const p = toWorld(g), [x, y] = at(p.x, p.z);
+    c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 5; c.beginPath(); c.arc(x, y, hexR * 1.15, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = K.foe; c.lineWidth = 3; c.beginPath(); c.arc(x, y, hexR * 1.15, 0, Math.PI * 2); c.stroke();
+    label(x, y - hexR * 0.2, '적 출현', K.foe);
+  }
+  // the army's start
+  { const p = toWorld(isl.camp), [x, y] = at(p.x, p.z), r = hexR * 0.8;
+    c.fillStyle = K.camp; c.strokeStyle = '#000'; c.lineWidth = 2; c.save(); c.translate(x, y); c.rotate(-yaw); c.fillRect(-r, -r, 2 * r, 2 * r); c.strokeRect(-r, -r, 2 * r, 2 * r); c.restore();
+    label(x, y - hexR * 0.2, '아군 시작', K.camp); }
+  for (const f of labels) f();
+  c.restore();
+}

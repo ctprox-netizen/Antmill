@@ -41,7 +41,7 @@ import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KE
 import { meleeClass, defOf, setAuto, silentWave, hireMercs, addFoeHero, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
-import { GEAR_TAG, Preview, View, setTerrainDetail, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
+import { FIELD_KEY, drawFieldMap, fieldSteps, openingYaw, GEAR_TAG, Preview, View, setTerrainDetail, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment, perkEarned, earnPerk, spendPerk, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
@@ -1501,6 +1501,50 @@ function renderCodex() {
   $('codex-body').scrollTop = 0;
 }
 const here = (): Place | null => (army.route.row < 0 ? null : army.route.rows[army.route.row][army.route.col]);
+/** This stop's battle, for the army given: the field and who stands on it at the start, the same each time for the same stop. */
+function fieldBattle(a: Army): Battle {
+  return here()?.coastAssault ? startCoastBattle(a,islandSeed()).battle : here()?.clash ? startClashBattle(a,islandSeed()).battle : here()?.convoy ? startConvoyBattle(a,islandSeed()).battle : here()?.street ? startStreetBattle(a,islandSeed()).battle : here()?.throne ? startThroneBattle(a,islandSeed()).battle : startBattle(campaignIsland(), a, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+}
+/** 전장 미리보기: the coming field drawn whole (from a copy of the army: looking changes nothing), with what each mark means. */
+function fieldPreview() {
+  let b: Battle;
+  try { b = fieldBattle({ ...(JSON.parse(freeze(army)) as Army), rand: () => 0.5 }); } catch { sfx.ui('error'); return; }
+  sfx.ui('open');
+  const size = Math.round(Math.max(240, Math.min(innerHeight - 190, innerWidth - 300, 820)));
+  const cv = el('canvas', { className: 'field-map' }) as HTMLCanvasElement;
+  drawFieldMap(cv, b, openingYaw(b, view.heading), size);
+  const K = FIELD_KEY, cold = b.realm === 'north' || b.realm === 'white';
+  const lv = b.realm === 'south' ? ['#a88a5c', '#c4a572', '#dcc08e'] : cold ? ['#7f8a7a', '#a2ad9c', '#c4ccbf'] : ['#4f6b38', '#78924f', '#a3b56f'];
+  const ts = [...b.island.tiles.values()], steps = fieldSteps(b.island);
+  const key = (mark: HTMLElement, text: string) => el('li', {}, mark, el('span', {}, text));
+  const dot = (col: string, cls = '') => { const m = el('i', { className: `fk ${cls}` }); m.style.setProperty('--c', col); return m; };
+  const items = [
+    key(dot(K.camp, 'sq'), '아군 시작'),
+    key(dot(K.foe, 'ring'), '적 출현 지점'),
+    ...(b.shrine ? [key(dot(K.camp, 'house'), '지킬 거점')] : []),
+    key(el('i', { className: 'fk steps' }, ...lv.map((c) => { const m = el('b'); m.style.background = c; return m; })), '지형 높이 (밝을수록 높음)'),
+    ...(steps.cliff ? [key(dot(K.cliff, 'line'), '절벽 (못 지나감)')] : []),
+    ...(steps.slope ? [key(el('i', { className: 'fk dash' }), '비탈 (오르내릴 수 있음)')] : []),
+    ...(ts.some((t) => t.ramp >= 0 && !t.ladder) ? [key(el('i', { className: 'fk arrow' }, '↑'), '비탈길 (화살표 쪽이 오르막)')] : []),
+    ...(ts.some((t) => t.mud) ? [key(dot(K.mud, 'hex'), '늪 (느려짐)')] : []),
+    ...(b.island.water?.size ? [key(dot(K.water, 'hex'), '물 (못 지나감)')] : []),
+    ...(b.island.massif?.size ? [key(dot(K.massif, 'hex'), '바위산 (못 지나감)')] : []),
+    ...(ts.some((t) => t.wall && !t.low) ? [key(dot(K.house, 'hex'), '건물 (못 지나감)')] : []),
+    ...(ts.some((t) => t.low) ? [key(dot(K.wall, 'bar'), '돌담 (틈으로 통과, 뒤에 서면 엄폐)')] : []),
+    ...(ts.some((t) => t.watch) ? [key(dot(K.tower, 'sq x'), '망루 (사다리로 오름, 최대 3명)')] : []),
+    ...(ts.some((t) => t.stream) ? [key(dot(K.stream, 'hex'), '개울 (건너면 느려짐)')] : []),
+    ...(ts.some((t) => t.bridge) ? [key(dot(K.bridge, 'bar'), '다리')] : []),
+  ];
+  const close = () => { removeEventListener('keydown', onKey, true); overlay.remove(); sfx.ui('click'); };
+  const onKey = (e: KeyboardEvent) => { if (e.code === 'Escape' || e.code === 'KeyM') { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
+  const overlay = el('div', { className: 'game-confirm-overlay field-preview-overlay', onclick: (e: Event) => { if (e.target === overlay) close(); } },
+    el('div', { className: 'field-preview', role: 'dialog', 'aria-label': '전장 미리보기' },
+      el('h2', {}, '전장 미리보기'),
+      el('div', { className: 'field-preview-body' }, cv, el('ul', { className: 'field-key' }, ...items)),
+      el('div', { className: 'field-preview-foot' }, el('small', {}, '전투가 시작될 때의 화면 방향 그대로입니다'), el('button', { type: 'button', className: 'primary', onclick: close }, '닫기'))));
+  document.body.append(overlay);
+  addEventListener('keydown', onKey, true);
+}
 function campaignIsland() {
   const realm = realmOf(army.route), field = here()?.field ?? 'coast', mode = here()?.mode, boss = here()?.type === 'boss';
   // The simulation previously discarded a generated coastal map in non-boss inland battles.
@@ -4449,6 +4493,12 @@ function renderSetup() {
   stage('setup-stage', picked);
 }
 
+$('field-btn').onclick = fieldPreview;
+addEventListener('keydown', (e) => { // M: 전장 미리보기, from the muster
+  if (e.code !== 'KeyM' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || $('setup').hidden || document.querySelector('.game-confirm-overlay')) return;
+  if ((e.target as HTMLElement)?.closest?.('input, textarea')) return;
+  e.preventDefault(); fieldPreview();
+});
 $('start').onclick = () => {
   if (!mustered(army).length && !army.heroes.some((h) => heroSquadOf(h) > 0)) { sfx.ui('error'); toast('출전할 병력이 없습니다'); return; }
   { const cap = musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row), going = mustered(army).length; if (going > cap) { sfx.ui('error'); toast(`이 전장은 병사 ${cap}명까지 출전합니다 (현재 ${going}명)`); renderSetup(); return; } }
@@ -4460,7 +4510,7 @@ $('start').onclick = () => {
     attemptStart = army.runHistory?.elapsedMs ?? 0;
     $('retreat-flag').hidden = false;
     if (here()?.type === 'boss' && army.route.chapter === 1 && !army.developerMode) { earnPerk(localStorage); wantTip('perk'); } // 특전: reaching the 1장 boss is enough, win or lose
-    battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : here()?.convoy ? startConvoyBattle(army,islandSeed()).battle : here()?.street ? startStreetBattle(army,islandSeed()).battle : here()?.throne ? startThroneBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+    battle = fieldBattle(army);
     armMercs();
     view.show(battle);
     show('hud'); devWinButton();
@@ -5212,7 +5262,7 @@ $('retreat-restart').onclick = () => {
   army = thaw(beforeFight);
   attemptStart = army.runHistory?.elapsedMs ?? 0;
   chargeTold = false; throwTold = false; bossTold.clear();
-  battle = here()?.coastAssault ? startCoastBattle(army,islandSeed()).battle : here()?.clash ? startClashBattle(army,islandSeed()).battle : here()?.convoy ? startConvoyBattle(army,islandSeed()).battle : here()?.street ? startStreetBattle(army,islandSeed()).battle : here()?.throne ? startThroneBattle(army,islandSeed()).battle : startBattle(campaignIsland(), army, islandSeed(), here()?.type === 'boss', here()?.elite ?? here()?.type === 'elite', here()?.goal, hostHere() ?? undefined, here()?.mode);
+  battle = fieldBattle(army);
   armMercs();
   view.show(battle);
   retreatMenu.hidden = true;

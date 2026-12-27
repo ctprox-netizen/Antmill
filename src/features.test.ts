@@ -28,6 +28,7 @@ test('1~3장 구조물: a low wall runs whole with one way through; a tower has 
     const ts = [...isl.tiles.values()], at = (h: { q: number; r: number }) => isl.tiles.get(key(h));
     const low = ts.filter((t) => t.low);
     if (low.length) assert.ok(low.length >= 4, `a scrap of wall (${low.length})`);
+    for (const t of low) assert.ok(neighbours(t).some((h) => at(h)?.low), 'a lone hex of wall');
     for (const w of ts.filter((t) => t.watch)) {
       const ladders = neighbours(w).map(at).filter((o) => o?.ladder);
       assert.equal(ladders.length, 1, 'a tower with no ladder, or more than one');
