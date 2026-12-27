@@ -1075,7 +1075,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const fieldedKinds = army.soldiers.filter((s) => res.xp.has(s.id)).map((s) => s.kind); // 교리: those sent in, the fallen too
   const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
   let gold = (res.won ? CAMPAIGN.goldWin + (owns(army, 'bell') ? RELIC_DROP.bellGold : 0) : 0) + kills * (army.perk === 'plunder' ? PERK_FX.plunderGold : CAMPAIGN.goldPerKill); // 전리품 사냥꾼
-  if (res.won && owns(army, 'varkanSack')) gold += elite || boss ? 100 : 50; // 바르칸의 약탈 자루
+  if (res.won && owns(army, 'varkanSack')) gold += elite || boss ? 80 : 40; // 바르칸의 약탈 자루
   if (owns(army, 'goldCrescent')) gold = Math.round(gold * 1.25); // 황금 초승달 장식: the fight's own pay, a quarter more
   for (const h of army.heroes) if (res.won && heroDef(h.id)?.key === 'bern' && (res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id))) gold += fx(HERO_FX.bern.gold, armyMerit(army, h) >= 1); // 이중 급료
   if (owns(army, 'contract') && army.gold >= RELIC_DROP.contractGold) gold -= RELIC_DROP.contractGold; // the sellsword is paid after the fight, win or lose: with less in the purse before it, none came

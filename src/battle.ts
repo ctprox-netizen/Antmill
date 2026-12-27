@@ -5478,7 +5478,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
   o.hp -= dmg;
   if (o.side === 'ally' && !o.hero && o.hp > 0 && o.hp < o.maxHp * 0.25 && !o.rumDrunk && (b.rumCups ?? 0) < 3 && rel(b, 'rumKeg')) { // 붉은돛 럼주통: three cups a fight, one to a soldier
-    o.rumDrunk = true; b.rumCups = (b.rumCups ?? 0) + 1; o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.2);
+    o.rumDrunk = true; b.rumCups = (b.rumCups ?? 0) + 1; o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.25);
     b.events.push({ type: 'relic', relic: 'rumKeg', id: o.id });
   }
   if (!plain && dmg > 0 && by.side === 'ally' && o.side === 'enemy') {
