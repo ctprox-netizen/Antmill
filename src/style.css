@@ -9746,7 +9746,7 @@ img.crest-stand-in { transform: scale(1.7); transform-origin: 50% 60%; }
 .tutorial-pointer span { position: absolute; top: 0; left: 0; color: #fff4ca; font: 900 22px/1 sans-serif; text-shadow: 0 1px 4px #180e04, 0 0 6px #a5691d; white-space: nowrap; padding-left: 2px; }
 .tutorial-pointer span.press { color: #ffd46d; }
 .tutorial-pointer div { position: absolute; border: 2px solid #ffe092; background: #f3dd7655; }
-.escape-map #route.route { background: #dccba5; }
+#map.escape-map #route.route { background: #dccba5; }
 .escape-map #route.route > svg { width: 100%; height: 100%; }
 .escape-map #map-echoes { display: none; }
 .escape-stop-layout { display: grid; place-items: center; min-height: 140px; }
