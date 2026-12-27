@@ -2,6 +2,22 @@ import type { UnitKind } from './data.ts';
 
 /** One line of flavour per kind for the codex: a saying, a scrap of story, never the stats. */
 export const LORE: Partial<Record<UnitKind, string>> = {
+  varkan: '패잔병을 이끌고 산으로 사라졌던 용병대장. 그가 깃털을 날리면 산채의 그림자가 둘로 갈라진다.',
+  roque: '왕국의 마지막 순찰선을 빼앗아 붉은 돛을 올렸다. 갈고리를 든 왼손은 함대가 알아보는 포격 신호다.',
+  banditThug: '산채의 문턱을 넘은 첫날에는 장작더미에서 무기를 고른다.',
+  banditKnife: '검은 천으로 입을 가리고 발에는 헝겊을 감았다.',
+  banditRaider: '허리춤의 검에는 지워지다 만 왕국의 문장이 남았다.',
+  banditArcher: '숲에서 까마귀 울음이 세 번 들리면 몸을 낮춰라.',
+  banditShield: '마차의 널판에 쇠테를 두르고 길목을 틀어막았다.',
+  banditAssassin: '왼쪽 칼을 보았다면 오른쪽 옆구리부터 살펴라.',
+  banditDeserter: '군기가 쓰러진 날, 기사는 제 갑옷에서 가문의 문장을 긁어냈다.',
+  pirateDeckhand: '돛줄을 끊던 칼을 들고 뱃전에서 뛰어내린다.',
+  pirateCutlass: '뭍에 맨 먼저 발을 디딘 자는 전리품을 한 몫 더 받는다.',
+  pirateShield: '갑판을 두드리던 빗소리가 이제 둥근 방패 위에서 난다.',
+  pirateHarpoon: '허리의 곡도는 마지막 작살이 손을 떠날 때까지 집에 머문다.',
+  pirateCrossbow: '파도에 흔들리는 갑판에서 수평선을 겨누며 자랐다.',
+  pirateTwins: '칼 한 자루는 전리품이고 다른 한 자루는 그 주인에게서 이긴 내기의 대가다.',
+  pirateBoatswain: '좌초한 배에서 닻을 건져 올린 날부터 누구도 그 앞에 모여 서지 않았다.',
   // 해안 도시
   conscript: '"창 하나, 방패 하나. 나머진 살아서 배우게 될 거다."',
   spearman: '말이 달려오면 창끝을 땅에 박는다. 항구의 아이들도 아는 첫 번째 교훈.',
