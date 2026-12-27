@@ -4,7 +4,7 @@
 import { UNITS, PROMOTIONS, isHouse, type UnitKind, type Origin } from './data.ts';
 import { hasSkill } from './skills.ts';
 
-export type DoctrineId = 'shieldWall' | 'spearForest' | 'arrowRain' | 'boltLine' | 'javelinStorm' | 'cavalryCharge'
+export type DoctrineId = 'shieldWall' | 'spearForest' | 'arrowRain' | 'boltLine' | 'javelinStorm' | 'cavalryCharge' | 'ringShot' | 'steppeRider'
   | 'coastLine' | 'mountainBlood' | 'forestShade' | 'marshGrip' | 'sandWind'
   | 'maceMarch' | 'greatBlades' | 'axeBand' | 'veteranPath' | 'recruitDrill' | 'exileNobles' | 'unionBanner' | 'fallenOath' | 'heroStandard' | 'fewElite';
 
@@ -22,6 +22,7 @@ export interface DoctrineFx {
   killHeal?: number; oathStrike?: number; // 노병의 길: a kill mends; 망명 귀족: a kill and the next blow lands this many times over
   xp?: number; recruitCut?: number; freePromote?: true; // 신병 훈련: what the fight teaches, the cheaper first step, one made ready
   kinFirst?: true; avenge?: number; heroCd?: number; perEmpty?: number; crowdCut?: number; // 연합의 깃발, 전사자의 맹세, 장수의 기치, 소수 정예
+  arrows?: number; moveShotDmg?: number; firstDouble?: true; sabreTaken?: number; sabreKillArrow?: number; // 돌며 쏘기, 초원의 기수 (궁기병)
   killRush?: { t: number; cd: number; speed: number }; opening?: { t: number; mul: number; rest: number }; // 모래바람: each soldier's first t seconds of a fight, again after rest seconds without striking
 }
 
@@ -85,6 +86,16 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['돌격 피해 +40%, 이동 +5%, 돌격에 맞은 적 주변 1초 기절', { chargeDmg: 0.8, speed: 0.15, chargeStun: 1 }],
     ['돌격 피해 +10%, 이동 +5%, 돌격 기절 +0.2초, 연달아 재돌격, 체력 +15%', { chargeDmg: 0.9, speed: 0.2, chargeStun: 1.2, runMul: 2, hp: 0.15 }],
   ] },
+  ringShot: { name: '돌며 쏘기', group: 'role', who: '궁기병', at: [2, 4, 6], counts: (k) => UNITS[k].quiver !== undefined, steps: [
+    ['화살 +3', { arrows: 3 }],
+    ['화살 +3, 움직이면서 쏜 화살 피해 +10%', { arrows: 3, moveShotDmg: 0.1 }],
+    ['화살 +3, 움직이면서 쏜 화살 피해 +10%, 전투마다 첫 사격은 화살 두 발', { arrows: 3, moveShotDmg: 0.1, firstDouble: true }],
+  ] },
+  steppeRider: { name: '초원의 기수', group: 'role', who: '궁기병', at: [2, 4, 6], counts: (k) => UNITS[k].quiver !== undefined, steps: [
+    ['이동 +10%', { speed: 0.1 }],
+    ['이동 +10%, 칼을 든 동안 받는 근접 피해 -20%', { speed: 0.1, sabreTaken: 0.2 }],
+    ['이동 +10%, 칼을 든 동안 받는 근접 피해 -20%, 칼로 적을 쓰러뜨리면 화살 1발 회복', { speed: 0.1, sabreTaken: 0.2, sabreKillArrow: 1 }],
+  ] },
   maceMarch: { name: '철퇴 행진', group: 'role', who: '기절 공격 병사', at: [2, 4, 6], counts: (k) => hasSkill(k, 'stunHit'), steps: [
     ['기절 시간 +30%', { stunMul: 0.3 }],
     ['방패 든 적에게 피해 +30%', { stunMul: 0.3, shieldDmg: 0.3 }],
@@ -105,10 +116,10 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['받는 피해 −10%, 공격 +10%', { hp: 0.1, taken: -0.1, dmg: 0.1 }],
     ['적을 쓰러뜨릴 때마다 자기 체력 6% 회복', { hp: 0.1, taken: -0.1, dmg: 0.1, killHeal: 0.06 }],
   ] },
-  recruitDrill: { name: '신병 훈련', group: 'role', who: '1단계 신병', counts: (k) => !!UNITS[k].origin && (UNITS[k].tier ?? 1) === 1, steps: [
+  recruitDrill: { name: '신병 훈련', group: 'role', who: '2단계 이하 병사', at: [2, 4, 6], counts: (k) => !!UNITS[k].origin && (UNITS[k].tier ?? 1) <= 2, steps: [
     ['경험치 +30%', { xp: 0.3 }],
-    ['경험치 +20%, 다음 전투까지 신병 승급 비용 −25%', { xp: 0.5, recruitCut: 0.25 }],
-    ['전투가 끝나면 신병 1명의 경험치가 승급 기준까지 참', { xp: 0.5, recruitCut: 0.25, freePromote: true }],
+    ['경험치 +20%, 다음 전투까지 2단계 이하 병사 승급 비용 −25%', { xp: 0.5, recruitCut: 0.25 }],
+    ['전투가 끝나면 2단계 이하 병사 1명의 경험치가 승급 기준까지 참', { xp: 0.5, recruitCut: 0.25, freePromote: true }],
   ] },
   // ---- 부족 ----
   coastLine: { name: '해안 연대', group: 'people', origin: 'coast', at: DOCTRINE.peopleAt, who: '해안 도시 병사', counts: of('coast'), steps: [

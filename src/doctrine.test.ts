@@ -19,9 +19,9 @@ test('교리: the offer is the nearest to whole and two more, never one held; th
   const kinds = Array(7).fill('shieldbearer') as UnitKind[];
   assert.equal(doctrineCount('shieldWall', kinds), 7);
   const o = doctrineOffer(kinds, [], DOCTRINE_LIST, () => 0.5);
-  assert.equal(o.length, 3); assert.equal(new Set(o).size, 3); assert.ok(['shieldWall', 'mountainBlood'].includes(o[0]), o[0]); // 방패병 are of the mountain too
+  assert.equal(o.length, 3); assert.equal(new Set(o).size, 3); assert.ok(['shieldWall', 'mountainBlood', 'recruitDrill'].includes(o[0]), o[0]); // 방패병 are of the mountain too, and of 2단계
   assert.ok(!doctrineOffer(kinds, ['shieldWall'], DOCTRINE_LIST, () => 0.5).includes('shieldWall'));
-  assert.equal(doctrineOffer(kinds, ['mountainBlood'], DOCTRINE_LIST, () => 0.5)[0], 'shieldWall');
+  assert.ok(['shieldWall', 'recruitDrill'].includes(doctrineOffer(kinds, ['mountainBlood'], DOCTRINE_LIST, () => 0.5)[0]));
   const a = newArmy(1, ['conscript'], 4); a.docOffer = o; a.offer = ['generalHelm'];
   takeDoctrine(a, o[1]); assert.deepEqual(a.doctrines, [o[1]]);
   a.docOffer = [o[0]]; takeDoctrine(a, o[0]); assert.deepEqual(a.doctrines, [o[1], o[0]], 'they stack'); assert.equal(a.offer, undefined); assert.equal(a.docOffer, undefined);
@@ -131,15 +131,15 @@ test('later doctrines in a fight: who they reach, and what they leave after it',
   a.soldiers.slice(5).forEach((s) => { s.squad = 0; }); // two left at camp
   const b = startBattle(makeIsland(21), a, 21);
   const doc = (id: string) => b.docs!.find((d) => d.id === id)!;
-  assert.equal(doc('recruitDrill').tier, 1, 'three recruits');
+  assert.equal(doc('recruitDrill').tier, 2, 'five of 2단계 or below');
   assert.equal(doc('unionBanner').n, 3, 'coast, mountain, wetland');
   assert.equal(b.empty, 2); assert.equal(doc('fewElite').tier, 1);
   const axe = b.units.find((u) => u.kind === 'axeman')!, con = b.units.find((u) => u.kind === 'conscript')!;
-  assert.ok(axe.docFx?.hp && !axe.docFx.xp, '소수 정예 on all, 신병 훈련 on recruits alone');
+  assert.ok(axe.docFx?.hp && axe.docFx.xp, '소수 정예 on all, 신병 훈련 on 2단계 too');
   assert.ok(con.docFx?.xp);
   b.won = true;
   const res = result(b);
-  assert.ok(res.xpMul?.get(con.armyId)! > 1 && !res.xpMul?.has(axe.armyId));
+  assert.ok(res.xpMul?.get(con.armyId)! > 1 && res.xpMul?.get(axe.armyId)! > 1);
   b.docs = [{ id: 'recruitDrill', tier: 2, n: 6 }];
   const res2 = result(b);
   const rep = settle(a, res2, false);

@@ -693,6 +693,7 @@ export function fits(army: Army, r: RelicId): boolean {
     case 'forest': return n((k) => UNITS[k].origin === 'forest') >= 2;
     case 'mounted': return n((k) => hasSkill(k, 'mounted')) >= 1;
     case 'thrown': return n((k) => hasSkill(k, 'throw')) >= 1;
+    case 'horseArcher': return n((k) => UNITS[k].quiver !== undefined) >= 1;
     case 'hero': return true;
     default: return false;
   }
@@ -823,6 +824,7 @@ export function fitsKind(kind: UnitKind, fit: EquipmentFit | undefined): boolean
     case 'xbow': return hasSkill(kind, 'xbow');
     case 'mounted': return hasSkill(kind, 'mounted');
     case 'thrown': return hasSkill(kind, 'throw');
+    case 'horseArcher': return st.quiver !== undefined;
     default: return true;
   }
 }
@@ -1074,7 +1076,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   recordBattleHistory(army, res);
   const fieldedKinds = army.soldiers.filter((s) => res.xp.has(s.id)).map((s) => s.kind); // 교리: those sent in, the fallen too
   const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
-  let gold = (res.won ? CAMPAIGN.goldWin + (owns(army, 'bell') ? RELIC_DROP.bellGold : 0) : 0) + kills * (army.perk === 'plunder' ? PERK_FX.plunderGold : CAMPAIGN.goldPerKill); // 전리품 사냥꾼
+  let gold = (res.won ? CAMPAIGN.goldWin : 0) + kills * (army.perk === 'plunder' ? PERK_FX.plunderGold : CAMPAIGN.goldPerKill); // 전리품 사냥꾼
   if (res.won && owns(army, 'varkanSack')) gold += elite || boss ? 80 : 40; // 바르칸의 약탈 자루
   if (owns(army, 'goldCrescent')) gold = Math.round(gold * 1.25); // 황금 초승달 장식: the fight's own pay, a quarter more
   for (const h of army.heroes) if (res.won && heroDef(h.id)?.key === 'bern' && (res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id))) gold += fx(HERO_FX.bern.gold, armyMerit(army, h) >= 1); // 이중 급료
@@ -1127,9 +1129,9 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   for (const s of army.soldiers) { const o = UNITS[s.kind].origin; if (o && isHouse(o) && !(army.housesSeen ??= []).includes(o)) army.housesSeen.push(o); }
   // 신병 훈련: the cut lasts till the next fight; its last step makes one of the recruits who fought and stood ready to promote
   const drillTier = res.docs?.find((d) => d.id === 'recruitDrill')?.tier ?? 0;
-  for (const s of army.soldiers) { const cut = drillTier >= 2 && (UNITS[s.kind].tier ?? 1) === 1 && PROMOTIONS[s.kind]?.length ? DOCTRINES.recruitDrill.steps[1][1].recruitCut : undefined; if (cut) s.cut = cut; else delete s.cut; }
+  for (const s of army.soldiers) { const cut = drillTier >= 2 && (UNITS[s.kind].tier ?? 1) <= 2 && PROMOTIONS[s.kind]?.length ? DOCTRINES.recruitDrill.steps[1][1].recruitCut : undefined; if (cut) s.cut = cut; else delete s.cut; }
   if (drillTier >= 3 && res.won) {
-    const pick = army.soldiers.filter((s) => survivors.includes(s.id) && (UNITS[s.kind].tier ?? 1) === 1 && PROMOTIONS[s.kind]?.length && !promotions(s).length).sort((a, b) => b.xp - a.xp)[0];
+    const pick = army.soldiers.filter((s) => survivors.includes(s.id) && (UNITS[s.kind].tier ?? 1) <= 2 && PROMOTIONS[s.kind]?.length && !promotions(s).length).sort((a, b) => b.xp - a.xp)[0];
     if (pick) pick.xp = Math.max(pick.xp, Math.min(...PROMOTIONS[pick.kind]!.map((to) => costOf(pick, to))));
   }
   for (const h of army.heroes) { // heroes can be wounded but are never permanently lost
@@ -1172,6 +1174,16 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
         recovered[group].push(hero ? unit.name : soldierLabel(unit));
         faces.recovered.push(hero ? { kind: unit.kind, name: unit.name, hero: true, look: unit.look } : { kind: unit.kind, name: soldierLabel(unit) });
       }
+    }
+  }
+  if (res.won && owns(army, 'bell')) { // 성당 종: one of the wounded mended (not one hurt in this fight)
+    const fresh = new Set([...res.fallen, ...res.fallenHeroes]);
+    const pick = [...army.heroes.filter((h) => h.hurt && !fresh.has(h.id)), ...army.soldiers.filter((s) => s.hurt && !fresh.has(s.id)).sort((x, y) => (UNITS[y.kind].tier ?? 1) - (UNITS[x.kind].tier ?? 1) || y.xp - x.xp)][0];
+    if (pick) {
+      const hero = 'perks' in pick, scar = recoverUnit(pick, army);
+      if (scar && !hero) scarred.push(`${soldierLabel(pick as Soldier)}: ${TRAITS[scar].name}`);
+      recovered.fought.push(hero ? pick.name : soldierLabel(pick as Soldier));
+      faces.recovered.push(hero ? { kind: pick.kind, name: pick.name, hero: true, look: pick.look } : { kind: pick.kind, name: soldierLabel(pick as Soldier) });
     }
   }
   // 숙련 ★: the end of a tier-3 line keeps learning
