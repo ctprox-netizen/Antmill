@@ -3,7 +3,7 @@ import { BOAT_LEN, DECK_PACE, landingDeck, deckPath } from './landingDeck.ts';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { type WoundId, BATTLE, CLASH, STREET, THRONE, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { ISLE_MOVES, isIsleBoss, type WoundId, BATTLE, CLASH, STREET, THRONE, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { coastFor } from './chapter4Enemies.ts';
 import { convoyFor, type Chapter4Convoy } from './chapter4Convoy.ts';
@@ -125,13 +125,14 @@ export class View {
   private march: { t: number; hold: number; cam: number; end: number; units: Map<number, { at: number; walk: number; x: number; z: number }>; zoom: number; from: { x: number; z: number }; home: { x: number; z: number }; done: () => void } | null = null; // 능선 대회전 진입
   private intro: { t: number; sail: number; units: Map<number, { at: number; walk: number; x: number; z: number; boat: number; seat: number; start: number; deck: number }>; end: number; zoom: number; done: () => void } | null = null;
   private dist = 40; private distTarget = 40;
+  private prizes: { lid: THREE.Object3D; open: boolean; t: number; cage: boolean; folk?: THREE.Object3D }[] = []; // 포로 구출의 철창 문·보물 약탈의 상자 뚜껑, by grave
   private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; hx: number; hz: number; gx: number; gz: number; S: number; t: number; sail: number }[] = [];
   private seals: { fill: THREE.Mesh; rim: THREE.Mesh; done: boolean }[] = []; // 무덤 봉인: a gold disc fills each grave as it is shut
   private ground: THREE.Object3D | null = null;
   private readonly sun: THREE.DirectionalLight;
   private fog = new THREE.Group();
   private fogTarget = 0;
-  private bolts: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number; shooterId: number; targetId: number; finisherCandidate?: boolean; finisher?: boolean; pending?: number; held?: Battle['events'][number][] }[] = [];
+  private bolts: { shellOwner?: Unit; mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number; shooterId: number; targetId: number; finisherCandidate?: boolean; finisher?: boolean; pending?: number; held?: Battle['events'][number][] }[] = [];
   private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
   /** 도끼 부대: the pieces of a broken shield, thrown off, come to lie flat, then gone into the ground as the dead are (BODY). */
   private shards: { m: THREE.Mesh; v: THREE.Vector3; spin: THREE.Vector3; half: number; t: number; rest: boolean; k: number; from: THREE.Quaternion; flat: THREE.Quaternion }[] = [];
@@ -730,7 +731,7 @@ export class View {
     this.camera.updateProjectionMatrix();
     if (!sh.struck && sh.t >= 2.15) { // its own move: the swing in the air, the war cry, the horse up
       sh.struck = true;
-      const move: Partial<Record<UnitKind, Parameters<Figure['play']>[0]>> = { general: 'sweep', jarl: 'heavySpin', ironMarshal: 'chop', crownKing: 'chop', whiteCaptain: 'deepStab', sandLord: 'cheer', lionCommander: 'cheer', wolfKhan: 'cheer' };
+      const move: Partial<Record<UnitKind, Parameters<Figure['play']>[0]>> = { varkan: 'sweep', roque: 'heavySpin', general: 'sweep', jarl: 'heavySpin', ironMarshal: 'chop', crownKing: 'chop', whiteCaptain: 'deepStab', sandLord: 'cheer', lionCommander: 'cheer', wolfKhan: 'cheer' };
       v.fig.play(move[u.kind] ?? 'cheer');
       this.shake = Math.max(this.shake, 0.3);
       this.burst(v.root.position.clone().setY(v.y + 0.1), '#cdbf9a', 18, 2.6, null, 0.1, 0.8, v.y);
@@ -904,6 +905,12 @@ export class View {
       return { rim, fill, done: false };
     });
     this.ships = [];
+    this.prizes = [];
+    if (b.goal === 'seal' && (b.realm === 'bandits' || b.realm === 'pirates')) for (const t of b.island.graves) { // what the seal is here: a cage of villagers, a pirates' chest
+      const g = toWorld(t), home = toWorld(b.island.camp), p = b.realm === 'bandits' ? prisonCage(b.island, g) : treasureChest(b.island, g);
+      p.g.rotation.y = Math.atan2(home.x - g.x, home.z - g.z);
+      this.world.add(p.g); this.prizes.push({ lid: p.lid, open: false, t: 0, cage: b.realm === 'bandits', folk: p.folk });
+    }
     if (b.island.continental) {
       // Soft banks of ground mist hide the outer entry ranks, while the battlefield remains dry land.
       if (b.mode !== 'breach' && b.realm !== 'white' && b.realm !== 'lion' && !b.island.coastAssault && !b.island.convoy && !b.island.street) { // 3장: 백십자 and 황금사자 march in in plain sight; the steppe comes out of its own dust
@@ -1129,7 +1136,7 @@ diffuseColor *= texture2D(map, wuv);
       ? new THREE.Mesh(new THREE.DodecahedronGeometry((kind === 'stoneSlinger' || kind === 'marshVeteranSling') ? 0.085 : 0.065), new THREE.MeshLambertMaterial({ color: '#8f8676', flatShading: true }))
       : kind === 'axethrower'
         ? new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.16), new THREE.MeshLambertMaterial({ color: '#6e6a63', flatShading: true }))
-        : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, (kind === 'javelineer' || kind === 'nomadJavelin' || kind === 'nomadVeteranJav' || kind === 'nomadEliteJav' || kind === 'heroThrow') ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : fire ? '#ff8a2a' : '#3b2a1a' }));
+        : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, (kind === 'pirateHarpoon' || kind === 'javelineer' || kind === 'nomadJavelin' || kind === 'nomadVeteranJav' || kind === 'nomadEliteJav' || kind === 'heroThrow') ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : fire ? '#ff8a2a' : '#3b2a1a' }));
     if (sling || kind === 'axethrower') mesh.userData.spin = sling ? 9 : 16;
     const from = v.root.position.clone().setY(v.y + 0.5);
     // a bolt or a throw flies nearly flat; an arrow is loosed high and drops in; either way it clears the ground between
@@ -1507,11 +1514,12 @@ diffuseColor *= texture2D(map, wuv);
   }
 
   frame(dt: number, real = dt) {
+    for (const p of this.prizes) if (p.open && p.t < 1) { p.t = Math.min(1, p.t + dt * 1.6); const a = 1 - (1 - p.t) ** 3; if (p.cage) p.lid.rotation.y = -1.9 * a; else p.lid.rotation.x = -1.95 * a; if (p.folk && p.t > 0.6) p.folk.visible = false; } // the freed go home // the freed cage's door swings, the chest's lid goes back
     this.clock += real;
     const b = this.b;
     if (!b) return;
     for (const e of b.events.splice(0)) this.onEvent(e);
-    if (this.showBoss && (b.boss || b.throne?.phase === 2) && !this.shownBoss && !this.finisher && !this.intro && !this.march) {
+    if (this.showBoss && !this.shownBoss && (b.boss || b.throne?.phase === 2 || b.units.some(u => u.gen && isIsleBoss(u.kind))) && !this.finisher && !this.intro && !this.march) {
       const boss = b.units.find((u) => (u.gen || u.kind === 'crownKing') && !u.fallen && u.side === 'enemy');
       const v = boss && this.units.get(boss.id);
       if (boss && v && boss.rising <= 0 && v.root.visible) this.startShow(boss);
@@ -1802,7 +1810,7 @@ diffuseColor *= texture2D(map, wuv);
         const w = u.walkIn, k = 1 - u.rising / w.t, x = w.x + (u.x - w.x) * k, z = w.z + (u.z - w.z) * k;
         v.sx = x; v.sz = z; v.last.set(x, 0, z); v.y = groundAt(b.island, x, z); v.root.position.set(x, v.y, z);
         v.root.rotation.y = Math.atan2(u.x - w.x, u.z - w.z); v.root.visible = true;
-        if (b.island.convoy) {
+        if (b.island.convoy || isIsleBoss(u.kind) || u.kind === 'banditAssassin') {
           const haze = 1-THREE.MathUtils.smoothstep(k,0,0.8);
           if(haze>0 || v.emerging) v.fig.fadeOut(haze,true);
           v.emerging = haze>0;
@@ -1896,7 +1904,7 @@ diffuseColor *= texture2D(map, wuv);
     if (level < 0.01 && this.fogTarget === 0 && this.fog.children.length) this.clearFog();
 
     for (const bolt of this.bolts) {
-      bolt.t += dt / bolt.dur;
+      bolt.t = bolt.shellOwner?.fallen ? 1 : bolt.t + dt / bolt.dur;
       const at = (k: number) => new THREE.Vector3().lerpVectors(bolt.from, bolt.to, k).setY(bolt.from.y + (bolt.to.y - bolt.from.y) * k + bolt.arc * 4 * k * (1 - k));
       const k = Math.min(1, bolt.t);
       bolt.mesh.position.copy(at(k));
@@ -2128,7 +2136,7 @@ diffuseColor *= texture2D(map, wuv);
       const u = v.unit;
       const air = this.inFlight(u.id), hp = Math.min(u.maxHp, Math.max(0, u.hp) + air); // an arrow on its way has not struck yet
       if ((u.fallen && !air) || u.rising > 0 || hp >= u.maxHp) continue; // a full bar says nothing: hide it
-      if (u.side === 'enemy') tag(`u${u.id}`, 'foe', u.x, v.y + (u.kind === 'general' ? 1.35 : 0.9), u.z, hp, Math.round(u.maxHp));
+      if (u.side === 'enemy') tag(`u${u.id}`, 'foe', u.x, v.y + (u.kind === 'general' || isIsleBoss(u.kind) ? 1.35 : 0.9), u.z, hp, Math.round(u.maxHp));
       else if (u.legion) tag(`u${u.id}`, 'legion', u.x, v.y + 0.9, u.z, hp, Math.round(u.maxHp));
       else tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95) + (UNITS[u.kind].mounted ? 0.6 : 0), u.z, hp, Math.round(u.maxHp));
     }
@@ -2811,6 +2819,7 @@ diffuseColor *= texture2D(map, wuv);
       }
       case 'sealed': {
         const g = toWorld(b.island.graves[e.grave]), y = groundAt(b.island, g.x, g.z);
+        const prize = this.prizes[e.grave]; if (prize) prize.open = true;
         this.burst(new THREE.Vector3(g.x, y + 0.3, g.z), '#ffcf4a', 16, 2.4, null, 0.08, 1.0, y);
         break;
       }
@@ -2938,7 +2947,49 @@ diffuseColor *= texture2D(map, wuv);
       case 'boss': {
         if (!v) break;
         this.casting = v.unit;
-        if (e.move === 'windup') {
+        if (e.move === 'interrupted') {
+          for (const m of this.marks) if (m.by === v.unit) m.t = m.life + 1;
+          v.fig.play('hit');
+        } else if (e.move === 'boltAim' || e.move === 'grappleAim') {
+          const p = e.move === 'boltAim' ? ISLE_MOVES.bolt : ISLE_MOVES.hook;
+          this.mark(this.laneGeo(2*p.width, p.reach), v.unit.x, v.unit.z, p.wind, p.wind, '#ed4928', .65, v.unit, e.facing);
+          v.fig.play('cheer');
+        } else if (e.move === 'boltFire') {
+          v.fig.play('shoot');
+          this.loose(this.b!,v,new THREE.Vector3(e.x!, groundAt(this.b!.island,e.x!,e.z!) + .55,e.z!),e.target ?? -1,false,false);
+        } else if (e.move === 'grapple') {
+          v.fig.play('deepStab');
+          this.mark(this.laneGeo(.085,e.len!),v.unit.x,v.unit.z,.08,.18,'#ffd683',1,undefined,e.facing);
+        } else if (e.move === 'bladesAim') {
+          const p = ISLE_MOVES.blades, half = Math.acos(p.arc);
+          const fan = new THREE.CircleGeometry(p.reach,32,Math.PI/2-half,half*2).rotateX(-Math.PI/2);
+          this.mark(fan,v.unit.x,v.unit.z,p.wind,p.wind+p.gap,'#dc352d',.55,v.unit,e.facing!+Math.PI);
+          v.fig.play('cheer');
+        } else if (e.move === 'bladeHit' || e.move === 'whirlHit') {
+          v.fig.play(e.move === 'bladeHit' ? 'sweep' : 'heavySpin');
+          this.shake = Math.max(this.shake,.18);
+          this.burst(v.root.position.clone().setY(v.y+.12),'#edc47e',14,2.8,null,.08,.55,v.y);
+        } else if (e.move === 'whirlAim') {
+          const p = ISLE_MOVES.whirl;
+          this.mark(new THREE.CircleGeometry(p.reach,40).rotateX(-Math.PI/2),v.unit.x,v.unit.z,p.wind,p.wind,'#db3429',.55,v.unit);
+          v.fig.play('cheer');
+        } else if (e.move === 'ravens' || e.move === 'broadside') {
+          v.fig.play('cheer');
+        } else if (e.move === 'shellAim') {
+          const r = ISLE_MOVES.barrage.radius, t = e.delay!, x = e.x!, z = e.z!;
+          this.mark(this.ringAt(r),x,z,t,t,'#ff892e',.9);
+          this.mark(new THREE.CircleGeometry(r,36).rotateX(-Math.PI/2),x,z,t,t,'#f54c18',.35);
+          const to = new THREE.Vector3(x,groundAt(this.b!.island,x,z)+.08,z);
+          const from = to.clone().add(new THREE.Vector3(-9,9,4));
+          const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(.2,1),new THREE.MeshStandardMaterial({color:'#372d26',emissive:'#7f2f0a'}));
+          mesh.position.copy(from);
+          this.scene.add(mesh);
+          this.bolts.push({mesh,from,to,dur:t,arc:3,t:0,shooterId:v.unit.id,targetId:-1,shellOwner:v.unit});
+        } else if (e.move === 'shellHit') {
+          const y = groundAt(this.b!.island,e.x!,e.z!);
+          this.burst(new THREE.Vector3(e.x!,y+.25,e.z!),'#ffab49',24,4,null,.15,.7,y);
+          this.shake = Math.max(this.shake,.3);
+        } else if (e.move === 'windup') {
           const r = GENERAL.sweepRadius + BATTLE.unitRadius, half = Math.acos(GENERAL.sweepArc);
           const geo = new THREE.CircleGeometry(r, 20, Math.PI / 2 - half, half * 2).rotateX(-Math.PI / 2); // a fan pointing -z
           const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#e0322a', transparent: true, opacity: 0, depthWrite: false }));
@@ -3496,7 +3547,8 @@ function longship(island: Island, t: Tile, realm: Realm = 'north') {
   // each fleet its own: the north's red-and-white, the south's red with ochre, the west's ash grey with a red bar on a tarred hull
   const LOOK = { north: { hull: '#5a3e28', dark: '#3a281a', shields: ['#e8dcc4', '#b8322a'], sail: ['#b8322a', '#e8dcc4', '#b8322a', '#e8dcc4', '#b8322a'] },
     south: { hull: '#8a6038', dark: '#5a3a1e', shields: ['#c8a060', '#8a4a24'], sail: ['#b0442a', '#d8a040', '#b0442a', '#b0442a', '#d8a040'] },
-    west: { hull: '#2e2a28', dark: '#1a1816', shields: ['#3a3c42', '#2a2b30'], sail: ['#55575e', '#55575e', '#8a1e1a', '#55575e', '#55575e'] } }[realm === 'south' || realm === 'west' ? realm : 'north'];
+    west: { hull: '#2e2a28', dark: '#1a1816', shields: ['#3a3c42', '#2a2b30'], sail: ['#55575e', '#55575e', '#8a1e1a', '#55575e', '#55575e'] },
+    pirates: { hull: '#3e2a1c', dark: '#24180f', shields: ['#223657', '#a8231c'], sail: ['#a8231c', '#a8231c', '#a8231c', '#a8231c', '#a8231c'] } }[realm === 'south' || realm === 'west' || realm === 'pirates' ? realm : 'north'];
   const wood = new THREE.MeshLambertMaterial({ color: LOOK.hull, flatShading: true }), dark = new THREE.MeshLambertMaterial({ color: LOOK.dark, flatShading: true });
   // a box pinched to a point at both ends and narrowed at the keel
   const hullGeo = new THREE.BoxGeometry(0.7, 0.3, 2.3, 1, 2, 6), pos = hullGeo.attributes.position;
@@ -4694,11 +4746,51 @@ function castleGate(island: Island, at = { x: 0, z: -31.2 }, yaw = 0) {
   return g;
 }
 
+/** 포로 구출: a wooden cage of bars on a sledge, two villagers inside; its door swings open when they are freed. */
+function prisonCage(island: Island, at: { x: number; z: number }) {
+  const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: '#4e3826', flatShading: true }), iron = new THREE.MeshLambertMaterial({ color: '#6b6862', flatShading: true });
+  const W = 0.9, D = 0.7, H = 0.85, bar = 0.04;
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  box(W + 0.14, 0.08, D + 0.14, 0, 0.04, 0, wood);
+  for (let i = 0; i < 4; i++) box(W + 0.1, 0.05, 0.12, 0, H + 0.08, -D / 2 + 0.06 + (i * (D - 0.12)) / 3, wood); // the roof: four planks, the sky between them
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.08, H, 0.08, (x * W) / 2, H / 2 + 0.06, (z * D) / 2, wood); // corner posts
+  for (let i = 1; i < 5; i++) { const x = -W / 2 + (i * W) / 5; box(bar, H, bar, x, H / 2 + 0.06, -D / 2, iron); } // back bars
+  for (const s of [-1, 1]) for (let i = 1; i < 4; i++) box(bar, H, bar, (s * W) / 2, H / 2 + 0.06, -D / 2 + (i * D) / 4, iron); // side bars
+  const door = new THREE.Group(); door.position.set(-W / 2, 0, D / 2); g.add(door); // hinged on its left post
+  for (let i = 1; i < 5; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(bar, H, bar), iron); o.position.set((i * W) / 5, H / 2 + 0.06, 0); o.castShadow = true; door.add(o); }
+  for (const y of [0.2, H - 0.05]) { const o = new THREE.Mesh(new THREE.BoxGeometry(W, 0.05, 0.04), wood); o.position.set(W / 2, y, 0); door.add(o); }
+  const folk = new THREE.Group(); g.add(folk);
+  for (const [x, c] of [[-0.18, '#8a6a48'], [0.2, '#6a5a7a']] as const) { // two villagers, crouched
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.36, 7), new THREE.MeshLambertMaterial({ color: c, flatShading: true })); body.position.set(x, 0.26, -0.05);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshLambertMaterial({ color: '#d8b48c' })); head.position.set(x, 0.5, -0.05);
+    folk.add(body, head);
+  }
+  g.position.set(at.x, groundAt(island, at.x, at.z), at.z); g.scale.setScalar(TILE); g.userData.noMirror = true;
+  return { g, lid: door, folk };
+}
+/** 보물 약탈: an iron-bound chest of the red sails, its lid thrown back and gold showing once it is taken. */
+function treasureChest(island: Island, at: { x: number; z: number }) {
+  const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: '#6a3a22', flatShading: true }), band = new THREE.MeshLambertMaterial({ color: '#2e2a26', flatShading: true }), gold = new THREE.MeshLambertMaterial({ color: GOLD, emissive: '#5a4210', flatShading: true });
+  const W = 0.62, D = 0.4, H = 0.3;
+  const add = (m: THREE.Mesh, to: THREE.Object3D = g) => { m.castShadow = m.receiveShadow = true; to.add(m); return m; };
+  add(new THREE.Mesh(new THREE.BoxGeometry(W, H, D).translate(0, H / 2, 0), wood));
+  for (const x of [-0.2, 0.2]) add(new THREE.Mesh(new THREE.BoxGeometry(0.05, H + 0.01, D + 0.02).translate(x, H / 2, 0), band));
+  add(new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.06, D - 0.06).translate(0, H - 0.02, 0), gold)); // the hoard, under the lid
+  for (let i = 0; i < 5; i++) add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 8).translate(-0.18 + i * 0.09, H + 0.02 + (i % 2) * 0.012, (i % 3 - 1) * 0.06), gold));
+  const lid = new THREE.Group(); lid.position.set(0, H, -D / 2); g.add(lid); // hinged at the back
+  add(new THREE.Mesh(new THREE.CylinderGeometry(D / 2, D / 2, W, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).translate(0, 0, D / 2), wood), lid);
+  for (const x of [-0.2, 0.2]) add(new THREE.Mesh(new THREE.CylinderGeometry(D / 2 + 0.012, D / 2 + 0.012, 0.05, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).translate(x, 0, D / 2), band), lid);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.2), new THREE.MeshLambertMaterial({ color: '#a8231c', side: THREE.DoubleSide })); flag.position.set(0.34, 0.62, -0.1); g.add(flag); // a red rag on a stake by it
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.75, 5).translate(0.2, 0.37, -0.1), band));
+  g.position.set(at.x, groundAt(island, at.x, at.z), at.z); g.scale.setScalar(TILE * 1.4); g.userData.noMirror = true;
+  return { g, lid, folk: undefined };
+}
+
 function banner(island: Island, at: { x: number; z: number }, realm: Realm) {
   const g = new THREE.Group(), wf = island.wallFace, su = wf ? at.x * wf.ux + at.z * wf.uz : 0;
   const y = wf?.walk !== undefined && su > wf.out - 0.2 && su < wf.in + 0.2 ? Math.max(groundAt(island, at.x, at.z), wf.walk) : groundAt(island, at.x, at.z);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.6, 6).translate(0, 0.8, 0), new THREE.MeshLambertMaterial({ color: '#5a3c24', flatShading: true }));
-  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.42, 4, 1).translate(0.33, 1.32, 0), new THREE.MeshLambertMaterial({ color: realm === 'dead' ? '#3d4a3a' : '#8a2420', side: THREE.DoubleSide, flatShading: true }));
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.42, 4, 1).translate(0.33, 1.32, 0), new THREE.MeshLambertMaterial({ color: realm === 'dead' ? '#3d4a3a' : realm === 'bandits' ? '#1b2226' : '#8a2420', side: THREE.DoubleSide, flatShading: true }));
   const pos = cloth.geometry.attributes.position; // a little ripple in the cloth
   for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 9) * 0.03);
   cloth.geometry.computeVertexNormals();
@@ -5221,7 +5313,7 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 1
   {
     const box = f.previewBounds(), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
     // Portrait framing uses anatomical height, not long weapons or shields.
-    const half = size.y * .66;
+    const half = size.y * (kind === 'pirateBoatswain' ? .83 : .66); // leave room for the raised anchor
     const dist = half / Math.tan(THREE.MathUtils.degToRad(still.cam.fov) / 2) + Math.max(size.x, size.z) * .18;
     still.cam.aspect = 1;
     still.cam.position.set(c.x, c.y, c.z + dist);

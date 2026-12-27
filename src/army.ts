@@ -1,7 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
 import { doctrineOffer, openDoctrines, DOCTRINES, DOCTRINE_LIST, type DoctrineId } from './doctrine.ts';
-import { isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -15,6 +15,7 @@ export interface Hero { equipment?: EquipmentId; id: number; name: string; kind:
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
   endAt3?: boolean; // 3장의 끝: true, the voyage ended there (the plain ending); false, on into 4장 (the true ending waits there)
+  ch1Realm?: Realm; // 1장's foe once that map is left (the sea chart still marks it); older runs: the dead
   seenEvents?: EventId[]; // road meetings the maps of earlier chapters held: a later map does not deal them again
   level?: number; // 난이도 단계: 0 쉬움, 1 기본 (none: 1); 승천 단계는 그 위로
   storyFlags?: { id: string; row: number; chapter: number; done?: true }[]; // 이벤트의 뒷이야기: what a road meeting set going, paid out some steps later
@@ -64,7 +65,7 @@ export function randomBand(seed: number): Army {
   const r = rng(seed * 13 + 5);
   const pool = (Object.keys(UNITS) as UnitKind[]).filter((k) => (UNITS[k].tier ?? 0) >= 2 && UNITS[k].origin && !isFoeOrigin(UNITS[k].origin));
   const kinds = Array.from({ length: 5 + Math.floor(r() * 4) }, () => pool[Math.floor(r() * pool.length)]);
-  const army = newArmy(COMMON_HEROES[Math.floor(r() * COMMON_HEROES.length)].id, kinds, seed);
+  const army = newArmy(COMMON_HEROES[Math.floor(r() * COMMON_HEROES.length)].id, kinds, seed, undefined, undefined, 'dead'); // 모의전투는 언제나 망자와
   for (const h of army.heroes) h.history = { battles: 12, kills: 90, survived: 12, falls: 0, bestIsland: 9 }; // a seasoned hero: both merits
   for (const s of army.soldiers) if (finalKind(s.kind) && r() < 0.5) s.star = true;
   return army;
@@ -73,10 +74,10 @@ export function randomBand(seed: number): Army {
 /** A run starts with soldiers of these kinds (e.g. from rollStart). */
 /** The run's five peoples: whom the chapters draw their three from, and the reputations that count. */
 export const peoplesOf = (army: Pick<Army, 'peoples'>): Origin[] => army.peoples?.length ? army.peoples : PEOPLES;
-export function newArmy(heroId: number, kinds: UnitKind[], seed: number, face?: HeroFace, peoples?: Origin[]): Army {
+export function newArmy(heroId: number, kinds: UnitKind[], seed: number, face?: HeroFace, peoples?: Origin[], realm?: Realm): Army {
   const army: Army = {
     heroes: [], soldiers: [],
-    gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1, undefined, undefined, undefined, [], peoples ?? PEOPLES), ...(peoples ? { peoples } : {}), seed, nextId: 100, rand: rng(seed), relics: [], equipmentInventory: {}, heroSquads: true,
+    gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1, realm, undefined, undefined, [], peoples ?? PEOPLES), ...(peoples ? { peoples } : {}), seed, nextId: 100, rand: rng(seed), relics: [], equipmentInventory: {}, heroSquads: true,
   };
   joinHero(army, heroId, face ?? offeredFace(army, heroId));
   for (const k of kinds) addRecruit(army, k);
@@ -780,6 +781,7 @@ export function closestPeople(army: Army, chapter: number): Origin {
 }
 /** The road meetings of the map being left join those already seen this run (the merchant excepted: a shop may come again). */
 function noteSeenEvents(army: Army): EventId[] {
+  if (army.route.chapter === 1) army.ch1Realm = realmOf(army.route); // leaving 1장's map: remember whose islands they were
   const seen = new Set(army.seenEvents ?? []);
   for (const p of army.route.rows.flat()) if (p.event && p.event !== 'merchant') seen.add(p.event);
   return (army.seenEvents = [...seen]);
@@ -1076,7 +1078,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   if (owns(army, 'contract') && army.gold >= RELIC_DROP.contractGold) gold -= RELIC_DROP.contractGold; // the sellsword is paid after the fight, win or lose: with less in the purse before it, none came
   // a goal island's own reward
   const holdXp = res.won && goal === 'hold' ? Math.round(GOAL.holdXp * (res.shrine ?? 1)) : 0;
-  const goalGold = Math.round((!res.won ? 0 : goal === 'hunt' ? GOAL.huntGold : goal === 'hold' ? GOAL.holdGold : 0) * rewardMul(army.route.chapter));
+  const goalGold = Math.round((!res.won ? 0 : goal === 'hunt' ? GOAL.huntGold : goal === 'hold' ? GOAL.holdGold : goal === 'seal' && realmOf(army.route) === 'pirates' ? GOAL.chestGold * 3 : 0) * rewardMul(army.route.chapter));
   gold += goalGold;
   const hutGold = res.won && res.huts ? Math.round(res.huts[0] * HUTS.gold * rewardMul(army.route.chapter)) : 0;
   gold += hutGold;
@@ -1217,7 +1219,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
     }
   }
   if (res.won) army.island++;
-  const bonus = !res.won || !goal ? null : goal === 'seal' ? '봉인 완료' : goal === 'hunt' ? `주술사 현상금 +${goalGold}금` : `성당 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
+  const bonus = !res.won || !goal ? null : goal === 'seal' ? (goalGold ? `보물 상자 +${goalGold}금` : `${REALMS[realmOf(army.route)].goals?.seal?.name ?? '봉인'} 완료`) : goal === 'hunt' ? `${REALMS[realmOf(army.route)].goals?.hunt?.count ?? '주술사'} 현상금 +${goalGold}금` : `${REALMS[realmOf(army.route)].goals?.hold?.count ?? '성당'} 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
   const deed: DeedFacts = { won: res.won, boss, chapter: army.route.chapter, kinds: fieldedKinds, empty: res.empty ?? 0, mace: res.deedKills?.mace ?? 0, axe: res.deedKills?.axe ?? 0,
     lostRun: army.lostRun ?? 0, houses: army.housesSeen?.length ?? 0, merit2: army.heroes.filter((h) => armyMerit(army, h) >= 2).length, topTier: Math.max(0, ...army.soldiers.map((s) => UNITS[s.kind].tier ?? 1)) };
   return { deed, fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed, ...(fallenSoldiers.length ? { fallenSoldiers } : {}), ...(firstName ? { firstName } : {}), ...(mercs ? { mercs } : {}) };

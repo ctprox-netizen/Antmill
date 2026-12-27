@@ -42,7 +42,7 @@ export interface Island {
   tiles: Map<string, Tile>;
   camp: Tile; // where the army starts
   graves: Tile[]; // where the waves of the dead rise, across the island from the camp
-  bossLair?: 'dead' | 'north' | 'south' | 'west' | 'white' | 'lion' | 'wolf'; // chapter bosses have distinct arenas by realm
+  bossLair?: 'dead' | 'bandits' | 'north' | 'south' | 'west' | 'white' | 'lion' | 'wolf'; // chapter bosses have distinct arenas by realm
   hillFort?: boolean; // 진지 돌파 on a hill: the foe's position (graves[0]) is the top of the highest ground
   /** 내륙 맵의 모양: the outline the field was cut to; cells taken out of the grid are water or a rock massif (keys) */
   inlandShape?: InlandShape;
@@ -62,8 +62,8 @@ const LAIR_LANDING = [7, 10] as const;
 const LAIR_LANDING_SOUTH = [6, 9] as const;
 const LAIR_LANDING_WEST = [8, 11] as const;
 
-export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode, lair?: 'dead' | 'north' | 'south' | 'west' | 'white' | 'lion' | 'wolf'): Island {
-  if (lair === 'west' || lair === 'white' || lair === 'south' || lair === 'lion' || lair === 'wolf') return makeContinentalBattlefield(seed, field, mode, true, lair);
+export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode, lair?: 'dead' | 'bandits' | 'north' | 'south' | 'west' | 'white' | 'lion' | 'wolf'): Island {
+  if (lair === 'bandits' || lair === 'west' || lair === 'white' || lair === 'south' || lair === 'lion' || lair === 'wolf') return makeContinentalBattlefield(seed, field, mode, true, lair);
   // Authored boss arenas and deliberate high-ground/fortress missions retain their geometry.
   if (lair || mode === 'breach' || mode === 'height') return makeIslandCandidate(seed, field, closeOpening, landing, mode, lair);
   // A single blocking tile must not decide an ordinary encounter. Relocate bad landings first;
@@ -120,7 +120,8 @@ export const CONTINENTAL_RADIUS = 10;
 export type InlandLayout = 'open' | 'highland' | 'rolling' | 'valley' | 'gorge' | 'woodland' | 'wetland' | 'foothill' | 'village'
   | 'dunes' | 'mesa' | 'ashfield' | 'terraces' | 'summit' | 'pineRidge' | 'hedgerow' | 'ruinedKeep' | 'river' | 'kurgans';
 /** 세력 전용 지형: two grounds of each realm's own, drawn now and then in place of the field's usual layout. */
-export const REALM_LAYOUTS: Record<'west' | 'white' | 'south' | 'lion' | 'wolf', [InlandLayout, InlandLayout]> = {
+export const REALM_LAYOUTS: Record<'bandits' | 'west' | 'white' | 'south' | 'lion' | 'wolf', [InlandLayout, InlandLayout]> = {
+  bandits: ['woodland', 'valley'], // 까마귀 숲: deep woods; a hidden valley camp
   south: ['dunes', 'mesa'], // 붉은 모래: dune ridges; flat-topped rock mesas
   west: ['ashfield', 'terraces'], // 잿빛 평원: a burnt field of broken walls; stepped grey terraces
   white: ['summit', 'pineRidge'], // 산간지대: a high plateau under peaks; two pine-clad ridges
@@ -130,7 +131,8 @@ export const REALM_LAYOUTS: Record<'west' | 'white' | 'south' | 'lion' | 'wolf',
 export const REALM_LAYOUT_SHARE = 0.4;
 /** 보스 전장: a chapter boss always fights on its realm's own ground, its signature ground most often (BOSS_LAYOUT_LEAD),
  *  the realm's other ground now and then; the hills, groves and the side it faces still change from fight to fight. */
-export const BOSS_LAYOUTS: Record<'west' | 'white' | 'south' | 'lion' | 'wolf', [InlandLayout, InlandLayout]> = {
+export const BOSS_LAYOUTS: Record<'bandits' | 'west' | 'white' | 'south' | 'lion' | 'wolf', [InlandLayout, InlandLayout]> = {
+  bandits: ['gorge', 'woodland'], // 까마귀왕: the camp in its rock gorge; or the deep woods round it
   south: ['mesa', 'dunes'], // 모래 군주: a rock fortress over the sand; or open dune ridges
   west: ['terraces', 'ashfield'], // 철왕국 원수: stepped grey ramparts; or the burnt field before them
   white: ['summit', 'pineRidge'], // 용병 총대장: the high plateau under the peaks; or two pine ridges
@@ -138,7 +140,7 @@ export const BOSS_LAYOUTS: Record<'west' | 'white' | 'south' | 'lion' | 'wolf', 
   wolf: ['kurgans', 'river'], // 칸: the khans' burial mounds; or the river fords
 };
 export const BOSS_LAYOUT_LEAD = 0.65;
-type InlandRealm = 'west' | 'white' | 'south' | 'lion' | 'wolf';
+type InlandRealm = 'bandits' | 'west' | 'white' | 'south' | 'lion' | 'wolf';
 export function makeContinentalBattlefield(seed: number, field: Field, mode?: BattleMode, boss = false, realm: InlandRealm = 'west'): Island {
   const rand = rng(seed), R = CONTINENTAL_RADIUS;
   const dir = Math.floor(rand()*6), D = DIRS[dir], L = DIRS[(dir+1)%6], U = DIRS[(dir+5)%6];

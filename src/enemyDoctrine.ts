@@ -28,6 +28,8 @@ export function threatProfile(seen:readonly ObservedTroop[]) {
 const normal:Record<Threat,Doctrine>={ranged:'normal',cavalry:'normal',spear:'normal',shield:'normal',armour:'normal',light:'normal',mixed:'normal'};
 const doctrine:Record<Realm,Record<Threat,Doctrine>>={
   dead:normal,
+  bandits:{ranged:'wideAttack',cavalry:'pikeScreen',spear:'rangedProbe',shield:'wideAttack',armour:'armourFocus',light:'closeRanks',mixed:'normal'},
+  pirates:{ranged:'shieldAdvance',cavalry:'pikeScreen',spear:'rangedProbe',shield:'wideAttack',armour:'armourFocus',light:'closeRanks',mixed:'normal'},
   north:{ranged:'shieldAdvance',cavalry:'pikeScreen',spear:'rangedProbe',shield:'wideAttack',armour:'armourFocus',light:'closeRanks',mixed:'normal'},
   west:{ranged:'screenedFire',cavalry:'pikeScreen',spear:'rangedProbe',shield:'wideAttack',armour:'armourFocus',light:'closeRanks',mixed:'normal'},
   south:{ranged:'wideAttack',cavalry:'pikeScreen',spear:'rangedProbe',shield:'wideAttack',armour:'armourFocus',light:'wideAttack',mixed:'normal'},

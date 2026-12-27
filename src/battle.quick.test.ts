@@ -712,7 +712,7 @@ test('측면 우회: a fighter behind a friend already engaged walks round to an
 });
 
 test('직선 이동: on open level ground a move order walks a straight line, not a hex-grid zigzag', () => {
-  const army = newArmy(1, ['swordsman'], 9);
+  const army = newArmy(1, ['swordsman'], 9, undefined, undefined, 'dead');
   const battle = startBattle(makeIsland(9), army, 9);
   battle.nextWave = Infinity;
   const u = battle.units.find((o) => o.side === 'ally' && !o.hero)!;

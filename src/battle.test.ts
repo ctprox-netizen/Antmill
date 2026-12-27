@@ -9,7 +9,7 @@ import { isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRea
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
-const start = (o: Origin, hero: number, seed: number) => plainTraits(newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed)); // no 기질: plain numbers (traits.test.ts tries them)
+const start = (o: Origin, hero: number, seed: number) => plainTraits(newArmy(hero, Array(CAMPAIGN.startSoldiers).fill(ORIGINS[o].recruit), seed, undefined, undefined, 'dead')); // no 기질: plain numbers (traits.test.ts tries them)
 const village = (origin: Origin): Place => ({ type: 'village', origin, stock: 99, next: [] });
 
 /** Twelve promoted soldiers (spread over every branch, some to the top) and both heroes. */
@@ -671,7 +671,7 @@ test('a later chapter: its own realm, gold and the hurt healed, and a host that 
   assert.ok(hostStage({ chapter: 2, row: 8 }) > hostStage({ chapter: 2, row: 0 }));
   const b = startBattle(makeIsland(21), army, 21);
   assert.ok(Math.abs(b.foeMight - FOES.laterMight * pressAt(army.route.chapter, army.route.row) * stageMight(hostStage(army.route)) * (FOES.realmMight[realmOf(army.route)] ?? 1)) < 1e-9);
-  assert.equal(makeRoute(5, 1).realm, 'dead');
+  assert.ok(['dead', 'bandits', 'pirates'].includes(makeRoute(5, 1).realm!));
 });
 
 test('the western iron faction no longer overwhelms with crossbow volleys', () => {

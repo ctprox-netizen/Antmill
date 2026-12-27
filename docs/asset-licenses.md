@@ -50,3 +50,7 @@
 - 장수 20명의 전투 모델은 `src/figure.ts`에서 코드로 그린다(기본 도형 조합). 외부 에셋 없음.
 - 2026-12 UI 아이콘 9종(crest-anchor/flag/star/chain, cmd-hold/pace/prison, i-squads, i-escort): Gemini 생성, 표시 제거. 약관 조건 확인 필요.
 - 2026-12-25 워터마크 점검: `story/{crown-1,crown-2,crown-3,crown-clash,lion-1,lion-2,lion-3,white-1,white-2,white-3,wolf-1,wolf-2,wolf-3}.webp`, `terrain/white-{dirt,grass,mud,forest}.webp`, `crests/{crown,alpine-pavise}.png`에 남아 있던 Gemini 반짝이 표시 제거(반투명 합성을 역산해 밑그림 복원, 문장은 투명 영역의 표시만 삭제).
+
+### 1장 도적단·해적단 도입 그림
+
+`public/assets/story/bandits-1.webp`, `pirates-{1,2,3}.webp`는 사용자 제공 그림을 OpenAI 이미지 도구로 편집해 우측 하단 별 표시를 제거했다. `bandits-{2,3}.webp`는 도적단 첫 장을 참고해 같은 도구로 새로 제작한 임시본이다. 6장 모두 1600×900 WebP로 변환했다. 원본 생성 서비스와 요금제는 미확인이다. 교체 시 이 기록도 갱신한다.
