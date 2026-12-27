@@ -2053,7 +2053,7 @@ function showLevelRules() {
   document.body.append(overlay);
 }
 /** A played foe people's own pictures: until its map coin and village scene are drawn, the nearest islanders' stand in. */
-const FOE_ART_READY = new Set<string>([...FOE_PEOPLES.filter((r) => r !== 'pirates').map((r) => `village-f_${r}`), 'scene-f_dead', 'scene-f_bandits']); // 1장's bandits and pirates: no map icon drawn yet // map icons for all seven; of the village scenes only the dead's is its own (the rest stand in a realm's)
+const FOE_ART_READY = new Set<string>([...FOE_PEOPLES.map((r) => `village-f_${r}`), 'scene-f_dead', 'scene-f_bandits', 'scene-f_pirates']); // map icons for all seven; of the village scenes only the dead's is its own (the rest stand in a realm's)
 const FOE_COIN_STAND_IN: Record<FoeOrigin, Origin> = { f_dead: 'wetland', f_bandits: 'forest', f_pirates: 'coast', f_north: 'forest', f_south: 'nomad', f_west: 'mountain', f_white: 'mountain', f_lion: 'coast', f_wolf: 'nomad' };
 const villageArt = (o?: Origin | null) => !o ? 'village-coast' : isFoeOrigin(o) && !FOE_ART_READY.has(`village-${o}`) ? `village-${FOE_COIN_STAND_IN[o]}` : `village-${o}`;
 /** The village scene behind the hire board: a played foe people's from its realm's own villages (the dead's own is still to be drawn). */
@@ -2367,6 +2367,7 @@ const REALM_MAP_ART: Partial<Record<Realm, Set<string>>> = {
   lion: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
   wolf: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
   bandits: new Set(['battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
+  pirates: new Set(['landing', 'battle', 'elite', 'boss', 'event', 'goal-seal', 'goal-hunt', 'goal-hold']),
 };
 /** 전투 유형·목표·진형 아이콘 (assets/ui): 예전의 글자 기호(⚑ ⛟ ▣ …) 대신 그린 그림 */
 const UI_ART = `${import.meta.env.BASE_URL}assets/ui/`;
@@ -2416,6 +2417,7 @@ const REALM_ART: Partial<Record<Realm, Record<string, string>>> = {
   white: { 'village-coast': 'village-white', 'village-mountain': 'village-white', 'village-forest': 'village-white', 'camp-night': '-white', 'trader-stall': '-white' }, // 백십자: 알프스 산간 마을·야영·행상인
   lion: { 'village-coast': 'village-lion', 'village-mountain': 'village-lion', 'village-forest': 'village-lion', 'camp-night': '-lion', 'trader-stall': '-lion' }, // 황금사자: 왕령 농경 마을·야영·행상인
   wolf: { 'village-coast': 'village-wolf', 'village-mountain': 'village-wolf', 'village-forest': 'village-wolf', 'camp-night': '-wolf', 'trader-stall': '-wolf' }, // 푸른늑대: 목책 유목 마을·초원 야영·대상 천막
+  pirates: { 'camp-night': '-pirates', 'trader-stall': '-pirates' }, // 해적단: 밤 해변 야영·부두 밀수 노점
   bandits: { 'camp-night': '-bandits', 'trader-stall': '-bandits' }, // 도적단: 숲속 야영·장물 노점 (마을은 1장 그림 그대로)
   west: { 'village-coast': '-west', 'village-mountain': 'village-coast-west', 'village-forest': '-west', 'camp-night': '-west', 'trader-stall': '-west' },
 };

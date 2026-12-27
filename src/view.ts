@@ -104,7 +104,7 @@ const HITSTOP = { heavy: 0.025, kill: 0.045, homer: 0.065, killFly: 1.2, gap: 0.
 
 const BIG_BARS = matchMedia('(min-width:1100px) and (min-height:650px) and (pointer:fine)');
 
-const BOSS_BANNERS = new Set<UnitKind>(['general', 'jarl', 'sandLord', 'ironMarshal', 'whiteCaptain', 'lionCommander', 'wolfKhan', 'varkan']);
+const BOSS_BANNERS = new Set<UnitKind>(['general', 'jarl', 'sandLord', 'ironMarshal', 'whiteCaptain', 'lionCommander', 'wolfKhan', 'varkan', 'roque']);
 
 export class View {
   readonly renderer: THREE.WebGLRenderer;

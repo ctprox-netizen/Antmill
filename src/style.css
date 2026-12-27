@@ -7483,6 +7483,7 @@ img { -webkit-user-drag:none; user-select:none; }
 #map[data-realm="lion"] #route.route { background: url("/assets/map/background-lion.webp") center / 100% 100% no-repeat, #e8dbb5; }
 #map[data-realm="wolf"] #route.route { background: url("/assets/map/background-wolf.webp") center / 100% 100% no-repeat, #e4dec1; }
 #map[data-realm="bandits"] #route.route { background: url("/assets/map/background-bandits.webp") center / 100% 100% no-repeat, #e2d8b8; }
+#map[data-realm="pirates"] #route.route { background: url("/assets/map/background-pirates.webp") center / 100% 100% no-repeat, #e2d8b8; }
 #map[data-chapter="4"] #route.route { background: url("/assets/map/background-crown.webp") center / 100% 100% no-repeat, #e6dcb8; }
 
 /* A compact, always discoverable recovery guide above the reserve roster. */
