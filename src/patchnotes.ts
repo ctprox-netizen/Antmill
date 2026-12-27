@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.234.1', d: '2026-12-27', items: [
+    '사건 전투(병사 합류 등 약속된 보상) 승리 창에서 창 높이가 낮으면(창모드·폰) 「지도로 돌아가기」 버튼이 보상 목록과 겹치던 문제 수정: 내용이 길면 승리 창 안에서 스크롤됨.',
+  ] },
   { v: '0.234.0', d: '2026-12-27', items: [
     '적 세력(도적단·해적단 등)을 데리고 시작한 원정에서 2장·3장 진입 시 민족이 4개로 보이던 문제 수정: 상륙할 때 원정 세력 목록이 사라지던 버그. 이미 진행 중인 저장도 불러올 때 복구됨.',
     '도적단·해적단 보스 처치 보상 추가: 보스 전용 유물 2개 중 하나와 교리 선택이 나옴 (예전에는 보상 없이 넘어감).',

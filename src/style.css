@@ -9717,3 +9717,8 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 .people-detail .people-detail-text p { max-width: none; }
 /* 도적단·해적단: 문장 그림이 오기 전 두목 얼굴로 대신 (초상은 여백이 커서 키워 보인다; 자리 크기는 그대로) */
 img.crest-stand-in { transform: scale(1.7); transform-origin: 50% 60%; }
+/* 이야기 전투 보상처럼 승리 창 내용이 길면, 버튼을 덮지 않고 본문만 스크롤 (낮은 창모드·폰) */
+#end.won #end-body:has(.end-story) { overflow-y: auto !important; overscroll-behavior: contain; }
+#end.won #end-body:has(.end-story) { scrollbar-width: thin; scrollbar-color: #8a6238 transparent; }
+#end.won #end-body:has(.end-story)::-webkit-scrollbar { display: block; width: 6px; }
+#end.won #end-body:has(.end-story)::-webkit-scrollbar-thumb { background: #8a6238; border-radius: 3px; }
