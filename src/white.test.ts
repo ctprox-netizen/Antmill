@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FOE_TREES, UNITS, REALM_ELITES, FIELD_LIST, REALM_EVENTS, PROMOTIONS, realmsForChapter, foeRealm, capsAt, houseOf, ROUTE } from './data.ts';
+import { FOE_TREES, UNITS, REALM_ELITES, FIELD_LIST, REALM_EVENTS, PROMOTIONS, realmsForChapter, foeRealm, capsAt, houseOf, ROUTE, CH1_EXTRA_LIVE } from './data.ts';
 import { makeRoute, drawRealm, hostStage } from './route.ts';
 import { newArmy, enableDeveloperArmy, developerChapter, meet, canChoose } from './army.ts';
 import { hostFor, startBattle, step, pikeRankSupported, type Unit } from './battle.ts';
@@ -11,7 +11,7 @@ test('white cross roster, chapter pool, and inland hosts are self-contained', ()
   const t = FOE_TREES.white;
   const kinds = [t.zero,t.root,...t.lines.flat(),...t.specials,t.boss];
   assert.equal(new Set(kinds).size,14);
-  assert.deepEqual(realmsForChapter(1),['dead']);
+  assert.deepEqual(realmsForChapter(1),CH1_EXTRA_LIVE?['dead','bandits','pirates']:['dead']);
   assert.deepEqual(realmsForChapter(2),['north','south','west']);
   assert.deepEqual(realmsForChapter(3),['white','lion','wolf']);
   assert.equal(houseOf('white'),'alpine');

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { heroOffer, canChoose, eventChoiceBlock, armyCap, eventHirePrice, meet, hireBoard, hirePeoples, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
-import { CAMPAIGN, HIRE, NOBLE_COMPANY, HOUSES, ORIGINS, houseOf, PEOPLES, UNITS, rewardMul, nobleExtraAt, isHouse } from './data.ts';
+import { CAMPAIGN, HIRE, NOBLE_COMPANY, HOUSES, ORIGINS, houseOf, PEOPLES, UNITS, rewardMul, nobleExtraAt, isHouse, realmsForChapter } from './data.ts';
 import { makeRoute, type Place } from './route.ts';
 
 const village = (): Place => ({ type: 'village', origin: 'coast', field: null, stock: 4, lane: 0, next: [] });
@@ -78,7 +78,7 @@ test('2장 북방: some villages offer one dear retainer of the fjord lord, in a
   for (let seed = 1; seed < 60; seed++) {
     const dead = newArmy(1, [], seed);
     const one = hireBoard(dead, village()); assert.equal(one.length, 4, 'chapter one: the grey tower has a row too');
-    for (const x of one[3]) if (x) assert.equal(x.origin, 'greytower');
+    for (const x of one[3]) if (x) assert.ok(realmsForChapter(1).map(houseOf).includes(x.origin), x.origin); // 망자 가문, 또는 같은 장 다른 가문
     const army = newArmy(1, [], seed);
     army.route.realm = 'north';
     const board = hireBoard(army, village());
@@ -98,7 +98,7 @@ test('2장 북방: some villages offer one dear retainer of the fjord lord, in a
   const north = newArmy(1, [], 3); north.route.realm = 'north';
   assert.equal(settle(north, res(), false, false, 'hold').noble, 'retainer');
   assert.ok(north.soldiers.some((s) => s.kind === 'retainer'));
-  const dead = newArmy(1, [], 3);
+  const dead = newArmy(1, [], 3); dead.route.realm = 'dead';
   assert.equal(settle(dead, res(), false, false, 'hold').noble, 'greyRetainer'); // 1장: the grey tower's
   assert.equal(settle(north, res(), false).noble, undefined, 'no goal, no retainer');
   assert.equal(UNITS.retainer.tier, 2);
