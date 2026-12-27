@@ -413,7 +413,7 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
   // a harder row: half of it in numbers, half in soldiers a tier up (one tier ≈ FOES.tierPower), so the foe is seen to grow
   const curve = lift > 1 ? 1 + (lift - 1) * (1 - FOES.curveTier) : lift;
   const tierUp = lift > 1 ? ((lift - 1) * FOES.curveTier) / (FOES.tierPower - 1) : 0;
-  const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * stageCrowd * curve * foeGrowth(grown) * (FIELDS[field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd * (typeof elite === 'string' ? ELITE_CROWD[elite] ?? 1 : 1) : boss ? (realm === 'dead' ? ROUTE.bossCrowd : ROUTE.bossCrowdRealm[realm] ?? ROUTE.bossCrowdLater) : goal ? GOAL.crowd[goal] : mode ? MODES[mode].crowd : 1)))).map((count) => {
+  const waves = wavesFor(n).map((c) => Math.max(1, Math.round(c * FOES.count * (boss ? 1 : FOES.realmCrowd[realm] ?? 1) * stageCrowd * curve * foeGrowth(grown) * (FIELDS[field].crowd ?? 1) * (elite ? ROUTE.eliteCrowd * (typeof elite === 'string' ? ELITE_CROWD[elite] ?? 1 : 1) : boss ? (realm === 'dead' ? ROUTE.bossCrowd : ROUTE.bossCrowdRealm[realm] ?? ROUTE.bossCrowdLater) : goal ? GOAL.crowd[goal] : mode ? MODES[mode].crowd : 1)))).map((count) => {
     const kinds: UnitKind[] = [];
     for (const [k, share] of mix) for (let c = Math.floor(share * count + mixRand()); c > 0 && kinds.length < count; c--) kinds.push(k);
     while (kinds.length < count) kinds.push(R.filler);

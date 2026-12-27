@@ -152,7 +152,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   marshSpearShield: { name: '습지 방패창병', origin:'wetland', tier:3, hp:132, dmg:12, cooldown:1.3, range:MELEE+.35, speed:1.9, def:4, shield:.55,antiCharge:true, note:'장병기 돌격 저지' },
   marshSling: { name: '습지 투석병', origin:'wetland', tier:2, hp:74, dmg:13, cooldown:1.7, range:5.5, speed:2.3, def:1, ranged:true,ammo:6,closeIn:1.4,acc:78,melee:{dmg:10,cooldown:1.15}, note:'투척 후 근접무기 전환' },
   marshVeteranSling: { name: '습지 숙련투석병', origin:'wetland', tier:3, hp:99, dmg:17, cooldown:1.85, range:6.5, speed:2.2, def:2, ranged:true,ammo:8,throwStun:.4,closeIn:1.4,acc:84,melee:{dmg:13,cooldown:1.1}, note:'돌 8발, 지속 견제·경직 0.4초' },
-  marshCrossbow: { name: '습지 사냥쇠뇌병', origin:'wetland', tier:3, hp:63, dmg:17, cooldown:2.7, range:8, speed:2.1, def:2, ranged:true,acc:88,pierce:.55, note:'원거리 견제' },
+  marshCrossbow: { name: '습지 사냥쇠뇌병', origin:'wetland', tier:3, hp:88, dmg:20.5, cooldown:2.7, range:8, speed:2.1, def:2, ranged:true,acc:88,pierce:.55, note:'원거리 견제' },
   // Chapter 4, Black Crown: enemy-only independent unit definitions (not in the chapter 1–3 pools).
   crownShield: { name: '왕관 방패병', tier: 2, hp: 67, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.4, def: 3, wall: true, shield: .4, note: '밀집 방패벽. 정면에서 강하고 도끼에 취약' },
   crownPike: { name: '왕관 장창병', tier: 3, hp: 88, dmg: 12, cooldown: 1.45, range: MELEE + .78, speed: 1.72, antiCharge: true, pikeRank: true, def: 3, note: '방패벽 뒤에서 장창으로 보병과 기병을 저지' },
@@ -170,7 +170,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   phalanx: { name: '해안 방진대장', shield: 0.55, tier: 4, origin: 'coast', hp: 150, dmg: 14, cooldown: 1.4, range: MELEE + 0.6, speed: 1.8, antiCharge: true, def: 5, note: '돌격 저지. 높은 방어, 화살 피해 55%' },
   swordsman: { name: '해안 검방병', shield: 0.6, tier: 2, origin: 'coast', hp: 100, dmg: 9, cooldown: 1.0, range: MELEE, speed: 2.1, def: 3, eva: 10, note: '균형형 방패병. 화살 피해 60%' },
   guardsman: { name: '해안 근위병', shield: 0.45, tier: 3, origin: 'coast', hp: 124, dmg: 10, cooldown: 1.0, range: MELEE, speed: 1.9, def: 5, eva: 5, note: '호위: 옆 아군 피해 20% 대신 받음' },
-  javelineer: { name: '해안 투창병', shield: 0.6, ammo: 5, closeIn: 1.4, pierce: 0.5, melee: { dmg: 14, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 104, dmg: 21, cooldown: 2.5, range: 4.5, speed: 2.2, ranged: true, def: 1, acc: 80, eva: 10, note: '투창 5자루: 맞으면 경직. 관통 50%' },
+  javelineer: { name: '해안 투창병', shield: 0.6, ammo: 5, closeIn: 1.4, pierce: 0.5, melee: { dmg: 14, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 116, dmg: 21, cooldown: 2.5, range: 4.5, speed: 2.2, ranged: true, def: 2, acc: 80, eva: 10, note: '투창 5자루: 맞으면 경직. 관통 50%' },
   crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 42, dmg: 13, cooldown: 2.7, range: 8, speed: 2.0, ranged: true, acc: 90, eva: 5, note: '한 방이 강함. 관통 50%' },
   arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 46, dmg: 20, cooldown: 3.3, range: 10, speed: 1.9, ranged: true, def: 1, acc: 95, note: '최장 사거리, 관통 70%. 장전 느림' },
   lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 112, dmg: 18, cooldown: 1.95, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 2.5칸 도움닫기 후 돌격 3배. 직접 이동으로 재돌격. 창병에 막힘' },
@@ -182,7 +182,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   axeman: { name: '산악 도끼병', shieldBreak: 1.5, tier: 2, origin: 'mountain', hp: 108, dmg: 15, cooldown: 1.5, range: MELEE, speed: 1.8, def: 2, acc: 90, eva: 5, note: '크게 베기. 방패에 1.5배' },
   warlord: { name: '산악 양손도끼병', shieldBreak: 1.5, cleave: 2, tier: 3, origin: 'mountain', hp: 130, dmg: 19, cooldown: 1.9, range: MELEE + 0.2, speed: 1.8, def: 3, acc: 85, note: '앞의 적 셋 베기. 방패에 1.5배' },
   berserker: { name: '산악 광전사', shieldBreak: 1.5, rage: true, tier: 4, origin: 'mountain', hp: 180, dmg: 17, cooldown: 1.1, range: MELEE, speed: 2.4, def: 3, acc: 90, eva: 15, note: '쌍도끼 연타. 체력 60% 아래: 분노(공격 속도 대폭 상승·회피 상승)' },
-  axethrower: { name: '산악 투척도끼병', shieldBreak: 1.5, ammo: 5, closeIn: 1.4, melee: { dmg: 15, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 108, dmg: 20, cooldown: 2.4, range: 4, speed: 1.9, ranged: true, def: 1, acc: 75, eva: 10, note: '투척 도끼 5자루: 맞으면 경직. 투척·근접 방패에 1.5배' },
+  axethrower: { name: '산악 투척도끼병', shieldBreak: 1.5, ammo: 5, closeIn: 1.4, melee: { dmg: 16, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 140, dmg: 23, cooldown: 2.4, range: 4, speed: 1.9, ranged: true, def: 2, acc: 80, eva: 10, note: '투척 도끼 5자루: 맞으면 경직. 투척·근접 방패에 1.5배' },
   shieldbearer: { name: '산악 방패병', shieldWall: true, shield: 0.55, tier: 2, origin: 'mountain', hp: 120, dmg: 8, cooldown: 1.4, range: MELEE, speed: 1.6, def: 4, note: '방패벽: 뒤 아군 화살 피해 -25%' },
   ironclad: { name: '산악 중갑병', shieldWall: true, shield: 0.5, tier: 3, origin: 'mountain', hp: 145, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, def: 6, note: '높은 방어력. 주변 아군 화살 피해 -25%' },
   ironwall: { name: '산악 철벽수호병', shieldWall: true, shield: 0.4, tier: 4, origin: 'mountain', hp: 175, dmg: 10, cooldown: 1.4, range: MELEE, speed: 1.5, def: 7, note: '가장 단단한 방패병. 주변 아군 화살 피해 -25%' },
@@ -193,7 +193,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   // 숲 민족: 활과 칼. 빠르다
   woodsman: { name: '숲 징집병', tier: 1, origin: 'forest', hp: 60, dmg: 7, cooldown: 1.0, range: MELEE, speed: 2.8, eva: 15, note: '빠른 단검 신병' },
   hunter: { name: '숲 단궁병', tier: 2, origin: 'forest', hp: 48, dmg: 9, cooldown: 1.15, range: 6, speed: 2.8, ranged: true, acc: 80, eva: 15, note: '빠른 연사, 빠른 이동' },
-  longbow: { name: '숲 장궁병', tier: 3, origin: 'forest', hp: 46, dmg: 15, cooldown: 1.7, range: 9, speed: 2.8, ranged: true, acc: 85, eva: 15, note: '먼 사거리, 빠른 사격. 고지 추천' },
+  longbow: { name: '숲 장궁병', tier: 3, origin: 'forest', hp: 52, dmg: 14, cooldown: 1.7, range: 9, speed: 2.8, ranged: true, acc: 85, eva: 15, note: '먼 사거리, 빠른 사격. 고지 추천' },
   marksman: { name: '숲 명궁', trueAim: true, pierce: 0.4, tier: 4, origin: 'forest', hp: 58, dmg: 19, cooldown: 1.8, range: 11, speed: 2.9, ranged: true, def: 1, acc: 100, eva: 20, note: '회피 무시, 관통 40%. 최장 사거리' },
   swordbow: { name: '숲 검활병', closeIn: 1.8, melee: { dmg: 11, cooldown: 0.95 }, tier: 3, origin: 'forest', hp: 76, dmg: 12, cooldown: 1.2, range: 6, speed: 3.0, ranged: true, def: 1, acc: 90, eva: 20, note: '원거리는 활, 근접은 칼' },
   skirmisher: { name: '숲 습격병', tier: 2, origin: 'forest', hp: 62, dmg: 8, cooldown: 0.65, range: MELEE, speed: 3.2, eva: 30, note: '최고 회피, 빠름. 방어력에 약함' },
@@ -205,25 +205,25 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   // 북방 피오르 가문: a slow, armoured mace-and-shield household.
   // 회색 탑 가문 (1장): long sword and kite shield, the plainest of the great houses' foot; hired earliest, so about 80% of 2장's fjord retainers rank for rank
   greyRetainer: { name: '회색 탑 종사', shield: 0.5, guard: 0.9, pierce: 0.2, tier: 2, origin: 'greytower', hp: 109, dmg: 11, cooldown: 1.2, range: MELEE, speed: 1.85, def: 3, eva: 5, note: '장검과 카이트 방패. 근접 피해 10% 막음' },
-  greyOathKnight: { name: '회색 탑 서약기사', shield: 0.45, guard: 0.8, pierce: 0.3, tier: 3, origin: 'greytower', hp: 140, dmg: 12, cooldown: 1.2, range: MELEE, speed: 1.75, def: 5, eva: 5, note: '사슬과 판금. 근접 피해 20% 막음' },
+  greyOathKnight: { name: '회색 탑 서약기사', shield: 0.45, guard: 0.8, pierce: 0.3, tier: 3, origin: 'greytower', hp: 133, dmg: 12, cooldown: 1.2, range: MELEE, speed: 1.75, def: 5, eva: 5, note: '사슬과 판금. 근접 피해 20% 막음' },
   oakWarden: { name: '참나무 사냥터지기', tier: 2, origin: 'oakhill', closeIn: 1.8, melee: { dmg: 7, cooldown: 1.0 }, hp: 42, dmg: 12, cooldown: 1.55, range: 7, speed: 2.6, ranged: true, def: 1, acc: 82, eva: 6, note: '장궁과 사냥칼. 붙으면 칼로 싸움' },
-  oakLongbow: { name: '참나무 장궁 종사', tier: 3, origin: 'oakhill', closeIn: 1.8, melee: { dmg: 9, cooldown: 1.0 }, hp: 66, dmg: 17, cooldown: 1.65, range: 8, speed: 2.5, ranged: true, def: 1, acc: 85, eva: 6, note: '사슬 셔츠와 장궁. 먼 사거리' },
-  oakMarksman: { name: '참나무 영주 사수', tier: 4, origin: 'oakhill', closeIn: 1.8, melee: { dmg: 10.5, cooldown: 1.0 }, pierce: 0.25, hp: 71, dmg: 21, cooldown: 1.7, range: 9, speed: 2.5, ranged: true, def: 2, acc: 90, eva: 6, note: '영주가의 사수. 관통 25%, 최장 사거리' },
+  oakLongbow: { name: '참나무 장궁 종사', tier: 3, origin: 'oakhill', closeIn: 1.8, melee: { dmg: 9, cooldown: 1.0 }, hp: 66, dmg: 17.7, cooldown: 1.65, range: 8, speed: 2.5, ranged: true, def: 1, acc: 85, eva: 6, note: '사슬 셔츠와 장궁. 먼 사거리' },
+  oakMarksman: { name: '참나무 영주 사수', tier: 4, origin: 'oakhill', closeIn: 1.8, melee: { dmg: 10.5, cooldown: 1.0 }, pierce: 0.25, hp: 74, dmg: 19.8, cooldown: 1.7, range: 9, speed: 2.5, ranged: true, def: 2, acc: 90, eva: 6, note: '영주가의 사수. 관통 25%, 최장 사거리' },
   beaconSpear: { name: '등대 창병', tier: 2, origin: 'beacon', shield: 0.55, guard: 0.9, hp: 111, dmg: 12.5, cooldown: 1.35, range: MELEE + 0.3, speed: 1.9, antiCharge: true, def: 3, eva: 5, note: '창과 원형 방패. 돌격 저지, 반격 2배' },
   beaconMarine: { name: '등대 해병', tier: 3, origin: 'beacon', shield: 0.48, guard: 0.85, pierce: 0.15, hp: 136, dmg: 13.5, cooldown: 1.35, range: MELEE + 0.45, speed: 1.85, antiCharge: true, def: 5, eva: 5, note: '긴 창. 뒷줄에서도 찌름, 돌격 저지' },
-  beaconGuard: { name: '등대 근위', tier: 4, origin: 'beacon', shield: 0.45, guard: 0.8, pierce: 0.25, hp: 175, dmg: 14, cooldown: 1.3, range: MELEE + 0.5, speed: 1.8, antiCharge: true, def: 6, eva: 5, note: '등대 성의 마지막 근위. 긴 창과 판금' },
-  greyGuard: { name: '회색 탑 근위기사', shield: 0.4, guard: 0.75, pierce: 0.4, tier: 4, origin: 'greytower', hp: 171, dmg: 13, cooldown: 1.2, range: MELEE, speed: 1.7, def: 6, eva: 5, note: '백작가의 마지막 근위. 근접 피해 25% 막음' },
-  retainer: { stunHit: 0.2, name: '피오르 철퇴 종사', shield: 0.5, guard: 0.9, pierce: 0.25, tier: 2, origin: 'noble', hp: 104, dmg: 10.5, cooldown: 1.2, range: MELEE, speed: 1.8, def: 4, eva: 5, note: '철퇴로 갑옷을 뭉갬. 근접 피해 10% 막음' },
-  oathshield: { stunHit: 0.25, name: '피오르 서약 철퇴병', shield: 0.45, guard: 0.8, pierce: 0.35, tier: 3, origin: 'noble', hp: 146, dmg: 13, cooldown: 1.25, range: MELEE, speed: 1.7, def: 5, note: '두꺼운 갑옷. 철퇴 관통, 근접 피해 20% 막음' },
-  oathguard: { stunHit: 0.35, name: '피오르 맹세의 방패', shield: 0.4, guard: 0.75, pierce: 0.45, tier: 4, origin: 'noble', hp: 162, dmg: 12, cooldown: 1.25, range: MELEE, speed: 1.65, def: 7, note: '판금과 금장 철퇴. 근접 피해 25% 막음' },
+  beaconGuard: { name: '등대 근위', tier: 4, origin: 'beacon', shield: 0.45, guard: 0.8, pierce: 0.25, hp: 170, dmg: 14, cooldown: 1.3, range: MELEE + 0.5, speed: 1.8, antiCharge: true, def: 6, eva: 5, note: '등대 성의 마지막 근위. 긴 창과 판금' },
+  greyGuard: { name: '회색 탑 근위기사', shield: 0.4, guard: 0.75, pierce: 0.4, tier: 4, origin: 'greytower', hp: 165, dmg: 13, cooldown: 1.2, range: MELEE, speed: 1.7, def: 6, eva: 5, note: '백작가의 마지막 근위. 근접 피해 25% 막음' },
+  retainer: { stunHit: 0.2, name: '피오르 철퇴 종사', shield: 0.5, guard: 0.9, pierce: 0.25, tier: 2, origin: 'noble', hp: 120, dmg: 11, cooldown: 1.2, range: MELEE, speed: 1.8, def: 3, eva: 5, note: '철퇴로 갑옷을 뭉갬. 근접 피해 10% 막음' },
+  oathshield: { stunHit: 0.25, name: '피오르 서약 철퇴병', shield: 0.45, guard: 0.8, pierce: 0.35, tier: 3, origin: 'noble', hp: 164, dmg: 14, cooldown: 1.25, range: MELEE, speed: 1.7, def: 4, note: '두꺼운 갑옷. 철퇴 관통, 근접 피해 20% 막음' },
+  oathguard: { stunHit: 0.35, name: '피오르 맹세의 방패', shield: 0.4, guard: 0.75, pierce: 0.45, tier: 4, origin: 'noble', hp: 173, dmg: 15, cooldown: 1.25, range: MELEE, speed: 1.65, def: 6, note: '판금과 금장 철퇴. 근접 피해 25% 막음' },
   // 남방 황금 초승달 가문: javelin, one-handed curved blade and shield; throws first, then cuts in at the side.
-  sandRetainer: { name: '초승달 투창 종사', origin: 'crescent', tier: 2, ranged: true, ammo: 3, closeIn: 1.4, pierce: 0.25, shield: 0.6, flank: 1.2, melee: { dmg: 9, cooldown: 1.0 }, hp: 82, dmg: 18, cooldown: 2.4, range: 4.5, speed: 2.5, def: 2, acc: 80, eva: 9, note: '투창 3자루: 맞으면 경직. 곡도와 방패로 근접, 측면 공격 1.2배' },
-  sandOathguard: { name: '초승달 곡도 투창병', origin: 'crescent', tier: 3, ranged: true, ammo: 4, closeIn: 1.4, pierce: 0.3, shield: 0.5, flank: 1.25, melee: { dmg: 13.5, cooldown: 0.95 }, hp: 114, dmg: 22, cooldown: 2.3, range: 4.8, speed: 2.6, def: 2, acc: 82, eva: 10, note: '투창 4자루, 관통 30%. 곡도 연타, 측면 공격 1.25배' },
-  sandEmirGuard: { name: '황금 초승달 친위대', origin: 'crescent', tier: 4, ranged: true, ammo: 5, closeIn: 1.4, pierce: 0.35, shield: 0.45, flank: 1.3, melee: { dmg: 14, cooldown: 0.9 }, hp: 120, dmg: 24.5, cooldown: 2.2, range: 5, speed: 2.7, def: 4, acc: 85, eva: 11, note: '가문의 최정예. 투창 5자루, 금장 곡도와 방패, 측면 공격 1.3배' },
+  sandRetainer: { name: '초승달 투창 종사', origin: 'crescent', tier: 2, ranged: true, ammo: 3, closeIn: 1.4, pierce: 0.25, shield: 0.6, flank: 1.2, melee: { dmg: 9, cooldown: 1.0 }, hp: 84, dmg: 18, cooldown: 2.4, range: 4.5, speed: 2.5, def: 2, acc: 80, eva: 9, note: '투창 3자루: 맞으면 경직. 곡도와 방패로 근접, 측면 공격 1.2배' },
+  sandOathguard: { name: '초승달 곡도 투창병', origin: 'crescent', tier: 3, ranged: true, ammo: 4, closeIn: 1.4, pierce: 0.3, shield: 0.5, flank: 1.25, melee: { dmg: 13.5, cooldown: 0.95 }, hp: 152, dmg: 22, cooldown: 2.3, range: 4.8, speed: 2.6, def: 2, acc: 82, eva: 10, note: '투창 4자루, 관통 30%. 곡도 연타, 측면 공격 1.25배' },
+  sandEmirGuard: { name: '황금 초승달 친위대', origin: 'crescent', tier: 4, ranged: true, ammo: 5, closeIn: 1.4, pierce: 0.35, shield: 0.45, flank: 1.3, melee: { dmg: 14, cooldown: 0.9 }, hp: 163, dmg: 24.5, cooldown: 2.2, range: 5, speed: 2.7, def: 4, acc: 85, eva: 11, note: '가문의 최정예. 투창 5자루, 금장 곡도와 방패, 측면 공격 1.3배' },
   // 서방 흑철 성채 가문: a heavy crossbow to shoot with, a two-handed sword on the back for whoever comes close.
   ironRetainer: { name: '성채 쇠뇌 종사', origin: 'citadel', tier: 2, ranged: true, closeIn: 1.8, pierce: 0.3, meleePierce: 0.1, cleave: 1, melee: { dmg: 10.5, cooldown: 1.6 }, hp: 48, dmg: 16.5, cooldown: 2.8, range: 8, speed: 1.9, def: 1, acc: 90, eva: 5, note: '쇠뇌 관통 40%. 붙으면 양손검으로 옆 적까지 벰' },
-  ironOathguard: { name: '성채 강철 쇠뇌병', origin: 'citadel', tier: 3, ranged: true, closeIn: 1.8, pierce: 0.75, meleePierce: 0.15, cleave: 1, melee: { dmg: 12.5, cooldown: 1.6 }, hp: 74, dmg: 24, cooldown: 3, range: 9, speed: 1.8, def: 1, acc: 92, eva: 5, note: '강철 쇠뇌 관통 45%, 긴 사거리. 양손검 휩쓸기' },
-  ironHouseGuard: { name: '흑철 성채 쇠뇌기사', origin: 'citadel', tier: 4, ranged: true, closeIn: 1.8, pierce: 0.85, meleePierce: 0.2, cleave: 2, melee: { dmg: 13, cooldown: 1.6 }, hp: 60, dmg: 27, cooldown: 2.6, range: 9.5, speed: 1.75, def: 2, acc: 95, eva: 5, note: '가문의 최정예. 흑철 쇠뇌 관통 50%, 양손검 관통 20%, 휩쓸기' },
+  ironOathguard: { name: '성채 강철 쇠뇌병', origin: 'citadel', tier: 3, ranged: true, closeIn: 1.8, pierce: 0.75, meleePierce: 0.15, cleave: 1, melee: { dmg: 12.5, cooldown: 1.6 }, hp: 80, dmg: 24, cooldown: 3, range: 9, speed: 1.8, def: 1, acc: 92, eva: 5, note: '강철 쇠뇌 관통 45%, 긴 사거리. 양손검 휩쓸기' },
+  ironHouseGuard: { name: '흑철 성채 쇠뇌기사', origin: 'citadel', tier: 4, ranged: true, closeIn: 1.8, pierce: 0.85, meleePierce: 0.2, cleave: 1, melee: { dmg: 13, cooldown: 1.6 }, hp: 82, dmg: 27, cooldown: 2.6, range: 9.5, speed: 1.75, def: 2, acc: 95, eva: 5, note: '가문의 최정예. 흑철 쇠뇌 관통 50%, 양손검 관통 20%, 휩쓸기' },
   // 장수
   // 장수: 무기 다섯 갈래. 장수마다 정해진 패시브와 자동 기술은 heroes.ts
   heroSword: { name: '검방패 장수', shield: 0.6, hp: 175, dmg: 11, cooldown: 1.15, range: MELEE + 0.1, speed: 2.3, def: 2, eva: 5, note: '버티기. 화살 피해 60%' },
@@ -343,9 +343,9 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   whiteVeteranXbow: { name: '정예 쇠뇌병', tier: 4, hp: 74, dmg: 19, cooldown: 3.2, range: 7.4, speed: 1.6, ranged: true, shield: 0.6, acc: 86, pierce: 0.55, def: 3, note: '숙련 쇠뇌병. 원거리 지원' },
   whiteBanner: { name: '용병대 기수', hp: 65, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.8, herald: true, def: 2, note: '백십자 군기. 주변 용병의 공격 속도 증가' },
   whiteGreatsword: { name: '연맹 대검병', hp: 112, dmg: 21, cooldown: 1.95, range: MELEE + 0.35, speed: 1.82, cleave: 2, shieldBreak: 1.35, def: 4, note: '양손 대검. 장창 전열을 엄호하는 특수병' },
-  whiteCaptain: { name: '용병 총대장', hp: 690, dmg: 21, cooldown: 1.85, range: MELEE + 0.45, speed: 1.55, def: 6, cleave: 1, note: '장 보스. 장창 방진·갈고리·대검 근위, 육상 증원' },
+  whiteCaptain: { name: '용병 총대장', hp: 690, dmg: 18, cooldown: 1.85, range: MELEE + 0.45, speed: 1.55, def: 6, cleave: 1, note: '장 보스. 장창 방진·갈고리·대검 근위, 육상 증원' },
   alpineRetainer: { name: '은고개 파비스 종사', tier: 2, origin: 'alpine', ranged: true, pavise: 0.5, pierce: 0.3, hp: 53, dmg: 17, cooldown: 2.7, range: 8, speed: 1.8, def: 1, acc: 88, note: '1초 서 있으면 파비스를 앞에 세움(화살 피해 −50%, 방어 +3). 쇠뇌를 파비스에 걸고 쏨' },
-  alpineHalberd: { name: '은고개 파비스 석궁병', tier: 3, origin: 'alpine', ranged: true, pavise: 0.6, pierce: 0.75, hp: 73, dmg: 24, cooldown: 2.8, range: 8.5, speed: 1.75, def: 2, acc: 90, note: '파비스를 세운 동안 화살 피해 −60%. 관통 50%' },
+  alpineHalberd: { name: '은고개 파비스 석궁병', tier: 3, origin: 'alpine', ranged: true, pavise: 0.6, pierce: 0.75, hp: 77, dmg: 24, cooldown: 2.8, range: 8.5, speed: 1.75, def: 2, acc: 90, note: '파비스를 세운 동안 화살 피해 −60%. 관통 50%' },
   alpineGuard: { name: '은고개 파비스 근위대', tier: 4, origin: 'alpine', ranged: true, pavise: 0.7, cover: 0.3, pierce: 0.85, hp: 88, dmg: 29, cooldown: 2.6, range: 9, speed: 1.7, def: 2, acc: 93, note: '파비스를 세운 동안 화살 피해 −70%, 바로 뒤 아군 −30%. 관통 60%' },
   // 황금사자 왕가 (3장): a feudal kingdom of armoured knights. Sword-and-shield men hold the line, longbows loose together, and the knights ride in en masse.
   lionPeasant: { name: '징발 농민', tier: 0, flees: true, hp: 36, dmg: 5, cooldown: 1.45, range: MELEE + 0.3, speed: 1.85, note: '쇠스랑과 낫을 든 농민. 가장 약한 왕가군' },
@@ -601,7 +601,8 @@ export const MASS: Partial<Record<UnitKind, number>> = {
 
 export const FOES = {
   topCap: 0.1, // 0.173: at most this share of a fight's host (at least one) comes at the top tier (T4)
-  realmMight: { bandits: 0.85, pirates: 0.9, south: 0.88, west: 1.03, white: 0.97, lion: 0.77, wolf: 0.86 } as Partial<Record<Realm, number>>, // 0.173: the 2장 realms evened out (the south's flankers and riders hit harder than their numbers say)
+  realmMight: { bandits: 0.897, pirates: 1.047, north: 1.053, south: 0.8, west: 1.212, white: 1.078, lion: 0.796, wolf: 0.86 } as Partial<Record<Realm, number>>, // 0.243: 인원비(realmCrowd)를 넣은 만큼 1인 배율을 나눠 팩션 총전투력은 그대로
+  realmCrowd: { bandits: 0.83, pirates: 0.72, north: 0.95, south: 1.1, west: 0.85, white: 0.9, lion: 0.9 } as Partial<Record<Realm, number>>, // ENEMY_BALANCE_RULES 3장 팩션 인원비. 1장은 망자(145%)를 1로 둔 상대값, 2·3장은 장 평균=1. 망자는 여러 기준의 바탕이라 손대지 않음 // 0.173: the 2장 realms evened out (the south's flankers and riders hit harder than their numbers say)
   highTierStep: [0.06, 0.02] as readonly number[], // tier 3 and tier 4 shares added per step past the 8th
   lateMight: 0.04, // 0.173: and each foe this much stronger a step past the 3rd island (stageMight)
   lateCrowd: 0.06, // 0.173: the host grows this much a step past the 3rd island, for the strength the rarer high tiers no longer bring
@@ -1223,7 +1224,7 @@ export const ROUTE = {
   campShare: 0.1, eventShare: 0.27, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 0.8, bossCrowdLater: 0.8, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
-  bossCrowdRealm: { lion: 1.1, wolf: 0.95 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
+  bossCrowdRealm: { north: 0.5, south: 0.5, west: 0.5, white: 0.45, lion: 1.1, wolf: 0.75 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */
