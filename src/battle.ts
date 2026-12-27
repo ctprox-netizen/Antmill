@@ -985,7 +985,11 @@ function goalStep(b: Battle) {
   if (!open.length) return;
   b.nextBatch = b.t + (b.realm === 'dead' ? GOAL.sealEvery : GOAL.sealEveryLater) * ((b.sealLeft ?? 0) <= 0 ? GOAL.sealSpentSlow : 1); // from 2장 the dead come a little quicker
   b.sealTurn = (b.sealTurn ?? -1) + 1;
-  const from = open; // every grave still open sends its dead: three open graves, three times the trickle
+  // a grave an ally stands on sends nothing: holding it stops its dead, so none rise right on top of the men taking it.
+  // While the island's own host lasts every other open grave sends; once it is spent, one open grave at a time, in turn.
+  const held = (i: number) => { const g = toWorld(graves[i]); return b.units.some((u) => alive(u) && u.side === 'ally' && d2(u, g) <= GOAL.sealHold); };
+  const free = open.filter((i) => !held(i)), spent = (b.sealLeft ?? 0) <= 0;
+  const from = spent ? (free.length ? [free[b.sealTurn % free.length]] : []) : free;
   for (const i of from) {
     const t = graves[i], crew: Unit[] = [];
     for (let k = 0, n = first ? GOAL.sealFirst + Math.floor(b.n / 4) : GOAL.sealBatch; k < n; k++) {
