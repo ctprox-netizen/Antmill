@@ -41,7 +41,7 @@ import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KE
 import { meleeClass, defOf, setAuto, silentWave, hireMercs, addFoeHero, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
-import { GEAR_TAG, Preview, View, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
+import { GEAR_TAG, Preview, View, setTerrainDetail, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
 import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment, perkEarned, earnPerk, spendPerk, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
@@ -718,7 +718,8 @@ let autoCap = 1, autoChangedAt = 0;
  *  the frame rate can raise it from there (전체화면 버벅임) */
 const AUTO_PIXELS = 1920 * 1200;
 const autoBudget = () => Math.max(.6, Math.sqrt(AUTO_PIXELS / Math.max(1, innerWidth * innerHeight)));
-const autoStart = () => { autoCap = Math.min(devicePixelRatio, 2, autoBudget()); autoChangedAt = performance.now(); };
+const phone = matchMedia('(pointer: coarse)').matches;
+const autoStart = () => { autoCap = Math.min(devicePixelRatio, phone ? 1.25 : 2, autoBudget()); autoChangedAt = performance.now(); }; // 폰: a small screen held close needs far fewer pixels, and its GPU is the bottleneck
 autoStart();
 let autoSize = innerWidth * innerHeight;
 addEventListener('resize', () => { const px = innerWidth * innerHeight; if (quality === 'auto' && Math.abs(px - autoSize) > autoSize * .2) { autoSize = px; autoStart(); qualityPick(); } });
@@ -726,6 +727,7 @@ const perfEnabled = $<HTMLInputElement>('perf-enabled');
 perfEnabled.checked = localStorage.getItem('isles-perf') === '1';
 const qualityPick = () => {
   for (const b of $('quality-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.quality === quality));
+  setTerrainDetail(quality === 'low' || (quality === 'auto' && phone) ? .7 : 1);
   view.setQuality(quality === 'low' ? 1 : quality === 'standard' ? 1.5 : quality === 'auto' ? autoCap : 2, quality === 'low' || (quality === 'auto' && (matchMedia('(pointer: coarse)').matches || autoCap < 1)) ? 1024 : 2048, quality === 'high'); // 그림자: every part of a soldier only on 고품질
 };
 for (const b of $('quality-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
@@ -2366,8 +2368,8 @@ $('go').onclick = async () => {
   const perk = dev || (perkEarned(localStorage) && !army.guide) ? await choosePerk() : null; // 개발자 모드: the usual three, every run
   if (!dev && perkEarned(localStorage) && !army.guide) spendPerk(localStorage); // one run, whether a perk was taken or not
   const heroId = perk === 'renown' ? await chooseStartHero(draw.heroId) : draw.heroId; // 명성 높은 용병단: pick the leader from three
-  const level = army.level ?? 1, guide = army.guide;
-  army = newArmy(heroId, draw.kinds, runSeed, heroId === draw.heroId ? draw.face : undefined);
+  const level = army.level ?? 1, guide = army.guide, peoples = army.peoples;
+  army = newArmy(heroId, draw.kinds, runSeed, heroId === draw.heroId ? draw.face : undefined, peoples); // the five peoples picked before the voyage (a foe people among them) stay the run's
   army.level = level; army.route = route; // the level chosen and its route (마지막 관문) carry over to the army made here
   if (guide) army.guide = guide; // 입문 해금
   if (asc(level, 3)) army.gold = ASC.startGold; // 빈 주머니
@@ -6484,7 +6486,7 @@ function frame(now: number) {
       // when simulation does not already dominate; it restores quality after stable headroom.
       if (quality === 'auto' && now - autoChangedAt >= 5000) {
         const next = mean > 23 && p90 > 25 && perfSim / n < 10 ? Math.max(.6, autoCap - .25)
-          : mean < 16 && p90 < 18 && now - autoChangedAt > 10000 ? Math.min(devicePixelRatio, 2, autoCap + .25) : autoCap; // above the budget only once frames have room
+          : mean < 16 && p90 < 18 && now - autoChangedAt > 10000 ? Math.min(devicePixelRatio, phone ? 1.5 : 2, autoCap + .25) : autoCap; // above the budget only once frames have room
         if (next !== autoCap) { autoCap = next; autoChangedAt = now; qualityPick(); }
       }
       perfFrames = []; perfSim = perfView = perfSpikes = 0; perfAt = now;

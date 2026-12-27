@@ -187,6 +187,7 @@ export interface Unit {
   movedAt?: number; // when it last took a step (a galloping rider is harder to hit)
   relicRange?: number; // 철왕국 공성 쇠뇌, 왕실 장궁: reach from the army's spoils
   helmSaved?: boolean; // 장군의 검은 투구: spent this fight
+  rumDrunk?: boolean; // 붉은돛 럼주통: spent this fight
   maceHits?: number; // 족장의 철퇴: the hero's blows, every third stuns
   wheelUntil?: number; // deadline for a cavalry pass/turn manoeuvre
   wheelPhase?: 'pass' | 'turn'; wheelX?: number; wheelZ?: number; wheelTarget?: number; // explicit charge-through and flank-turn waypoints
@@ -5405,6 +5406,8 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (ranged && o.side === 'ally' && rel(b, 'wolfPelt') && !stillFor(b, o, 0.3)) dmg *= 0.8; // 칸의 늑대 가죽: on the move
   if (by.side === 'ally' && o.side === 'enemy') { // the boss spoils that sharpen the blow
     if ((b.tombUntil ?? 0) > b.t) dmg *= 1.2; // 왕릉의 군령패
+    if (rel(b, 'crowCloak') && b.t < 10) dmg *= 1.2; // 까마귀 두목의 망토: the first rush
+    if (by.hero && !ranged && rel(b, 'roqueHook')) dmg *= 1.25; // 해적왕의 갈고리칼: a hero's own close blows
     if (rel(b, 'sandDrum') && (UNITS[by.kind].mounted || (ranged && by.ammo !== undefined))) dmg *= 1.3; // 모래 군주의 전고: riders and throwers
     if (ranged && by.ammo === undefined && by.side === 'ally' && rel(b, 'royalBow') && stillFor(b, by, 0.6)) dmg *= 1.2; // 왕실 장궁: a steady loose
   }
@@ -5473,6 +5476,10 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     else if (by.side === 'ally') { const k = by.hero && by.hk ? `h:${by.hk}` : by.kind; b.tally.dealt[k] = (b.tally.dealt[k] ?? 0) + got; }
   }
   o.hp -= dmg;
+  if (o.side === 'ally' && !o.hero && o.hp > 0 && o.hp < o.maxHp * 0.3 && !o.rumDrunk && rel(b, 'rumKeg')) { // 붉은돛 럼주통: once a fight, a soldier pulled back from the edge
+    o.rumDrunk = true; o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.25);
+    b.events.push({ type: 'relic', relic: 'rumKeg', id: o.id });
+  }
   if (!plain && dmg > 0 && by.side === 'ally' && o.side === 'enemy') {
     if (!ranged && by.hero && rel(b, 'jarlMace') && (by.maceHits = (by.maceHits ?? 0) + 1) % 3 === 0) { // 족장의 철퇴: every third blow
       for (const x of b.units) if (x.side === 'enemy' && alive(x) && d2(x, o) <= 2.6) x.stun = Math.max(x.stun, 0.8 * (x.gen ? 0.5 : 1));
