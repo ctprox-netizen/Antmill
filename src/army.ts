@@ -296,7 +296,7 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
       const remaining = HOUSES.filter(o => !used.has(o));
       const pool = remaining.length ? remaining : HOUSES;
       house = pool[Math.floor(army.rand() * pool.length)];
-    } else if (army.route.chapter >= 2 && army.rand() < HIRE.foreignNobleChance) {
+    } else if (realmsForChapter(army.route.chapter).includes(realm) && army.rand() < HIRE.foreignNobleChance) { // 같은 장의 다른 귀한 손님 (1장: 망자·도적단·해적단 가문끼리)
       const foreign = realmsForChapter(army.route.chapter).map(houseOf).filter(o => o !== house);
       if (foreign.length) house = foreign[Math.floor(army.rand() * foreign.length)];
     }
@@ -421,7 +421,7 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1 | 2, healed?: {
 }
 
 /** What a meeting on the road asks for its men (its first choice): its own price, and each later chapter's hiring surcharge on top. */
-export const EVENT_HIRE: Partial<Record<EventId, number>> = { refugees: 30, burnt: 30, whalers: 40, whiteDeserters: 50, greyKnights: 45, lionKnights: 50, wolfNomads: 50 };
+export const EVENT_HIRE: Partial<Record<EventId, number>> = { refugees: 30, burnt: 30, whalers: 40, whiteDeserters: 50, greyKnights: 45, oakRangers: 45, beaconKeepers: 45, lionKnights: 50, wolfNomads: 50 };
 export const eventHirePrice = (army: Army, event: EventId) =>
   (EVENT_HIRE[event] ?? 0) + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter;
 /** Why the choice is unavailable; the UI and commit guard share the same rules. */
@@ -978,6 +978,8 @@ const SOLDIER_NAMES: Record<Exclude<Origin, FoeOrigin>, readonly string[]> = {
   mountain: ['브란','울릭','하르드','토르벤','그롬','보른','스테인','도르간','크라스','바르딘','할덴','브레그','울프','오르만','드루크','카르넨','로크','베른','그라드','에르그','토르크','마그룬','바르스','호르딘'],
   forest: ['실렌','리안','아렌','네리스','엘란','페린','로이','이벨','린드','아르벨','타린','레일','니렌','세린','알윈','시온','에일','마엘','에렌','로빈','에스린','일렌','다엘','테린'],
   greytower: ['아르투르','에드거','레오넬','고드윈','하워드','롤랑','세드릭','오스버트','아이머','윈스턴','길버트','에드먼드','레지널드','앨러릭','휴버트','오든','퍼시벌','랜슬롯'],
+  oakhill: ['오스윈','그웬','로빈','에드윈','베릭','앨드릭','하이든','케네스','라일','올번','셀윈','토빈','웬델','이든','릭워드','브랜','가레스','윌로'],
+  beacon: ['마리너','코비','달턴','펠릭스','로완','시몬','브라이스','캘럼','오린','헤일','니얼','테오','바스','도리안','에몬','카일','레이너','핀레이'],
   noble: ['하콘','에이릭','스벤','라그나르','토르스텐','오라브','비다르','요룬','시구르','하랄','롤프','비요른','아르네','크누트','할바르','군나르','레스벤','스티그','헬기','핀','마그누스','레이다르','토르핀','케틸'],
   crescent: ['자히르','라심','카심','나딤','사미르','라피크','자이드','마지드','타리크','파리스','하딤','카림','나시르','하산','아지즈','살림','바시르','아민','라얀','사딕','무라드','이마드','할림','하킴'],
   alpine: ['루츠','엘리아스','하인츠','에른스트','루디','요한','울리히','베른트','콘라트','펠릭스','레오폴트','발터','오스카','루카스','루돌프','세베린','카스파르','마티아스','프란츠','니클라우스','안톤','브루노','로렌츠','에밀'],

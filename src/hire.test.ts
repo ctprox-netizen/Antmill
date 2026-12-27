@@ -330,3 +330,20 @@ test('4장 귀한 손님: both villages draw from all houses without repeats, ev
   for(const pool of seen)assert.deepEqual(pool,new Set(HOUSES));
   assert.ok(empty>0);
 });
+
+test('1장 귀한 손님: 망자는 회색 탑, 도적단은 참나무 언덕, 해적단은 등대지기 (목표 보상도 같은 가문)', async () => {
+  const { settle } = await import('./army.ts');
+  const res = () => ({ won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] });
+  for (const [realm, house, root] of [['dead', 'greytower', 'greyRetainer'], ['bandits', 'oakhill', 'oakWarden'], ['pirates', 'beacon', 'beaconSpear']] as const) {
+    assert.equal(houseOf(realm), house);
+    assert.ok(HOUSES.includes(house));
+    assert.equal(ORIGINS[house].recruit, root);
+    for (let seed = 1; seed < 30; seed++) {
+      const army = newArmy(1, [], seed); army.route.realm = realm;
+      const board = hireBoard(army, village());
+      for (const x of board[3]) if (x) assert.ok(isHouse(x.origin) && UNITS[x.kind].origin === x.origin);
+    }
+    const won = newArmy(1, [], 5); won.route.realm = realm;
+    assert.equal(settle(won, res(), false, false, 'hold').noble, root);
+  }
+});

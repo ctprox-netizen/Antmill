@@ -1,5 +1,5 @@
 // Every balance number lives here. Distances are in world units (a hex tile is 2 across), times in seconds.
-export type Origin = 'wetland' | 'nomad' | 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel' | 'alpine' | 'ashen' | 'hawk' | 'greytower' | FoeOrigin;
+export type Origin = 'wetland' | 'nomad' | 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel' | 'alpine' | 'ashen' | 'hawk' | 'greytower' | 'oakhill' | 'beacon' | FoeOrigin;
 /** 적 세력 플레이어블: a foe realm's host, played as one of the army's peoples once its boss has fallen three times (PLAY_TREES). */
 export const FOE_PEOPLES = ['dead', 'bandits', 'pirates', 'north', 'south', 'west', 'white', 'lion', 'wolf'] as const;
 export type FoePeople = (typeof FOE_PEOPLES)[number];
@@ -21,10 +21,10 @@ export const PLAY_BASES = [
 ] as const;
 export type PlayKind = `p_${(typeof PLAY_BASES)[number]}`;
 /** The great houses of 2장: one to each realm, a row of its own in the village, its retainer the prize of the chapter's goal. */
-export const HOUSES: readonly Origin[] = ['noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'greytower'];
+export const HOUSES: readonly Origin[] = ['noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'greytower', 'oakhill', 'beacon'];
 export const isHouse = (o?: Origin | null) => !!o && HOUSES.includes(o);
 /** The house whose lands a realm of 2장 is: the fjord lord in the north, the golden crescent in the south, the black-iron citadel in the west. */
-export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : realm === 'white' ? 'alpine' : realm === 'lion' ? 'ashen' : realm === 'wolf' ? 'hawk' : realm === 'dead' || realm === 'bandits' || realm === 'pirates' ? 'greytower' : 'noble');
+export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : realm === 'white' ? 'alpine' : realm === 'lion' ? 'ashen' : realm === 'wolf' ? 'hawk' : realm === 'dead' ? 'greytower' : realm === 'bandits' ? 'oakhill' : realm === 'pirates' ? 'beacon' : 'noble');
 /** The three peoples who live on the islands: the villages, the starting draw and the prisoners come from these. */
 export const PEOPLES: Origin[] = ['coast', 'mountain', 'forest', 'wetland', 'nomad'];
 // Chapter 1 prototypes. Keep out of the campaign draw until encounters and save migration are ready.
@@ -37,6 +37,7 @@ export type BaseKind =
   | typeof ISLE_BOSSES[number]
   | typeof BANDITS[number] | typeof PIRATES[number]
   | 'greyRetainer' | 'greyOathKnight' | 'greyGuard'
+  | 'oakWarden' | 'oakLongbow' | 'oakMarksman' | 'beaconSpear' | 'beaconMarine' | 'beaconGuard'
   | 'nomadRecruit' | 'nomadSaber' | 'nomadShield' | 'nomadGuard' | 'nomadJavelin' | 'nomadVeteranJav' | 'nomadEliteJav' | 'nomadBow' | 'nomadComposite' | 'nomadEliteBow' | 'nomadTwin' | 'nomadHorseBow' | 'marshRecruit' | 'marshBill' | 'marshGlaive' | 'marshReaper' | 'marshPike' | 'marshMace' | 'marshVeteranMace' | 'marshGuard' | 'marshSpearShield' | 'marshSling' | 'marshVeteranSling' | 'marshCrossbow' | 'nomadCamel' | 'marshTowerShield'
   | 'conscript' | 'spearman' | 'pikeman' | 'phalanx' | 'swordsman' | 'guardsman' | 'javelineer' | 'crossbow' | 'arbalest' | 'repeater' | 'paviseGuard'
   | 'highlander' | 'axeman' | 'warlord' | 'berserker' | 'axethrower' | 'shieldbearer' | 'ironclad' | 'ironwall' | 'hammerer' | 'armorBreaker' | 'slinger' | 'stoneSlinger'
@@ -205,6 +206,12 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   // 회색 탑 가문 (1장): long sword and kite shield, the plainest of the great houses' foot; hired earliest, so about 80% of 2장's fjord retainers rank for rank
   greyRetainer: { name: '회색 탑 종사', shield: 0.5, guard: 0.9, pierce: 0.2, tier: 2, origin: 'greytower', hp: 100, dmg: 10, cooldown: 1.2, range: MELEE, speed: 1.85, def: 4, eva: 5, note: '장검과 카이트 방패. 근접 피해 10% 막음' },
   greyOathKnight: { name: '회색 탑 서약기사', shield: 0.45, guard: 0.8, pierce: 0.3, tier: 3, origin: 'greytower', hp: 160, dmg: 12, cooldown: 1.2, range: MELEE, speed: 1.75, def: 6, eva: 5, note: '사슬과 판금. 근접 피해 20% 막음' },
+  oakWarden: { name: '참나무 사냥터지기', tier: 2, origin: 'oakhill', closeIn: 1.8, melee: { dmg: 11, cooldown: 1.0 }, hp: 90, dmg: 13, cooldown: 1.4, range: 7.5, speed: 2.6, ranged: true, def: 2, acc: 88, eva: 12, note: '장궁과 사냥칼. 붙으면 칼로 싸움' },
+  oakLongbow: { name: '참나무 장궁 종사', tier: 3, origin: 'oakhill', closeIn: 1.8, melee: { dmg: 13, cooldown: 1.0 }, hp: 118, dmg: 16, cooldown: 1.5, range: 8.5, speed: 2.5, ranged: true, def: 3, acc: 90, eva: 12, note: '사슬 셔츠와 장궁. 먼 사거리' },
+  oakMarksman: { name: '참나무 영주 사수', tier: 4, origin: 'oakhill', closeIn: 1.8, melee: { dmg: 14, cooldown: 1.0 }, pierce: 0.3, hp: 124, dmg: 18, cooldown: 1.6, range: 9.5, speed: 2.5, ranged: true, def: 4, acc: 95, eva: 12, note: '영주가의 사수. 관통 30%, 최장 사거리' },
+  beaconSpear: { name: '등대 창병', tier: 2, origin: 'beacon', shield: 0.5, guard: 0.9, hp: 90, dmg: 9, cooldown: 1.35, range: MELEE + 0.3, speed: 1.9, antiCharge: true, def: 3, eva: 5, note: '창과 원형 방패. 돌격 저지, 반격 2배' },
+  beaconMarine: { name: '등대 해병', tier: 3, origin: 'beacon', shield: 0.42, guard: 0.8, pierce: 0.2, hp: 140, dmg: 11, cooldown: 1.35, range: MELEE + 0.45, speed: 1.85, antiCharge: true, def: 5, eva: 5, note: '긴 창. 뒷줄에서도 찌름, 돌격 저지' },
+  beaconGuard: { name: '등대 근위', tier: 4, origin: 'beacon', shield: 0.4, guard: 0.75, pierce: 0.3, hp: 178, dmg: 14, cooldown: 1.3, range: MELEE + 0.5, speed: 1.8, antiCharge: true, def: 6, eva: 5, note: '등대 성의 마지막 근위. 긴 창과 판금' },
   greyGuard: { name: '회색 탑 근위기사', shield: 0.4, guard: 0.75, pierce: 0.4, tier: 4, origin: 'greytower', hp: 185, dmg: 14, cooldown: 1.2, range: MELEE, speed: 1.7, def: 7, eva: 5, note: '백작가의 마지막 근위. 근접 피해 25% 막음' },
   retainer: { stunHit: 0.2, name: '피오르 철퇴 종사', shield: 0.5, guard: 0.9, pierce: 0.25, tier: 2, origin: 'noble', hp: 112, dmg: 11, cooldown: 1.2, range: MELEE, speed: 1.8, def: 4, eva: 5, note: '철퇴로 갑옷을 뭉갬. 근접 피해 10% 막음' },
   oathshield: { stunHit: 0.25, name: '피오르 서약 철퇴병', shield: 0.45, guard: 0.8, pierce: 0.35, tier: 3, origin: 'noble', hp: 165, dmg: 14, cooldown: 1.25, range: MELEE, speed: 1.7, def: 6, note: '두꺼운 갑옷. 철퇴 관통, 근접 피해 20% 막음' },
@@ -390,7 +397,9 @@ Object.assign(ORIGINS, {
   forest: { name: '숲 민족', recruit: 'woodsman', blurb: '사냥꾼과 쌍검. 빠르지만 맞으면 약하다' },
   wetland: { name:'습지 주민', recruit:'marshRecruit', blurb:'언월도와 철퇴, 긴 무기와 갑옷 관통 중심' },
   nomad: { name:'사막 유목민', recruit:'nomadRecruit', blurb:'곡도와 복합궁, 투창으로 중거리 교전' },
-  greytower: { name: '회색 탑 가문', recruit: 'greyRetainer', blurb: '망자에게 성을 잃은 안개군도 백작가의 장검 기사 보병. 1장 중간 목표 보상, 또는 1장 마을에서 드물게 비싸게 고용' },
+  greytower: { name: '회색 탑 가문', recruit: 'greyRetainer', blurb: '망자에게 성을 잃은 안개군도 백작가의 장검 기사 보병. 망자 군도 1장 중간 목표 보상, 또는 1장 마을에서 드물게 비싸게 고용' },
+  oakhill: { name: '참나무 언덕 가문', recruit: 'oakWarden', blurb: '검은까마귀 도적단에 사냥터를 빼앗긴 숲 영주가의 장궁 사냥터지기. 붙으면 사냥칼로 싸움. 까마귀 숲 1장 중간 목표 보상, 또는 1장 마을에서 드물게 비싸게 고용' },
+  beacon: { name: '등대지기 가문', recruit: 'beaconSpear', blurb: '붉은돛 해적단에 등대 성을 빼앗긴 곶의 가문. 창과 원형 방패의 해병. 붉은돛 항로 1장 중간 목표 보상, 또는 1장 마을에서 드물게 비싸게 고용' },
   noble: { name: '피오르 가문', recruit: 'retainer', blurb: '땅을 빼앗긴 북방 영주의 철퇴 방패병. 2장 중간 목표 보상, 또는 2장 마을에서 드물게 비싸게 고용' },
   crescent: { name: '황금 초승달 가문', recruit: 'sandRetainer', blurb: '붉은 모래 연맹에 맞서는 남방 옛 귀족가의 투창병. 던지고 곡도와 방패로 파고듦. 남방 2장 목표 보상, 또는 남방 마을에서 비싸게 고용' },
   alpine: { name: '은고개 가문', recruit: 'alpineRetainer', blurb: '고개를 빼앗긴 산간 성주의 파비스 쇠뇌 종사. 서 있으면 큰 방패를 세우고 그 위에 쇠뇌를 걸고 쏨. 3장 중간 목표 보상 및 마을 고용' },
@@ -435,6 +444,8 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   forestWarrior: ['greatsword'],
   greatsword: ['forestGuardian'],
   greyRetainer: ['greyOathKnight'], greyOathKnight: ['greyGuard'],
+  oakWarden: ['oakLongbow'], oakLongbow: ['oakMarksman'],
+  beaconSpear: ['beaconMarine'], beaconMarine: ['beaconGuard'],
   retainer: ['oathshield'],
   oathshield: ['oathguard'],
   sandRetainer: ['sandOathguard'],
@@ -1510,7 +1521,7 @@ export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
   | 'mercs' | 'sellswords' | 'fieldHospital' | 'duel' | 'gamble' | 'oldMap' | 'spring' | 'hunt' | 'deserter' | 'smith' | 'oldField'
   | 'brokenCart' | 'storyteller' | 'plague' | 'instructor' | 'ambush' // 공통 (그림이 들어오면 길에 나옴)
   | 'tomb' | 'lantern' | 'watchman' | 'runestone' | 'oasis' | 'sandstorm' | 'slavers' | 'ironMine' | 'taxman' | 'boltNest'
-  | 'crowToll' | 'crowCache' | 'crowTurncoat' | 'galleyRowers' | 'smugglers' | 'tideChest'; // 1장 도적단·해적단 전용
+  | 'crowToll' | 'crowCache' | 'crowTurncoat' | 'galleyRowers' | 'smugglers' | 'tideChest' | 'oakRangers' | 'beaconKeepers'; // 1장 도적단·해적단 전용
 /** head and line: the caption over the scene and its one bold line. */
 export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string] | [string, string, string]; head?: string; line?: string }> = {
   nobleCompany: { name: '몰락한 가문의 병사들', head: '떠돌이 정예병', line: '섬길 주군을 잃은 종사들이 새 일자리를 찾는다', text: '함께 싸워 온 병사들이 용병단에 합류하려 한다.',
@@ -1609,6 +1620,10 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
     options: ['세금 내기: 금 -40', '거부하기: 징세관 호위대와 전투 · 승리 시 금 +90'] },
   boltNest: { name: '버려진 쇠뇌 진지', head: '버려진 쇠뇌 진지', line: '쇠뇌와 화살통이 진지에 남았다', text: '쓸 만한 것이 꽤 있다',
     options: ['쇠뇌 챙기기: 유물 1개', '화살 챙기기: 원거리 병사 경험치 +20'] },
+  oakRangers: { name: '숲을 잃은 사냥터지기', head: '참나무 언덕 가문의 사냥터지기', line: '빼앗긴 사냥터 언저리에 장궁 든 이들이 숨어 있다', text: '영주는 잃었지만 숲길은 아직 그들 것이다',
+    options: ['영입: 금 45 · 참나무 사냥터지기 1명', '식량을 나눈다: 병사 경험치', '사냥터 오두막을 되찾는다'] },
+  beaconKeepers: { name: '꺼진 등대의 해병', head: '등대지기 가문의 해병', line: '꺼진 등대 아래 창과 방패를 든 해병들이 모였다', text: '등대 성은 붉은 돛에 넘어갔지만 창은 버리지 않았다',
+    options: ['영입: 금 45 · 등대 창병 1명', '식량을 나눈다: 병사 경험치', '등대를 되찾는다'] },
   crowToll: { name: '숲길 통행세', head: '검은까마귀 통행세', line: '쓰러진 나무가 숲길을 막았다', text: '까마귀 깃을 꽂은 도적들이 통행세를 부른다',
     options: ['세금 내기: 금 -30', '거부하기: 도적과 전투 · 승리 시 금 +80 · 장비 1개', '숲으로 돌아 뒤를 친다'] },
   crowCache: { name: '장물 동굴', head: '도적단의 장물 동굴', line: '덩굴 뒤에 약탈품이 쌓여 있다', text: '마을에서 빼앗은 물건들이다',
@@ -1629,8 +1644,8 @@ const drawn = (ids: EventId[]) => ids.filter((id) => EV_ART.includes(id));
 const NEW_COMMON = drawn(['mercs', 'sellswords', 'fieldHospital', 'duel', 'gamble', 'oldMap', 'spring', 'hunt', 'deserter', 'smith', 'oldField', 'brokenCart', 'storyteller', 'plague', 'instructor', 'ambush']);
 export const REALM_EVENTS: Record<Realm, EventId[]> = {
   dead: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', ...NEW_COMMON, ...drawn(['tomb', 'lantern', 'watchman', 'greyKnights'])],
-  bandits: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', 'burnt', ...NEW_COMMON, ...drawn(['watchman', 'greyKnights', 'crowToll', 'crowCache', 'crowTurncoat'])],
-  pirates: ['wreck', 'burnt', 'whalers', 'refugees', 'merchant', 'trader', ...NEW_COMMON, ...drawn(['lantern', 'greyKnights', 'galleyRowers', 'smugglers', 'tideChest'])],
+  bandits: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', 'burnt', ...NEW_COMMON, ...drawn(['watchman', 'oakRangers', 'crowToll', 'crowCache', 'crowTurncoat'])],
+  pirates: ['wreck', 'burnt', 'whalers', 'refugees', 'merchant', 'trader', ...NEW_COMMON, ...drawn(['lantern', 'beaconKeepers', 'galleyRowers', 'smugglers', 'tideChest'])],
   north: ['wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', ...NEW_COMMON, ...drawn(['runestone'])],
   south: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader', ...NEW_COMMON, ...drawn(['oasis', 'sandstorm', 'slavers'])],
   west: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader', ...NEW_COMMON, ...drawn(['ironMine', 'taxman', 'boltNest'])],

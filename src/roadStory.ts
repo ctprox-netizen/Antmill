@@ -817,8 +817,33 @@ Object.assign(ECHOES, {
   crowPath: { after: 2, line: '탈주자가 일러 준 비밀길 끝에서 도적단의 숨긴 돈궤를 찾았다.', give: (a: Army) => gainGold(a, 70) },
   tideMark: { after: 2, line: '다음 썰물에 표시해 둔 모래톱으로 돌아가 상자를 파냈다.', give: (a: Army) => gainGold(a, 80) },
 });
+Object.assign(STORY_WINS, {
+  oakLodge: { chips: () => [{ t: '참나무 사냥터지기 2명 합류', c: 'g' }], give: (a: Army) => hire(a, 'oakWarden', 2) },
+  beaconTower: { chips: () => [{ t: '등대 창병 2명 합류', c: 'g' }], give: (a: Army) => hire(a, 'beaconSpear', 2) },
+});
+Object.assign(ECHOES, {
+  fedOakRangers: { after: 2, line: '빵을 나눠 준 사냥터지기 하나가 장궁을 메고 뒤따라왔다.', give: (a: Army) => hire(a, 'oakWarden') },
+  fedBeaconKeepers: { after: 2, line: '식량을 나눠 준 등대 해병 하나가 창과 방패를 들고 뒤따라왔다.', give: (a: Army) => hire(a, 'beaconSpear') },
+});
+Object.assign(ECHO_TITLES, { fedOakRangers: { title: '사냥터지기의 합류' }, fedBeaconKeepers: { title: '등대 해병의 합류' } });
 Object.assign(ECHO_TITLES, { crowRevenge: { title: '도적단의 보복', bad: true }, crowReturn: { title: '마을의 보답' }, crowPath: { title: '산채 비밀길' }, tideMark: { title: '표시해 둔 모래톱' } });
 const ISLE_STORIES: Partial<Record<EventId, Story>> = {
+  oakRangers: { start: 'woods', scenes: {
+    woods: { line: '빼앗긴 사냥터의 사냥터지기들', text: '검은까마귀 도적단이 참나무 언덕을 차지한 뒤, 영주가의 사냥터지기들이 숲 언저리에 숨어 지낸다. 장궁만은 아직 손에 있다.', choices: [
+      { ic: 'recruit', title: '한 명을 영입한다', gold: hirePrice('oakRangers'), chips: (a) => [{ t: `금 -${eventHirePrice(a, 'oakRangers')}`, c: 'r' }, { t: '참나무 사냥터지기 1명', c: 'g' }],
+        win: end((a) => { pay(a, eventHirePrice(a, 'oakRangers')); hire(a, 'oakWarden'); return '장궁을 멘 사냥터지기가 말없이 대열 끝에 섰다.'; }) },
+      { ic: 'food', title: '식량을 나눈다', chips: () => [xpChip(12), { t: '뒷날 하나가 따라올지도', c: 'n' }], win: end((a) => { xpAll(a, 12); flag(a, 'fedOakRangers'); later(); return '사냥터지기들이 짐승 길을 알려 주고 숲으로 사라졌다.'; }) },
+      { ic: 'escort', title: '사냥터 오두막을 되찾는다', chips: fightChips('oakLodge'), win: fight('oakLodge', '사냥터지기들과 함께 도적이 차지한 오두막으로 향한다.') },
+    ] },
+  } },
+  beaconKeepers: { start: 'cape', scenes: {
+    cape: { line: '꺼진 등대 아래의 해병들', text: '붉은돛 해적단이 곶의 등대 성을 빼앗은 뒤, 등대지기 가문의 해병들이 바위 틈에 모여 있다. 창과 방패는 아직 놓지 않았다.', choices: [
+      { ic: 'recruit', title: '한 명을 영입한다', gold: hirePrice('beaconKeepers'), chips: (a) => [{ t: `금 -${eventHirePrice(a, 'beaconKeepers')}`, c: 'r' }, { t: '등대 창병 1명', c: 'g' }],
+        win: end((a) => { pay(a, eventHirePrice(a, 'beaconKeepers')); hire(a, 'beaconSpear'); return '해병 하나가 원형 방패를 등에 메고 따라나섰다.'; }) },
+      { ic: 'food', title: '식량을 나눈다', chips: () => [xpChip(12), { t: '뒷날 하나가 따라올지도', c: 'n' }], win: end((a) => { xpAll(a, 12); flag(a, 'fedBeaconKeepers'); later(); return '해병들이 말린 생선을 받아 들고 고개를 숙였다.'; }) },
+      { ic: 'escort', title: '등대를 되찾는다', chips: fightChips('beaconTower'), win: fight('beaconTower', '해병들과 함께 해적이 차지한 등대로 향한다.') },
+    ] },
+  } },
   crowToll: { start: 'logs', scenes: {
     logs: { line: '쓰러진 나무가 숲길을 막았다', text: '까마귀 깃을 꽂은 도적들이 나무 위에서 통행세를 부른다.', choices: [
       { ic: 'pouch', title: '통행세를 낸다', gold: 30, chips: () => [{ t: '금 -30', c: 'r' }], win: end((a) => { pay(a, 30); return '도적들이 낄낄대며 길을 비켰다.'; }) },
