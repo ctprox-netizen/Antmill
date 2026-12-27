@@ -4337,19 +4337,28 @@ function prisonPanel(face: (k: UnitKind) => string): HTMLElement[] {
   const list = army.prisoners ?? [], cap = PRISONER.caps(army.route.chapter);
   const going = list.filter((p) => squadOf(p) > 0), waiting = list.filter((p) => squadOf(p) === 0), room = cap.muster - going.length;
   const tierText = (p: Soldier) => `${p.tier ?? 1}등급`;
-  const promoteBtn = (p: Soldier) => prisonerPromotions(p).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPrisonerPromotion(p); } }, '승급')] : [];
-  const marks = (p: Soldier) => [...promoteBtn(p), ...(p.hurt ? [el('em', { className: 'wound' }, '부상')] : [])];
+  const marks = (p: Soldier) => (p.hurt ? [el('em', { className: 'wound' }, '부상')] : []);
   const pickedId = picked && 'soldier' in picked ? picked.soldier : undefined;
-  const slot = (p: Soldier, out: boolean) => el('div', { className: `slot${out ? '' : ' bench-slot'}${pickedId === p.id ? ' on' : ''}`, title: p.name ? soldierLabel(p) : UNITS[p.kind].name,
-      onclick: () => { picked = { kind: p.kind, soldier: p.id }; sfx.ui('tab'); renderSetup(); } }, // 포로도 누르면 왼쪽에 능력치·전투 이력
-    el('span', { className: 'face' }, el('img', { src: face(p.kind), alt: '' }), el('i', {}, tierText(p))), el('b', {}, p.name ?? deadName(p.kind)), ...marks(p),
-    el('button', { className: out ? 'minus' : 'minus plus', ariaLabel: `${UNITS[p.kind].name} ${out ? '빼기' : '배치'}`, disabled: !out && room <= 0, innerHTML: icon(out ? 'minus' : 'plus'),
-      onclick: (e: Event) => { e.stopPropagation(); if (!out && room <= 0) return; p.squad = out ? 0 : 1; keep(); renderSetup(); } }));
+  const move = (p: Soldier, to: number) => { if (to && squadOf(p) === 0 && room <= 0) { sfx.ui('error'); toast(`포로 부대는 ${cap.muster}명까지`); return; } p.squad = to; sfx.ui('tab'); keep(); renderSetup(); };
+  // 우리 병사 카드처럼: 한 번 누르면 왼쪽에 정보, 두 번 누르면 출전↔대기, 끌어서 옮기기도 된다
+  const slot = (p: Soldier, out: boolean) => {
+    const on = pickedId === p.id;
+    const c = el('div', { className: `slot${out ? '' : ' bench-slot'}${on ? ' on' : ''}`, role: 'button', tabIndex: 0, title: p.name ? soldierLabel(p) : UNITS[p.kind].name,
+      onclick: () => twice(on, () => { picked = { kind: p.kind, soldier: p.id }; sfx.ui('tab'); renderSetup(); }, () => move(p, out ? 0 : 1)) },
+      el('span', { className: 'face' }, el('img', { src: face(p.kind), alt: '' }), el('i', {}, tierText(p))), el('b', {}, p.name ?? deadName(p.kind)), ...marks(p));
+    rosterDrag.source(c, 'unit', `p:${p.id}`);
+    return c;
+  };
+  const prisonDrop = (zone: HTMLElement, to: number) => rosterDrag.target(zone, 'unit', (key) => {
+    if (key[0] !== 'p') return; const p = list.find((x) => x.id === Number(key.slice(2)));
+    if (p && squadOf(p) !== to) move(p, to);
+  });
   const sortie = el('div', { className: 'sortie prison-box' }, el('h4', {}, el('span', {}, `포로 부대 출전 (${going.length})`), el('small', {}, `편성 ${going.length}/${cap.muster}`)),
     el('div', { className: 'slots' }, ...(going.length ? going.map((p) => slot(p, true)) : [el('p', { className: 'empty' }, list.length ? '대기 중인 포로를 배치하세요' : '전투에서 쓰러뜨린 적이 5% 확률로 포로가 됩니다')])));
   const camp = el('div', { className: 'bench prison-box' }, el('h4', {}, el('span', {}, `대기 포로 (${waiting.length}명)`), el('small', {}, `포로 ${list.length}/${cap.army}`)),
     el('p', { className: 'sub' }, '전투 중 노예 버튼으로 불러오면 스스로 진형을 갖춰 전진합니다. 직접 조종할 수 없습니다.'),
     el('div', { className: 'slots bench-slots' }, ...(waiting.length ? waiting.map((p) => slot(p, false)) : [el('p', { className: 'empty' }, '대기 중인 포로가 없습니다')])));
+  prisonDrop(sortie, 1); prisonDrop(camp, 0);
   return [sortie, camp];
 }
 function openPrisonerPromotion(p: Soldier) {
@@ -4533,8 +4542,8 @@ function renderSetup() {
 
   // keep the selection pointing at something that still exists
   if (picked && 'soldier' in picked && picked.soldier !== undefined) { // a promotion changes its kind; a fall takes it away
-    const x = army.soldiers.find((o) => o.id === (picked as { soldier: number }).soldier);
-    picked = x ? { kind: x.kind, soldier: x.id } : null;
+    const id = (picked as { soldier: number }).soldier, x = army.soldiers.find((o) => o.id === id);
+    picked = x ? { kind: x.kind, soldier: x.id } : army.prisoners?.some((o) => o.id === id) ? picked : null; // 포로도 선택 유지
   }
   const pickedCaptive = picked && 'soldier' in picked && picked.soldier !== undefined && army.prisoners?.find((x) => x.id === (picked as { soldier: number }).soldier);
   if (pickedCaptive) picked = { kind: pickedCaptive.kind, soldier: pickedCaptive.id }; // a 포로 stays picked (its kind may have changed with a 승급)

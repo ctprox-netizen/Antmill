@@ -8694,6 +8694,9 @@ body.boss-cine #hud.cinematic > #bars { visibility: visible; } /* 보스 입장:
 /* three or four choices: smaller cards, so every one is in sight without scrolling (the socket stays round: one height each) */
 #village.ev-book .evb-cards:has(> .evb-card:nth-child(3)) { --ch: min(100px, clamp(96px, 8vw, 110px)); gap: 10px; }
 #village.ev-book .evb-cards:has(> .evb-card:nth-child(4)) { --ch: 76px; gap: 8px; }
+/* 0.244: 선택지 4개 이상은 설명·회복 안내 줄이 붙어도 스크롤이 안 생기게 더 낮게 (5개 이상은 한 번 더) */
+#village.ev-book .evb-cards:has(> .evb-card:nth-child(4)) { --ch: 62px !important; }
+#village.ev-book .evb-cards:has(> .evb-card:nth-child(5)) { --ch: 54px !important; }
 #village.ev-book .evb-cards:has(> .evb-card:nth-child(4)) .evb-body b { font-size: 16px !important; margin-bottom: 4px !important; }
 #village.ev-book .evb-cards .chip { /* one size on every event, however many choices */ font-size: 12px; padding: 1px 9px; }
 #village.ev-book .evb-cards .evb-chips { gap: 4px; }
@@ -9563,7 +9566,9 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 .keys-list kbd { font: inherit; color: #f7d98f; }
 
 /* 선택지가 4개 이상인 사건·이야기: 카드를 촘촘하게 해서 스크롤 없이 결정 버튼까지 한 화면에 */
-#village.ev-book .evb-cards:has(> :nth-child(4)) { gap: 6px; }
+#village.ev-book .evb-cards:has(> :nth-child(4)) { gap: 3px !important; }
+/* 야영지처럼 아래에 금·병사 줄과 떠나기가 더 붙는 화면: 넘치면 스크롤 대신 카드가 조금 줄어든다 */
+[data-ui] #village.ev-book .evb-cards:has(> :nth-child(4)) .evb-card { flex-shrink: 1; min-height: 52px !important; }
 [data-ui] #village.ev-book .evb-cards:has(> :nth-child(4)) .evb-card { padding: 5px 14px !important; gap: 10px; grid-template-columns: 44px minmax(0, 1fr); }
 [data-ui] #village.ev-book .evb-cards:has(> :nth-child(4)) .evb-ic { width: 44px !important; height: 44px !important; }
 [data-ui] #village.ev-book .evb-cards:has(> :nth-child(4)) .evb-card .evb-body b { margin-bottom: 3px !important; }
