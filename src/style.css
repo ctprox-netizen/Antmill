@@ -9729,3 +9729,29 @@ img.crest-stand-in { transform: scale(1.7); transform-origin: 50% 60%; }
 .route > svg > g.route-casing path.unreachable { stroke-width: 6px; opacity: .35; }
 #map #route.route > svg > path.possible-route { stroke: #6e4a26; stroke-width: 3.6px; opacity: 1; }
 
+
+/* Escape prologue: the demonstration never intercepts a click or touch. */
+#practice-adjutant {
+  width: clamp(40px, 6vw, 64px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  flex: none;
+  border-radius: 8px;
+  background: #15110b;
+}
+#practice-guide { z-index: 220; }
+#practice-guide[hidden], .tutorial-pointer[hidden] { display: none; }
+.tutorial-pointer { position: fixed; inset: 0; pointer-events: none; z-index: 222; }
+.tutorial-pointer span { position: absolute; top: 0; left: 0; color: #fff4ca; font: 900 22px/1 sans-serif; text-shadow: 0 1px 4px #180e04, 0 0 6px #a5691d; white-space: nowrap; padding-left: 2px; }
+.tutorial-pointer span.press { color: #ffd46d; }
+.tutorial-pointer div { position: absolute; border: 2px solid #ffe092; background: #f3dd7655; }
+.escape-map #route.route { background: #dccba5; }
+.escape-map #route.route > svg { width: 100%; height: 100%; }
+.escape-map #map-echoes { display: none; }
+.escape-stop-layout { display: grid; place-items: center; min-height: 140px; }
+.escape-stop { display: grid; gap: 12px; padding: 15px; width: min(480px, 80vw); }
+.escape-choice { min-height: 46px; }
+@media (pointer: coarse) {
+  .tutorial-pointer span { margin: -11px; font-size: 24px; }
+}

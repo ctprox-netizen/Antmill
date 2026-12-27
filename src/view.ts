@@ -15,7 +15,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
-import { BATTLE_MIN_ZOOM, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
+import { BATTLE_MIN_ZOOM, WATER_LEVEL, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
 import { tileAt, plannedWay, wavePoints, silentWave, type General, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 /** 설정: 전투 중 머리 위 장비 표시 (on unless turned off). */
@@ -906,6 +906,7 @@ export class View {
     });
     this.ships = [];
     this.prizes = [];
+    if (b.island.escape) this.world.add(escapeScenery(b.island));
     if (b.goal === 'seal' && (b.realm === 'bandits' || b.realm === 'pirates')) for (const t of b.island.graves) { // what the seal is here: a cage of villagers, a pirates' chest
       const g = toWorld(t), home = toWorld(b.island.camp), p = b.realm === 'bandits' ? prisonCage(b.island, g) : treasureChest(b.island, g);
       p.g.rotation.y = Math.atan2(home.x - g.x, home.z - g.z);
@@ -2480,7 +2481,7 @@ diffuseColor *= texture2D(map, wuv);
         t = { el, fill, text, shown: '' };
         this.tags.set(id, t);
       }
-      const label = off ? '' : `${REALMS[b.realm].foe} 출현지`;
+      const label = off ? '' : b.island.escape ? '약탈병 접근로' : `${REALMS[b.realm].foe} 출현지`;
       if (label !== t.shown) { t.shown = label; t.text.textContent = label; }
       t.fill.textContent = off ? '➤' : '▼';
       t.fill.style.transform = off ? `rotate(${Math.atan2(y - cy, x - cx)}rad)` : '';
@@ -3229,7 +3230,7 @@ diffuseColor *= texture2D(map, wuv);
     return { fx: r.left + ((f.x + 1) / 2) * r.width, fy: r.top + ((1 - f.y) / 2) * r.height, hx: r.left + ((h.x + 1) / 2) * r.width, hy: r.top + ((1 - h.y) / 2) * r.height };
   }
 
-  screenOf(u: Unit): { x: number; y: number } {
+  screenOf(u: Pick<Unit, 'x' | 'z'>): { x: number; y: number } {
     const r = this.canvas.getBoundingClientRect();
     const p = new THREE.Vector3(u.x, groundAt(this.b!.island, u.x, u.z) + 0.4, u.z).project(this.camera);
     return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
@@ -4701,6 +4702,62 @@ function ramModel(kit?: GLTF) {
   return g;
 }
 
+function escapeScenery(island: Island) {
+  const group = new THREE.Group();
+  const camp = toWorld(island.camp), entry = toWorld(island.graves[0]);
+  const length = Math.hypot(entry.x - camp.x, entry.z - camp.z);
+  const dx = (entry.x - camp.x) / length, dz = (entry.z - camp.z) / length;
+  if (island.escape === 'gate') {
+    const at = { x: camp.x - 4.5, z: camp.z - 6.5 };
+    const backdrop = castleGate(island, at, Math.PI / 4);
+    backdrop.scale.setScalar(.72);
+    group.add(backdrop);
+    const flame = new THREE.MeshBasicMaterial({ color: '#f58a36' });
+    const smoke = new THREE.MeshLambertMaterial({ color: '#51473f', transparent: true, opacity: .33, depthWrite: false });
+    for (const side of [-1, 1]) {
+      const x = at.x - dz * side * 5, z = at.z + dx * side * 5;
+      const height = groundAt(island, x, z);
+      for (let level = 0; level < 3; level++) {
+        const fire = new THREE.Mesh(new THREE.ConeGeometry(.37 - level * .06, 1.1, 5), flame);
+        fire.position.set(x + dx * level * .38, height + 3.6 + level * .16, z + dz * level * .38);
+        group.add(fire);
+      }
+      for (let level = 0; level < 5; level++) {
+        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(.6 + level * .27, 1), smoke);
+        puff.position.set(x - dx * level * .64, height + 4.4 + level * .9, z - dz * level * .64);
+        group.add(puff);
+      }
+    }
+    return group;
+  }
+
+  const coast = [...island.tiles.values()].filter(tile => tile.coast);
+  const shore = coast.sort((a, b) => {
+    const distance = (tile: Tile) => { const p = toWorld(tile); return Math.hypot(p.x - camp.x, p.z - camp.z); };
+    return distance(a) - distance(b);
+  })[0];
+  if (!shore) return group;
+  group.add(longship(island, shore, 'north'));
+  const boat = shipSpot(island, shore), land = toWorld(shore);
+  const dock = new THREE.Group();
+  dock.position.set((land.x + boat.x) / 2, WATER_LEVEL + .7, (land.z + boat.z) / 2);
+  dock.rotation.y = Math.atan2(boat.x - land.x, boat.z - land.z);
+  const span = Math.hypot(land.x - boat.x, land.z - boat.z) + 1;
+  const wood = new THREE.MeshLambertMaterial({ color: '#765337' });
+  for (let z = -span / 2; z <= span / 2; z += .26) {
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(2, .15, .23), wood);
+    plank.position.z = z;
+    dock.add(plank);
+  }
+  for (const x of [-.88, .88]) for (const z of [-span / 2, 0, span / 2]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(.17, 1.65, .17), wood);
+    post.position.set(x, -.33, z);
+    dock.add(post);
+  }
+  group.add(dock);
+  return group;
+}
+
 function castleGate(island: Island, at = { x: 0, z: -31.2 }, yaw = 0) {
   const g = new THREE.Group(), z = 0; // built facing +z about its own centre, then set down at `at`, turned by `yaw`
   g.position.set(at.x, 0, at.z); g.rotation.y = yaw;
@@ -5324,8 +5381,8 @@ export function terrainPortrait(island: Island): string {
 
 /** Where a wounded portrait's bandage sits in its picture, 0..1 from the top left. */
 export const woundSpot = new Map<string, { x: number; y: number }>();
-export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 128, wound?: WoundId): string {
-  const id = `${kind}${tier}${scale}${look ? `L${look}` : ''}${px === 128 ? '' : `@${px}`}${wound ? `W${wound}` : ''}`;
+export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 128, wound?: WoundId, frame?: 'head'): string {
+  const id = `${kind}${tier}${scale}${look ? `L${look}` : ''}${px === 128 ? '' : `@${px}`}${wound ? `W${wound}` : ''}${frame ?? ''}`;
   const hit = stills.get(id);
   if (hit) return hit;
   const still = stillRenderer();
@@ -5342,7 +5399,8 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 1
   {
     const box = f.previewBounds(), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
     // Portrait framing uses anatomical height, not long weapons or shields.
-    const half = size.y * (kind === 'pirateBoatswain' ? .83 : .66); // leave room for the raised anchor
+    if (frame === 'head') c.y = box.max.y - size.y * .23;
+    const half = size.y * (frame === 'head' ? .29 : kind === 'pirateBoatswain' ? .83 : .66); // leave room for the raised anchor
     const dist = half / Math.tan(THREE.MathUtils.degToRad(still.cam.fov) / 2) + Math.max(size.x, size.z) * .18;
     still.cam.aspect = 1;
     still.cam.position.set(c.x, c.y, c.z + dist);
