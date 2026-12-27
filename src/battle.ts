@@ -135,7 +135,7 @@ export interface Unit {
   meleeRecoveryUntil?: number; // enemy: remains planted after a melee swing
   coveringFoe?: Unit; // nearby ally that intervened while the engaged ally withdrew
   // 장수: who it is, its 공훈, its skill's cooldown, and what its passive and skill leave on those around
-  hk?: HeroKey; merit?: number; hReady?: number; hb?: HeroBody; // hb: the hero's own build (HERO_BODY)
+  hk?: HeroKey; merit?: number; hReady?: number; hHalf?: boolean; hb?: HeroBody; // hb: the hero's own build (HERO_BODY)
   houndsOut?: boolean; // 사냥개 조련사: its hounds are already loose
   lassoAt?: number; // 올가미 기수: when its next throw is ready
   arrows?: number; // 궁기병: arrows left in the quiver
@@ -468,8 +468,8 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     const st = UNITS[u.kind];
     if (rel(b, 'canteen') && meleeClass(u.kind)) u.hp = u.maxHp *= 1.1;
     if (rel(b, 'javQuiver') && u.ammo !== undefined) u.ammo++;
-    if (rel(b, 'horn') && st.ranged) u.highShot = true;
-    if (st.ranged) u.relicRange = (rel(b, 'royalBow') ? 1 : 0) + (XBOWS.has(u.kind) && rel(b, 'siegeXbow') ? 1.5 : 0);
+    if (rel(b, 'horn') && st.ranged && st.ammo === undefined) u.highShot = true; // 활·석궁만: 투척은 원거리 효과를 받지 않음
+    if (st.ranged && st.ammo === undefined) u.relicRange = (rel(b, 'royalBow') ? 1 : 0) + (XBOWS.has(u.kind) && rel(b, 'siegeXbow') ? 1.5 : 0);
   }
   setDoctrine(b, army);
   for (const u of b.units) if (u.side === 'ally') {
@@ -2010,6 +2010,8 @@ function heroBlow(b: Battle, u: Unit, o: Unit, shoot: boolean, dmg: number) {
     case 'mira': if (o.tile.h < u.tile.h) dmg *= 1 + pv(u, HF.mira.lowDmg); break;
     case 'bran': if (shielded(o) || nearTree(b, o.x, o.z)) dmg *= 1 + pv(u, HF.bran.shieldDmg); break;
     case 'sigrid': if (bigFoe(o)) dmg *= 1 + pv(u, HF.sigrid.bigDmg); break;
+    case 'rena': if (o.hp < o.maxHp * HF.rena.below) dmg *= 1 + pv(u, HF.rena.lowDmg); break; // 약자 사냥
+    case 'drek': if (o.gen || o.captain) dmg *= 1 + pv(u, HF.drek.bossDmg); break; // 선장의 원한
     case 'nessa': if (shoot && shielded(o)) { o.shieldOffUntil = b.t + pv(u, HF.nessa.breakFor); if (by_word(o, b)) b.events.push({ type: 'counter', id: o.id, word: '방패 꿰기' }); } break;
     case 'isabel': if (o.gen || o.captain || o.leader || UNITS[o.kind].mounted || (ot.tier ?? 0) >= 4) dmg *= 1 + pv(u, HF.isabel.bigDmg); break; // 결투가의 눈
     case 'magda': if (o.stun > 0 || (o.rootUntil ?? 0) > b.t || (o.slowUntil ?? 0) > b.t) dmg *= 1 + pv(u, HF.magda.heldDmg); break;
@@ -2112,6 +2114,29 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
   barak: (b, u) => {
     if (!foesNear(b, u, 2).length) return false;
     for (const x of alliesNear(b, u, HF.barak.shoutR)) if (!UNITS[x.kind].ranged) { x.hHasteUntil = b.t + sv(u, HF.barak.shoutFor); x.hHaste = HF.barak.shoutPace; }
+    return true;
+  },
+  rena: (b, u, foe) => { // 목 사냥: 원거리 기술
+    if (!foe || !shooting(u, foe)) return false;
+    const marks = b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= bowReach(u, o) && sight(b, u, o));
+    const heads = marks.filter((o) => o.gen || o.captain || o.leader);
+    const prey = heads.length ? heads.sort((p, q) => q.maxHp - p.maxHp)[0] : marks.sort((p, q) => p.hp - q.hp)[0];
+    if (!prey) return false;
+    u.facing = Math.atan2(prey.x - u.x, prey.z - u.z);
+    b.events.push({ type: 'shoot', id: u.id, target: prey.id });
+    hurt(b, prey, heroBase(u, 'ranged') * sv(u, HF.rena.snipeMul), u, true);
+    if (!alive(prey)) u.hHalf = true; // 쓰러뜨리면 재사용 시간 절반
+    return true;
+  },
+  drek: (b, u, foe) => { // 선상 난도질: 근접 기술
+    const near = foesNear(b, u, HF.drek.arcR);
+    if (!near.length) return false;
+    const lead = foe && near.includes(foe) ? foe : near.sort((p, q) => d2(u, p) - d2(u, q))[0];
+    u.facing = Math.atan2(lead.x - u.x, lead.z - u.z);
+    const fx0 = Math.sin(u.facing), fz0 = Math.cos(u.facing);
+    const hit = near.filter((o) => { const dx = o.x - u.x, dz = o.z - u.z, l = Math.hypot(dx, dz) || 1; return (dx * fx0 + dz * fz0) / l >= HF.drek.arc; });
+    b.events.push({ type: 'attack', id: u.id, target: lead.id });
+    for (let k = 0; k < 2; k++) for (const o of hit) if (alive(o)) hurt(b, o, heroBase(u, 'melee') * sv(u, HF.drek.hackMul), u, false);
     return true;
   },
   sigrid: (b, u) => {
@@ -2335,6 +2360,7 @@ function heroSkill(b: Battle, u: Unit) {
   if (!HERO_SKILLS[u.hk](b, u, foe)) return;
   const d = DEF_OF[u.hk];
   u.hReady = b.t + d.skill.cooldown * (1 + (u.docFx?.heroCd ?? 0)); // 장수의 기치
+  if (u.hHalf) { u.hReady = b.t + (u.hReady - b.t) / 2; u.hHalf = false; } // 레나의 목 사냥
   b.events.push({ type: 'heroSkill', id: u.id, name: d.skill.name });
 }
 
@@ -4377,7 +4403,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     u.bare = false;
     if (shoot && gearFx(u.equipment).bolt) { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * gearFx(u.equipment).bolt!, u, true); } // 꿰뚫는 볼트
     if (flame) for (const x of [o, ...b.units.filter((x) => x !== o && alive(x) && x.side === o.side && x.rising <= 0 && d2(x, o) <= (special?.fire ? 1.8 : 1)).sort((p, q) => d2(o, p) - d2(o, q)).slice(0, special?.fire ?? Infinity)]) if (alive(x)) x.burn = { until: b.t + burnFor(b), dps: 4 * u.power, by: u, tick: b.t + 0.5, spread: !special?.fire };
-    if (shoot && u.side === 'ally' && rel(b, 'goldQuiver') && alive(o) && b.rand() < 0.25) { // 궁수대장의 화살통: two on the string
+    if (shoot && !throwing(u, shoot) && u.side === 'ally' && rel(b, 'goldQuiver') && alive(o) && b.rand() < 0.25) { // 궁수대장의 화살통: two on the string
       b.events.push({ type: 'shoot', id: u.id, target: o.id }, { type: 'relic', relic: 'goldQuiver', id: u.id });
       hurt(b, o, dmg, u, true);
     }
@@ -5380,7 +5406,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (by.side === 'ally' && o.side === 'enemy') { // the boss spoils that sharpen the blow
     if ((b.tombUntil ?? 0) > b.t) dmg *= 1.2; // 왕릉의 군령패
     if (rel(b, 'sandDrum') && (UNITS[by.kind].mounted || (ranged && by.ammo !== undefined))) dmg *= 1.3; // 모래 군주의 전고: riders and throwers
-    if (ranged && by.side === 'ally' && rel(b, 'royalBow') && stillFor(b, by, 0.6)) dmg *= 1.2; // 왕실 장궁: a steady loose
+    if (ranged && by.ammo === undefined && by.side === 'ally' && rel(b, 'royalBow') && stillFor(b, by, 0.6)) dmg *= 1.2; // 왕실 장궁: a steady loose
   }
   if ((o.frenzyUntil ?? 0) > b.t) dmg *= BOSS_OWN.jarl.frenzyTake; // 광전사 고함: no guard
   if (!ranged && o.sqOf !== undefined && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0.3) dmg *= BOSS_OWN.whiteCaptain.squareFront; // 장창 방진: the pikes' front
@@ -5452,7 +5478,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
       for (const x of b.units) if (x.side === 'enemy' && alive(x) && d2(x, o) <= 2.6) x.stun = Math.max(x.stun, 0.8 * (x.gen ? 0.5 : 1));
       b.events.push({ type: 'relic', relic: 'jarlMace', id: by.id });
     }
-    if (ranged && rel(b, 'khanBow') && b.rand() < 0.2) o.slowUntil = b.t + 1; // 칸의 뿔활
+    if (ranged && by.ammo === undefined && rel(b, 'khanBow') && b.rand() < 0.2) o.slowUntil = b.t + 1; // 칸의 뿔활
     const f = by.docFx; // 교리: what a blow leaves behind
     if (f?.hitStun && ranged && !o.gen && (UNITS[by.kind].ammo !== undefined || XBOWS.has(by.kind))) o.stun = Math.max(o.stun, f.hitStun);
     if (f?.slowHit) o.slowUntil = Math.max(o.slowUntil ?? 0, b.t + f.slowHit);

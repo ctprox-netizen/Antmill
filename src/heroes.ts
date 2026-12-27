@@ -5,7 +5,7 @@ import type { HeroKind, Realm } from './data.ts';
 
 export interface HeroTrait { name: string; note: string }
 export interface HeroSkill extends HeroTrait { cooldown: number }
-export type HeroKey = 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern' | 'guillaume' | 'nessa' | 'magda' | 'isabel' | 'thorfinn' | 'leopold' | 'matilda' | 'bayar' | 'sorkhan' | 'nico' | 'hagen';
+export type HeroKey = 'rena' | 'drek' | 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern' | 'guillaume' | 'nessa' | 'magda' | 'isabel' | 'thorfinn' | 'leopold' | 'matilda' | 'bayar' | 'sorkhan' | 'nico' | 'hagen';
 export interface HeroDef {
   id: number;
   key: HeroKey; // which passive and skill the battle gives it (HERO_FX)
@@ -116,6 +116,21 @@ export const HERO_DEFS: HeroDef[] = [
     passive: { name: '수호의 맹세', note: '반경 3 아군이 쓰러질 피해를 받으면 20초에 한 번 체력 1로 버티게 함' },
     skill: { name: '축성', note: '반경 3 아군 체력 10% 회복', cooldown: 20 },
     merit: ['수호의 맹세 14초마다', '축성 회복 15%'] },
+
+  // ---------- 지역 장수: 검은까마귀 도적단 (1장) ----------
+  { id: 30, key: 'rena', name: '레나', kind: 'heroBow', weapon: '긴 사냥활', origin: '검은까마귀 숲', region: 'bandits', look: 2,
+    short: '두목의 목을 노리게 된 도적단의 망꾼',
+    bio: '레나는 검은까마귀 도적단에서 나무 위에 올라 망을 보던 사냥꾼이었다. 길손을 털 때 그녀가 맡은 일은 단 하나, 맨 앞에서 칼을 뽑는 자를 먼저 쏘는 것이었다. 두목이 굶주린 마을의 겨울 곡식까지 빼앗으라고 명한 날, 레나는 처음으로 화살을 거꾸로 겨눴다. 숲은 이제 그녀를 배신자라 부르지만, 그녀는 여전히 같은 일을 한다. 무리를 이끄는 자부터 쓰러뜨리는 일이다.',
+    passive: { name: '약자 사냥', note: '체력이 절반 아래인 적에게 피해 +30%' },
+    skill: { name: '목 사냥', note: '사거리 안의 적 장수·정예 대장(없으면 체력이 가장 적은 적)에게 강한 한 발. 그 한 발로 쓰러뜨리면 재사용 시간 절반', cooldown: 12 },
+    merit: ['약해진 적 피해 +45%', '목 사냥 3배 피해'] },
+  // ---------- 지역 장수: 붉은돛 해적단 (1장) ----------
+  { id: 31, key: 'drek', name: '드렉', kind: 'heroAxes', weapon: '손도끼와 쇠갈고리', origin: '붉은돛 함대', region: 'pirates', look: 0,
+    short: '해적왕의 배에서 쫓겨난 일등 항해사',
+    bio: '드렉은 해적왕의 기함에서 갈고리를 던져 적선을 끌어당기던 일등 항해사였다. 약탈한 금화를 나누던 밤, 해적왕은 몫을 따진 선원 셋을 바다에 던졌고 드렉의 동생도 그 셋 중 하나였다. 드렉은 그날 밤 작은 배 한 척을 훔쳐 달아났다. 그는 이제 남의 깃발 아래서 싸우지만 갈고리 끝은 늘 한곳을 향한다. 배 위에서 가장 높은 자리에 앉은 자다.',
+    passive: { name: '선장의 원한', note: '적 장수·보스·정예 대장에게 피해 +40%' },
+    skill: { name: '선상 난도질', note: '앞쪽 부채꼴의 적을 두 번 베어 각 1.1배 피해', cooldown: 11 },
+    merit: ['원한 피해 +55%', '난도질 각 1.4배'] },
 
   // ---------- 지역 장수: 북방 (2장) ----------
   { id: 1, key: 'barak', name: '바르크', kind: 'heroGreat', weapon: '양손검 (이 빠진 대검)', origin: '피오르 가문', region: 'north', look: 0,
@@ -248,6 +263,8 @@ export const HERO_FX = {
   hedwig: { pledgeR: 3, pledgeEvery: [20, 14], healR: 3, heal: [0.1, 0.15], healBelow: 0.7 },
   barak: { rageR: 1.5, rageEach: [0.08, 0.1], rageMax: [0.32, 0.4], crowdTake: 0.1, shoutR: 4, shoutPace: 0.25, shoutFor: [5, 8] },
   sigrid: { bigDmg: [0.3, 0.45], reach: 5, stun: [1, 2] },
+  rena: { lowDmg: [0.3, 0.45], below: 0.5, snipeMul: [2.2, 3] },
+  drek: { bossDmg: [0.4, 0.55], arcR: 1.9, arc: 0.5, hackMul: [1.1, 1.4] },
   kasim: { flankDmg: [0.4, 0.6], cutN: [2, 3], slowFor: 1, slow: 0.5 },
   laila: { speed: [0.15, 0.25], eva: [10, 15], arrows: [3, 5], arc: 0.82 },
   marcel: { def: [3, 5], arrowCut: [0.2, 0.3], slow: 0.1, wallR: 3, wallFor: [4, 6], wallCut: 0.5 },
@@ -280,6 +297,8 @@ export const HERO_BODY: Record<HeroKey, HeroBody> = {
   mira: { hp: 0.95, dmg: 1.1, def: 0, speed: 1.05, cooldown: 0.95, range: 0.2, eva: 0 },
   oswin: { hp: 1.2, dmg: 1.0, def: 1, speed: 0.9, cooldown: 1.05, range: 0.3, eva: 0 },
   sigrid: { hp: 1.2, dmg: 1.2, def: 0, speed: 0.95, cooldown: 1.0, range: 0, eva: 0 },
+  rena: { hp: 1.05, dmg: 1.2, def: 0, speed: 1.0, cooldown: 1.0, range: 0.6, eva: 5 },
+  drek: { hp: 1.25, dmg: 1.1, def: 1, speed: 1.0, cooldown: 0.95, range: 0, eva: 0 },
   urs: { hp: 1.25, dmg: 1.3, def: 0, speed: 0.95, cooldown: 1.1, range: 0.2, eva: 0 },
   bran: { hp: 1.1, dmg: 1.05, def: 0, speed: 1.0, cooldown: 1.0, range: 0, eva: 0 },
   ulric: { hp: 0.95, dmg: 1.0, def: 0, speed: 1.1, cooldown: 0.9, range: 0, eva: 5 },

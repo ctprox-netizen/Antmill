@@ -684,8 +684,8 @@ export function fits(army: Army, r: RelicId): boolean {
   const n = (f: (k: UnitKind) => boolean) => army.soldiers.filter((s) => f(s.kind)).length;
   const fit: RelicFit = RELICS[r].fit;
   switch (fit) {
-    case 'melee': return n((k) => !UNITS[k].ranged) >= 3;
-    case 'ranged': return n((k) => !!UNITS[k].ranged) >= 2;
+    case 'melee': return n((k) => !UNITS[k].ranged || UNITS[k].ammo !== undefined) >= 3; // 투척 병종은 근접 병종
+    case 'ranged': return n((k) => !!UNITS[k].ranged && UNITS[k].ammo === undefined) >= 2; // 활·석궁만: 투척은 원거리 유물을 받지 않음
     case 'shield': return n((k) => hasSkill(k, 'shield')) >= 2;
     case 'spear': return n((k) => hasSkill(k, 'antiCharge')) >= 2;
     case 'xbow': return n((k) => hasSkill(k, 'xbow')) >= 2;

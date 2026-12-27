@@ -5958,6 +5958,7 @@ body:has(#setup:not([hidden])) #game { visibility: hidden; }
 /* 0.112: phone codex — the tree takes the height beside the title too, with room under it, and its rows sit closer so it can grow */
 @media (max-height: 500px) {
   #codex #codex-body.units { grid-row: 1 / 5; align-self: stretch; padding: 4px 0 16px; box-sizing: border-box; }
+  #codex #codex-body.units.foes { grid-row: 2 / 5; } /* 적군 병종: the 적/아군 toggle sits in the title row, so the tree starts under it */
   #codex-body.units .tree { height: 100%; padding: 0; }
   #codex-body.units .tree .kids { gap: 2px; }
 }
@@ -9669,7 +9670,7 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 .people-tile.locked { filter:grayscale(1) brightness(.6); cursor:not-allowed; }
 .people-tile .people-lock-mark { position:absolute; top:3px; right:5px; font-style:normal; font-size:13px; filter:none; }
 .people-tile.empty { cursor:default; border-style:dashed; background:rgba(0,0,0,.18); color:rgba(240,225,190,.45); font-weight:600; }
-.people-detail { display:grid; grid-template-columns:1fr auto; gap:14px; min-height:150px; padding:10px 14px; border-radius:8px; background:rgba(0,0,0,.3); border:1px solid rgba(255,220,150,.22); text-align:left; }
+.people-detail { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:14px; min-height:150px; padding:10px 14px; border-radius:8px; background:rgba(0,0,0,.3); border:1px solid rgba(255,220,150,.22); text-align:left; }
 .people-detail-head { display:flex; align-items:center; gap:8px; }
 .people-detail-head .tab-crest { width:30px; height:30px; }
 .people-detail-head strong { font-size:19px; color:#ffe7b0; }
@@ -9692,6 +9693,7 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 #codex-hint:has(.foe-view-toggle) { display:flex; align-items:center; justify-content:flex-end; gap:10px; }
 .foe-view-note { color:#d9c9a6; font-size:13px; white-space:nowrap; }
 .foe-view-toggle { display:inline-flex; align-items:center; gap:10px; padding:6px 10px 6px 14px; border-radius:10px; background:rgba(20,12,6,.82); border:1px solid rgba(255,220,150,.35); box-shadow:0 3px 10px rgba(0,0,0,.45); }
+.foe-view-toggle { position:relative; z-index:5; } /* above the tree board, which on a phone reaches up under it and took the taps */
 .foe-view-toggle small { color:#f1dfb4; font-weight:700; font-size:13px; white-space:nowrap; }
 .foe-view-toggle .seg { display:flex; border-radius:7px; overflow:hidden; border:1px solid rgba(255,220,150,.4); }
 .foe-view-toggle .seg button { padding:7px 16px; font-weight:800; font-size:14px; color:#e9dcc0; background:rgba(60,40,20,.85); border:0; cursor:pointer; white-space:nowrap; }
@@ -9704,13 +9706,14 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 /* one line, always, at every 글자 크기: the name keeps the size the setting asks for and its box widens to hold it
    (a tree is scaled to the board as a whole after, so wider cards never spill) */
 .tnode b, .codex-fold button, .people-tile > span, .people-rep b, .people-detail-head strong, .foe-view-toggle button { white-space: nowrap !important; }
-.tnode { width: auto !important; min-width: 128px; }
+.tnode { width: auto !important; min-width: 148px; }
 @media (min-width: 900px) and (min-height: 650px) and (pointer: fine) { .tnode { min-width: 148px; } }
-@media (max-height: 480px) { .tnode { min-width: 118px; } }
+@media (max-height: 480px) { .tnode { min-width: 148px; } }
 #codex #codex-tabs { width: max-content !important; min-width: 150px; }
 @media (min-width:1100px) and (min-height:650px) and (pointer:fine) { #codex #codex-tabs { min-width: 200px; } }
 .people-row-cells { grid-template-columns: repeat(7, minmax(max-content, 1fr)); }
 .ally-dialog.people-dialog { width: max-content; min-width: min(1100px, 96vw); max-width: 98vw; }
+.people-dialog .people-detail { contain: inline-size; } /* the told people never widens the window: only the rows of tiles set its width */
 .people-detail .people-detail-text p { max-width: none; }
 /* 도적단·해적단: 문장 그림이 오기 전 두목 얼굴로 대신 (초상은 여백이 커서 키워 보인다; 자리 크기는 그대로) */
 img.crest-stand-in { transform: scale(1.7); transform-origin: 50% 60%; }

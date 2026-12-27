@@ -341,6 +341,8 @@ const HERO_SPECS: Record<HeroKey, Partial<Spec>> = {
   isabel: { body: '#1e2a4a', trim: '#141a2c', cape: undefined, gold: true, look: { head: 'beret', hatColor: '#141a2c', feather: '#e0b040', hair: '#2a1810', long: true, beard: null, accent: '#b8202a', gear: ['ruff', 'chestBand', 'shoulderCloth'] } },
   nico: { body: '#46566a', trim: '#2a3446', helm: 'bare', cape: undefined, gold: false, metal: '#9aa0a8', look: { head: 'coif', accent: '#2f6fb8', gear: ['brigandine', 'chestBand', 'boltBag'] } },
   hagen: { body: '#7e7262', trim: '#5e5244', helm: 'bare', cape: undefined, gold: false, look: { head: 'cowl', hatColor: '#6e6252', beard: '#a8a296', accent: '#d2bf92', gear: ['robe', 'ropeBelt', 'beads', 'gourd'] } },
+  rena: { body: '#3a4a2a', trim: '#1e1e1e', helm: 'bare', cape: '#1c1c20', gold: false, look: { hair: '#2a1c14', long: true, beard: null, band: '#1e1e1e', bowColor: '#3a2a18', accent: '#1e1e1e', gear: ['quiver', 'bracer', 'pouch'] } },
+  drek: { body: '#7a2a24', trim: '#2a2a2e', helm: 'bare', cape: undefined, gold: false, metal: '#9aa0a8', look: { hair: '#1a1410', beard: '#1a1410', band: '#b02a24', scar: true, accent: '#d8b048', gear: ['armRings', 'pouch'] } },
   matilda: { body: '#5a6a3a', trim: '#8a5a2c', helm: 'bare', cape: '#4a5a30', gold: false, look: { hair: '#8a4a24', long: true, beard: null, band: '#a8322b', bowColor: '#5a3a1e', gear: ['quiver', 'bracer', 'pouch'] } },
 };
 const HERO_BY_LOOK = new Map(HERO_DEFS.map((d) => [heroLook(d.id), d.key]));
