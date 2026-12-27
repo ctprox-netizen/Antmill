@@ -817,7 +817,7 @@ test('선 대형 + 진형: a square keeps its square along the drawn line; free 
 
 test('무덤 봉인: dragging the fight out never pays more kills than the scouted host', async () => {
   const { result } = await import('./battle.ts');
-  const army = newArmy(1, Array(7).fill('swordsman'), 41);
+  const army = newArmy(1, Array(7).fill('swordsman'), 41); army.route.realm = 'dead';
   const b = startBattle(makeIsland(41), army, 41, false, false, 'seal');
   assert.equal(b.goal, 'seal');
   const host = b.pool!.length;
@@ -830,6 +830,17 @@ test('무덤 봉인: dragging the fight out never pays more kills than the scout
   const felled = b.units.filter((u) => u.side === 'enemy' && u.fallen).length;
   assert.ok(felled > host, `the stream went on past the host (${felled} > ${host})`);
   assert.ok(kills <= host, `paid kills ${kills} stay within the host of ${host}`);
+});
+
+for (const realm of ['bandits', 'pirates'] as const) test(`${realm} 구출형 목표: the cages / chests send only the island's own host, then no more`, () => {
+  const army = newArmy(1, Array(7).fill('swordsman'), 41); army.route.realm = realm;
+  const b = startBattle(makeIsland(41), army, 41, false, false, 'seal');
+  const host = b.pool!.length;
+  b.seals = b.seals!.map(() => -1e9); // never freed: still nothing more comes once the host is out
+  for (const u of b.units) if (u.side === 'ally') { u.hp = u.maxHp = 1e7; }
+  let risen = 0;
+  for (let t = 0; t < 600; t += 0.05) { step(b, 0.05); risen += b.events.filter((e) => e.type === 'rise').length; b.events.length = 0; }
+  assert.equal(risen, host, `${realm}: ${risen} came, the host was ${host}`);
 });
 
 test('포로: a prisoner called into a won fight gets a battle record, and can earn a name like a soldier', async () => {

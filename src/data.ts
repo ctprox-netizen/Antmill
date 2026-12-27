@@ -1306,6 +1306,7 @@ export const GOAL = {
   sealEvery: 9, // every few seconds the dead come out of every grave still open, for as long as any stands open
   sealEveryLater: 7, // from 2장
   sealFirst: 2, sealBatch: 1, // the first group at each grave, then how many each grave sends each time
+  sealSpentSlow: 2, // once the island's own host is all out, a grave still open sends its dead this many times less often
   crowd: { seal: 1.0, hunt: 0.8, hold: 1.1 } as Record<GoalKind, number>, // objective islands stay near ordinary battle density
   huntHome: 6, // a hidden shaman stays by its grave unless an ally comes this close
   huntPower: 1.2, // the hunted shamans' strength over the dead of their tier
