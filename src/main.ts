@@ -1198,7 +1198,7 @@ const atVillage = () => army.route.rows[army.route.row]?.[army.route.col]?.type 
 /** 도감: who a relic is for, by the ability it works through */
 const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { melee: '근접 아군', ranged: '원거리 아군', shield: '방패 능력 아군', spear: '돌격 저지 능력 아군', xbow: '쇠뇌 능력 아군', mounted: '기마 능력 아군', charge: '돌격 능력 아군', thrown: '투척 능력 아군', forest: '숲 출신 병사', hero: '장수' }; // 대상: heroes count wherever the ability does
 const gearLines = (id: EquipmentId) => { const f = gearFit(id); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...equipEffects(EQUIPMENT[id].stats)]; };
-let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'doctrines' | 'equipment' | 'skills' | 'traits' = 'units';
+let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'doctrines' | 'equipment' | 'skills' | 'traits' | 'rules' = 'units';
 let crownCodex = false;
 let foeRealm: Realm = 'dead'; // 적군 병종: whose tree is shown
 /** 적군 병종: the switch between a realm's host as met and as the army would raise it, plain to see above the tree */
@@ -1293,7 +1293,7 @@ let codexFold = true;
 function renderCodex() {
   document.querySelector('.holder-pop')?.remove(); $('codex-body').onscroll = null;
   const fold = el('div', { className: 'codex-fold' });
-  $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['skills', '특수 기술'], ['traits', '기질'], ['relics', '유물'], ['doctrines', '교리'], ['equipment', '장비']] as const).flatMap(([t, name]) => {
+  $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['skills', '특수 기술'], ['traits', '기질'], ['relics', '유물'], ['doctrines', '교리'], ['equipment', '장비'], ['rules', '공격 규칙']] as const).flatMap(([t, name]) => {
     const tab = el('button', { onpointerenter: () => warmCodex(t === 'foes' ? `r:${foeRealm}` : t === 'heroes' ? 'heroes' : t === 'units' ? `o:${treeOrigin}` : undefined), className: `${t === codexTab ? 'on' : ''}${(t === 'units' || t === 'foes') ? ` has-fold${t === codexTab && codexFold ? ' open' : ''}` : ''}`, onclick: () => { codexFold = t === codexTab ? !codexFold : true; codexTab = t; renderCodex(); } }, name);
     return t === codexTab && codexFold && (t === 'units' || t === 'foes') ? [tab, fold] : [tab];
   }));
@@ -1337,6 +1337,25 @@ function renderCodex() {
     $('codex-body').replaceChildren(head('아군 병종 기술', `${ally.length}종 · 병종 화면에서 기술 이름을 누르면 그 병종의 수치`), el('div', { className: 'skill-grid' }, ...ally.map(card)),
       head('적 전용 기술', `${foe.length}종`), el('div', { className: 'skill-grid' }, ...foe.map(card)));
     $('codex-body').onscroll = () => document.querySelector('.holder-pop')?.remove();
+  } else if (codexTab === 'rules') {
+    // 근접·원거리·투척: which bonus reaches which blow
+    $('codex-hint').textContent = '';
+    $('codex-body').className = 'codex skill-book trait-book';
+    const group = (title: string, note: string, list: [string, string][]) => [el('h3', { className: 'book-head' }, el('span', {}, title), el('small', {}, note)),
+      el('div', { className: 'skill-grid' }, ...list.map(([b, t]) => el('div', { className: 'skill-entry trait-entry' }, el('b', {}, b), el('p', {}, t))))];
+    $('codex-body').replaceChildren(
+      el('p', { className: 'trait-book-lead' }, '공격은 근접·원거리·투척 세 가지다. 공격력을 올리는 장비·유물·교리는 적힌 공격에만 붙는다. 병사 자신의 능력치(승급·레벨·기질)는 모든 공격에 함께 오른다.'),
+      ...group('근접 병종', '칼·창·도끼·철퇴', [
+        ['근접 공격력 보정', '근접 공격력이 오르는 장비·유물·교리는 근접 공격에 붙는다.'],
+        ['원거리 보정', '원거리 공격력·사격 속도 보정은 받지 않는다.']]),
+      ...group('원거리 병종', '활·석궁', [
+        ['원거리 공격력 보정', '원거리 공격력·사격 속도 보정은 쏠 때만 붙는다.'],
+        ['근접으로 싸울 때', '적이 붙어 칼을 들면 자기 능력치만큼 근접 피해가 오른다. 원거리 공격력 보정은 근접 공격에 붙지 않는다. 근접 공격력 보정은 근접 공격에 붙는다.']]),
+      ...group('투척 병종', '투창·투척도끼·투석', [
+        ['투척병은 근접 병종', '근접 병종으로 분류된다. 던질 무기를 다 쓰면 근접으로 싸우고, 근접 공격에는 근접 공격력 보정이 붙는다.'],
+        ['투척 피해', '투척 피해는 자기 능력치와 「투척 피해」 옵션(투척 장비·투창 세례 교리)에만 오른다.'],
+        ['투척에 붙지 않는 것', '근접 공격력, 원거리 공격력, 그 밖의 공격력 보정 장비·유물·교리는 투척 피해에 붙지 않는다.'],
+        ['투척 장비', '투척 장비의 공격력 보정은 투척에만 붙고 근접 공격에는 붙지 않는다.']]));
   } else if (codexTab === 'traits') {
     // every 기질 a soldier can be born with, the scars wounds leave, and the wounds themselves
     $('codex-body').className = 'codex skill-book trait-book';
@@ -2890,7 +2909,7 @@ function showVillage(v: Place) {
     return el('div', { className: 'hire-row' }, head, ...cells);
   });
   // the gear stall stands at the board's right; the tree opens from beside 떠나기
-  const codex = el('button', { id: 'village-tree-btn', className: 'plate-btn', type: 'button', onclick: () => { hireArmed = ''; treeFromTitle = true; treeBack = () => showVillage(v); show('tree'); renderTree(); } }, '병종 트리');
+  const codex = el('button', { id: 'village-tree-btn', className: 'plate-btn', type: 'button', onclick: () => { hireArmed = ''; treeFromTitle = true; treeScope = 'village'; treeBack = () => showVillage(v); show('tree'); renderTree(); } }, '병종 트리');
   $('leave').before(codex);
   $('village-hire').replaceChildren(el('div', { className: 'hire-board' + (rows.length > 4 ? ' hire-board-expanded' : '') }, ...rows), ...(guideOpen(army, 'gear') ? [el('div', { className: 'village-side' }, villageShop(v), heroTavern(v))] : [])); // 입문 해금: the stalls come with 장비
 }
@@ -3023,12 +3042,13 @@ function confirmDismiss(h: Army['heroes'][number], incoming: string, cost: numbe
 }
 
 /** A people's mark (public/assets/crests): the anchor of the coast towns, the horned peak of the mountain clans, the oak of the forest folk, the cross and mace of the fjord lord's house; and the foes': the bone hand of the dead, the red shield of the raiders. */
-const CRESTS = ['coast', 'mountain', 'forest', 'wetland','nomad', 'noble', 'greytower', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'dead', 'bandits', 'pirates', 'north', 'south', 'west', 'white', 'lion', 'wolf', 'crown'] as const;
+const CRESTS = ['coast', 'mountain', 'forest', 'wetland','nomad', 'noble', 'greytower', 'oakhill', 'beacon', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'dead', 'bandits', 'pirates', 'north', 'south', 'west', 'white', 'lion', 'wolf', 'crown'] as const;
 const crestReady = new Set<string>(); // the marks whose pictures have loaded: only those are drawn (no broken picture while one is missing)
 const CREST_FILE: Partial<Record<(typeof CRESTS)[number], string>> = { south: 'south-sun', west: 'west-sword', crescent: 'south-sand', citadel: 'west-iron', alpine: 'alpine-pavise' }; // renamed so no old cached picture shows
 /** 도감: the faction's crest, big and faint behind its tree (cleared on the other tabs). */
 function codexWatermark(o: string | null, id = 'codex-body') {
   const body = $(id);
+  if (o && isFoeOrigin(o as Origin)) o = foePeopleOf(o as FoeOrigin); // a played foe people wears its realm's mark
   const ok = !!o && (CRESTS as readonly string[]).includes(o);
   body.classList.toggle('crested', ok);
   // an absolute address: a relative url() inside a custom property resolves against the stylesheet (assets/), not the page, in the built game
@@ -3836,7 +3856,7 @@ $('back').onclick = () => {
 // ---------- the promotion tree, one origin at a time ----------
 let treeOrigin: keyof typeof ORIGINS = 'coast';
 $('tree-btn').onclick = () => {
-  treeFromTitle = false; treeBack = null;
+  treeFromTitle = false; treeBack = null; treeScope = 'roster';
   const k = picked && 'kind' in picked ? picked.kind : army.soldiers[0]?.kind;
   if (k && UNITS[k].origin) treeOrigin = UNITS[k].origin!;
   show('tree');
@@ -3844,13 +3864,24 @@ $('tree-btn').onclick = () => {
 };
 const backToRoster = () => { show('setup'); renderSetup(); }; // preserve beforeBattle
 $('tree-close').onclick = () => { const back = treeBack; treeBack = null; if (back) return back(); if (treeFromTitle) show('title'); else backToRoster(); };
+/** Tabs of the run's tree screen. Roster: the peoples of the soldiers on hand (a played foe people too). Village: the run's five peoples and the chapter's houses, beside those on hand. */
+let treeScope: 'roster' | 'village' = 'roster';
+function treeTabOrigins(): Origin[] {
+  const own = new Set(army.soldiers.map((s) => UNITS[s.kind].origin).filter((o): o is Origin => !!o && o in ORIGINS));
+  const order = [...new Set([...peoplesOf(army), ...codexOriginOrder(), ...own])];
+  const pool = treeScope === 'roster' ? own : new Set([...peoplesOf(army), ...realmsForChapter(army.route.chapter).map(houseOf), ...own]);
+  const out = order.filter((o) => pool.has(o));
+  return out.length ? out : peoplesOf(army);
+}
 function renderTree() {
-  $('tree-tabs').replaceChildren(...originTabs(renderTree));
+  const tabs = treeTabOrigins();
+  if (!tabs.includes(treeOrigin)) treeOrigin = tabs[0];
+  $('tree-tabs').replaceChildren(...originTabs(renderTree, tabs));
   $('tree-body').replaceChildren(treeOf(treeOrigin));
   codexWatermark(treeOrigin, 'tree-body');
   fitCodexTree(); requestAnimationFrame(fitCodexTree); // at once (no frame drawn at the wrong size), and again once shown
 }
-const originTabs = (redo: () => void) => codexOriginOrder().map((o) =>
+const originTabs = (redo: () => void, list: Origin[] = codexOriginOrder()) => list.map((o) =>
   el('button', { className: o === treeOrigin ? 'on' : '', onclick: () => { treeOrigin = o; redo(); } }, crest(o, 'tab-crest'), ORIGINS[o].name));
 /** One origin's promotion tree. From the title (the codex) a tap tells what a kind does; in a run it picks that kind in the roster. */
 /** bare (도감): the name and tier alone on the cards, what each does is in its popup. */

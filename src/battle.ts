@@ -13,7 +13,7 @@ import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, t
 import { heroPower, meritOf, availablePrisoners, type Army, type BattleResult } from './army.ts';
 import { HERO_DEFS, HERO_FX, fx, heroBody, heroDef, type HeroBody, type HeroDef, type HeroKey } from './heroes.ts';
 import { hostStage, realmOf, routeStage } from './route.ts';
-import { EQUIPMENT, EQUIP_CLEAVE, gearFx, type EquipmentId, type EquipmentStats } from './equipment.ts';
+import { EQUIPMENT, EQUIP_CLEAVE, gearFx, gearFit, type EquipmentId, type EquipmentStats } from './equipment.ts';
 
 export interface Hut { x: number; z: number; tile: Tile; hp: number; max: number }
 
@@ -122,7 +122,7 @@ export interface Unit {
   ghost?: number; // seconds of slipping past trees, to get unstuck
   ammo?: number; // throwers: throws left
   equipment?: EquipmentId; // identity for the battle HUD; effects remain personal
-  gearCleave?: boolean; gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number; gearHpFlat?: number; gearDmgFlat?: number; gearSpeedFlat?: number; gearCooldownFlat?: number;
+  gearCleave?: boolean; gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number; gearHpFlat?: number; gearDmgFlat?: number; gearDmgPct?: number; gearThrowPct?: number; gearSpeedFlat?: number; gearCooldownFlat?: number;
   run?: number; // mounted: actual uninterrupted forward movement; foot chargers retain the old counter
   runHeading?: number; runAt?: number; // most recent actual movement direction and tick
   runIntent?: number; runDetour?: boolean; runTryAt?: number; runStall?: number; // local detours and blocked movement grace
@@ -1471,10 +1471,11 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
   const c = toWorld(tile);
   if (side === 'enemy') { power *= (b.foeMight ?? 1) * levelMight(b, kind); const fr = BOSS_OWN_SKIP.has(kind) ? null : foeRealm(kind); if (fr) power *= FOE_REALM_MIGHT[fr] ?? 1; } // a later chapter's foes are tougher all round; the 난이도 단계 on top
   const gear: EquipmentStats | undefined = equipment ? EQUIPMENT[equipment].stats : undefined;
+  const throwGear = !!equipment && gearFit(equipment) === 'thrown'; // 투척 장비의 공격력은 투척에만, 그 밖의 장비 공격력은 투척에 안 붙는다
   const u: Unit = {
     id: b.nextId++, side, kind, hero, armyId, hp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), maxHp: st.hp * power * (1 + (gear?.hp ?? 0)) + (gear?.hpFlat ?? 0), x: c.x, z: c.z, tile, post: null,
-    march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power: power * (1 + (gear?.dmg ?? 0)), tier: 0, facing: 0, route: null,
-    ammo: st.ammo, arrows: st.quiver, equipment, gearDef: gear?.def, gearSpeed: gear?.speed, gearCooldown: gear?.cooldown, gearPierce: gear?.pierce, gearShield: gear?.shield, gearEva: gear?.eva, gearHpFlat: gear?.hpFlat, gearDmgFlat: gear?.dmgFlat, gearSpeedFlat: gear?.speedFlat, gearCooldownFlat: gear?.cooldownFlat,
+    march: false, foe: null, think: 0, cd: 0, stun: 0, rising: 0, charged: false, fallen: false, kills: 0, near: 0, power: power * (1 + (throwGear ? 0 : gear?.dmg ?? 0)), tier: 0, facing: 0, route: null,
+    ammo: st.ammo, arrows: st.quiver, equipment, gearDef: gear?.def, gearSpeed: gear?.speed, gearCooldown: gear?.cooldown, gearPierce: gear?.pierce, gearShield: gear?.shield, gearEva: gear?.eva, gearHpFlat: gear?.hpFlat, gearDmgFlat: gear?.dmgFlat, gearDmgPct: throwGear ? undefined : gear?.dmg, gearThrowPct: throwGear ? gear?.dmg : undefined, gearSpeedFlat: gear?.speedFlat, gearCooldownFlat: gear?.cooldownFlat,
   };
   const fx = gearFx(equipment); // a piece that does something, not just more of a number
   if (fx.cleave) { u.cleave = true; u.gearCleave = true; } // 외날 대도끼: a lighter sweep than a 휩쓸기 wave's
@@ -4275,7 +4276,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
     else u.ammo = Math.max(0, u.ammo - 1);
   }
   if (shoot && u.arrows !== undefined) u.arrows = Math.max(0, u.arrows - 1); // 화살통: one draw, one arrow (a double draw too)
-  let dmg = (u.power * blow.dmg * (u.hb?.dmg ?? 1) + (u.gearDmgFlat ?? 0)) * (1 + liftOver(u, o) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot)
+  const thrown = throwing(u, shoot); // 투척: 장비의 공격력도 붙지 않는다
+  let dmg = ((thrown ? u.power / (1 + (u.gearDmgPct ?? 0)) * (1 + (u.gearThrowPct ?? 0)) : u.power) * blow.dmg * (u.hb?.dmg ?? 1) + (thrown ? 0 : u.gearDmgFlat ?? 0)) * (1 + liftOver(u, o) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot)
     * (shoot ? 1 : Math.max(BATTLE.uphillMin, 1 - Math.max(0, o.tile.h - u.tile.h) * BATTLE.uphillMelee)); // 오르막 근접: striking up a slope is harder
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
   u.lastHit = o.id;
@@ -4437,13 +4439,15 @@ function pace(b: Battle, u: Unit, shoot: boolean) {
   m *= u.hPace ?? 1; // 투기장 출신, 파비스
   if ((u.hHasteUntil ?? 0) > b.t) m /= 1 + (u.hHaste ?? 0); // 전투 함성
   if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 0.85;
-  if (shoot && u.side === 'ally' && rel(b, 'arrows')) m *= 0.9;
+  if (shoot && u.side === 'ally' && rel(b, 'arrows') && !throwing(u, shoot)) m *= 0.9; // 화살 다발: 원거리만, 투척은 아님
   if (u.side === 'ally' && XBOWS.has(u.kind) && rel(b, 'crank')) m *= 0.85;
   if (u.docFx?.cd) m *= 1 + u.docFx.cd; // 교리
   if ((u.docRushUntil ?? 0) > b.t) m *= u.docFx!.killRush!.cd;
   return m;
 }
 
+/** A thrower's throw: javelins, axes, sling stones. */
+const throwing = (u: Unit, shoot: boolean) => shoot && UNITS[u.kind].ammo !== undefined;
 /** Damage multiplier from its own skills and the heroes around it. */
 function might(b: Battle, u: Unit, shoot: boolean) {
   let m = 1;
@@ -4452,6 +4456,7 @@ function might(b: Battle, u: Unit, shoot: boolean) {
   if ((u.frenzyUntil ?? 0) > b.t) m *= BOSS_OWN.jarl.frenzyDmg; // 광전사 고함
   if (u.side !== 'ally') return m;
   const f = u.docFx; // 교리
+  if (throwing(u, shoot)) return m * (1 + (f?.throwDmg ?? 0)); // 투척병은 근접 병종: 투척 피해는 자기 능력치와 투척 피해 옵션만 받는다 (근접·원거리·공격력 보정 없음)
   if (f) {
     if (f.dmg) m *= 1 + f.dmg;
     if (shoot && f.rangedDmg) m *= 1 + f.rangedDmg;
