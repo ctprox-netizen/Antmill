@@ -1930,7 +1930,8 @@ const HF = HERO_FX;
 /** A passive's value (strengthened at 공훈 1), a skill's value (strengthened at 공훈 2). */
 const pv = (u: Unit, v: number | readonly [number, number]) => fx(v, (u.merit ?? 0) >= 1);
 const sv = (u: Unit, v: number | readonly [number, number]) => fx(v, (u.merit ?? 0) >= 2);
-const heroBase = (u: Unit) => UNITS[u.kind].dmg * u.power * (u.hb?.dmg ?? 1);
+/** A hero's attack skill: kind of blow says which gear counts. 투척 기술 (작살·연투): 투척 장비의 공격력만, 다른 장비 공격력은 안 붙는다. */
+const heroBase = (u: Unit, kind: 'melee' | 'ranged' | 'thrown' = 'melee') => UNITS[u.kind].dmg * (kind === 'thrown' ? u.power / (1 + (u.gearDmgPct ?? 0)) * (1 + (u.gearThrowPct ?? 0)) : u.power) * (u.hb?.dmg ?? 1);
 const alliesNear = (b: Battle, u: Unit, r: number) => b.units.filter((x) => alive(x) && x.side === u.side && x.rising <= 0 && d2(x, u) <= r);
 /** Has it stood on the spot this long? */
 const stillFor = (b: Battle, u: Unit, s: number) => b.t - (u.movedAt ?? -99) >= s;
@@ -2121,7 +2122,7 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
     u.facing = Math.atan2(dx, dz);
     b.events.push({ type: 'attack', id: u.id, target: prey.id });
     if (!prey.gen && massOf(prey) < 3) drag(b, prey, { x: u.x + (dx / l) * 1.0, z: u.z + (dz / l) * 1.0 });
-    hurt(b, prey, heroBase(u), u, false);
+    hurt(b, prey, heroBase(u, 'thrown'), u, false); // 작살 던지기: 투척 기술
     if (alive(prey)) prey.stun = Math.max(prey.stun, sv(u, HF.sigrid.stun) * (prey.gen ? 0.5 : 1));
     return true;
   },
@@ -2148,7 +2149,7 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
     const marks = b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= rangeOf(u) + 0.5 && sight(b, u, o)).sort((p, q) => d2(u, p) - d2(u, q)).slice(0, sv(u, HF.nessa.volleyN));
     if (!marks.length) return false;
     u.facing = Math.atan2(foe.x - u.x, foe.z - u.z);
-    for (const o of marks) { b.events.push({ type: 'shoot', id: u.id, target: o.id }); hurt(b, o, heroBase(u) * HF.nessa.volleyMul, u, true); if (alive(o)) o.slowUntil = Math.max(o.slowUntil ?? 0, b.t + HF.nessa.slowFor); }
+    for (const o of marks) { b.events.push({ type: 'shoot', id: u.id, target: o.id }); hurt(b, o, heroBase(u, 'thrown') * HF.nessa.volleyMul, u, true); if (alive(o)) o.slowUntil = Math.max(o.slowUntil ?? 0, b.t + HF.nessa.slowFor); }
     return true;
   },
   magda: (b, u) => {
@@ -2760,7 +2761,7 @@ function act(b: Battle, u: Unit, dt: number) {
   // a foe just fell: look for the next one now, not after a pause spent walking off
   if (u.think <= 0 || (u.foe && !alive(u.foe))) {
     u.think = 0.25 + b.rand() * 0.1;
-    if (u.side === 'ally' && !u.hero && UNITS[u.kind].ranged) u.farBonus = aura(b, u, 'farShot', 5) ? 1 : 0;
+    if (u.side === 'ally' && !u.hero && UNITS[u.kind].ranged && UNITS[u.kind].ammo === undefined) u.farBonus = aura(b, u, 'farShot', 5) ? 1 : 0; // 투척병은 장수 기술을 받지 않는다
     look(b, u);
     if (u.autoLine && !u.hold && !(u.target && alive(u.target)) && !((u.tauntUntil ?? 0) > b.t)) u.foe = linePick(b, u); // 진형 위임: only what comes up to the ranks, or a bowman's mark in range
     else if (u.auto && !u.march && !u.hold && !(u.target && alive(u.target)) && !((u.tauntUntil ?? 0) > b.t)) u.foe = autoPick(b, u); // 부대 AI: the whole field, or what comes near what it keeps
@@ -4282,12 +4283,12 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
   u.lastHit = o.id;
   if (u.hk) dmg = heroBlow(b, u, o, shoot, dmg);
-  if (shoot && (o.markUntil ?? 0) > b.t && o.side !== u.side) dmg *= 1 + HF.bayar.markDmg; // 흰매의 눈: a marked foe
+  if (shoot && !thrown && (o.markUntil ?? 0) > b.t && o.side !== u.side) dmg *= 1 + HF.bayar.markDmg; // 흰매의 눈: a marked foe
   if (special?.mul) dmg *= special.mul;
   if (special?.pierce) dmg *= special.pierce;
   if (firstShot) { dmg *= pv(u, HF.rothan.firstMul); b.events.push({ type: 'heroSkill', id: u.id, name: '첫 발', passive: true }); }
   if (shoot && has(u, 'marksman') && b.rand() < 0.2) dmg *= 2;
-  if (o.hp < o.maxHp * 0.3 && u.side === 'ally' && aura(b, u, 'execute', 5)) dmg *= 1.5; // 마무리 일격: the whole band finishes the wounded
+  if (!thrown && o.hp < o.maxHp * 0.3 && u.side === 'ally' && aura(b, u, 'execute', 5)) dmg *= 1.5; // 마무리 일격: the whole band finishes the wounded
   if (shoot && fire(b, u, 'sniper')) dmg *= 5;
   // Predict a likely final arrow before its visual flight; the actual kill event below is still required to trigger the camera.
   if (shotEvent && !b.goal && o.side === 'enemy' && b.units.filter((x) => alive(x) && x.side === 'enemy').length === 1 && dmg >= o.hp) shotEvent.finisherCandidate = true;
@@ -4431,13 +4432,14 @@ function pace(b: Battle, u: Unit, shoot: boolean) {
   if (shoot && has(u, 'rapid')) m *= 0.67;
   if (!shoot && has(u, 'wideSweep')) m *= 1.15; // a wider swing takes longer
   if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'quickLoad', 6)) m *= 0.8;
-  if ((u.rallyUntil ?? 0) > b.t) m /= 1.3;
+  const thrown = throwing(u, shoot); // 투척: 장수 기술(집결·전투 함성)은 받지 않는다
+  if (!thrown && (u.rallyUntil ?? 0) > b.t) m /= 1.3;
   if (u.gen?.raged) m *= GENERAL.ragePace; // two hands on the axe
   if (UNITS[u.kind].rage && u.hp < u.maxHp * (u.kind === 'berserker' ? RAGE.berserkerAt : RAGE.at)) m *= u.kind === 'berserker' ? RAGE.berserkerPace : RAGE.pace; // 분노 (광전사: sooner and harder)
   if ((u.side === 'ally' || b.realm !== 'dead') && !UNITS[u.kind].herald && b.units.some((h) => h.side === u.side && UNITS[h.kind].herald && alive(h) && !h.flee && h.rising <= 0 && d2(h, u) <= RAID.hornReach)) m *= RAID.hornPace; // 뿔나팔 (a captured herald sounds for the army)
   if (shoot && (u.burstUntil ?? 0) > b.t) m /= 3;
   m *= u.hPace ?? 1; // 투기장 출신, 파비스
-  if ((u.hHasteUntil ?? 0) > b.t) m /= 1 + (u.hHaste ?? 0); // 전투 함성
+  if (!thrown && (u.hHasteUntil ?? 0) > b.t) m /= 1 + (u.hHaste ?? 0); // 전투 함성
   if (u.side === 'ally' && XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 0.85;
   if (shoot && u.side === 'ally' && rel(b, 'arrows') && !throwing(u, shoot)) m *= 0.9; // 화살 다발: 원거리만, 투척은 아님
   if (u.side === 'ally' && XBOWS.has(u.kind) && rel(b, 'crank')) m *= 0.85;
