@@ -960,6 +960,9 @@ export function goalState(b: Battle): { done: boolean; lost: boolean; text: stri
   return { done: false, lost: false, text: '' };
 }
 
+/** 구출형 목표에서 적이 그 자리에서 끝없이 나오지 않는 곳: 도적의 철창(포로 구출)과 해적의 보물 상자(보물 약탈).
+ *  무덤·진입로·배는 적이 나오는 곳 자체라 막을 때까지 나온다. */
+export const sealHostFixed = (b: Battle) => b.realm === 'bandits' || b.realm === 'pirates';
 /** A goal island's work each step: graves to shut and the dead they send. */
 function goalStep(b: Battle) {
   if (b.goal !== 'seal') return;
@@ -972,16 +975,25 @@ function goalStep(b: Battle) {
     if (on && !near && (b.seals![i] += b.dt!) >= GOAL.sealTime) b.events.push({ type: 'sealed', grave: i });
   });
   if (b.t < b.nextBatch! || !b.pool!.length) return;
+  // 포로 구출의 철창·보물 약탈의 상자는 적이 나오는 곳이 아니다: 거기 지키는 무리는 그 섬의 병력이 전부, 다 나오면 더는 없다
+  const fixed = sealHostFixed(b);
+  if (fixed && (b.sealLeft ?? 0) <= 0) return;
   // the dead come out in a thin, steady trickle for as long as a grave stands open: a few at first,
-  // then one at a time from each open grave in turn (the host cycles, so it never runs dry)
+  // then one at a time from each open grave in turn (the host cycles, so it never runs dry; once the island's own host is
+  // all out, the ones after it come half as often, so a grave left open presses without grinding the army down)
   const first = b.nextBatch === 0, open = graves.map((_, i) => i).filter((i) => b.seals![i] < GOAL.sealTime);
   if (!open.length) return;
-  b.nextBatch = b.t + (b.realm === 'dead' ? GOAL.sealEvery : GOAL.sealEveryLater); // from 2장 the dead come a little quicker
+  b.nextBatch = b.t + (b.realm === 'dead' ? GOAL.sealEvery : GOAL.sealEveryLater) * ((b.sealLeft ?? 0) <= 0 ? GOAL.sealSpentSlow : 1); // from 2장 the dead come a little quicker
   b.sealTurn = (b.sealTurn ?? -1) + 1;
-  const from = open; // every grave still open sends its dead: three open graves, three times the trickle
+  // a grave an ally stands on sends nothing: holding it stops its dead, so none rise right on top of the men taking it.
+  // While the island's own host lasts every other open grave sends; once it is spent, one open grave at a time, in turn.
+  const held = (i: number) => { const g = toWorld(graves[i]); return b.units.some((u) => alive(u) && u.side === 'ally' && d2(u, g) <= GOAL.sealHold); };
+  const free = open.filter((i) => !held(i)), spent = (b.sealLeft ?? 0) <= 0;
+  const from = spent ? (free.length ? [free[b.sealTurn % free.length]] : []) : free;
   for (const i of from) {
     const t = graves[i], crew: Unit[] = [];
     for (let k = 0, n = first ? GOAL.sealFirst + Math.floor(b.n / 4) : GOAL.sealBatch; k < n; k++) {
+      if (fixed && (b.sealLeft ?? 0) <= 0) break;
       const [kind, tier] = b.pool!.shift()!;
       b.pool!.push([kind, tier]);
       const u = addUnit(b, 'enemy', kind, t, false, 0, foePower(kind, tier));
