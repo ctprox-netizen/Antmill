@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FOE_PEOPLES, ORIGINS, PEOPLES, PLAY_BASES, PLAY_TREES, PROMOTIONS, UNITS, foeOrigin, playKind, type UnitKind } from './data.ts';
-import { FOE_UNLOCK, foeBossKills, noteFoeBoss, unlockedFoes } from './unlocks.ts';
+import { FOE_UNLOCK, foeBossKills, foeSlots, noteFoeBoss, unlockedFoes } from './unlocks.ts';
 import { newArmy, peoplesOf } from './army.ts';
 import { routePeoples } from './route.ts';
 
@@ -35,10 +35,13 @@ test('적 세력 플레이어블: a little below the five peoples at each tier',
 test('적 세력 해금: a realm\'s boss down three times opens its people; a run draws its chapters from its five', () => {
   const m = new Map<string, string>(), store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
   assert.deepEqual(unlockedFoes(store), []);
-  for (let i = 0; i < FOE_UNLOCK; i++) noteFoeBoss(store, 'north');
-  noteFoeBoss(store, 'crown'); noteFoeBoss(store, 'dead');
+  for (let i = 0; i < FOE_UNLOCK; i++) noteFoeBoss(store, 'north', 2);
+  assert.deepEqual(foeBossKills(store).north, 0, 'before 승천 3 is won a boss counts for nothing');
+  for (let i = 0; i < FOE_UNLOCK; i++) noteFoeBoss(store, 'north', 3);
+  noteFoeBoss(store, 'crown', 3); noteFoeBoss(store, 'dead', 5);
   assert.deepEqual(unlockedFoes(store), ['north']);
   assert.equal(foeBossKills(store).dead, 1);
+  assert.deepEqual([0, 2, 3, 5, 6, 9].map(foeSlots), [0, 0, 1, 1, 2, 2], 'no foe people before 승천 3, one from it, two from 승천 6');
   const five = ['coast', 'mountain', foeOrigin('north'), foeOrigin('dead'), 'nomad'] as const;
   const army = newArmy(1, [], 77, undefined, [...five]);
   assert.deepEqual(peoplesOf(army), [...five]);

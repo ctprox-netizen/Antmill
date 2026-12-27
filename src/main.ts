@@ -45,7 +45,7 @@ import { GEAR_TAG, Preview, View, setTerrainDetail, kindColor, loadAssets, portr
 import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment, perkEarned, earnPerk, spendPerk, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
-import { FOE_UNLOCK, foeBossKills, noteFoeBoss, unlockedFoes } from './unlocks.ts';
+import { FOE_UNLOCK, foeBossKills, foeSlots, forgetFoeBosses, noteFoeBoss, unlockedFoes } from './unlocks.ts';
 import { playStory } from './story.ts';
 import { sail, type Isle } from './voyage.ts';
 import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
@@ -243,6 +243,7 @@ function startTitleDemoBattle() {
   demoEnd = 0;
 }
 function showTitle() {
+  if (!foeSlots(clearedLevel())) forgetFoeBosses(localStorage); // 적 세력: bosses count toward it only once 승천 3 is won (those beaten before, in earlier versions, too)
   { const best = clearedLevel(); if (best >= 1) $('new-run').dataset.best = `최고 ${best}단계`; else delete $('new-run').dataset.best; } // 승천 기록
   if (tracking() && ['map','village','setup','hud'].includes(runScreen)) keep();
   fighting = false;
@@ -588,7 +589,7 @@ function updateTitleCampaignButtons() {
 }
 $('new-run').onclick = async () => {
   const saved = load(localStorage, developerUnlocked);
-  if (!saved || await confirmNewExpedition()) { if (saved && !saved.army.developerMode) { beginHistory(saved.army, true); const attempts = saved.army.runHistory?.nodes.flatMap(n => n.attempts) ?? []; archive(saved.army, attempts.at(-1)?.won === false ? 'defeat' : 'abandoned'); } drop(developerUnlocked); const lv = await pickDifficulty(); if (lv === null) return; const peoples = await pickPeoples(); if (peoples) startNewMap(lv, peoples); }
+  if (!saved || await confirmNewExpedition()) { if (saved && !saved.army.developerMode) { beginHistory(saved.army, true); const attempts = saved.army.runHistory?.nodes.flatMap(n => n.attempts) ?? []; archive(saved.army, attempts.at(-1)?.won === false ? 'defeat' : 'abandoned'); } drop(developerUnlocked); const lv = await pickDifficulty(); if (lv === null) return; const peoples = developerUnlocked || foeSlots(clearedLevel()) ? await pickPeoples() : [...PEOPLES]; if (peoples) startNewMap(lv, peoples); }
 };
 $('continue').onclick = () => {
   const saved = load(localStorage, developerUnlocked);
@@ -1209,6 +1210,8 @@ function foeViewToggle(): HTMLElement {
     ally ? '아군으로 쓸 때' : '적으로 만날 때');
   return el('div', { className: 'foe-view-toggle' }, el('small', {}, '병종 트리 보기'), el('div', { className: 'seg' }, pick(false), pick(true)));
 }
+/** 적 세력 플레이어블 shown at all: 승천 3 won once (or 개발자 모드); before it nothing tells of it. */
+const foesShown = () => developerUnlocked || foeSlots(clearedLevel()) > 0;
 let foeAsAlly = false; // 적군 병종: the same realm's button pressed again shows its host as the army would raise it (적 세력 플레이어블)
 const treeKinds = (r: Realm): UnitKind[] => { const t = FOE_TREES[r]; return [t.zero, t.root, ...t.lines.flat(), ...t.specials, t.boss]; };
 const DEAD: UnitKind[] = treeKinds('dead');
@@ -1445,7 +1448,7 @@ function renderCodex() {
     $('codex-hint').textContent = '';
     $('codex-body').className = 'codex units foes';
     fold.replaceChildren(...codexRealmOrder().map((r) =>
-      el('button', { className: !crownCodex && r === foeRealm ? (foeAsAlly ? 'on ally-view' : 'on') : '', onpointerenter: () => warmCodex(`r:${r}`), onclick: () => { foeAsAlly = !crownCodex && foeRealm === r && (FOE_PEOPLES as readonly string[]).includes(r) ? !foeAsAlly : false; crownCodex = false; foeRealm = r; renderCodex(); }, title: (FOE_PEOPLES as readonly string[]).includes(r) ? '한 번 더 누르면 아군 기준 병종 트리' : '' }, crest(r, 'tab-crest'), REALMS[r].foe, ...(!crownCodex && r === foeRealm && foeAsAlly ? [el('em', { className: 'as-ally' }, '아군')] : []))), ...(army?.developerMode ? [el('button', { className: crownCodex ? 'on' : '', onclick: () => { crownCodex = true; renderCodex(); } }, crest('crown', 'tab-crest'), COAST_ENEMY_FACTION.name)] : []));
+      el('button', { className: !crownCodex && r === foeRealm ? (foeAsAlly ? 'on ally-view' : 'on') : '', onpointerenter: () => warmCodex(`r:${r}`), onclick: () => { foeAsAlly = foesShown() && !crownCodex && foeRealm === r && (FOE_PEOPLES as readonly string[]).includes(r) ? !foeAsAlly : false; crownCodex = false; foeRealm = r; renderCodex(); }, title: foesShown() && (FOE_PEOPLES as readonly string[]).includes(r) ? '한 번 더 누르면 아군 기준 병종 트리' : '' }, crest(r, 'tab-crest'), REALMS[r].foe, ...(!crownCodex && r === foeRealm && foeAsAlly ? [el('em', { className: 'as-ally' }, '아군')] : []))), ...(army?.developerMode ? [el('button', { className: crownCodex ? 'on' : '', onclick: () => { crownCodex = true; renderCodex(); } }, crest('crown', 'tab-crest'), COAST_ENEMY_FACTION.name)] : []));
     if (crownCodex && army?.developerMode) {
       $('codex-body').replaceChildren(el('div',{className:'foe-board'},el('div',{className:'tree'},el('div',{className:'kids'},...Object.values(COAST_ENEMY_TYPES).map(({kind,power})=>el('div',{className:'br'},el('button',{className:'tnode own foe-node',type:'button',onclick:()=>unitCard(kind,power,COAST_ENEMY_FACTION.name,portrait(kind,0,2.4),$('codex'))},el('img',{src:portrait(kind,0,2.4),alt:''}),el('b',{},UNITS[kind].name),el('small',{},`${UNITS[kind].tier}티어`))))))));
       fitCodexTree(); requestAnimationFrame(fitCodexTree); return;
@@ -2216,7 +2219,7 @@ async function showDeedUnlocks(ids: DoctrineId[]) {
 /** 원정 세력 선택: before a run, five of the islanders and the foe peoples unlocked (a realm's boss fallen three times).
  *  With none unlocked there is nothing to choose: the five islanders, at once. Null: turned back. */
 function pickPeoples(): Promise<Origin[] | null> {
-  const open = (developerUnlocked ? [...FOE_PEOPLES] : unlockedFoes(localStorage)).filter((r) => liveFoePeoples().includes(r)), kills = foeBossKills(localStorage);
+  const open = (developerUnlocked ? [...FOE_PEOPLES] : unlockedFoes(localStorage)).filter((r) => liveFoePeoples().includes(r)), kills = foeBossKills(localStorage), slots = developerUnlocked ? 2 : Math.max(1, foeSlots(clearedLevel()));
   // each people's faces: the islanders' own signature, a foe people's face and its other 4티어
   const SIGNATURE: Partial<Record<Origin, UnitKind>> = { coast: 'knight', mountain: 'berserker', forest: 'marksman', wetland: 'marshTowerShield', nomad: 'nomadCamel' };
   const fours = (o: Origin) => { const out: UnitKind[] = [], walk = (k: UnitKind) => { if (UNITS[k].tier === 4) out.push(k); (PROMOTIONS[k] ?? []).forEach(walk); }; walk(ORIGINS[o].recruit); return out; };
@@ -2242,7 +2245,7 @@ function pickPeoples(): Promise<Origin[] | null> {
         el('div', { className: 'people-detail-text' },
           el('div', { className: 'people-detail-head' }, crest(o, 'tab-crest'), el('strong', {}, ORIGINS[o].name), el('small', { className: foe ? 'tag foe' : 'tag' }, foe ? '적 세력' : '기본 세력')),
           el('p', {}, ORIGINS[o].blurb),
-          ...(foe ? [el('p', { className: locked ? 'people-lock' : 'people-open' }, locked ? `🔒 해금 조건: ${REALMS[foe].foe} 보스 ${FOE_UNLOCK}회 처치 · 진행 ${Math.min(kills[foe] ?? 0, FOE_UNLOCK)}/${FOE_UNLOCK}` : '해금됨 · 한 원정에 적 세력은 하나만')] : [])),
+          ...(foe ? [el('p', { className: locked ? 'people-lock' : 'people-open' }, locked ? `🔒 해금 조건: ${REALMS[foe].foe} 보스 ${FOE_UNLOCK}회 처치 · 진행 ${Math.min(kills[foe] ?? 0, FOE_UNLOCK)}/${FOE_UNLOCK}` : `해금됨 · 한 원정에 적 세력은 ${slots > 1 ? '둘까지' : '하나만'}`)] : [])),
         el('div', { className: 'people-reps' }, ...reps(o).map((k) => el('div', { className: 'people-rep' },
           el('img', { src: portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0, 0, 256), alt: '' }),
           el('b', {}, UNITS[k].name), el('small', {}, `${UNITS[k].tier}티어 대표 병종`), el('small', { className: 'note' }, UNITS[k].note.replace(/^[^.]*의 얼굴\. /, '')))))); };
@@ -2254,7 +2257,7 @@ function pickPeoples(): Promise<Origin[] | null> {
           showDetail(o);
           if (locked) return void say(`잠김 · ${REALMS[foePeopleOf(o as FoeOrigin) as FoePeople].foe} 보스 ${FOE_UNLOCK}회 처치로 해금`); // told in the dialog's own line: a toast sits under the dimmed backdrop
           if (chosen.includes(o)) chosen = chosen.filter((x) => x !== o);
-          else if (foe && chosen.some(isFoeOrigin)) chosen = [...chosen.filter((x) => !isFoeOrigin(x)), o]; // one foe people a run: another pressed takes its place
+          else if (foe && chosen.filter(isFoeOrigin).length >= slots) { const out = chosen.find(isFoeOrigin)!; chosen = [...chosen.filter((x) => x !== out), o]; } // one foe people a run (two from 승천 6): another pressed takes the first one's place
           else if (chosen.length < 5) chosen = [...chosen, o]; else return void say('다섯 세력이 다 찼습니다. 하나를 빼고 고르세요');
           sfx.ui('tab'); sync();
         } },
@@ -2267,7 +2270,7 @@ function pickPeoples(): Promise<Origin[] | null> {
         ...[...Array(spare)].map(() => el('div', { className: 'people-tile empty' }, el('span', {}, '추후 공개')))));
     const sync = () => {
       tiles.forEach((t, o) => t.classList.toggle('on', chosen.includes(o)));
-      count.textContent = `${chosen.length}/5 선택 · 적 세력 ${chosen.filter(isFoeOrigin).length}/1`; go.disabled = chosen.length !== 5;
+      count.textContent = `${chosen.length}/5 선택 · 적 세력 ${chosen.filter(isFoeOrigin).length}/${slots}`; go.disabled = chosen.length !== 5;
     };
     dialog.append(el('small', { className: 'game-confirm-kicker' }, '원정 준비'),
       el('h2', {}, '이번 원정의 세력'), el('p', {}, '다섯 세력을 고르세요. 각 장마다 이 중 세 세력이 마을과 영입에 나옵니다. 적 세력은 하나까지, 보스를 3번 쓰러뜨리면 열립니다.'),
@@ -5378,7 +5381,7 @@ function finish(won: boolean) {
   // A route node is complete only after its encounter is actually won.
   const completedPlace = here();
   if (won && completedPlace && isCombatPlace(completedPlace)) completedPlace.cleared = true;
-  if (won && completedPlace?.type === 'boss' && army.route.chapter <= 3 && !army.developerMode) noteFoeBoss(localStorage, realmOf(army.route)); // 적 세력 해금: its boss down once more
+  if (won && completedPlace?.type === 'boss' && army.route.chapter <= 3 && !army.developerMode) noteFoeBoss(localStorage, realmOf(army.route), clearedLevel()); // 적 세력 해금: its boss down once more
   endingTrack = won && completedPlace?.throne ? 'crownEnding' : null;
   if (won && completedPlace?.throne) void playStory('ending'); // 왕궁 결전: the ending's three scenes, over the results
   const storyFight = !!completedPlace?.storyWin; // a meeting turned fight: only its promised prize, no spoils of its own

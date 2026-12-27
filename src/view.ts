@@ -937,7 +937,7 @@ export class View {
       }
       if (b.clash) this.world.add(bakeStatic(castleGate(b.island, b.clash.gate, b.clash.facing))); // 능선 대회전: the capital's gate at the ridge's top
       if (b.clash) this.world.add(bakeStatic(gatherSolids(b, () => siegeField(b.island, b.clash!.dir ?? { x: 1, z: 0 }, Math.round(Math.abs(b.clash!.gate.x * 131 + b.clash!.gate.z * 71)) + 7, lateModels.ch4, lateModels.siege)))); // the field before the wall: a fight already some days on
-      if (b.clash) { const w = siegeWorks(b.island, b.clash.dir ?? { x: 1, z: 0 }, false, lateModels.siege); this.world.add(w.group); this.siege = { doors: w.doors, rubble: w.rubble, gate: w.gate }; this.rams.clear(); } // 공성: the curtain wall, its towers, gate and ladders
+      if (b.clash) { const wf = b.island.wallFace, w = siegeWorks(b.island, wf ? { x: wf.ux, z: wf.uz } : b.clash.dir ?? { x: 1, z: 0 }, false, lateModels.siege); /* laid square to the wall, which runs a little aslant the ridge */ this.world.add(w.group); measureWalk(b.island, w.group); this.siege = { doors: w.doors, rubble: w.rubble, gate: w.gate }; this.rams.clear(); } // 공성: the curtain wall, its towers, gate and ladders
       if (b.island.street && b.island.gate && b.island.axis) { // 시가전: the town's houses (and the prison), the barricades across it, the palace gate at the end
         const ax = b.island.axis;
         const city = lateModels.city, sv = streetFor(b);
@@ -949,7 +949,7 @@ export class View {
           this.siege = { doors: [], rubble: new THREE.Group(), gate: null };
         } else {
           this.world.add(castleGate(b.island, b.island.gate, Math.atan2(-ax.x, -ax.z)));
-          const w = siegeWorks(b.island, ax, true); this.world.add(w.group); this.siege = { doors: [], rubble: w.rubble, gate: null };
+          const w = siegeWorks(b.island, ax, true); this.world.add(w.group); measureWalk(b.island, w.group); this.siege = { doors: [], rubble: w.rubble, gate: null };
           this.barricades = barricadeWorks(b.island); for (const g of this.barricades) if (g) this.world.add(g);
           this.world.add(bakeStatic(townHouses(b.island)));
         }
@@ -1687,7 +1687,8 @@ diffuseColor *= texture2D(map, wuv);
       if (!cached || cached.x !== u.x || cached.z !== u.z || cached.tile !== u.tile)
         v.groundSample = { x: u.x, z: u.z, tile: u.tile, height: target };
       if (climb && climb.k > 0) {
-        v.y = climb.y; v.fallV = 0;
+        const top = u.tile.ramp >= 0 ? b.island.tiles.get(key({ q: u.tile.q + DIRS[u.tile.ramp].q, r: u.tile.r + DIRS[u.tile.ramp].r })) : undefined, walk = top && WALK_FLOOR.get(b.island)?.get(top);
+        v.y = climb.y + (walk !== undefined && ladder ? (walk - ladder.y1) * climb.k : 0); v.fallV = 0; // up onto the walk's stone as drawn, not the hex's lower top
       } else if (target < v.y - 0.3 || (v.fallV ?? 0) > 0) { // a drop (off a cliff): it falls, it doesn't glide
         v.fallV = (v.fallV ?? 0) + BODY.g * dt;
         v.y = Math.max(target, v.y - v.fallV * dt);
@@ -3434,6 +3435,8 @@ const MESH = { half: 17 * TILE, cell: (34 * TILE) / Math.round(170 * TILE) }; //
  * down in jumps as it walks; a grid point across a cliff from the unit's own tile counts at the unit's own height,
  * so at the lip of a drop it neither sinks down the face nor is lifted toward the plateau above. */
 export function standAt(island: Island, x: number, z: number, on: Tile) {
+  const walk = on.rampart ? WALK_FLOOR.get(island)?.get(on) : undefined;
+  if (walk !== undefined) return walk;
   if (on.stair && on.ramp >= 0) { // stairs inside the city
     const c = toWorld(on), d = toWorld(DIRS[on.ramp]), top = island.tiles.get(key({ q: on.q + DIRS[on.ramp].q, r: on.r + DIRS[on.ramp].r }));
     const k = Math.min(1, Math.max(0, (((x - c.x) * d.x + (z - c.z) * d.z) / (2 * TILE * TILE) + 0.6) / 1.6)), foot = groundAt(island, x, z, on);
@@ -4307,6 +4310,22 @@ const KIT_MATS = new Map<THREE.Material, THREE.MeshLambertMaterial>(), KIT_GEOS 
 // the stone set's walk lies 0.8 of the way up as the bought set's (its parapet only lower): measured to that height, all the gate's and gaps' fractions hold
 const WALL_TALL: Record<string, number> = { wWall: 1.0816, wGate: 1.0096 };
 const wallKit = (kit: GLTF, name: string) => (lateModels.walls ? ownFit(lateModels.walls, name, WALL_TALL[name]) : null) ?? fitKit(kit, name);
+/** 공성·시가전: the height of the wall's walk (and its towers' tops) as drawn over each rampart hex, so a man up there stands
+ *  on the stone and not on the hex's lower top, half sunk in it (0.239.0: 0.35 under the walk, 1.5 under a tower's top). */
+const WALK_FLOOR = new WeakMap<Island, Map<Tile, number>>();
+function measureWalk(island: Island, group: THREE.Object3D) {
+  group.updateMatrixWorld(true);
+  const solid: THREE.Object3D[] = []; group.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh) solid.push(o); });
+  const rc = new THREE.Raycaster(), m = new Map<Tile, number>(), down = new THREE.Vector3(0, -1, 0);
+  for (const t of island.tiles.values()) {
+    if (!t.rampart) continue;
+    const c = toWorld(t), ground = groundAt(island, c.x, c.z, t);
+    rc.set(group.parent ? group.parent.localToWorld(new THREE.Vector3(c.x, ground + 6, c.z)) : new THREE.Vector3(c.x, ground + 6, c.z), down);
+    const hit = rc.intersectObjects(solid, false).map((h) => (group.parent ? group.parent.worldToLocal(h.point.clone()) : h.point).y).find((y) => y > ground - 0.2 && y < ground + 2.5);
+    if (hit !== undefined) m.set(t, Math.max(ground, hit));
+  }
+  WALK_FLOOR.set(island, m);
+}
 /** Where along a wWall piece (fractions of its length) its battlements leave gaps: measured off the model, the same on both edges. */
 const WALL_GAPS = [0.145, 0.325, 0.505, 0.68, 0.855];
 function siegeWorks(island: Island, dir: { x: number; z: number }, town = false, kit?: GLTF) {
