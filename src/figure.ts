@@ -1727,6 +1727,12 @@ export class Figure {
   private t = 0;
   private flash = 0;
   private knock = 0; // how far a blow has shoved the body back, settling to 0
+  /** 0.244: the walk keeps time with the ground actually covered (1 = the usual pace), so feet do not skate. */
+  stepRate = 1;
+  get down() { return this.fell >= 0; }
+  /** 0.244: how it goes down: back (default), front (onto the knees and face) or side. */
+  private fallStyle: 'back' | 'front' | 'side' = 'back';
+  private recoil = 0; // 0.244: the upper body thrown back by a blow, settling to 0
   private hitSide = 0; // -1/1: side of the last impact in the figure's local space
   private lunge = -1; // seconds into a step in with a blow, or -1
   private fell = -1; // seconds since falling, or -1
@@ -2116,11 +2122,21 @@ export class Figure {
   jolt() { this.knock = Math.max(this.knock, 0.045); }
   hurt(heavy: boolean, ranged = false, side = 0) {
     this.flash = ranged ? 0.72 : 1;
-    this.knock = Math.max(this.knock, heavy ? 0.24 : ranged ? 0.06 : 0.1);
+    this.knock = Math.max(this.knock, heavy ? 0.24 : ranged ? 0.06 : 0.12);
+    this.recoil = Math.max(this.recoil, heavy ? 0.34 : ranged ? 0.12 : 0.2);
     this.hitSide = Math.sign(side);
     // Shield users sometimes catch the blow on the shield; heavy hits can still break their stance.
     if (this.busy <= 0 || heavy) this.play(!ranged && this.shield && !heavy && Math.random() < 0.72 ? 'guard' : 'hit');
   }
+  /** 0.244 방패 방어: a blow caught on the shield — the shield arm jars back and the body gives half a step. */
+  block() {
+    if (this.fell >= 0 || !this.shield) return false;
+    this.knock = Math.max(this.knock, 0.09); this.recoil = Math.max(this.recoil, 0.1); this.flash = Math.max(this.flash, 0.2);
+    if (this.busy <= 0) this.play('guard');
+    return true;
+  }
+  /** 0.244 기병 충돌: thrown hard back by a horse's weight (more than any blow on foot). */
+  shove(k: number) { this.knock = Math.max(this.knock, k); this.recoil = Math.max(this.recoil, Math.min(0.5, k * 1.3)); }
   /** A near miss prompts an occasional quick lean-and-step, never a gameplay dodge or invulnerability. */
   evade() {
     if (this.fell >= 0 || this.busy > 0 || Math.random() > 0.38) return;
@@ -2271,7 +2287,7 @@ export class Figure {
     }
   }
 
-  fall(crumble = false) { this.fell = 0; this.move = null; this.preparing = false; this.contactFrame = false; this.crumble = crumble; this.flash = 1; }
+  fall(crumble = false, style: 'back' | 'front' | 'side' = 'back') { this.fallStyle = style; this.fell = 0; this.move = null; this.preparing = false; this.contactFrame = false; this.crumble = crumble; this.flash = 1; }
   climb() { this.rise = 0; }
 
   /** Follow rung progress, so pausing on the ladder also freezes the stride. */
@@ -2366,6 +2382,7 @@ export class Figure {
     this.cloth.emissive.setRGB(glow * 0.28, glow * 0.04, glow * 0.03);
     this.knock *= Math.exp(-dt * 7);
     body.position.z -= this.knock;
+    this.recoil *= Math.exp(-dt * 8);
     if (this.lunge >= 0) {
       this.lunge += dt;
       if (this.lunge < LUNGE.time) body.position.z += Math.sin((Math.PI * this.lunge) / LUNGE.time) * LUNGE.reach;
@@ -2390,7 +2407,17 @@ export class Figure {
           this.horse.position.x = -0.25 * k;
           body.position.set(0.5 * k, seat * (1 - k), -0.3 * k);
         }
-        body.rotation.x = -(Math.PI / 2) * ease(clamp01(this.fell / 0.5));
+        if (this.fallStyle === 'front' && !this.horse) { // 0.244: onto the knees first, then forward onto the face
+          const knees = ease(clamp01(this.fell / 0.28)), over = ease(clamp01((this.fell - 0.22) / 0.45));
+          body.position.y -= 0.16 * knees;
+          body.rotation.x = 0.35 * knees + (Math.PI / 2 - 0.35) * over;
+          if (this.legsAt.length) this.legsAt.forEach(({ leg }) => { leg.rotation.x = -1.1 * knees * (1 - over * 0.6); });
+        } else if (this.fallStyle === 'side' && !this.horse) { // 0.244: spun half round by the blow and down on the side
+          const k2 = ease(clamp01(this.fell / 0.45)), dir = Math.sin(this.seed * 3.7) < 0 ? -1 : 1;
+          body.rotation.y += 0.7 * dir * k2;
+          body.rotation.z = (Math.PI / 2) * dir * k2;
+          body.rotation.x = -0.2 * k2;
+        } else body.rotation.x = -(Math.PI / 2) * ease(clamp01(this.fell / 0.5));
         body.position.y += 0.12 * Math.sin(Math.PI * clamp01(this.fell / 0.5)); // a little bounce as it goes down
         armR.rotation.x = -0.72 * drop;
         armL.rotation.x = -0.58 * drop;
@@ -2423,7 +2450,7 @@ export class Figure {
     const gait = this.gait;
     if (gait > .015 && this.horse) {
       // a gallop: legs reach and gather in pairs, the horse rocks nose to tail, the rider rides it
-      this.phase += dt * 9 * this.tempo;
+      this.phase += dt * 9 * this.tempo * this.stepRate;
       const p = this.phase;
       this.legs.forEach((l, i) => { l.rotation.x = Math.sin(p + (i < 2 ? 0 : Math.PI) + (i % 2) * 0.5) * 0.7 * gait; });
       this.horse.rotation.x = Math.sin(p) * 0.06 * gait;
@@ -2435,7 +2462,7 @@ export class Figure {
     } else if (gait > .015) {
       // a waddling trot: hop on each step, rock side to side, lean in, arms swinging
       // (a figure with its own legs walks on them: only a slight rise on each step and a little sway)
-      this.phase += dt * 11 * this.tempo;
+      this.phase += dt * 11 * this.tempo * this.stepRate;
       const legged = this.legsAt.length > 0;
       body.position.y += Math.abs(Math.sin(this.phase)) * (legged ? 0.012 : 0.04) * gait;
       body.rotation.z = Math.sin(this.phase) * (legged ? 0.025 : 0.045) * gait;
@@ -2982,6 +3009,7 @@ export class Figure {
       head.rotation.x = THREE.MathUtils.clamp(head.rotation.x, -.28, .28);
       head.rotation.z = THREE.MathUtils.clamp(head.rotation.z, -.16, .16);
     }
+    if (this.recoil > 0.004) { body.rotation.x -= this.recoil * 0.8; body.rotation.z -= this.recoil * 0.35 * this.hitSide; } // 0.244: the blow throws the upper body back and away
     body.scale.set(size * sxz, size * sy, size * sxz);
     if (this.pavise) this.posePavise(dt, size);
     if (this.wall || this.wallK > 0) this.poseWall(dt);

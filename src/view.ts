@@ -78,6 +78,7 @@ interface UnitView {
   groundSample?: { x: number; z: number; tile: Tile; height: number }; // static terrain, reused when standing still
   speed: number; // smoothed ground speed, so a shove doesn't flick the run animation on and off
   running: boolean;
+  lastBlow?: 'horse' | 'shot' | 'thrust' | 'cut'; // 0.244: what last struck it, for how it falls
   fallV?: number; // falling speed, when it went over an edge
   drop?: { t: number; yaw: number; up: number }; // 굴러떨어짐: time since it went over, the way it faces (its back to the fall), how far it has got up
   body?: Body; // thrown by the killing blow: flies, bounces, rolls to a stop, lies a while, then goes
@@ -160,6 +161,24 @@ export class View {
   private dustClock = 0;
   private dustCursor = 0;
   private shake = 0;
+  /** 0.244 겹침: only the drawing — two standing men closer than their bodies are drawn a little apart (the battle's own places are untouched). */
+  private spreadBodies() {
+    const vs = [...this.units.values()].filter((v) => v.root.visible && !v.unit.fallen && !v.drop && !v.fig.down);
+    if (vs.length < 2) return;
+    const R2 = 0.62, cell = new Map<number, typeof vs>();
+    for (const v of vs) { const k = Math.floor(v.root.position.x / R2) * 4096 + Math.floor(v.root.position.z / R2); const l = cell.get(k); if (l) l.push(v); else cell.set(k, [v]); }
+    for (const a of vs) {
+      const ax = Math.floor(a.root.position.x / R2), az = Math.floor(a.root.position.z / R2);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cell.get((ax + i) * 4096 + az + j) ?? []) {
+        if (o.unit.id <= a.unit.id) continue;
+        const dx = o.root.position.x - a.root.position.x, dz = o.root.position.z - a.root.position.z, d = Math.hypot(dx, dz);
+        if (d >= R2 || d < 1e-4) continue;
+        const push = Math.min(0.12, (R2 - d) / 2), nx = dx / d, nz = dz / d;
+        a.root.position.x -= nx * push; a.root.position.z -= nz * push;
+        o.root.position.x += nx * push; o.root.position.z += nz * push;
+      }
+    }
+  }
   private siege: { doors: THREE.Object3D[]; rubble: THREE.Object3D; gate: { x: number; z: number; y: number } | null } | null = null; // 4장 공성: the curtain wall's gate (its doors, the wreck once broken)
   private rams = new Map<number, THREE.Group>(); // 4장 공성: the coalition's rams, by id
   private campBanners: THREE.Group[] = []; // 능선 대회전: the banner over each of the Crown's small camps, taken down when it falls
@@ -1795,6 +1814,7 @@ diffuseColor *= texture2D(map, wuv);
       if (dt > 0) {
         v.speed += (Math.hypot(v.sx - v.last.x, v.sz - v.last.z) / dt - v.speed) * Math.min(1, dt * 5);
         v.running = v.speed > (v.running ? 0.35 : 0.8);
+        if (v.running) v.fig.stepRate = THREE.MathUtils.clamp(v.speed / (UNITS[u.kind].mounted || UNITS[u.kind].charge ? 4 : 2.3), 0.55, 1.5); // 0.244: feet keep time with the ground covered
       }
       v.last.set(v.sx, 0, v.sz);
       // 상륙: aboard, out of sight; then off the prow and up the beach to where it stands
@@ -1995,6 +2015,7 @@ diffuseColor *= texture2D(map, wuv);
     }
     this.camera.lookAt(this.focus);
     this.fitSun();
+    this.spreadBodies();
     this.renderer.render(this.scene, this.camera);
     this.drawStars();
     this.drawTags(real);
@@ -2680,6 +2701,8 @@ diffuseColor *= texture2D(map, wuv);
         const shieldClash = !!defender.shield && !e.ranged;
         const side = by ? (by.x - v.unit.x) * Math.cos(v.root.rotation.y) - (by.z - v.unit.z) * Math.sin(v.root.rotation.y) : 0;
         v.fig.hurt(heavy, e.ranged, side);
+        v.lastBlow = by ? (mounted && !e.ranged ? 'horse' : e.ranged ? 'shot' : /spear|pike|lance|halberd|glaive|phalanx|Pike/i.test(by.kind) ? 'thrust' : 'cut') : undefined;
+        if (mounted && !e.ranged && by) { v.fig.shove(0.38); this.units.get(by.id)?.fig.jolt(); } // 0.244 기병 충돌: the man thrown back, the horse checked
         const at = v.root.position.clone().setY(v.y + (e.ranged ? 0.52 : 0.45));
         const away = by ? new THREE.Vector3(v.unit.x - by.x, 0, v.unit.z - by.z).normalize() : new THREE.Vector3();
         if (by) at.addScaledVector(away, -0.15);
@@ -2713,7 +2736,7 @@ diffuseColor *= texture2D(map, wuv);
         if (fly > 0.05) { // thrown: it goes down limp now and falls apart only once it has come to rest
           v.fig.fall(false);
           this.throwBody(v, fly, !!e.homer);
-        } else v.fig.fall(enemy);
+        } else v.fig.fall(enemy, v.lastBlow === 'thrust' || v.lastBlow === 'shot' ? 'front' : v.lastBlow === 'cut' && (v.unit.id % 3 === 0) ? 'side' : 'back'); // 0.244: a thrust or an arrow folds it forward, a cut can spin it down sideways
         if (e.homer) { this.hitstop(HITSTOP.homer); this.shake = Math.max(this.shake, 0.16); }
         else if (enemy && fly >= HITSTOP.killFly) { this.hitstop(HITSTOP.kill); this.shake = Math.max(this.shake, 0.08); }
         const at = v.root.position.clone().setY(v.y + 0.4);
@@ -2913,11 +2936,19 @@ diffuseColor *= texture2D(map, wuv);
         break;
       }
       case 'miss': {
-        if (!v || this.pops.length > 10) break;
-        v.fig.evade();
+        if (!v) break;
+        const mby = b.units.find((u) => u.id === e.by), meleeBlow = !!mby && !UNITS[mby.kind].ranged && Math.hypot(mby.x - v.unit.x, mby.z - v.unit.z) < 2.6;
+        const blocked = meleeBlow && !!UNITS[v.unit.kind].shield && v.fig.block(); // 0.244 방패 방어: caught on the shield, with a jolt, sparks and a clang
+        if (blocked && mby) {
+          const away = new THREE.Vector3(v.unit.x - mby.x, 0, v.unit.z - mby.z).normalize();
+          const at = v.root.position.clone().setY(v.y + 0.45).addScaledVector(away, -0.22);
+          this.burst(at, '#ffd98a', 6, 2.4, away.clone().negate(), 0.04, 0.22, v.y);
+          this.combatSound(mby, v.unit, false, false, true);
+        } else v.fig.evade();
+        if (this.pops.length > 10) break;
         const el = document.createElement('div');
         el.className = 'perk-pop miss-pop';
-        el.textContent = '빗나감';
+        el.textContent = blocked ? '막음' : '빗나감';
         this.overlay.append(el);
         this.pops.push({ el, v, t: 0.5 });
         break;
