@@ -957,8 +957,8 @@ export function recordBattleHistory(army: Army, res: BattleResult) {
 /** A single earned title, ordered from the rarest battlefield distinction down. */
 export function honorTitle(h?: SoldierHistory): string {
   if (!h) return '신병';
-  if (h.kills >= 100) return '망자 학살자';
-  if (h.kills >= 50) return '망자 사냥꾼';
+  if (h.kills >= 100) return '전장의 학살자';
+  if (h.kills >= 50) return '전장의 사냥꾼';
   if (h.survived >= 20) return '불굴의 노병';
   if (h.survived >= 10) return '백전노장';
   if (h.battles >= 10) return '고참병';

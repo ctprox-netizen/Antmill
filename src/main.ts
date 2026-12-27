@@ -1484,7 +1484,7 @@ function campaignIsland() {
   const realm = realmOf(army.route), field = here()?.field ?? 'coast', mode = here()?.mode, boss = here()?.type === 'boss';
   // The simulation previously discarded a generated coastal map in non-boss inland battles.
   return inlandRealm(realm) ? makeContinentalBattlefield(islandSeed(), field, mode, boss, realm)
-    : northOwn(makeIsland(islandSeed(), field, army.developerMode ? routeStage(army.route) <= 3 : army.island <= 3, REALMS[realm].landing, mode, boss ? (realm === 'pirates' ? 'north' : realm) : undefined)); // 해적왕의 포구: the landing bay arena
+    : northOwn(makeIsland(islandSeed(), field, army.developerMode ? routeStage(army.route) <= 3 : army.island <= 3, REALMS[realm].landing, mode, boss ? realm : undefined)); // 해적단: 붉은돛 포구 (its own cove arena)
   function northOwn(isl: Island) { return realm === 'north' && !boss && mode !== 'breach' && mode !== 'height' ? northGround(isl, islandSeed()) : isl; }
 }
 /** The dead a place on the map will send, fixed from the start: scouted at the fork, met in the fight. */
@@ -2428,6 +2428,10 @@ const CHAPTER_NAMES = ['안개 낀 군도', '잿빛 해협', '마지막 성채']
 const BOSS_KINDS = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 const crownRealm = {...REALMS.west,name:'검은왕관',foe:COAST_ENEMY_FACTION.name,fields:{...REALMS.west.fields,coast:'해안 상륙지'}};
 const realmNow = () => army.route.chapter === 4 ? crownRealm : REALMS[realmOf(army.route)];
+/** 보스 전용 전장: its own name and note on the muster screen instead of the drawn field's. */
+const LAIR_INFO: Partial<Record<Realm, { name: string; note: string }>> = {
+  pirates: { name: '붉은돛 포구', note: '두 곶 사이 만으로 상륙. 부두 위 해적왕 진영' },
+};
 const fieldName = (f: Field) => realmNow().fields?.[f] ?? FIELDS[f].name;
 const goalName = (g: GoalKind) => realmNow().goals?.[g]?.name ?? GOALS[g].name;
 const goalNote = (g: GoalKind) => realmNow().goals?.[g]?.note ?? GOALS[g].note;
@@ -4274,7 +4278,7 @@ function renderSetup() {
     if (army.developerMode && !add) { add = el('button', { id: 'dev-add-units', className: 'plate-btn', type: 'button', onclick: openDeveloperUnits }, '병종 추가'); $('tree-btn').before(add); }
     if (add) add.hidden = !army.developerMode;
   }
-  const boss = here()?.type === 'boss', elite = here()?.type === 'elite';
+  const boss = here()?.type === 'boss', elite = here()?.type === 'elite', lairHere = boss ? LAIR_INFO[realmOf(army.route)] : undefined;
   const goal = here()?.goal;
   const mode = here()?.mode;
   const warn = boss ? `${bossName()}이 온다` : elite ? '정예' : goal ? `${GOALS[goal].icon} ${goalName(goal)}` : mode ? `${MODES[mode].icon} ${MODES[mode].name}` : '';
@@ -4282,7 +4286,7 @@ function renderSetup() {
   $('setup-title').innerHTML = beforeBattle
     ? promised ? `<span class="plaque">⚔ 이야기 전투</span><small class="note">이기면 약속된 보상: <b>${promised}</b> · 일반 전투 보상(금·전리품)은 없습니다</small>`
     : here()?.throne ? `<span class="plaque">4장 · 왕궁 결전</span>${mission('대문을 부수고 알현실의 왕 모르반 처치', '', '주황 줄(돌진)·원(샹들리에) 피하기 · 왕의 방벽은 화로 곁 사제를 쓰러뜨리면 깨짐')}`
-    : here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span>${mission(`구역 깃발을 차례로 점령(${STREET.capture}초) → 근위대장 처치 후 왕궁 광장 점령`, `보급 지점: 연합군 ${STREET.storeBand}명 · 감옥 해방: 포로 ${STREET.prisoners}명씩`, '마지막 구역은 반격으로 뺏길 수 있음 · 바리케이드는 부숴서 통과')}` : here()?.convoy ? `<span class="plaque">4장 · 공성 자재 호위</span>${mission('수레를 숲길 끝까지 호송 · 성벽 앞 수비선 격파', '수레를 지킬수록 공성전 충차 강화', '수레는 아군이 곁에 있어야 움직임 · 수비선에 닿으면 양쪽에서 기병대')}` : here()?.coastAssault ? `<span class="plaque">4장 · 해안 관문 돌파</span>${mission('두 방어선을 뚫고 고지의 수비대장 처치', `오른쪽 봉화대 ${CHAPTER4_COAST_RULES.beaconSeconds}초 확보 → 적 창기병 ${CHAPTER4_COAST_RULES.knightDelay}초 지연`, '왼쪽 능선은 사격 고지')}` : here()?.clash ? `<span class="plaque">4장 · 공성전</span>${mission('망루 2곳 점령 → 충차로 성문 파괴 → 기사단장 처치 → 군기 3초 점령', '', '연합군과 함께 공략')}` : `<span class="plaque">${army.island}번째 섬 · ${fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
+    : here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span>${mission(`구역 깃발을 차례로 점령(${STREET.capture}초) → 근위대장 처치 후 왕궁 광장 점령`, `보급 지점: 연합군 ${STREET.storeBand}명 · 감옥 해방: 포로 ${STREET.prisoners}명씩`, '마지막 구역은 반격으로 뺏길 수 있음 · 바리케이드는 부숴서 통과')}` : here()?.convoy ? `<span class="plaque">4장 · 공성 자재 호위</span>${mission('수레를 숲길 끝까지 호송 · 성벽 앞 수비선 격파', '수레를 지킬수록 공성전 충차 강화', '수레는 아군이 곁에 있어야 움직임 · 수비선에 닿으면 양쪽에서 기병대')}` : here()?.coastAssault ? `<span class="plaque">4장 · 해안 관문 돌파</span>${mission('두 방어선을 뚫고 고지의 수비대장 처치', `오른쪽 봉화대 ${CHAPTER4_COAST_RULES.beaconSeconds}초 확보 → 적 창기병 ${CHAPTER4_COAST_RULES.knightDelay}초 지연`, '왼쪽 능선은 사격 고지')}` : here()?.clash ? `<span class="plaque">4장 · 공성전</span>${mission('망루 2곳 점령 → 충차로 성문 파괴 → 기사단장 처치 → 군기 3초 점령', '', '연합군과 함께 공략')}` : `<span class="plaque">${army.island}번째 섬 · ${lairHere ? lairHere.name : fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${lairHere ? lairHere.note : mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
     : `<span class="plaque">부대</span><small class="note">평판 ${routePeoples(army.route).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;

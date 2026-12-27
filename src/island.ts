@@ -42,7 +42,7 @@ export interface Island {
   tiles: Map<string, Tile>;
   camp: Tile; // where the army starts
   graves: Tile[]; // where the waves of the dead rise, across the island from the camp
-  bossLair?: 'dead' | 'bandits' | 'north' | 'south' | 'west' | 'white' | 'lion' | 'wolf'; // chapter bosses have distinct arenas by realm
+  bossLair?: 'dead' | 'bandits' | 'pirates' | 'north' | 'south' | 'west' | 'white' | 'lion' | 'wolf'; // chapter bosses have distinct arenas by realm
   hillFort?: boolean; // 진지 돌파 on a hill: the foe's position (graves[0]) is the top of the highest ground
   /** 내륙 맵의 모양: the outline the field was cut to; cells taken out of the grid are water or a rock massif (keys) */
   inlandShape?: InlandShape;
@@ -61,8 +61,9 @@ const LAIR_RAMP_GAP = 3;
 const LAIR_LANDING = [7, 10] as const;
 const LAIR_LANDING_SOUTH = [6, 9] as const;
 const LAIR_LANDING_WEST = [8, 11] as const;
+const LAIR_LANDING_PIRATES = [6, 10] as const;
 
-export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode, lair?: 'dead' | 'bandits' | 'north' | 'south' | 'west' | 'white' | 'lion' | 'wolf'): Island {
+export function makeIsland(seed: number, field: Field = 'coast', closeOpening = false, landing = false, mode?: BattleMode, lair?: 'dead' | 'bandits' | 'pirates' | 'north' | 'south' | 'west' | 'white' | 'lion' | 'wolf'): Island {
   if (lair === 'bandits' || lair === 'west' || lair === 'white' || lair === 'south' || lair === 'lion' || lair === 'wolf') return makeContinentalBattlefield(seed, field, mode, true, lair);
   // Authored boss arenas and deliberate high-ground/fortress missions retain their geometry.
   if (lair || mode === 'breach' || mode === 'height') return makeIslandCandidate(seed, field, closeOpening, landing, mode, lair);
@@ -359,13 +360,13 @@ export function continentalMist(x: number, z: number) {
   return t*t*(3-2*t);
 }
 
-function makeIslandCandidate(seed: number, field: Field, closeOpening: boolean, landing: boolean, mode?: BattleMode, lair?: 'dead' | 'north' | 'south' | 'west'): Island {
+function makeIslandCandidate(seed: number, field: Field, closeOpening: boolean, landing: boolean, mode?: BattleMode, lair?: 'dead' | 'pirates' | 'north' | 'south' | 'west'): Island {
   const rand = rng(seed);
   const R = BATTLE.islandRadius;
   // The outline differs from island to island: round, long, bitten by a bay, two humps joined, or ragged,
   // always with a wobble of its own; a shape left too small falls back to the round one.
   const shapes = ['round', 'oval', 'bay', 'lobes', 'ragged'] as const;
-  const shape = lair === 'dead' ? 'round' : lair === 'north' ? 'bay' : lair === 'south' ? 'oval' : lair === 'west' ? 'lobes' : field === 'pass' ? 'round' : shapes[Math.floor(rand() * shapes.length)];
+  const shape = lair === 'dead' ? 'round' : lair === 'north' || lair === 'pirates' ? 'bay' : lair === 'south' ? 'oval' : lair === 'west' ? 'lobes' : field === 'pass' ? 'round' : shapes[Math.floor(rand() * shapes.length)];
   const axis = rand() * Math.PI * 2, ax = Math.cos(axis), az = Math.sin(axis);
   const wob = [1, 2, 3].map((k) => ({ k: k + 1, a: rand() * Math.PI * 2, amp: (shape === 'ragged' ? 0.9 : 0.45) * rand() / k }));
   const inShape = (h: Hex) => { // how far inside the outline (in tiles; > 0 inside)
@@ -450,6 +451,13 @@ function makeIslandCandidate(seed: number, field: Field, closeOpening: boolean, 
   if (lair === 'north') { // 족장의 상륙지: the bay's beach low, then a terrace, then the high ground at the back where the army stands
     for (const t of inland) { const x = t.q + t.r / 2, z = (t.r * Math.sqrt(3)) / 2, al = x * ax + z * az; t.h = al > 1.5 ? 0 : al > -2.5 ? 1 : 2; }
   }
+  if (lair === 'pirates') { // 붉은돛 포구: a deep cove's low beach where the ships come in, rocky headlands either side squeezing the landing to the middle, a raised stone quay behind
+    for (const t of inland) {
+      const x = t.q + t.r / 2, z = (t.r * Math.sqrt(3)) / 2, al = x * ax + z * az, ac = -x * az + z * ax;
+      t.h = al > 0.3 ? 0 : 1;
+      if (al > -1.5 && Math.abs(ac) > 2.3) t.h = 2; // the headlands
+    }
+  }
   if (lair === 'south') { // 에미르의 모래 요새: an oval oasis basin ringed by broad, stepped dunes.
     for (const t of inland) {
       const x = t.q + t.r / 2, z = (t.r * Math.sqrt(3)) / 2;
@@ -517,8 +525,8 @@ function makeIslandCandidate(seed: number, field: Field, closeOpening: boolean, 
   }
 
   // 족장의 상륙지: the terraces are climbed head-on, a slope every few tiles along each step, not by a long walk round the rim under the bows
-  if (lair === 'north')
-    for (let level = 0; level < 2; level++) {
+  if (lair === 'north' || lair === 'pirates')
+    for (let level = 0; level < (lair === 'pirates' ? 1 : 2); level++) { // 포구: the quay is climbed from the beach head-on, the headlands only round their own few slopes
       const cands: [Tile, number][] = [];
       for (const low of tiles.values()) {
         if (low.h !== level || low.ramp >= 0 || low.wall) continue;
@@ -545,6 +553,12 @@ function makeIslandCandidate(seed: number, field: Field, closeOpening: boolean, 
   }
   if (barrow) { const away = open.filter((t) => !t.wall && dist(t, barrow!) >= 6); if (away.length) camp = away.reduce((m, t) => (dist(t, barrow!) > dist(m, barrow!) ? t : m)); }
   if (lair === 'north') { const top = open.filter((t) => t.h === 2 && neighbours(t).every((n) => tiles.get(key(n))?.h === 2)); if (top.length) camp = top[Math.floor(rand() * top.length)]; }
+  if (lair === 'pirates') { // the middle of the quay, back from its edge, facing the cove
+    const quay = open.filter((t) => t.h === 1 && !t.wall && neighbours(t).every((n) => tiles.get(key(n))?.h === 1));
+    const along = (t: Tile) => { const x = t.q + t.r / 2, z = (t.r * Math.sqrt(3)) / 2; return { al: x * ax + z * az, ac: -x * az + z * ax }; };
+    const pick = quay.filter((t) => { const g = along(t); return g.al < -1.5 && Math.abs(g.ac) < 2.2; }).sort((p, q) => along(q).al - along(p).al);
+    if (pick.length) camp = pick[Math.min(pick.length - 1, Math.floor(rand() * Math.min(3, pick.length)))];
+  }
   if (lair === 'south' || lair === 'west') { const high = pool.filter((t) => t.h === 2); if (high.length) camp = high[Math.floor(rand() * high.length)]; }
   const far = walkDist(tiles, camp);
   const byFar = open.filter((t) => far.has(t)).sort((x, y) => far.get(y)! - far.get(x)!);
@@ -582,12 +596,14 @@ function makeIslandCandidate(seed: number, field: Field, closeOpening: boolean, 
     for (const t of foot) if (two.length < 2 && two.every((o) => dist(o, t) >= 3)) two.push(t);
     if (dist(barrow, camp) >= 4 && two.length === 2) { graves.length = 0; graves.push(two[0], two[1], barrow); } // the last wave (the general's) comes off the top
   }
-  const landingRange = lair === 'north' ? LAIR_LANDING : lair === 'south' ? LAIR_LANDING_SOUTH : lair === 'west' ? LAIR_LANDING_WEST : null;
+  const landingRange = lair === 'north' ? LAIR_LANDING : lair === 'pirates' ? LAIR_LANDING_PIRATES : lair === 'south' ? LAIR_LANDING_SOUTH : lair === 'west' ? LAIR_LANDING_WEST : null;
+  const cove = lair === 'pirates' ? beach.filter((t) => { const x = t.q + t.r / 2, z = (t.r * Math.sqrt(3)) / 2; return x * ax + z * az > 0.3; }) : beach; // 포구: the ships come into the cove, not round the back
   if (landingRange && beach.length) { // each realm's landing shore has its own approach distance
     const [lo, hi] = landingRange, mid = (lo + hi) / 2;
-    const near = beach.filter((t) => dist(t, camp) >= lo && dist(t, camp) <= hi).sort((x, y) => Math.abs(dist(x, camp) - mid) - Math.abs(dist(y, camp) - mid));
+    const shore = cove.length >= graves.length * 2 ? cove : beach;
+    const near = shore.filter((t) => dist(t, camp) >= lo && dist(t, camp) <= hi).sort((x, y) => Math.abs(dist(x, camp) - mid) - Math.abs(dist(y, camp) - mid));
     const pick: Tile[] = [];
-    const rest = beach.filter((t) => dist(t, camp) >= lo && !near.includes(t)).sort((x, y) => dist(x, camp) - dist(y, camp)); // short of beach in range: the nearest beyond it
+    const rest = shore.filter((t) => dist(t, camp) >= lo && !near.includes(t)).sort((x, y) => dist(x, camp) - dist(y, camp)); // short of beach in range: the nearest beyond it
     for (const t of [...near, ...rest]) if (pick.length < graves.length && pick.every((o) => dist(o, t) >= 3)) pick.push(t);
     if (pick.length === graves.length) graves.splice(0, graves.length, ...pick);
   }

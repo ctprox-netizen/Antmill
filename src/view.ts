@@ -4873,9 +4873,9 @@ const GROUND = { grass: 7, forest: 7, pass: 9, dirt: 6, sand: 6, mud: 7, cobble:
   'lion-grass': 7, 'lion-dirt': 7, 'lion-sand': 6, 'lion-mud': 7, 'lion-cobble': 3.6, 'lion-cliff': 4, 'lion-forest': 6,
   'wolf-grass': 7, 'wolf-dirt': 6, 'wolf-sand': 6, 'wolf-mud': 7, 'wolf-cobble': 3.6, 'wolf-cliff': 4, 'wolf-forest': 6,
   shore: 6, 'south-shore': 6, 'wolf-shore': 6, 'lion-shore': 6, 'white-shore': 4, reeds: 4.5, 'south-cliff': 4, 'west-cliff': 4,
-  'west-dirt': 6, 'west-sand': 5, 'west-forest': 6, canyon: 6, plateau: 7, 'city-plaza': 4.5, 'city-rubble': 7, 'palace-marble': 7 } as const;
+  'west-dirt': 6, 'west-sand': 5, 'west-forest': 6, 'bandits-grass': 7, 'bandits-dirt': 6, 'bandits-sand': 6, 'bandits-mud': 7, 'bandits-cobble': 3.6, 'bandits-cliff': 4, 'bandits-forest': 6, 'bandits-shore': 6, 'pirates-grass': 7, 'pirates-dirt': 6, 'pirates-sand': 6, 'pirates-mud': 7, 'pirates-cobble': 3.6, 'pirates-cliff': 4, 'pirates-forest': 6, 'pirates-shore': 6, canyon: 6, plateau: 7, 'city-plaza': 4.5, 'city-rubble': 7, 'palace-marble': 7 } as const;
 /** 0.195: the ground along a lake or river bank, by realm */
-const SHORE_PIC: Partial<Record<Realm, GroundPic>> = { south: 'south-shore', wolf: 'wolf-shore', lion: 'lion-shore', white: 'white-shore' };
+const SHORE_PIC: Partial<Record<Realm, GroundPic>> = { bandits: 'bandits-shore', pirates: 'pirates-shore', south: 'south-shore', wolf: 'wolf-shore', lion: 'lion-shore', white: 'white-shore' };
 /** 0.174: the 2장 south and west lay their own ground: base colours (the pictures' own average) and pictures; a missing one falls back to the first chapter's. */
 const REALM_GROUND: Partial<Record<Realm, { grass: string; grass2: string; dark: string; high: string; sand: string; dirt: string; mud: string; cobble: string; rockTop: string; rockFoot: string; pics: GroundPic[] }>> = {
   south: { grass: '#ad9771', grass2: '#c2ab82', dark: '#8f7a57', high: '#e0c99c', sand: '#dfc394', dirt: '#c29f64', mud: '#794b35', cobble: '#d8ab7f', rockTop: '#d9a777', rockFoot: '#8a5a40',
@@ -4885,6 +4885,10 @@ const REALM_GROUND: Partial<Record<Realm, { grass: string; grass2: string; dark:
     pics: ['lion-grass', 'lion-dirt', 'lion-sand', 'lion-mud', 'lion-cobble', 'lion-cliff'] },
   wolf: { grass: '#928c56', grass2: '#a8995e', dark: '#6e6a3e', high: '#bcae78', sand: '#bfb9aa', dirt: '#b09470', mud: '#5e5646', cobble: '#a9977a', rockTop: '#c4bcac', rockFoot: '#7c7466',
     pics: ['wolf-grass', 'wolf-dirt', 'wolf-sand', 'wolf-mud', 'wolf-cobble', 'wolf-cliff'] }, // 푸른늑대 대초원: dry grass and sage, hoof-trodden earth, salt flats
+  bandits: { grass: '#4a5128', grass2: '#535b2d', dark: '#3b4120', high: '#5c6532', sand: '#d8c8ae', dirt: '#67523e', mud: '#4e4438', cobble: '#8a8672', rockTop: '#707262', rockFoot: '#4b4c42',
+    pics: ['bandits-grass', 'bandits-dirt', 'bandits-sand', 'bandits-mud', 'bandits-cobble', 'bandits-cliff'] },
+  pirates: { grass: '#a28f56', grass2: '#b5a060', dark: '#827245', high: '#cab36c', sand: '#e4c38a', dirt: '#c0906d', mud: '#676255', cobble: '#ab9c83', rockTop: '#b69d7d', rockFoot: '#7a6953',
+    pics: ['pirates-grass', 'pirates-dirt', 'pirates-sand', 'pirates-mud', 'pirates-cobble', 'pirates-cliff'] }, // 1장 까마귀 숲·붉은돛 항로
   west: { grass: '#5d6553', grass2: '#6c735f', dark: '#4a5143', high: '#80857a', sand: '#8f8d86', dirt: '#7d7365', mud: '#4a463e', cobble: '#8a8a80', rockTop: '#a2a29e', rockFoot: '#5c5e62',
     pics: ['west-grass', 'west-dirt', 'west-sand', 'west-mud', 'west-cobble', 'west-cliff'] },
 };
@@ -4995,6 +4999,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
   if (realm === 'lion' && island.field === 'forest') pics[0] = 'lion-forest';
   if (realm === 'wolf' && island.field === 'forest') pics[0] = 'wolf-forest';
   if (realm === 'west' && island.field === 'forest') pics[0] = 'west-forest';
+  if ((realm === 'bandits' || realm === 'pirates') && island.field === 'forest') pics[0] = `${realm}-forest`;
   if (island.street) { pics[0] = 'city-rubble'; pics[4] = 'city-plaza'; }
   if (island.throne) { pics[0] = 'city-rubble'; pics[4] = 'city-plaza'; pics[2] = 'palace-marble'; }
   const lay = island.inlandLayout;

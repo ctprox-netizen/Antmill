@@ -14,8 +14,8 @@ const VOL_DEFAULT: Record<VolumeKey, number> = { master: 1, music: 0.2, map: 0.2
 export type Track = Realm | 'crown' | 'crownSiege' | 'crownClash' | 'crownCoast' | 'crownConvoy' | 'crownStreet' | 'crownThrone' | 'crownEnding' | 'crownHome';
 const MAP_TRACKS: Record<Track, string> = {
   dead: 'Cold Archipelago.mp3',
-  bandits: 'Cold Archipelago.mp3', // 1장 공용 곡 (전용 곡이 생기면 교체)
-  pirates: 'Cold Archipelago.mp3',
+  bandits: 'Stalkers of the Green.mp3', // 검은까마귀 도적단 (보스전도 같은 곡)
+  pirates: 'Island Raid.mp3', // 붉은돛 해적단 (보스전도 같은 곡)
   north: 'Frozen fjord path.mp3',
   south: 'Caravan of the Southern Wind.mp3',
   west: 'Iron Banner March.mp3',
