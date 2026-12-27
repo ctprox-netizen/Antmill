@@ -9,7 +9,7 @@ import { throneFor, throneHost, startThroneBattle, stepThroneBattle, throneStatu
 import { convoyFor, convoyHost, convoyCarts, convoyProgress, startConvoyBattle, stepConvoyBattle } from './chapter4Convoy.ts';
 import { clashFor, clashHost, startClashBattle, stepClashBattle, armyAlong, legionPeople, COMMANDER_NAME } from './chapter4Clash.ts';
 import { PATCH_NOTES } from './patchnotes';
-import { CHAPTER_ONE_REALMS, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
+import { CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
@@ -2191,7 +2191,7 @@ async function showDeedUnlocks(ids: DoctrineId[]) {
 /** 원정 세력 선택: before a run, five of the islanders and the foe peoples unlocked (a realm's boss fallen three times).
  *  With none unlocked there is nothing to choose: the five islanders, at once. Null: turned back. */
 function pickPeoples(): Promise<Origin[] | null> {
-  const open = developerUnlocked ? [...FOE_PEOPLES] : unlockedFoes(localStorage), kills = foeBossKills(localStorage);
+  const open = (developerUnlocked ? [...FOE_PEOPLES] : unlockedFoes(localStorage)).filter((r) => liveFoePeoples().includes(r)), kills = foeBossKills(localStorage);
   // each people's faces: the islanders' own signature, a foe people's face and its other 4티어
   const SIGNATURE: Partial<Record<Origin, UnitKind>> = { coast: 'knight', mountain: 'berserker', forest: 'marksman', wetland: 'marshTowerShield', nomad: 'nomadCamel' };
   const fours = (o: Origin) => { const out: UnitKind[] = [], walk = (k: UnitKind) => { if (UNITS[k].tier === 4) out.push(k); (PROMOTIONS[k] ?? []).forEach(walk); }; walk(ORIGINS[o].recruit); return out; };
@@ -2247,13 +2247,13 @@ function pickPeoples(): Promise<Origin[] | null> {
     dialog.append(el('small', { className: 'game-confirm-kicker' }, '원정 준비'),
       el('h2', {}, '이번 원정의 세력'), el('p', {}, '다섯 세력을 고르세요. 각 장마다 이 중 세 세력이 마을과 영입에 나옵니다. 적 세력은 하나까지, 보스를 3번 쓰러뜨리면 열립니다.'),
       count,
-      el('div', { className: 'people-table' }, row('기본', [...PEOPLES]), row('적', FOE_PEOPLES.map(foeOrigin), 2, 'two-lines')),
+      el('div', { className: 'people-table' }, row('기본', [...PEOPLES]), row('적', liveFoePeoples().map(foeOrigin), 2, 'two-lines')),
       detail,
       el('div', { className: 'game-confirm-actions' }, back, go));
     overlay.append(dialog); document.body.append(overlay);
     // one height for the told people, the tallest of them at this 글자 크기: the dialog never moves as the pointer goes from one to the next, and nothing is cut
     let tallest = 0;
-    for (const o of [...PEOPLES, ...FOE_PEOPLES.map(foeOrigin)]) { showDetail(o); tallest = Math.max(tallest, detail.scrollHeight); }
+    for (const o of [...PEOPLES, ...liveFoePeoples().map(foeOrigin)]) { showDetail(o); tallest = Math.max(tallest, detail.scrollHeight); }
     detail.style.height = `${tallest + 2}px`;
     showDetail(PEOPLES[0]); sync();
   });
@@ -2797,7 +2797,7 @@ $('dev-chapters').onclick = () => {
   const names = (chapter: number): [Realm,string][] => chapter === 4 ? [['west',COAST_ENEMY_FACTION.name]] : realmsForChapter(chapter).map(r=>[r,r==='north'?'북방 침략자':r==='south'?'붉은 모래 연맹':r==='west'?'철왕국':REALMS[r].foe]);
   const row = (chapter: number) => el('div', { className: 'dev-chapter-row' },
     el('b', {}, `${chapter}장`),
-    el('div', { className: 'dev-chapter-options' }, ...(chapter === 1 ? CHAPTER_ONE_REALMS.map((r) => el('button', { type: 'button', onclick: () => jump(1, r) }, r === 'dead' ? '망자의 군도' : REALMS[r].foe)) :
+    el('div', { className: 'dev-chapter-options' }, ...(chapter === 1 ? CHAPTER_ONE_ALL.map((r) => el('button', { type: 'button', onclick: () => jump(1, r) }, r === 'dead' ? '망자의 군도' : REALMS[r].foe)) :
       names(chapter).map(([realm, name]) => el('button', { type: 'button', onclick: () => jump(chapter, realm) }, name)))));
   const close = el('button', { type: 'button', className: 'primary', onclick: () => overlay.remove() }, '닫기');
   box.append(el('h2', {}, '장 · 세력 선택'), row(1), row(2), row(3), row(4),
@@ -4906,10 +4906,9 @@ $('title-tutorial').onclick = startTutorial;
 type TestRow = [UnitKind, number, number, number?]; // kind, tier (the dead only), count, 장수: HERO_DEFS id (one of each)
 type TestSetup = { ally: TestRow[]; foe: TestRow[]; field?: Field; auto?: boolean };
 const TEST_GROUPS: [string, UnitKind[]][] = [
-  ...(Object.keys(ORIGINS) as Origin[]).map((o): [string, UnitKind[]] => [ORIGINS[o].name, (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin === o)]),
+  ...(Object.keys(ORIGINS) as Origin[]).filter((o) => CH1_EXTRA_LIVE || (o !== 'f_bandits' && o !== 'f_pirates')).map((o): [string, UnitKind[]] => [ORIGINS[o].name, (Object.keys(UNITS) as UnitKind[]).filter((k) => UNITS[k].origin === o)]),
   ['망자', DEAD],
-  ['검은까마귀 도적단', [...BANDITS, 'varkan']],
-  ['붉은돛 해적단', [...PIRATES, 'roque']],
+  ...(CH1_EXTRA_LIVE ? [['검은까마귀 도적단', [...BANDITS, 'varkan']], ['붉은돛 해적단', [...PIRATES, 'roque']]] as [string, UnitKind[]][] : []), // 꺼 둔 1장 세력은 모의전투에도 숨김
   ['침략자', RAIDERS],
   ['연맹군', treeKinds('south')],
   ['철왕국군', treeKinds('west')],

@@ -1079,7 +1079,12 @@ export const RAID = {
 };
 export const LATER_REALMS: Realm[] = ['north', 'south', 'west'];
 export const CHAPTER_THREE_REALMS: Realm[] = ['white', 'lion', 'wolf'];
-export const CHAPTER_ONE_REALMS: Realm[] = ['dead', 'bandits', 'pirates'];
+/** 1장 도적단·해적단: 그림(지도 칸·항해도 섬·문장·마을)이 올 때까지 꺼 둔다. 원정 추첨·세력 선택·도감·항해도에서 빠지고, 개발자 장 선택으로만 들어간다. */
+export const CH1_EXTRA_LIVE = false;
+export const CHAPTER_ONE_ALL: Realm[] = ['dead', 'bandits', 'pirates'];
+export const CHAPTER_ONE_REALMS: Realm[] = CH1_EXTRA_LIVE ? CHAPTER_ONE_ALL : ['dead'];
+/** The foe peoples a player can see and pick (꺼 둔 1장 세력 제외). */
+export const liveFoePeoples = (): FoePeople[] => FOE_PEOPLES.filter((p) => CH1_EXTRA_LIVE || (p !== 'bandits' && p !== 'pirates'));
 export const realmsForChapter = (chapter: number): Realm[] => chapter <= 1 ? CHAPTER_ONE_REALMS : chapter === 2 ? LATER_REALMS : chapter === 4 ? ['west'] : CHAPTER_THREE_REALMS;
 export const codexRealmOrder = () => [...new Set(Array.from({ length: CAMPAIGN.chapters }, (_, i) => realmsForChapter(i + 1)).flat())];
 export const codexOriginOrder = (): Origin[] => [...PEOPLES, ...new Set(codexRealmOrder().map(houseOf))];

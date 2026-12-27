@@ -1,6 +1,6 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
-import { PEOPLES, ORIGINS, NOBLE_COMPANY, REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind , type TraitId } from './data.ts';
+import { PEOPLES, ORIGINS, NOBLE_COMPANY, REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind , type TraitId , CHAPTER_ONE_ALL } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, equipmentTierForRow, type EquipmentId } from './equipment.ts';
 
@@ -110,7 +110,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     ? fixed && from.includes(fixed) ? [fixed, ...carried.filter(o => o !== fixed)].slice(0, 3) : [...carried]
     : drawPeoples(seed, chapter, fixed, from);
   if (chapter === 4) return extendChapter4({ chapter, peoples, rows: [[{ type: 'battle', origin: null, field: 'coast', stock: 0, lane: (ROUTE.lanes - 1)/2, next: [], coastAssault: true }]], row: -1, col: 0, trail: [], realm: 'west' });
-  const rand = rng(seed * 7919 + chapter), realm = selectedRealm && realmsForChapter(chapter).includes(selectedRealm) ? selectedRealm : drawRealm(seed, chapter);
+  const rand = rng(seed * 7919 + chapter), realm = selectedRealm && (chapter === 1 ? CHAPTER_ONE_ALL : realmsForChapter(chapter)).includes(selectedRealm) ? selectedRealm : drawRealm(seed, chapter);
   const EVENT_LIST = REALM_EVENTS[realm], ELITE_LIST = REALM_ELITES[realm];
   // road meetings are drawn without putting back: none twice on one map, none that an earlier chapter's map already held,
   // and only when every one is spent does the bag fill again (first with those this map has not had yet)

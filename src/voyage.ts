@@ -1,7 +1,7 @@
 // 항해: when a chapter begins, the wide sea chart of the whole campaign. The ship sails from the last island to the
 // one this chapter drew, a red pen rings it as if marking a page, and a black curtain falls from the top into the
 // chapter's story. The chart is wider than the screen: it follows the ship, showing about the chapter before and after.
-import type { Realm } from './data.ts';
+import { CH1_EXTRA_LIVE, type Realm } from './data.ts';
 
 export type Isle = Realm | 'lion' | 'wolf' | 'capital' | 'ruin';
 export type Spot = { x: number; y: number; w: number; chapter: number };
@@ -18,7 +18,8 @@ const PIER = [0.7, 0.8] as const;
 /** Where every island lies for this run (in screen heights: x, y of its centre, w its width). route[c] is chapter c+1's island, if known. */
 export function chart(route: Isle[]): Record<Isle, Spot> {
   const out = { ruin: HOME } as Record<Isle, Spot>;
-  COLUMNS.forEach((col, c) => {
+  COLUMNS.forEach((all, c) => {
+    const col = c === 0 && !CH1_EXTRA_LIVE ? all.filter((id) => id === 'dead' || id === route[0]) : all; // 꺼 둔 1장 세력의 섬은 그 길로 간 원정(개발자 이동)에만
     const mid = route[c] && col.includes(route[c]) ? route[c] : col[Math.floor(col.length / 2)];
     const rest = col.filter((id) => id !== mid);
     out[mid] = { x: COL_X[c], y: 0.5, w: ISLE_W, chapter: c + 1 };
@@ -77,7 +78,8 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
     const seen = new Set<Isle>([to, ...past]);
     const isleEls = new Map<Isle, HTMLImageElement>();
     for (const id of ISLE_LIST) {
-      const d = ISLES[id], img = document.createElement('img');
+      const d = ISLES[id]; if (!d) continue;
+      const img = document.createElement('img');
       img.src = art(id); img.alt = ''; img.className = 'voyage-isle';
       img.onerror = () => { img.onerror = null; img.src = art('dead'); }; // an island with no picture yet: 1장's own stands in
       if (!seen.has(id)) img.classList.add('fog'); // ahead, or not this run's road
