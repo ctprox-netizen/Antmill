@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, SHATTER, DOC_RULE, doctrineTier, doctrineCount, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally } from './battleWhy.ts';
-import { FEATURE, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
+import { FEATURE, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
 const BOSS_OWN_SKIP = new Set<UnitKind>(['varkan', 'roque']); // 섬 보스는 능력치를 직접 맞췄다
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
@@ -1013,7 +1013,7 @@ function goalStep(b: Battle) {
 }
 
 /** Rough fighting worth of one unit: health times blows, a little more behind armour. */
-const worth = (k: UnitKind, power: number) => { const st = UNITS[k]; return Math.sqrt(st.hp * power * ((st.dmg * power) / st.cooldown) * (1 + (st.def ?? 0) * 0.08)); };
+const worth = (k: UnitKind, power: number) => { const st = UNITS[k] as typeof UNITS[UnitKind] & { shield?: number }; return Math.sqrt(st.hp * power * ((st.dmg * power) / st.cooldown) * (1 + (st.def ?? 0) * 0.08) * (1 + (st.shield ?? 0) * 0.5) * (st.ranged ? 1.3 : 1)); };
 
 /** A skirmish for the title screen: the army against one host of the dead of about the same worth, rising at once; each side hunts the other down. */
 export function startSkirmish(island: Island, army: Army, seed: number, edge = 1): Battle {
@@ -2628,7 +2628,7 @@ function waves(b: Battle) {
 /** 근접 병종: those who fight only hand to hand, and the throwers (javelins, slings, axes) who close in once they have thrown;
  *  원거리 병종: bows and crossbows. What a blow is (원거리 or 근접 공격) is a separate matter: by how it is dealt. */
 export const meleeClass = (kind: UnitKind) => !UNITS[kind].ranged || UNITS[kind].ammo !== undefined;
-export const hasSwordSwap = (kind: UnitKind) => kind === 'swordbow' || kind === 'heroBuckler' || UNITS[kind].origin === 'citadel' || UNITS[kind].ammo !== undefined || (!!UNITS[kind].mounted && UNITS[kind].quiver !== undefined); // 궁기병: the blade on its back
+export const hasSwordSwap = (kind: UnitKind) => SWORD_BOWS.has(kind) || kind === 'heroBuckler' || UNITS[kind].origin === 'citadel' || UNITS[kind].ammo !== undefined || (!!UNITS[kind].mounted && UNITS[kind].quiver !== undefined); // 궁기병: the blade on its back
 export const CITADEL_SWAP = { draw: .75, sheath: .65 } as const;
 export function citadelWeaponBlend(u: Unit, now: number) {
   const s = u.citadelSwap;

@@ -27,6 +27,7 @@ export interface Tile extends Hex {
 }
 
 export interface Island {
+  escape?: import("./escapeTutorial.ts").EscapeBattle;
   coastAssault?: true;
   clash?: true; // 4장 3번 노드: the long ridge up to the old capital's gate
   wallFace?: { ux: number; uz: number; out: number; in: number; gaps?: number[]; walk?: number }; // gaps: where along the wall its battlements leave a gap (set by the view's wall pieces) // 공성: the curtain's outer and inner faces (p·u), where its ladders lean

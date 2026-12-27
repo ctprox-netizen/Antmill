@@ -9001,7 +9001,7 @@ body[data-tut="stop"] .evb-side:has(.evb-go:disabled) .evb-cards { animation: tu
 .lv-dialog .lv-go:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(.6); }
 .lv-dialog .lv-link { flex: none; width: 14px; height: 4px; background: #7a5c36; }
 .lv-dialog .lv-link.lock { opacity: .3; }
-.lv-dialog .lv-detail { margin-top: 18px; text-align: center; min-height: 82px; }
+.lv-dialog .lv-detail { margin-top: 18px; text-align: center; min-height: 82px; width: 100%; box-sizing: border-box; justify-content: flex-start; }
 .lv-dialog .lv-detail b { font-size: 22px; color: #f7dc96; }
 .lv-dialog .lv-detail { display: flex; flex-direction: column; align-items: center; }
 .lv-dialog .lv-detail p { margin: 4px 0 0; width: 100%; font-size: 15px; color: #d6c39c; text-align: center; }
@@ -9756,3 +9756,46 @@ img.crest-stand-in { transform: scale(1.7); transform-origin: 50% 60%; }
 .route > svg > g.route-casing path.unreachable { stroke-width: 6px; opacity: .35; }
 #map #route.route > svg > path.possible-route { stroke: #6e4a26; stroke-width: 3.6px; opacity: 1; }
 
+
+/* 모의전투: the army's side and the foe's, plain at a glance (blue ours, orange theirs) */
+#test .test-group-head { margin: 8px 2px 2px; padding: 2px 6px; font-size: 13px; font-weight: 800; color: #e8d6a8; border-bottom: 1px solid #6a5232; white-space: nowrap; }
+#test .test-group-head:first-child { margin-top: 0; }
+#test .test-group-head.ally { color: #8cc4ff; border-color: #3d6ea0; }
+#test .test-group-head.foe { color: #ffab6e; border-color: #a0583a; }
+#test .test-groups button { position: relative; }
+#test .test-groups button.side-ally { box-shadow: inset 4px 0 0 #4da3ff; }
+#test .test-groups button.side-foe { box-shadow: inset 4px 0 0 #ff7a2a; }
+#test .test-groups button.on.side-ally { box-shadow: inset 4px 0 0 #4da3ff, inset 0 0 0 1px #eec875, 0 0 5px #dca64677; }
+#test .test-groups button.on.side-foe { box-shadow: inset 4px 0 0 #ff7a2a, inset 0 0 0 1px #eec875, 0 0 5px #dca64677; }
+#test .test-side-tag { position: absolute; top: 3px; right: 4px; padding: 1px 5px; border-radius: 6px; font-size: 10px; font-style: normal; font-weight: 800; line-height: 1.3; color: #fff; white-space: nowrap; pointer-events: none; }
+#test .side-ally > .test-side-tag { background: #2f7fd6; }
+#test .side-foe > .test-side-tag { background: #d0601e; }
+#test .test-unit-card.side-ally { border-color: #3d78b8; }
+#test .test-unit-card.side-foe { border-color: #b86232; }
+
+/* Escape prologue: the demonstration never intercepts a click or touch. */
+#practice-adjutant {
+  width: clamp(40px, 6vw, 64px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  flex: none;
+  border-radius: 8px;
+  background: #15110b;
+}
+#practice-guide { z-index: 220; }
+#practice-guide[hidden], .tutorial-pointer[hidden] { display: none; }
+.tutorial-pointer { position: fixed; inset: 0; pointer-events: none; z-index: 222; }
+.tutorial-pointer span { position: absolute; top: 0; left: 0; color: #fff4ca; font: 900 22px/1 sans-serif; text-shadow: 0 1px 4px #180e04, 0 0 6px #a5691d; white-space: nowrap; padding-left: 2px; }
+.tutorial-pointer span.press { color: #ffd46d; }
+.tutorial-pointer div { position: absolute; border: 2px solid #ffe092; background: #f3dd7655; }
+#map.escape-map #route.route { background: #dccba5; }
+.escape-map #route.route > svg { width: 100%; height: 100%; }
+.escape-map #map-echoes { display: none; }
+.escape-stop-layout { display: grid; place-items: center; min-height: 140px; }
+.escape-stop { display: grid; gap: 12px; padding: 15px; width: min(480px, 80vw); }
+.escape-choice { min-height: 46px; }
+@media (pointer: coarse) {
+  .tutorial-pointer span { margin: -11px; font-size: 24px; }
+}
+.lv-dialog .lv-detail p { max-width: none; white-space: nowrap; }
