@@ -74,7 +74,7 @@ test('a spear wall counts 창병·장창병, not throwers or lancers', () => {
 });
 
 test('every road meeting, both shops and the camp play as stories; every fight has a prize and every later echo is known', () => {
-  const all = ['nobleCompany','armory','refugees','chapel','merchant','ruins','whitePass','whiteDeserters','whiteSmith','lionManor','lionLevy','lionKnights','wolfNomads','wolfCaravan','wolfHorses','siegePrep','royalSpy','wreck','burnt','captive','ice','whalers','abbey','storm','trader','camp'];
+  const all = ['nobleCompany','armory','refugees','chapel','merchant','ruins','whitePass','whiteDeserters','whiteSmith','lionManor','lionLevy','lionKnights','wolfNomads','wolfCaravan','wolfHorses','siegePrep','royalSpy','wreck','burnt','captive','ice','whalers','abbey','storm','trader','crowToll','crowCache','crowTurncoat','galleyRowers','smugglers','tideChest','camp'];
   for (const k of all) assert.ok(STORIES[k as EventId], `${k} has no story`);
   for (const k of all) for (const sc of Object.values(STORIES[k as EventId]!.scenes)) assert.ok(sc.choices.length >= 2 && sc.choices.length <= 4, `${k}: ${sc.choices.length} choices`);
 });

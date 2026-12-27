@@ -235,8 +235,8 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   // 망자: 승급 트리 (FOE_TREES). 병사(T1)에서 방패·창·궁·돌격 네 갈래가 T4까지 오른다
   boneHusk: { name: '망자 잔해', tier: 0, hp: 28, dmg: 5, cooldown: 1.5, range: MELEE, speed: 1.5, note: '반쯤 부서진 해골. 가장 약한 망자, 앞쪽 섬에 많음' },
   // 검은까마귀 도적단
-  varkan: { name: '까마귀왕 바르칸', hp: 305, dmg: 12, cooldown: 1.5, range: MELEE + .25, speed: 1.85, def: 3, note: '쇠뇌로 후열을 겨누고 전방을 두 번 벤다. 체력 절반에 암살자 둘을 부른다.' },
-  roque: { name: '해적왕 로크', hp: 354, dmg: 16, cooldown: 1.75, range: MELEE + .3, speed: 1.55, def: 4, note: '갈고리로 당겨 주위를 회전 베기한다. 체력 절반에 함포 세 발을 부른다.' },
+  varkan: { name: '까마귀왕 바르칸', hp: 490, dmg: 19, cooldown: 1.5, range: MELEE + .25, speed: 1.85, def: 7, note: '쇠뇌로 후열을 겨누고 전방을 두 번 벤다. 체력 절반에 암살자 둘을 부른다.' },
+  roque: { name: '해적왕 로크', hp: 470, dmg: 19, cooldown: 1.75, range: MELEE + .3, speed: 1.55, def: 6, note: '갈고리로 당겨 주위를 회전 베기한다. 체력 절반에 함포 세 발을 부른다.' },
   banditThug: { name: '건달', tier: 0, hp: 38, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.8, note: '갑옷 없이 몽둥이를 들고 달려드는 하급병' },
   banditKnife: { name: '도적', tier: 2, hp: 42, dmg: 6, cooldown: .92, range: MELEE, speed: 2.6, eva: 10, note: '빠르게 접근해 단검으로 연달아 찌름' },
   banditRaider: { name: '도적 약탈병', tier: 1, hp: 48, dmg: 9, cooldown: 1.35, range: MELEE, speed: 2, def: 1, note: '가죽 갑옷과 한손검을 갖춘 주력 보병' },
@@ -1132,6 +1132,8 @@ export function foeAt(k: UnitKind, tier: number, rand: () => number): UnitKind {
   return at ? at.line[Math.max(at.at, t - 1)] : k;
 }
 /** Health and damage of a foe of this kind at this foe tier, before FOES.might. */
+/** 적으로 나올 때만 붙는 세력 강화 (아군 플레이 수치는 그대로). 도적단은 깃발병·암살자가 많아 같은 체력·피해 총량에서도 망자보다 쉽게 무너져 맞춘 값 (자동전투 비교: 7단계 전사 13%→21%, 망자 23%). */
+export const FOE_REALM_MIGHT: Partial<Record<Realm, number>> = { bandits: 1.17 };
 export const foePower = (k: UnitKind, tier: number) => (treeKind(k) ? (UNITS[k].tier ?? 1) >= 3 ? FOES.treeTop : 1 : FOES.tierPower ** (Math.max(1, tier) - 1));
 /** The realm whose tree a kind belongs to (specials and the boss included). */
 export const foeRealm = (k: UnitKind): Realm | null => LINE_OF.get(k)?.realm ?? (Object.keys(FOE_TREES) as Realm[]).find((r) => { const t = FOE_TREES[r]; return t.root === k || t.zero === k || t.boss === k || t.specials.includes(k); }) ?? null;
@@ -1507,7 +1509,8 @@ export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
   | 'nobleCompany' | 'siegePrep' | 'royalSpy' // 4장's own (set on its road, never drawn)
   | 'mercs' | 'sellswords' | 'fieldHospital' | 'duel' | 'gamble' | 'oldMap' | 'spring' | 'hunt' | 'deserter' | 'smith' | 'oldField'
   | 'brokenCart' | 'storyteller' | 'plague' | 'instructor' | 'ambush' // 공통 (그림이 들어오면 길에 나옴)
-  | 'tomb' | 'lantern' | 'watchman' | 'runestone' | 'oasis' | 'sandstorm' | 'slavers' | 'ironMine' | 'taxman' | 'boltNest';
+  | 'tomb' | 'lantern' | 'watchman' | 'runestone' | 'oasis' | 'sandstorm' | 'slavers' | 'ironMine' | 'taxman' | 'boltNest'
+  | 'crowToll' | 'crowCache' | 'crowTurncoat' | 'galleyRowers' | 'smugglers' | 'tideChest'; // 1장 도적단·해적단 전용
 /** head and line: the caption over the scene and its one bold line. */
 export const EVENTS: Record<EventId, { name: string; text: string; options: [string, string] | [string, string, string]; head?: string; line?: string }> = {
   nobleCompany: { name: '몰락한 가문의 병사들', head: '떠돌이 정예병', line: '섬길 주군을 잃은 종사들이 새 일자리를 찾는다', text: '함께 싸워 온 병사들이 용병단에 합류하려 한다.',
@@ -1606,6 +1609,18 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
     options: ['세금 내기: 금 -40', '거부하기: 징세관 호위대와 전투 · 승리 시 금 +90'] },
   boltNest: { name: '버려진 쇠뇌 진지', head: '버려진 쇠뇌 진지', line: '쇠뇌와 화살통이 진지에 남았다', text: '쓸 만한 것이 꽤 있다',
     options: ['쇠뇌 챙기기: 유물 1개', '화살 챙기기: 원거리 병사 경험치 +20'] },
+  crowToll: { name: '숲길 통행세', head: '검은까마귀 통행세', line: '쓰러진 나무가 숲길을 막았다', text: '까마귀 깃을 꽂은 도적들이 통행세를 부른다',
+    options: ['세금 내기: 금 -30', '거부하기: 도적과 전투 · 승리 시 금 +80 · 장비 1개', '숲으로 돌아 뒤를 친다'] },
+  crowCache: { name: '장물 동굴', head: '도적단의 장물 동굴', line: '덩굴 뒤에 약탈품이 쌓여 있다', text: '마을에서 빼앗은 물건들이다',
+    options: ['털어 간다: 유물 1개 · 뒷날 보복', '마을에 돌려준다: 뒷날 장정 합류', '함정을 살피며 꺼낸다'] },
+  crowTurncoat: { name: '까마귀 탈주자', head: '문신을 지우는 도적', line: '젊은 도적이 칼을 내려놓았다', text: '팔뚝의 까마귀 문신을 불로 지우려 한다',
+    options: ['받아 준다: 병사 1명', '현상금을 받는다: 금 +60', '산채 비밀길을 듣는다'] },
+  galleyRowers: { name: '노예선 노잡이', head: '붉은돛 노예선', line: '노잡이들이 사슬에 묶여 있다', text: '갑판의 해적은 몇 되지 않는다',
+    options: ['배를 친다: 전투 · 승리 시 병사 2명 · 금 +60', '몸값 치르기: 금 -60 · 병사 2명', '밤에 사슬을 끊는다'] },
+  smugglers: { name: '밀수꾼의 거래', head: '동굴 포구의 밀수꾼', line: '럼주와 화약통이 쌓여 있다', text: '해적에게 대던 물건을 싸게 넘기겠단다',
+    options: ['럼주 잔치: 병사 경험치 +25', '화약통 사기: 유물 1개', '해안 경비대에 밀고: 금 +55'] },
+  tideChest: { name: '썰물의 상자', head: '썰물에 드러난 모래톱', line: '모래톱에 상자 모서리가 보인다', text: '밀물이 들기 전에 파내야 한다',
+    options: ['서둘러 판다: 유물 · 금 또는 부상', '자리만 표시한다: 뒷날 금', '물때를 읽고 판다'] },
 };
 /** The meetings each realm's roads hold (the merchant also stands at the shop row). */
 /** 새 이벤트는 그림(public/assets/ui/ev-<id>.webp)이 들어와야 길에 나온다: 빌드할 때 vite.config가 있는 그림 목록을 넣어 준다 (테스트에선 없음). */
@@ -1614,8 +1629,8 @@ const drawn = (ids: EventId[]) => ids.filter((id) => EV_ART.includes(id));
 const NEW_COMMON = drawn(['mercs', 'sellswords', 'fieldHospital', 'duel', 'gamble', 'oldMap', 'spring', 'hunt', 'deserter', 'smith', 'oldField', 'brokenCart', 'storyteller', 'plague', 'instructor', 'ambush']);
 export const REALM_EVENTS: Record<Realm, EventId[]> = {
   dead: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', ...NEW_COMMON, ...drawn(['tomb', 'lantern', 'watchman', 'greyKnights'])],
-  bandits: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', 'burnt', ...NEW_COMMON, ...drawn(['watchman', 'greyKnights'])],
-  pirates: ['wreck', 'burnt', 'whalers', 'refugees', 'merchant', 'trader', ...NEW_COMMON, ...drawn(['lantern', 'greyKnights'])],
+  bandits: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', 'burnt', ...NEW_COMMON, ...drawn(['watchman', 'greyKnights', 'crowToll', 'crowCache', 'crowTurncoat'])],
+  pirates: ['wreck', 'burnt', 'whalers', 'refugees', 'merchant', 'trader', ...NEW_COMMON, ...drawn(['lantern', 'greyKnights', 'galleyRowers', 'smugglers', 'tideChest'])],
   north: ['wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', ...NEW_COMMON, ...drawn(['runestone'])],
   south: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader', ...NEW_COMMON, ...drawn(['oasis', 'sandstorm', 'slavers'])],
   west: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader', ...NEW_COMMON, ...drawn(['ironMine', 'taxman', 'boltNest'])],
