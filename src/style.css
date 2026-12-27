@@ -9722,3 +9722,10 @@ img.crest-stand-in { transform: scale(1.7); transform-origin: 50% 60%; }
 #end.won #end-body:has(.end-story) { scrollbar-width: thin; scrollbar-color: #8a6238 transparent; }
 #end.won #end-body:has(.end-story)::-webkit-scrollbar { display: block; width: 6px; }
 #end.won #end-body:has(.end-story)::-webkit-scrollbar-thumb { background: #8a6238; border-radius: 3px; }
+
+/* 0.237.1: roads stand on a pale parchment band, so they read on any chart picture */
+.route > svg > g.route-casing path { fill: none; stroke: #f6ead0; stroke-width: 8px; stroke-linecap: round; opacity: .78; stroke-dasharray: none; filter: none; }
+.route > svg > g.route-casing path.ahead, .route > svg > g.route-casing path.walked { stroke-width: 10px; opacity: .9; }
+.route > svg > g.route-casing path.unreachable { stroke-width: 6px; opacity: .35; }
+#map #route.route > svg > path.possible-route { stroke: #6e4a26; stroke-width: 3.6px; opacity: 1; }
+

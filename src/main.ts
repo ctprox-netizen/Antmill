@@ -2579,6 +2579,9 @@ function drawMap() {
   svg.innerHTML = MAP_DEFS;
   svg.classList.toggle('big', big > 1); // room for the general's name
   const walked = (ri: number, i: number, j: number) => ri < r.row && r.trail[ri] === i && r.trail[ri + 1] === j;
+  // a pale parchment band under every road, so the roads read on any painted chart (a dark forest, a busy coast)
+  const casing = document.createElementNS(ns, 'g'); casing.setAttribute('class', 'route-casing'); casing.setAttribute('aria-hidden', 'true');
+  svg.append(casing);
   r.rows.forEach((row, ri) => row.forEach((p, i) => p.next.forEach((j) => {
     const a = pos(ri, i), b = pos(ri + 1, j);
     const line = document.createElementNS(ns, 'path');
@@ -2588,6 +2591,7 @@ function drawMap() {
     else if (!dev && !visiblePaths.edge(ri, i, j)) line.classList.add('unreachable');
     else if (ri === r.row && i === r.col) line.classList.add('ahead');
     else line.classList.add('possible-route');
+    const band = line.cloneNode() as SVGPathElement; casing.append(band);
     svg.append(line);
   })));
   r.rows.forEach((row, ri) => row.forEach((p, i) => {
