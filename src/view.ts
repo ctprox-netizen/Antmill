@@ -424,6 +424,7 @@ export class View {
   zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, this.minZoom(), 5); this.camera.updateProjectionMatrix(); }
 
   private glideTo: THREE.Vector3 | null = null;
+  private panic: PanicMan[] = []; // 훈련 성문: townsfolk soldiers running every way, for show (never in the battle)
   /** Bring the camera smoothly over a spot on the field (a squad called up twice). A drag takes over at once. */
   lookAt(x: number, z: number) { this.glideTo = this.walled() ? new THREE.Vector3(x, 0, z).clampLength(0, this.groundEdge()) : this.inField(new THREE.Vector3(x, 0, z)); }
   /** How far the camera's centre may go: over any tile of the island, to its very edge (not a fixed 14 from the middle, which kept a fight at the misty rim off centre when zoomed in). */
@@ -453,7 +454,7 @@ export class View {
     this.b = b; this.fieldBox = null;
     this.warmed = false;
     // 4장's fields run from the bottom left of the screen to the top right: the landing north from the beach, the ridge along its line
-    if (b.island.coastAssault) this.yaw = this.yawTarget = Math.PI / 4;
+    if (b.island.coastAssault || b.island.escape) this.yaw = this.yawTarget = Math.PI / 4;
     else if (b.clash?.dir || b.island.axis) { const d = (b.clash?.dir ?? b.island.axis)!; this.yaw = this.yawTarget = Math.atan2(-(d.x + d.z), d.x - d.z); }
     if (this.intro) { const done = this.intro.done; this.intro = null; done(); } // a new field: the old landing is over
     if (this.march) { const done = this.march.done; this.march = null; done(); }
@@ -907,6 +908,7 @@ export class View {
       return { rim, fill, done: false };
     });
     this.ships = [];
+    this.panic = b.island.escape === 'gate' ? panicCrowd(b.island, this.world) : [];
     this.prizes = [];
     if (b.island.escape) this.world.add(escapeScenery(b.island));
     if (b.goal === 'seal' && (b.realm === 'bandits' || b.realm === 'pirates')) for (const t of b.island.graves) { // what the seal is here: a cage of villagers, a pirates' chest
@@ -1517,6 +1519,7 @@ diffuseColor *= texture2D(map, wuv);
   }
 
   frame(dt: number, real = dt) {
+    for (const p of this.panic) runPanic(this.b?.island, p, real);
     for (const p of this.prizes) if (p.open && p.t < 1) { p.t = Math.min(1, p.t + dt * 1.6); const a = 1 - (1 - p.t) ** 3; if (p.cage) p.lid.rotation.y = -1.9 * a; else p.lid.rotation.x = -1.95 * a; if (p.folk && p.t > 0.6) p.folk.visible = false; } // the freed go home // the freed cage's door swings, the chest's lid goes back
     this.clock += real;
     const b = this.b;
@@ -2261,7 +2264,7 @@ diffuseColor *= texture2D(map, wuv);
       t = { el, fill, text, shown: '' };
       this.tags.set('wave', t);
     }
-    const now = `${REALMS[b.realm].foe} ${b.waves[b.wave].length} · ${Math.ceil(left)}초`;
+    const now = `${foeName(b)} ${b.waves[b.wave].length} · ${Math.ceil(left)}초`;
     if (now !== t.shown) { t.shown = now; t.text.textContent = now; }
     t.fill.textContent = off ? '➤' : '▼';
     t.fill.style.transform = off ? `rotate(${Math.atan2(y - cy, x - cx)}rad)` : '';
@@ -2323,7 +2326,7 @@ diffuseColor *= texture2D(map, wuv);
     }
     this.cueBar.el.hidden = !on;
     if (on) {
-      const now = `다음 적 · ${REALMS[b.realm].foe} ${b.waves[b.wave].length}명 · ${Math.ceil(left)}초`;
+      const now = `다음 적 · ${foeName(b)} ${b.waves[b.wave].length}명 · ${Math.ceil(left)}초`;
       if (now !== this.cueBar.shown) { this.cueBar.shown = now; this.cueBar.text.textContent = now; }
       this.cueBar.fill.style.width = `${(1 - k) * 100}%`;
       this.cueBar.el.classList.toggle('soon', soon);
@@ -4708,6 +4711,40 @@ function ramModel(kit?: GLTF) {
   return g;
 }
 
+/** 훈련 성문: the city falling round the army — coast soldiers fleeing this way and that, stopping, turning, running on.
+ *  Drawn only: no unit, nothing to click, nothing in the way. */
+interface PanicMan { fig: Figure; x: number; z: number; to: { x: number; z: number }; wait: number; speed: number }
+function panicCrowd(island: Island, world: THREE.Object3D): PanicMan[] {
+  const r = rng(island.seed * 7 + 11), open = [...island.tiles.values()].filter((t) => !t.wall);
+  const kinds: UnitKind[] = ['conscript', 'conscript', 'spearman', 'conscript', 'crossbow', 'conscript', 'spearman', 'conscript', 'conscript'];
+  return kinds.map((kind, i) => {
+    const at = toWorld(open[Math.floor(r() * open.length)]), fig = new Figure(kind, 1);
+    fig.root.scale.setScalar(FIG * 0.95);
+    world.add(fig.root);
+    const to = toWorld(open[Math.floor(r() * open.length)]);
+    return { fig, x: at.x, z: at.z, to, wait: r() * 1.5 + i * 0.1, speed: 2.6 + r() * 1.2 };
+  });
+}
+function runPanic(island: Island | undefined, p: PanicMan, dt: number) {
+  if (!island) return;
+  if (p.wait > 0) { p.wait -= dt; p.fig.update(dt, false); }
+  else {
+    const dx = p.to.x - p.x, dz = p.to.z - p.z, d = Math.hypot(dx, dz);
+    if (d < 0.3) { // arrived: look about a moment, then off somewhere else
+      const open = [...island.tiles.values()].filter((t) => !t.wall), seed = Math.abs(Math.sin(p.x * 12.9 + p.z * 78.2) * 43758.5);
+      p.to = toWorld(open[Math.floor((seed % 1) * open.length)]);
+      p.wait = 0.4 + (seed * 7 % 1) * 1.4;
+    } else {
+      const step = Math.min(d, p.speed * dt), nx = p.x + (dx / d) * step, nz = p.z + (dz / d) * step;
+      const t = island.tiles.get(key(fromWorld(nx, nz)));
+      if (t && !t.wall) { p.x = nx; p.z = nz; } else p.wait = 0.2, p.to = { x: p.x - dx, z: p.z - dz };
+      p.fig.root.rotation.y = Math.atan2(dx, dz);
+      p.fig.update(dt, true);
+    }
+  }
+  p.fig.root.position.set(p.x, groundAt(island, p.x, p.z), p.z);
+}
+
 function escapeScenery(island: Island) {
   const group = new THREE.Group();
   const camp = toWorld(island.camp), entry = toWorld(island.graves[0]);
@@ -4718,19 +4755,13 @@ function escapeScenery(island: Island) {
     const backdrop = castleGate(island, at, Math.PI / 4);
     backdrop.scale.setScalar(.72);
     group.add(backdrop);
-    const flame = new THREE.MeshBasicMaterial({ color: '#f58a36' });
-    const smoke = new THREE.MeshLambertMaterial({ color: '#51473f', transparent: true, opacity: .33, depthWrite: false });
-    for (const side of [-1, 1]) {
+    const smoke = new THREE.MeshLambertMaterial({ color: '#51473f', transparent: true, opacity: .3, depthWrite: false });
+    for (const side of [-1, 1]) { // smoke rising from behind the wall on either side of the gate (no flames drawn: cones only read as orange triangles)
       const x = at.x - dz * side * 5, z = at.z + dx * side * 5;
       const height = groundAt(island, x, z);
-      for (let level = 0; level < 3; level++) {
-        const fire = new THREE.Mesh(new THREE.ConeGeometry(.37 - level * .06, 1.1, 5), flame);
-        fire.position.set(x + dx * level * .38, height + 3.6 + level * .16, z + dz * level * .38);
-        group.add(fire);
-      }
-      for (let level = 0; level < 5; level++) {
-        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(.6 + level * .27, 1), smoke);
-        puff.position.set(x - dx * level * .64, height + 4.4 + level * .9, z - dz * level * .64);
+      for (let level = 0; level < 6; level++) {
+        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(.7 + level * .3, 1), smoke);
+        puff.position.set(x - dx * level * .7, height + 3.8 + level * .95, z - dz * level * .7);
         group.add(puff);
       }
     }
@@ -4920,7 +4951,7 @@ function buildings(island: Island, model: GLTF, realm: Realm) {
     for (const d of sea) { const w = toWorld(d); x -= w.x * 0.12; z -= w.z * 0.12; }
     const fit = sea.length ? 0.78 : 1;
     const name = realm === 'dead' || realm === 'white' || realm === 'south' || realm === 'west' || realm === 'lion' || realm === 'wolf' ? ['cottageThatch', 'cottageShingle', 'cottageThatch', 'cottageShingle'][h] : ['fisherBurnt', 'fisherHut', 'cottageBurnt', 'fisherBurnt'][h];
-    const g = piece(model, name, { len: 2.15 * fit });
+    const g = piece(model, island.escape ? ['cottageBurnt', 'cottageThatch', 'fisherBurnt', 'cottageShingle'][h] : name, { len: 2.15 * fit }); // 훈련 성문: the city burning, half its homes gutted
     g.position.set(x, groundAt(island, x, z), z);
     g.rotation.y = (h % 3) * (Math.PI / 3) + ((t.q * 3 + t.r) % 2) * 0.3;
     g.userData.noMirror = true; // houses stand back from the water; their reflections only read as floating boxes
@@ -5517,8 +5548,10 @@ const BIT_MATS = new Map<string, THREE.Material>();
 
 
 /** 전장 미리보기 (0.241.0): the camera's opening heading for a field, as show() sets it (else the one it already has). */
+/** Who is coming, as the countdown names them: the training's looters are no realm's host. */
+const foeName = (b: Battle) => (b.island.escape ? '약탈병' : REALMS[b.realm].foe);
 export function openingYaw(b: Battle, held: number) {
-  if (b.island.coastAssault) return Math.PI / 4;
+  if (b.island.coastAssault || b.island.escape) return Math.PI / 4; // 훈련: always the same first look, the army in front and the gate behind, whatever way an earlier fight left the camera
   const d = b.clash?.dir ?? b.island.axis;
   return d ? Math.atan2(-(d.x + d.z), d.x - d.z) : held;
 }

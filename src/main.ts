@@ -2511,7 +2511,7 @@ function showForm(node: Element, f: Formation | null, fallback = '') {
 /** Every realm's boss. */
 const BOSS_KINDS = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 const crownRealm = {...REALMS.west,name:'검은왕관',foe:COAST_ENEMY_FACTION.name,fields:{...REALMS.west.fields,coast:'해안 상륙지'}};
-const realmNow = () => army.route.chapter === 4 ? crownRealm : REALMS[realmOf(army.route)];
+const realmNow = () => (tutorial || practiceStage) ? { ...REALMS.bandits, foe: '약탈병' } : army.route.chapter === 4 ? crownRealm : REALMS[realmOf(army.route)]; // 훈련: the looters at the gate and the pier, never 망자
 /** 보스 전용 전장: its own name and note on the muster screen instead of the drawn field's. */
 const LAIR_INFO: Partial<Record<Realm, { name: string; note: string }>> = {
   pirates: { name: '붉은돛 포구', note: '두 곶 사이 만으로 상륙. 부두 위 해적왕 진영' },
@@ -4211,7 +4211,7 @@ function openPromotion(soldier: Soldier) {
   };
   render();
   promotionOverlay.hidden = false;
-  if (practiceStage === 'roster') practiceHint('대장님, 역할을 고르십시오. 좁은 부두 입구에는 돌격을 저지하는 창병이 도움이 됩니다.', 'equip', '.promo2-card.selected:not(.locked)');
+  if (practiceStage === 'roster') practiceHint('대장님, 역할을 고르십시오. 좁은 부두 입구에는 돌격을 저지하는 창병이 도움이 됩니다.', 'roster', '.promo2-card.selected:not(.locked)');
 }
 
 /** A card tapped twice in quick succession: the first tap picks it (and the roster is redrawn, so not the browser's dblclick),
@@ -5239,7 +5239,7 @@ function startTest() {
   // each row of the allies is its own 부대 (from the third on, all in 3부대); a commander here is a plain soldier of its kind
   const tierOf = new Map<number, number>();
   for (const [, , , hero] of testSetup.ally) if (hero && heroDef(hero) && !army.heroes.some(h => h.id === hero)) joinHero(army, hero); // 장수: with its own passive and skill
-  army.soldiers = testSetup.ally.filter(r => !r[3]).flatMap(([kind, tier, n], i) => [...Array(n)].map(() => { const id = army.nextId++; tierOf.set(id, tier); return { id, kind, xp: 0, squad: Math.min(3, i + 1) }; }));
+  army.soldiers = testSetup.ally.filter(r => !r[3]).flatMap(([kind, tier, n], i) => [...Array(n)].map(() => { const id = army.nextId++; tierOf.set(id, tier); return { id, kind, xp: 0, squad: Math.min(3, i + 1), traits: [] }; })); // 모의 전투: every soldier 평범함, so a kind is tried as it is
   const foeRows = testSetup.foe.filter((r) => !r[3]); // 장수 on their side are added on their own, after
   const testRealm=foeRows.length?kindRealm(foeRows[0][0]):undefined;
   if(testRealm && inlandRealm(testRealm) && foeRows.every(([k])=>kindRealm(k)===testRealm))army.route.realm=testRealm;
@@ -5377,35 +5377,44 @@ function practiceMap() {
 }
 
 function showEscapeStop(place: Place, resultText: string) {
+  // 훈련: the same picture-book page a real event and camp use, so what is learnt here is what the campaign shows
   const event = place.type === 'event';
+  const message = event
+    ? '대장님, 피난민들이 짐을 옮기면 부두로 가는 샛길을 안내하겠답니다. 정찰을 먼저 보낼 수도 있습니다. 하나를 고르고 결정을 누르십시오.'
+    : '대장님, 부상당한 병사를 간호할 수 있습니다. 부두에 가기 전에 먼저 상처를 돌보십시오.';
+  const choices: { ic: string; title: string; chips: { t: string; c: 'g' | 'n' | 'b' }[]; outcome: string }[] = event ? [
+    { ic: 'escort', title: '피난민의 짐을 함께 옮긴다', chips: [{ t: '부두로 가는 샛길', c: 'g' }], outcome: '피난민들이 돌담을 돌아가는 샛길을 안내했습니다.' },
+    { ic: 'fast', title: '먼저 정찰을 보낸다', chips: [{ t: '부두 길·빈 야영지 발견', c: 'g' }], outcome: '정찰병이 부두로 이어지는 길과 빈 야영지를 찾아냈습니다.' },
+  ] : [{ ic: 'pray', title: '부상자 간호', chips: [{ t: '부상자 모두 회복', c: 'g' }], outcome: '상처를 돌봤습니다. 이제 출전할 병사를 정비합니다.' }];
+  $('village-title').textContent = place.title ?? (event ? '갈림길' : '야영지');
+  bookStop({
+    art: event ? 'assets/ui/ev-refugees.webp' : `assets/${realmArt('camp-night')}.webp`,
+    kicker: event ? '무너진 왕국 · 사건' : '무너진 왕국 · 휴식',
+    line: event ? '피난민들이 길가에 짐을 내려놓고 있다' : '버려진 야영지에 아직 불씨가 남아 있다',
+    text: event ? '부두로 가는 샛길을 아는 피난민들이 도움을 청합니다. 정찰을 먼저 보내 길을 살필 수도 있습니다.' : '부두로 가기 전, 다친 병사들을 돌보고 대열을 정비할 시간입니다.',
+    tag: event ? '사건' : '휴식', lead: '선택지를 하나 고르고 결정을 누르세요.', go: '결정', leave: '계속',
+    cards: place.stock > 0 ? choices.map(({ ic, title, chips }) => ({ ic, title, chips })) as BookCard[] : null,
+    onGo: (i) => {
+      if (!place.stock) return;
+      place.stock = 0;
+      const outcome = choices[i]?.outcome ?? '';
+      if (event) { showStop(place, outcome); return; }
+      for (const soldier of army.soldiers) { soldier.hurt = false; delete soldier.wound; }
+      $('leave').hidden = false;
+      practiceStage = 'roster';
+      squadTab = 1;
+      showSetup(false);
+      escapeRosterHint();
+    },
+    resultHead: event ? '길이 열렸다' : '정비 완료', result: resultText,
+  });
   $('leave').hidden = !event || place.stock > 0;
   $<HTMLButtonElement>('leave').disabled = false;
-  $('leave').textContent = '계속';
-  $('village').classList.add('ev-book');
-  $('village-text').textContent = '';
-  const message = event
-    ? '대장님, 피난민들이 짐을 옮기면 부두로 가는 샛길을 안내하겠답니다. 정찰을 먼저 보낼 수도 있습니다.'
-    : '대장님, 부상당한 병사를 간호할 수 있습니다. 부두에 가기 전에 먼저 상처를 돌보십시오.';
-  const choices: [string, string][] = event ? [
-    ['피난민의 짐을 함께 옮긴다', '피난민들이 돌담을 돌아가는 샛길을 안내했습니다.'],
-    ['먼저 정찰을 보낸다', '정찰병이 부두로 이어지는 길과 빈 야영지를 찾아냈습니다.'],
-  ] : [['부상자를 간호한다', '상처를 돌봤습니다. 이제 출전할 병사를 정비합니다.']];
-  $('village-hire').className = 'escape-stop-layout';
-  $('village-hire').replaceChildren(el('div', { className: 'escape-stop' },
-    ...(!place.stock ? [el('p', {}, resultText)] : choices.map(([label, outcome]) =>
-      el('button', { type: 'button', className: 'escape-choice', onclick: () => {
-        if (!place.stock) return;
-        place.stock = 0;
-        if (event) { showStop(place, outcome); return; }
-        for (const soldier of army.soldiers) { soldier.hurt = false; delete soldier.wound; }
-        $('leave').hidden = false;
-        practiceStage = 'roster';
-        squadTab = 1;
-        showSetup(false);
-        escapeRosterHint();
-      } }, label)))));
   practiceHint(place.stock ? message : `${resultText} 대장님, 계속 가시지요.`, 'stop',
-    place.stock ? '.escape-choice' : '#leave');
+    place.stock ? () => { // a choice first, then its 결정 button
+      const at = guidePoint(document.querySelector('#village-hire .evb-card.picked') ? '#village-hire .evb-go' : '#village-hire .evb-card');
+      return at && { from: at };
+    } : '#leave');
 }
 
 function escapeRosterReady() {
@@ -5417,14 +5426,14 @@ function escapeRosterHint() {
   const promoted = army.soldiers.find(soldier => soldier.id === escapePromotion?.id);
   $<HTMLButtonElement>('back').disabled = !escapeRosterReady();
   if (promoted?.kind === escapePromotion?.kind) {
-    practiceHint('대장님, 성문 전투에서 경험을 쌓은 병사가 있습니다. 병사 카드의 「승급」을 누르십시오.', 'equip', '#setup .slot-promote');
+    practiceHint('대장님, 성문 전투에서 경험을 쌓은 병사가 있습니다. 병사 카드의 「승급」을 누르십시오.', 'roster-promote', '#setup .slot-promote');
   } else if (!escapeRosterReady()) {
-    practiceHint('승급했습니다, 대장님. 대기 중인 병사를 출전 부대로 끌어다 놓으십시오. 카드를 두 번 눌러도 배치할 수 있습니다.', 'equip', () => {
+    practiceHint('승급했습니다, 대장님. 대기 중인 병사를 출전 부대로 끌어다 놓으십시오. 카드를 두 번 눌러도 배치할 수 있습니다.', 'roster', () => {
       const from = guidePoint('#setup .reserve .slot, #setup .bench .slot, #setup #reserve .slot');
       const to = guidePoint('#setup .sq-tabs button[aria-selected="true"]');
       return from && to ? { from, to } : (to && { from: to });
     });
-  } else practiceHint('전원이 출전할 준비를 마쳤습니다. 대장님, 부두로 가시지요.', 'equip', '#back');
+  } else practiceHint('전원이 출전할 준비를 마쳤습니다. 대장님, 부두로 가시지요.', 'roster-go', '#back');
 }
 
 function escapeBattleHint() {

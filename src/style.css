@@ -9799,3 +9799,19 @@ img.crest-stand-in { transform: scale(1.7); transform-origin: 50% 60%; }
   .tutorial-pointer span { margin: -11px; font-size: 24px; }
 }
 .lv-dialog .lv-detail p { max-width: none; white-space: nowrap; }
+
+/* 훈련 편성: only what this step asks for shines (the promote button, then 출발), never the empty gear shelf */
+body[data-tut="roster-promote"] .slot-promote { animation: tut-glow 1.1s ease-in-out infinite; border-radius: 6px; }
+body[data-tut="roster-go"] #back { animation: tut-glow 1.1s ease-in-out infinite; border-radius: 8px; }
+
+/* 훈련 조작 시범: a pointer that is seen at once */
+.tutorial-pointer .tp-cursor { position: absolute; top: 0; left: 0; width: 52px; height: 68px; margin: -4px 0 0 -4px; transform-origin: 4px 4px; filter: drop-shadow(0 0 6px #ffcf4acc) drop-shadow(0 3px 4px #000a); will-change: transform; }
+.tutorial-pointer .tp-cursor svg { display: block; transition: transform .12s ease-out; transform-origin: 3px 3px; }
+.tutorial-pointer .tp-cursor.press svg { transform: scale(.82); }
+.tutorial-pointer .tp-tag { position: absolute; left: 50px; top: 46px; display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 10px; background: #1a1006e6; border: 2px solid #ffd86a; color: #ffe9a6; font: 900 17px/1 sans-serif; font-style: normal; white-space: nowrap; box-shadow: 0 2px 8px #000a; }
+.tutorial-pointer .tp-tag svg { flex: none; }
+.tutorial-pointer .tp-ripple { position: absolute; top: 0; left: 0; width: 64px; height: 64px; border-radius: 50%; border: 4px solid #ffd86a; box-shadow: 0 0 12px #ffcf4a, inset 0 0 10px #ffcf4a88; pointer-events: none; }
+.tutorial-pointer .tp-ripple.right { border-color: #ff8a2a; box-shadow: 0 0 12px #ff8a2a, inset 0 0 10px #ff8a2a88; }
+.tutorial-pointer .tp-ripple[hidden] { display: none; }
+.tutorial-pointer .tp-finger { display: block; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: radial-gradient(#fff6d0, #ffd86a 55%, #ffd86a00 72%); border: 3px solid #1a1006; }
+.tutorial-pointer div { border: 3px dashed #ffe092 !important; background: #f3dd7633 !important; box-shadow: 0 0 10px #ffd86a88; }

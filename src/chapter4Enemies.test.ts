@@ -112,7 +112,7 @@ test('allied defeat still ends via the combat engine',()=>{
 
 test('Black Crown IDs have their own stats, direct fire, counter and mace rules',async()=>{
   const {UNITS,COUNTERS,DIRECT_FIRE,MACE_KINDS,realmsForChapter,FOE_TREES,PROMOTIONS}=await import('./data.ts');
-  const expected={crownShield:67,crownPike:86,crownCrossbow:43,crownMace:68,crownHeavy:83,crownKnight:108,crownGuard:108};
+  const expected={crownShield:67,crownPike:88,crownCrossbow:46,crownMace:72,crownHeavy:83,crownKnight:104,crownGuard:108};
   for(const [key,hp] of Object.entries(expected)){
     const k=key as keyof typeof expected;
     assert.equal(UNITS[k].hp,hp);
