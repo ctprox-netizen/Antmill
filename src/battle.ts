@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, SHATTER, DOC_RULE, doctrineTier, doctrineCount, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally } from './battleWhy.ts';
-import { baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
+import { FEATURE, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
 const BOSS_OWN_SKIP = new Set<UnitKind>(['varkan', 'roque']); // 섬 보스는 능력치를 직접 맞췄다
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
@@ -49,6 +49,7 @@ export interface Unit {
   guardRole?: 'reserve' | 'sortie' | 'screen' | 'shooter';
   fortChase?: { id: number; d: number; t: number }; // 진지 돌파: the attacker in the camp a guard is after, and when it last got nearer
   fortLeash?: number; // 진지 돌파: until then the guard keeps its post (its last chase got nowhere)
+  perch?: Tile | null; perchSince?: number; // 망루: the watchtower this shooter is sent up to hold (null: gave it up)
   guard?: boolean; // 진지 돌파: a defender at its post (home), stirring only when the living come close
   band?: number; // 북방: the wave whose square it marches in, while the square holds
   slot?: { f: number; s: number }; // its place in that square: ahead (f) and to the side (s) of the square's centre front
@@ -301,6 +302,7 @@ export interface Battle {
   waves: UnitKind[][];
   tiers: number[][]; // the tier of each in waves
   wave: number; // the next wave to rise
+  perchSent?: number; // 망루: how many of the foe's shooters have been sent up it
   nextWave: number; // when it rises
   arcNoticeAt?: number; // the last 측면!/후방! called anywhere on the field
   t: number;
@@ -2757,6 +2759,7 @@ function act(b: Battle, u: Unit, dt: number) {
   if (baseOf(u.kind) === 'shaman') callUp(b, u);
   // Garrison response: only a detachment may leave the flag under ranged
   // pressure. Keep its mission independent of ordinary post-engagement pursuit.
+  if (perchStep(b, u, dt)) return; // 망루: a shooter sent up to hold it
   if (u.guard && u.home && fortResponse(b,u,dt)) return;
   // A marked shaman still keeps its original post/activation rules.
   if (!u.guard && u.home && !b.units.some(o => alive(o) && o.side === 'ally' && d2(u,o) <= GOAL.huntHome)) {
@@ -3607,7 +3610,7 @@ export function sight(b: Battle, u: { x: number; z: number; tile: Tile; kind?: U
   for (let i = 1; i < n; i++) {
     const t = tileAt(b, u.x + ((o.x - u.x) * i) / n, u.z + ((o.z - u.z) * i) / n);
     if (!t || t === u.tile || t === o.tile) continue;
-    if (t.wall || t.h > top) return false;
+    if ((t.wall && !t.low) || t.h > top) return false; // (a low wall: shot over)
   }
   // trees: each trunk the line passes close to catches the shot, not the ones the shooter or its mark stands beside
   const lx = o.x - u.x, lz = o.z - u.z, l2 = lx * lx + lz * lz || 1, pad = BATTLE.treeBlock;
@@ -3632,6 +3635,33 @@ export function terrainAt(b: Battle, x: number, z: number) {
   return { high: t?.h ?? 0, tree: nearTree(b, x, z), mud: !!t?.mud };
 }
 /** 나무 곁: close beside a tree's trunk (its own tile or the next), not merely inside a tile that has one somewhere. */
+const WATCHES = new WeakMap<Island, Tile | null>();
+const watchOf = (b: Battle) => { let w = WATCHES.get(b.island); if (w === undefined) WATCHES.set(b.island, (w = [...b.island.tiles.values()].find((t) => t.watch) ?? null)); return w; };
+/** 망루: the foe's first shooters go up the watchtower and hold it, shooting all they reach; one that cannot get up in time
+ *  (the top held, the ladder fought over) gives it up and fights as any other. */
+function perchStep(b: Battle, u: Unit, dt: number): boolean {
+  if (u.perch === undefined) {
+    if (u.side !== 'enemy' || u.guard || u.gen || b.boss || b.mode || !UNITS[u.kind].ranged || (b.perchSent ?? 0) >= FEATURE.towerPerch) return false;
+    const w = watchOf(b); if (!w) return false;
+    u.perch = w; u.perchSince = b.t; b.perchSent = (b.perchSent ?? 0) + 1;
+  }
+  const w = u.perch; if (!w) return false;
+  const fire = b.units.find((o) => alive(o) && o.side !== u.side && inReach(u, o, b));
+  if (u.tile === w) { if (fire) { u.foe = fire; strike(b, u, fire); } else u.foe = null; return true; }
+  if (b.t - (u.perchSince ?? b.t) > 30) { u.perch = null; return false; }
+  u.foe = null; moveTo(b, u, toWorld(w), dt); return true;
+}
+/** 돌담: a low wall stands close beside o, between it and the shooter (the shooter out past the wall). */
+function behindLowWall(b: Battle, o: Unit, by: Unit) {
+  const dx = by.x - o.x, dz = by.z - o.z, d = Math.hypot(dx, dz);
+  if (d < 0.5) return false;
+  for (const h of neighbours(o.tile)) {
+    const t = b.island.tiles.get(key(h)); if (!t?.low) continue;
+    const w = toWorld(t), wx = w.x - o.x, wz = w.z - o.z, wd = Math.hypot(wx, wz);
+    if (wd <= FEATURE.coverReach && (wx * dx + wz * dz) / d > wd * 0.5 && d > wd + 0.5) return true;
+  }
+  return false;
+}
 export function nearTree(b: Battle, x: number, z: number) {
   const t = tileAt(b, x, z);
   if (!t) return false;
@@ -3662,7 +3692,7 @@ function shrineBlow(u: Unit): Extract<BattleEvent, { type: 'shrine' }> {
   return ranged ? { type: 'shrine', by: u.id, ranged } : { type: 'shrine', by: u.id };
 }
 /** Levels a unit stands above another, for its shot's reach and weight: 공성's tall wall counts as one (it was built for cover, not reach). */
-const liftOver = (u: Unit, o: Unit) => { const d = Math.max(0, u.tile.h - o.tile.h); return u.tile.curtain ? Math.min(1, d) : d; };
+const liftOver = (u: Unit, o: Unit) => { const d = Math.max(0, u.tile.h - o.tile.h); return u.tile.curtain || u.tile.watch ? Math.min(1, d) : d; }; // 망루 too: one level's reach
 const bowReach = (u: Unit, o: Unit) => rangeOf(u) * (u.dusty ? BOSS_OWN.sandLord.dustRange : 1) + liftOver(u, o) * BATTLE.heightRange * (has(u, 'farShot') ? 2 : 1) * (u.highShot ? 2 : 1) * (u.hk === 'rowena' ? 2 : 1);
 const reach = (u: Unit, o: Unit) => (shooting(u, o) ? bowReach(u, o) : UNITS[u.kind].ranged ? MELEE : rangeOf(u));
 
@@ -3940,12 +3970,13 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   // Mud is especially punishing for horses; woodland slows every formation slightly.
   const groundPace = u.side === 'ally' && (rel(b, 'rope') || u.docFx?.mudFree) ? 1 : (u.tile.mud ? (st.mounted ? 0.58 : 0.8) : 1) // 매듭 밧줄: mud, thicket and rock slow none of the army
     * (nearTree(b, u.x, u.z) ? (st.mounted ? 0.78 : 0.92) : 1)
-    * (u.tile.rock ? (st.mounted ? 0.84 : 0.93) : 1);
+    * (u.tile.rock ? (st.mounted ? 0.84 : 0.93) : 1)
+    * (u.tile.stream && !u.tile.bridge ? (st.mounted ? FEATURE.wadeMounted : FEATURE.wade) : 1); // 개울: wading
   const own = walkSpeed(u), stride = u.pace && (u.march || u.band !== undefined) ? Math.min(own, u.pace) : own; // 발걸음 맞춤: a march goes at the group's slowest
   let ladderPace = 1;
   if (u.tile.ladder && !u.tile.stair && u.tile.ramp >= 0) {
     const dir = DIRS[u.tile.ramp], d = toWorld(dir);
-    if (goal?.rampart || u.route?.path[0]?.rampart) u.scaling = u.tile;
+    if (goal?.rampart || goal?.watch || u.route?.path[0]?.rampart || u.route?.path[0]?.watch) u.scaling = u.tile;
     if (u.scaling === u.tile && dx*d.x+dz*d.z > 0) ladderPace = CLASH.ladderPace;
   }
   const v = (u.rootUntil ?? 0) > b.t ? 0 : Math.min(d, (has(u, 'block') ? 0.8 : 1) * (u.hMove ?? 1) * ((u.slowUntil ?? 0) > b.t ? HF.kasim.slow : 1) * relicPace(b, u) * stride * groundPace * ladderPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
@@ -4055,13 +4086,14 @@ export function place(b: Battle, u: Unit, x: number, z: number) {
     const t = tileAt(b, px, pz);
     if (!t || (t !== u.tile && !linked(u.tile, t))) return null;
     if (t !== u.tile && barred(b, u)?.(t)) return null; // 공성: not down the Crown's stairs into the yard
+    if (t !== u.tile && t.watch && b.units.filter((o) => o.tile === t && alive(o)).length >= FEATURE.towerCap) return null; // 망루: its top holds so many
     return clearOfCliffs(b, t, px, pz) ? t : null;
   };
   for (const [px, pz] of [[x, z], [x, u.z], [u.x, z]]) {
     const t = ok(px, pz);
     if (t) {
       if (t !== u.tile && (u.scaling || t.ladder))
-        u.scaling = t.ladder && !t.stair && u.tile.rampart ? t : undefined;
+        u.scaling = t.ladder && !t.stair && (u.tile.rampart || u.tile.watch) ? t : undefined;
       const [lx, lz] = t === u.tile && (u.scaling === t || t.stair) ? onLadder(b, u, t, px, pz) : [px, pz];
       u.x = lx; u.z = lz; u.tile = t; return;
     }
@@ -5385,6 +5417,9 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (ranged) o.grudge = by;
   if (ranged && by.hk !== 'kai' && nearTree(b, o.x, o.z)) dmg *= BATTLE.treeCover;
   if (ranged && o.tile.rampart && (b.clash || b.island.street)) dmg *= CLASH.wallCover; // 공성: the parapet takes most of what is shot up at the wall
+  if (ranged && o.tile.watch) dmg *= FEATURE.towerCover; // 망루: its railing takes some
+  if (ranged && behindLowWall(b, o, by)) dmg *= FEATURE.lowCover; // 돌담: shot at from across it
+  if (o.tile.stream && !o.tile.bridge) dmg *= FEATURE.wadeHurt; // 개울: caught wading
   if (ranged && o.cover) dmg *= CLASH.ramCover; // 공성: a ram's crew under the army's shields // 숲의 눈 sees through
   if (ranged && o.guard && (b.mode === 'breach'||o.kind.startsWith('crown')) && o.side !== by.side) {
     const dx = by.x-o.x, dz = by.z-o.z, d = Math.hypot(dx,dz);

@@ -1298,6 +1298,16 @@ export const HUTS = {
   radius: 0.55, // its walls: bodies go round (the house drawn 1.65 long; more tips the title skirmish one way)
 };
 
+/** 1~3장 전장의 구조물 (0.240.0): a low stone wall (no way through, arrows fly over, cover behind it), a wooden watchtower
+ *  (one ladder up, a few men on top: their shots reach further, arrows hit them less), a stream (slow and exposed to wade, its
+ *  bridges not). A few on an ordinary field, for either side to use. */
+export const FEATURE = {
+  wallChance: 0.75, towerChance: 0.6, streamChance: 0.5, // how often an ordinary field has each (at least one always)
+  lowCover: 0.6, coverReach: 2.3, // arrows at a man this near a low wall, shot from across it, do this much
+  towerCap: 3, towerCover: 0.7, towerPerch: 2, // men the top holds; arrows at them do this much; the foe's shooters up there from the start
+  wade: 0.55, wadeMounted: 0.45, wadeHurt: 1.2, // pace in the stream (afoot, mounted); hits taken there
+} as const;
+
 export const GOAL = {
   row: 7, // the eighth step: the chapter's special objective after the early village
   chestGold: 10, // 보물 약탈 (해적단의 봉인 임무): each chest taken
