@@ -1891,9 +1891,9 @@ export type RelicId =
   | 'coastFlag' | 'clanShield' | 'hammer' | 'ram' | 'horn' | 'mail' | 'contract' | 'seal' | 'ledger' | 'bloodFlag'
   | 'royalBanner' | 'goldQuiver' | 'crownHelm' | 'wagon' | 'ballista'
   | 'generalHelm' | 'tombSeal' | 'jarlMace' | 'redSail' | 'sandDrum' | 'goldCrescent' | 'marshalBaton' | 'siegeXbow' | 'captainPurse' | 'whitePikes'
-  | 'lionLance' | 'royalBow' | 'wolfPelt' | 'khanBow' | 'crowCloak' | 'varkanSack' | 'roqueHook' | 'rumKeg';
+  | 'lionLance' | 'royalBow' | 'wolfPelt' | 'khanBow' | 'crowCloak' | 'varkanSack' | 'roqueHook' | 'rumKeg' | 'hornRing' | 'steppeBanner' | 'lastArrows';
 /** fit: which soldiers it helps, so an elite's spoils can be sure to hold one for the army at hand (army.ts fits). */
-export type RelicFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'charge' | 'thrown' | 'hero' | null;
+export type RelicFit = 'horseArcher' | 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'charge' | 'thrown' | 'hero' | null;
 export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit; boss?: Realm | 'lion' | 'wolf' }> = {
   whetstone: { tier: 1, name: '숫돌', note: '근접 공격력 +8%', fit: 'melee' },
   arrows: { tier: 1, name: '화살 다발', note: '활·석궁 병종의 공격 간격 -10% (투척 제외)', fit: 'ranged' },
@@ -1927,6 +1927,9 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   bloodFlag: { tier: 2, name: '피 묻은 깃발', note: '아군이 쓰러질 때마다 공격 +10% (최대 50%)', fit: null },
   royalBanner: { tier: 3, name: '왕의 군기', note: '병사가 받는 피해 −15%', fit: null },
   goldQuiver: { tier: 3, name: '궁수대장의 화살통', note: '활·석궁 병종의 공격이 25% 확률로 한 발 더 (투척 제외)', fit: 'ranged' },
+  hornRing: { tier: 2, name: '뿔 깍지', note: '궁기병이 움직이면서 쏜 화살 피해 +25%', fit: 'horseArcher' },
+  steppeBanner: { tier: 1, name: '초원의 바람 깃발', note: '궁기병이 근접 공격을 받으면 2초간 이동 +35% (궁기병마다 6초에 한 번)', fit: 'horseArcher' },
+  lastArrows: { tier: 2, name: '마지막 화살', note: '궁기병 화살통의 마지막 3발은 피해 2배', fit: 'horseArcher' },
   crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 체력·공격 +20%', fit: 'hero' },
   wagon: { tier: 3, name: '보급 마차', note: '부대 상한 +2명, 앞으로 들를 마을마다 지원자 +1명', fit: null },
   ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '쇠뇌 볼트가 일직선을 모두 꿰뚫는다', fit: 'xbow' },

@@ -7,9 +7,9 @@ import { hurt, startBattle } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { makeRoute } from './route.ts';
 
-test('36 equipment pieces across four tiers', () => {
- assert.equal(EQUIPMENT_LIST.length,36);
- assert.deepEqual([1,2,3,4].map(t=>EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier===t).length),[9,11,13,3]);
+test('39 equipment pieces across four tiers', () => {
+ assert.equal(EQUIPMENT_LIST.length,39);
+ assert.deepEqual([1,2,3,4].map(t=>EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier===t).length),[9,12,15,3]);
  assert.deepEqual([-1,0,5,6,9,10,20].map(equipmentTierForRow),[2,2,2,3,3,4,4]);
  for(const id of EQUIPMENT_LIST) assert.ok(EQUIPMENT[id].price>0&&EQUIPMENT[id].note.length>0);
 });

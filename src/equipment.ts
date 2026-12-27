@@ -12,6 +12,9 @@ export type EquipmentFx = {
   ammo?: number; // more javelins or axes to throw
   throwStun?: number; // a thrown hit staggers this much longer
   range?: number; // shoots this much farther
+  arrows?: number; // 궁기병: more arrows in the quiver
+  shotCd?: number; // 궁기병: shoots this much quicker (the sword not)
+  sabreDmg?: number; fastDraw?: true; // 궁기병: harder with the sword drawn; draws it in half the time
 };
 export type EquipmentStats = {
   hp?: number; dmg?: number; speed?: number; cooldown?: number; // percentage multipliers (selected tier 3–4 items)
@@ -20,9 +23,9 @@ export type EquipmentStats = {
   fx?: EquipmentFx;
 };
 /** Who may wear a piece: none for anyone. */
-export type EquipmentFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'mounted' | 'thrown';
+export type EquipmentFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'mounted' | 'thrown' | 'horseArcher';
 /** What a 전용 piece asks of its wearer: an ability (the 「」 names are the 특성 chips) or, for the plainest pieces, how it fights. */
-export const EQUIPMENT_FIT_NAME: Record<EquipmentFit, string> = { melee: '근접 공격', ranged: '활·쇠뇌 사격', shield: '방패', spear: '돌격 저지', xbow: '쇠뇌', mounted: '기마', thrown: '투척' };
+export const EQUIPMENT_FIT_NAME: Record<EquipmentFit, string> = { melee: '근접 공격', ranged: '활·쇠뇌 사격', shield: '방패', spear: '돌격 저지', xbow: '쇠뇌', mounted: '기마', thrown: '투척', horseArcher: '궁기병' };
 /** 외날 대도끼's sweep: at most this many beside the target, each for this share of the blow (a 휩쓸기 wave sweeps 3 at 60%). */
 export const EQUIP_CLEAVE = { max: 2, dmg: 0.35 };
 export interface EquipmentDef { name: string; tier: EquipmentTier; price: number; note: string; stats: EquipmentStats; fit?: EquipmentFit }
@@ -38,6 +41,7 @@ export const EQUIPMENT = {
  spearGuard:{name:'창날 덧쇠',tier:1,price:38,fit:'spear',note:'기병에게 주는 피해 +25%',stats:{fx:{antiHorse:.25}}},
  throwPouch:{name:'투척 주머니',tier:1,price:36,fit:'thrown',note:'투창·투척도끼 +1자루',stats:{fx:{ammo:1}}},
  // 2 고급
+ spareQuiver:{name:'여분 화살통',tier:2,price:62,fit:'horseArcher',note:'화살 +5',stats:{fx:{arrows:5}}},
  chainShirt:{name:'사슬 셔츠',tier:2,price:58,note:'최대 체력 +12, 방어력 +1, 이동 속도 -0.05',stats:{hpFlat:12,def:1,speedFlat:-.05}},
  warBoots:{name:'전투용 장화',tier:2,price:62,note:'이동 속도 +0.18',stats:{speedFlat:.18}},
  duelistWraps:{name:'결투가의 손목띠',tier:2,price:66,note:'공격 간격 -0.08초, 회피 +3%',stats:{cooldownFlat:.08,eva:3}},
@@ -61,6 +65,8 @@ export const EQUIPMENT = {
  piercingBolt:{name:'꿰뚫는 볼트',tier:3,price:108,fit:'xbow',note:'볼트가 맞은 적 뒤의 적 하나를 더 꿰뚫는다 (피해 70%)',stats:{fx:{bolt:.7}}},
  hookSpear:{name:'갈고리 창',tier:3,price:110,fit:'spear',note:'기병에게 주는 피해 +30%, 맞은 기병은 0.6초 기절',stats:{fx:{antiHorse:.3,horseStun:.6}}},
  towerShield:{name:'큰 방패 덮개',tier:3,price:104,fit:'shield',note:'받는 원거리 피해 -30%, 이동 속도 -0.05',stats:{shield:.7,speedFlat:-.05}},
+ shortBow:{name:'짧은 합성궁',tier:3,price:104,fit:'horseArcher',note:'사격 간격 -15%, 사거리 -0.5',stats:{fx:{shotCd:.15,range:-.5}}},
+ curvedSabre:{name:'휘어진 기병도',tier:3,price:102,fit:'horseArcher',note:'칼을 든 동안 근접 피해 +30%, 칼 뽑는 시간 절반',stats:{fx:{sabreDmg:.3,fastDraw:true}}},
  spurs:{name:'돌격 박차',tier:3,price:106,fit:'mounted',note:'돌격 피해 +35%',stats:{fx:{charge:.35}}},
  barbedJav:{name:'미늘 투창촉',tier:3,price:102,fit:'thrown',note:'공격력 +15%, 맞은 적이 두 배로 오래 비틀거린다',stats:{dmg:.15,fx:{throwStun:2}}},
  // 4 전설

@@ -3279,7 +3279,7 @@ function doctrineCard(d: DoctrineId, kinds: UnitKind[], extra: { held?: boolean 
 }
 /** A doctrine's picture: its people's crest, or its trade's banner (public/assets/doctrines). */
 const DOCTRINE_ART: Record<DoctrineId, string> = {
-  ...Object.fromEntries((['shieldWall', 'spearForest', 'arrowRain', 'boltLine', 'javelinStorm', 'cavalryCharge', 'maceMarch', 'greatBlades', 'axeBand', 'veteranPath', 'recruitDrill', 'exileNobles', 'unionBanner', 'fallenOath', 'heroStandard', 'fewElite', 'coastLine', 'mountainBlood', 'forestShade', 'marshGrip', 'sandWind'] as DoctrineId[]).map((d) =>
+  ...Object.fromEntries((['shieldWall', 'spearForest', 'arrowRain', 'boltLine', 'javelinStorm', 'cavalryCharge', 'ringShot', 'steppeRider', 'maceMarch', 'greatBlades', 'axeBand', 'veteranPath', 'recruitDrill', 'exileNobles', 'unionBanner', 'fallenOath', 'heroStandard', 'fewElite', 'coastLine', 'mountainBlood', 'forestShade', 'marshGrip', 'sandWind'] as DoctrineId[]).map((d) =>
     [d, `<svg viewBox="0 0 64 64"><image href="${import.meta.env.BASE_URL}assets/doctrines/${d}.webp" width="64" height="64"/></svg>`])),
 } as Record<DoctrineId, string>;
 /** A doctrine in a boss's spoils, framed as its relics are: the picture, its kind, its name, who it counts and how many now,

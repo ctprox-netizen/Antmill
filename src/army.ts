@@ -693,6 +693,7 @@ export function fits(army: Army, r: RelicId): boolean {
     case 'forest': return n((k) => UNITS[k].origin === 'forest') >= 2;
     case 'mounted': return n((k) => hasSkill(k, 'mounted')) >= 1;
     case 'thrown': return n((k) => hasSkill(k, 'throw')) >= 1;
+    case 'horseArcher': return n((k) => UNITS[k].quiver !== undefined) >= 1;
     case 'hero': return true;
     default: return false;
   }
@@ -823,6 +824,7 @@ export function fitsKind(kind: UnitKind, fit: EquipmentFit | undefined): boolean
     case 'xbow': return hasSkill(kind, 'xbow');
     case 'mounted': return hasSkill(kind, 'mounted');
     case 'thrown': return hasSkill(kind, 'throw');
+    case 'horseArcher': return st.quiver !== undefined;
     default: return true;
   }
 }

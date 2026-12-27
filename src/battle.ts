@@ -188,6 +188,9 @@ export interface Unit {
   relicRange?: number; // 철왕국 공성 쇠뇌, 왕실 장궁: reach from the army's spoils
   helmSaved?: boolean; // 장군의 검은 투구: spent this fight
   rumDrunk?: boolean; // 붉은돛 럼주통: spent this fight
+  quiverMax?: number; // 궁기병: the quiver as gear and doctrine fill it (none: the kind's own)
+  windUntil?: number; windReady?: number; // 초원의 바람 깃발: faster till then; ready again then
+  shotOnce?: boolean; // 돌며 쏘기: the fight's first shot loosed
   maceHits?: number; // 족장의 철퇴: the hero's blows, every third stuns
   wheelUntil?: number; // deadline for a cavalry pass/turn manoeuvre
   wheelPhase?: 'pass' | 'turn'; wheelX?: number; wheelZ?: number; wheelTarget?: number; // explicit charge-through and flank-turn waypoints
@@ -1482,6 +1485,7 @@ function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero
   const fx = gearFx(equipment); // a piece that does something, not just more of a number
   if (fx.cleave) { u.cleave = true; u.gearCleave = true; } // 외날 대도끼: a lighter sweep than a 휩쓸기 wave's
   if (fx.ammo && u.ammo !== undefined) u.ammo += fx.ammo;
+  if (fx.arrows && u.arrows !== undefined) { u.arrows += fx.arrows; u.quiverMax = (u.quiverMax ?? st.quiver!) + fx.arrows; } // 여분 화살통
   b.units.push(u);
   return u;
 }
@@ -1895,7 +1899,7 @@ const SHIELDED = (k: UnitKind) => hasSkill(k, 'shield');
 const SPEARS = (k: UnitKind) => hasSkill(k, 'antiCharge');
 
 const XBOWS = { has: (k: UnitKind) => hasSkill(k, 'xbow') }; // 「쇠뇌」 ability
-const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.relicRange ?? 0) + (gearFx(u.equipment).range ?? 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0) + (u.hk === 'rowena' ? pv(u, HF.rowena.range) : 0) + (u.hb?.range ?? 0);
+const rangeOf = (u: Unit) => UNITS[u.kind].range + (u.relicRange ?? 0) + (u.citadelSword ? 0 : gearFx(u.equipment).range ?? 0) + (has(u, 'longHaft') ? 0.4 : 0) + (has(u, 'farShot') ? 1.5 : 0) + (u.farBonus ?? 0) + (u.hk === 'rowena' ? pv(u, HF.rowena.range) : 0) + (u.hb?.range ?? 0);
 const foesNear = (b: Battle, u: Unit, r: number) => b.units.filter((o) => alive(o) && o.side !== u.side && o.rising <= 0 && d2(u, o) <= r);
 
 /** The next foe behind o, seen from u, within `behind` of it. */
@@ -2438,6 +2442,7 @@ function setDoctrine(b: Battle, army: Army) {
     if (f.perEmpty && b.empty) { const add = f.perEmpty * b.empty; f.hp = (1 + (f.hp ?? 0)) * (1 + add) - 1; f.dmg = (1 + (f.dmg ?? 0)) * (1 + add) - 1; } // 소수 정예
     if (f.hp) u.hp = u.maxHp *= 1 + f.hp;
     if (f.ammo && u.ammo !== undefined) u.ammo += f.ammo;
+    if (f.arrows && u.arrows !== undefined) { u.arrows += f.arrows; u.quiverMax = (u.quiverMax ?? UNITS[u.kind].quiver!) + f.arrows; } // 돌며 쏘기
     if (f.range && UNITS[u.kind].ranged) u.relicRange = (u.relicRange ?? 0) + f.range;
     if (f.def) u.gearDef = (u.gearDef ?? 0) + f.def;
     if (f.eva) u.gearEva = (u.gearEva ?? 0) + f.eva;
@@ -2446,6 +2451,7 @@ function setDoctrine(b: Battle, army: Army) {
 function relicPace(b: Battle, u: Unit) {
   if (u.side !== 'ally') return wolfBannerPace(b, u);
   let m = rel(b, 'boots') ? 1.08 : 1;
+  if ((u.windUntil ?? 0) > b.t) m *= 1.35; // 초원의 바람 깃발
   if (u.docFx?.speed) m *= 1 + u.docFx.speed;
   if ((u.docRushUntil ?? 0) > b.t) m *= u.docFx!.killRush!.speed;
   if (b.t < b.drumUntil) m *= 1.3;
@@ -2618,7 +2624,7 @@ function citadelWeapon(b: Battle, u: Unit): Unit | null {
   // A small exit margin prevents swordbow weapon chatter when enemies hover at the boundary.
   const bladeMode = u.citadelSwap?.toSword ?? !!u.citadelSword;
   const archer = st.quiver !== undefined; // 궁기병: draws only once the quiver is spent, sheathes once it is half full again (no chatter over one arrow)
-  const exhausted = (st.ammo !== undefined && (u.ammo ?? 0) <= 0) || (archer && (u.arrows ?? 0) < (bladeMode ? st.quiver! * .5 : 1));
+  const exhausted = (st.ammo !== undefined && (u.ammo ?? 0) <= 0) || (archer && (u.arrows ?? 0) < (bladeMode ? (u.quiverMax ?? st.quiver!) * .5 : 1));
   let near: Unit | null = null, nearest = st.closeIn + (bladeMode ? .3 : 0);
   for (const o of b.units) {
     if (o.side === u.side || !alive(o) || o.rising > 0 || (u.tile !== o.tile && !linked(u.tile, o.tile))) continue;
@@ -2633,7 +2639,7 @@ function citadelWeapon(b: Battle, u: Unit): Unit | null {
   }
   const toSword = exhausted || (!!near && !archer);
   if (!u.citadelSwap && !!u.citadelSword !== toSword) {
-    u.citadelSwap = { toSword, start: b.t, end: b.t + (toSword ? CITADEL_SWAP.draw : CITADEL_SWAP.sheath) * (u.hk === 'nico' ? HF.nico.swap : 1) }; // 재빠른 손: half the time
+    u.citadelSwap = { toSword, start: b.t, end: b.t + (toSword ? CITADEL_SWAP.draw * (gearFx(u.equipment).fastDraw ? 0.5 : 1) : CITADEL_SWAP.sheath) * (u.hk === 'nico' ? HF.nico.swap : 1) }; // 휘어진 기병도: the sabre out in half the time // 재빠른 손: half the time
   }
   return near;
 }
@@ -2710,7 +2716,7 @@ function act(b: Battle, u: Unit, dt: number) {
   u.think -= dt;
   const citadelNear = citadelWeapon(b, u);
   const quiver = UNITS[u.kind].quiver;
-  if (quiver !== undefined && (u.arrows ?? 0) < quiver) { // 화살통: away from the fight it fills the quiver again, an arrow at a time
+  if (quiver !== undefined && (u.arrows ?? 0) < (u.quiverMax ?? quiver)) { // 화살통: away from the fight it fills the quiver again, an arrow at a time
     const near = nearestActiveEnemy(b, u);
     if (near && d2(u, near) < QUIVER.calm) u.restock = b.t + QUIVER.every;
     else if (b.t >= (u.restock ??= b.t + QUIVER.every)) { u.arrows = (u.arrows ?? 0) + 1; u.restock = b.t + QUIVER.every; }
@@ -4287,7 +4293,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (u.side === 'enemy' && !shoot) u.meleeRecoveryUntil = b.t + BATTLE.meleeRecovery;
   const blow = !shoot && st.melee ? st.melee : st; // a thrower or archer fighting hand to hand
   if (shoot && has(u, 'burst') && fire(b, u, 'burst')) u.burstUntil = b.t + 5;
-  u.cd = Math.max(0.25, blow.cooldown * (u.hb?.cooldown ?? 1) * (1 - (u.gearCooldown ?? 0)) - (u.gearCooldownFlat ?? 0)) * (0.9 + b.rand() * 0.2) * pace(b, u, shoot);
+  u.cd = Math.max(0.25, blow.cooldown * (u.hb?.cooldown ?? 1) * (1 - (u.gearCooldown ?? 0)) - (u.gearCooldownFlat ?? 0)) * (shoot ? 1 - (gearFx(u.equipment).shotCd ?? 0) : 1) * (0.9 + b.rand() * 0.2) * pace(b, u, shoot); // 짧은 합성궁: the bow only
   const special = shoot && u.hShot ? u.hShot : null; // 불화살·관통 볼트·일제 장전: loosed with this shot
   if (special) u.hShot = undefined;
   const firstShot = shoot && u.hk === 'rothan' && u.firstShotWave !== b.wave; // 첫 발
@@ -4309,6 +4315,13 @@ function strike(b: Battle, u: Unit, o: Unit) {
   let dmg = ((thrown ? u.power / (1 + (u.gearDmgPct ?? 0)) * (1 + (u.gearThrowPct ?? 0)) : u.power) * blow.dmg * (u.hb?.dmg ?? 1) + (thrown ? 0 : u.gearDmgFlat ?? 0)) * (1 + liftOver(u, o) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1)) * might(b, u, shoot)
     * (shoot ? 1 : Math.max(BATTLE.uphillMin, 1 - Math.max(0, o.tile.h - u.tile.h) * BATTLE.uphillMelee)); // 오르막 근접: striking up a slope is harder
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
+  if (u.arrows !== undefined && u.side === 'ally') { // 궁기병의 유물·장비·교리: arrows and the sabre apart
+    if (shoot) {
+      const moving = !stillFor(b, u, 0.3) ? (rel(b, 'hornRing') ? 0.25 : 0) + (u.docFx?.moveShotDmg ?? 0) : 0; // 뿔 깍지 + 돌며 쏘기, added
+      if (moving) dmg *= 1 + moving;
+      if (u.arrows < 3 && rel(b, 'lastArrows')) dmg *= 2; // 마지막 화살: the quiver's last three (taken already: 0–2 left)
+    } else if (u.citadelSword) dmg *= 1 + (gearFx(u.equipment).sabreDmg ?? 0); // 휘어진 기병도
+  }
   u.lastHit = o.id;
   if (u.hk) dmg = heroBlow(b, u, o, shoot, dmg);
   if (shoot && !thrown && (o.markUntil ?? 0) > b.t && o.side !== u.side) dmg *= 1 + HF.bayar.markDmg; // 흰매의 눈: a marked foe
@@ -4420,7 +4433,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
       for (let x = behind(b, u, o, 3); x && !hit.has(x); x = behind(b, u, x, 3)) { hit.add(x); hurt(b, x, dmg * 0.7, u, true); }
       if (hit.size > 1) b.events.push({ type: 'relic', relic: 'ballista', id: u.id });
     }
-    for (let v = 1; shoot && v < (st.volley ?? 1) && alive(o); v++) { // a second arrow on the same string, two javelins in one throw
+    const twin = shoot && !!u.docFx?.firstDouble && !u.shotOnce ? 1 : 0; if (shoot) u.shotOnce = true; // 돌며 쏘기: the first draw, two arrows
+    for (let v = 1; shoot && v < (st.volley ?? 1) + twin && alive(o); v++) { // a second arrow on the same string, two javelins in one throw
       b.events.push({ type: 'shoot', id: u.id, target: o.id });
       hurt(b, o, dmg, u, true);
     }
@@ -5403,6 +5417,10 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (o.shattered && by.side === 'ally' && o.side === 'enemy') dmg *= 1 + SHATTER.taken; // 도끼 부대: nothing between it and the blow
   if (ranged && o.planted) dmg *= 1 - (ot.pavise ?? 0); // 파비스: behind the planted board (no shield at all till then)
   if (ranged && o.side === 'ally' && rel(b, 'helm')) dmg *= 0.92;
+  if (!ranged && o.side === 'ally' && o.arrows !== undefined) { // 궁기병, struck up close
+    if (o.citadelSword && o.docFx?.sabreTaken) dmg *= 1 - o.docFx.sabreTaken; // 초원의 기수
+    if (rel(b, 'steppeBanner') && b.t >= (o.windReady ?? 0)) { o.windUntil = b.t + 2; o.windReady = b.t + 6; b.events.push({ type: 'relic', relic: 'steppeBanner', id: o.id }); } // 초원의 바람 깃발
+  }
   if (o.side === 'ally' && rel(b, 'marshalBaton') && stillFor(b, o, 0.6)) dmg *= 0.75; // 원수의 지휘봉: holding still
   if (ranged && o.side === 'ally' && rel(b, 'wolfPelt') && !stillFor(b, o, 0.3)) dmg *= 0.8; // 칸의 늑대 가죽: on the move
   if (by.side === 'ally' && o.side === 'enemy') { // the boss spoils that sharpen the blow
@@ -5509,6 +5527,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (baseOf(o.kind) === 'shaman') for (const r of b.units) if (r.raisedBy === o.id && alive(r)) { r.hp = 0; r.fallen = true; b.events.push({ type: 'fall', id: r.id }); }
     if (o.side === 'ally' && !o.summoned) { b.fury++; if (rel(b, 'bloodFlag') && b.fury <= 5) b.events.push({ type: 'relic', relic: 'bloodFlag' }); }
     if (!o.summoned) by.kills++; // a summoned foe pays nothing: no gold, no experience
+    if (!ranged && by.citadelSword && by.arrows !== undefined && by.docFx?.sabreKillArrow) by.arrows = Math.min(by.quiverMax ?? UNITS[by.kind].quiver!, by.arrows + by.docFx.sabreKillArrow); // 초원의 기수: an arrow off the fallen
     if (by.docFx?.killRush) by.docRushUntil = b.t + by.docFx.killRush.t; // 숲의 그림자
     if (by.docFx?.killHeal && alive(by)) by.hp = Math.min(by.maxHp, by.hp + by.maxHp * by.docFx.killHeal); // 노병의 길
     if (by.docFx?.oathStrike && o.side !== by.side) by.oathReady = true; // 망명 귀족: the next blow
