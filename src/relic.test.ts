@@ -114,7 +114,7 @@ test('relics and a pending choice are saved; an older save without relics loads 
   assert.deepEqual(back.relics, ['drum']);
   assert.deepEqual(back.offer, ['bell', 'seal', 'wagon']);
   const old = JSON.parse(store.get('isles-run')!);
-  delete old.army.relics;
+  delete old.army.relics; delete old.sum; // an older save: no relics and no check
   store.set('isles-run', JSON.stringify(old));
   assert.deepEqual(load(s)!.army.relics, []);
 });

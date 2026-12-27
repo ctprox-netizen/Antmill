@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy, promote, promotions } from './army.ts';
 import { go } from './route.ts';
-import { forget, load, save, noteEquipment, seenEquipment } from './save.ts';
+import { forget, load, save, noteEquipment, seenEquipment, loadReport, guardPermanent, snapshotPermanent } from './save.ts';
 
 const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
 
@@ -84,3 +84,57 @@ test('developer saves are isolated, restore free gold and cannot erase regular p
   assert.equal(load(store, true), null);
   assert.equal(load(store)?.army.gold, 87);
 });
+
+test('0.244.3 a save spoilt on the disk comes back from the one before it, kept aside; an ended run never comes back', () => {
+  const store = memory();
+  const army = newArmy(1, ['conscript', 'pikeman'], 3);
+  save(store, army, 'map', 1000);
+  army.gold = 777;
+  save(store, army, 'map', 2000);
+  assert.equal(load(store)!.army.gold, 777);
+  assert.equal(loadReport.t, 2000);
+  const good = store.getItem('isles-run')!;
+  store.setItem('isles-run', good.slice(0, good.length - 40)); // cut short
+  const back = load(store)!;
+  assert.ok(back, 'recovered from the backup');
+  assert.equal(loadReport.recovered, true);
+  assert.equal(store.getItem('isles-run:orphan'), good.slice(0, good.length - 40), 'the spoilt save is kept, not thrown away');
+  assert.ok(load(store), 'and the run is whole again');
+  // a garbled value that still parses is caught by the check
+  const raw = JSON.parse(store.getItem('isles-run')!); raw.army.gold = 999999; store.setItem('isles-run', JSON.stringify(raw));
+  assert.notEqual(load(store)?.army.gold, 999999);
+  forget(store);
+  assert.equal(load(store), null, 'an ended run is not brought back by its backups');
+  assert.equal(store.getItem('isles-run:bak1'), null);
+});
+
+test('0.244.3 a save from a newer game is not read but kept; nothing is lost when it cannot be written', () => {
+  const store = memory();
+  const army = newArmy(1, ['conscript'], 4);
+  save(store, army, 'map');
+  const raw = JSON.parse(store.getItem('isles-run')!); raw.format = 99; delete raw.sum; store.setItem('isles-run', JSON.stringify(raw));
+  assert.equal(load(store), null);
+  assert.equal(loadReport.problem, 'future');
+  assert.ok(store.getItem('isles-run:orphan'));
+  const full = { ...memory(), setItem: () => { throw new Error('QuotaExceededError'); } };
+  assert.throws(() => save(full, army, 'map'), 'a failed save is told, not swallowed');
+});
+
+test('0.244.3 lasting progress is put back when garbled or wiped, and a perk spent on purpose stays spent', () => {
+  const m = new Map<string, string>();
+  const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  const keys = () => [...m.keys()];
+  const keep = new Set(['isles-vol']);
+  m.set('isles-deeds', '{"a":1}'); m.set('isles.cleared', '2'); m.set('isles-perk-earned', '1'); m.set('isles-vol', '50');
+  assert.equal(guardPermanent(store, keys(), keep), 0);
+  m.set('isles-deeds', '{"a":'); // garbled
+  assert.equal(guardPermanent(store, keys(), keep), 1);
+  assert.equal(m.get('isles-deeds'), '{"a":1}');
+  m.delete('isles-perk-earned'); // spent
+  snapshotPermanent(store, keys(), keep);
+  for (const k of ['isles-deeds', 'isles.cleared']) m.delete(k); // wiped
+  assert.ok(guardPermanent(store, keys(), keep) >= 2);
+  assert.equal(m.get('isles.cleared'), '2');
+  assert.equal(m.get('isles-perk-earned'), undefined, 'a spent perk is not handed back');
+});
+

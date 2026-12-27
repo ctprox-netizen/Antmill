@@ -9855,3 +9855,14 @@ body[data-tut="roster-go"] #back { animation: tut-glow 1.1s ease-in-out infinite
   #setup-stage .stats .stat > span { letter-spacing: -.05em; }
   [data-ui] #village > footer button, [data-ui] #village > footer #show-info-box { white-space: nowrap !important; padding-left: 10px !important; padding-right: 10px !important; font-size: 13px !important; }
 }
+/* 0.244.3 저장 관리 */
+#save-warn { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 9999; max-width: min(860px, 94vw); padding: 8px 16px; border-radius: 8px; background: #8a3d12; border: 2px solid #e0873a; color: #fff3e0; font-weight: 700; font-size: 14px; line-height: 1.4; text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,.45); pointer-events: none; }
+#save-warn[hidden] { display: none; }
+.save-stamp { display: block; font-size: 12px; opacity: .75; white-space: nowrap; text-align: center; }
+#title .save-stamp { margin: -2px 0 2px; color: #f3e3c0; text-shadow: 0 1px 2px #000; }
+.game-confirm-dialog .save-stamp { margin: -4px 0 8px; }
+.save-setting { display: flex; flex-direction: column; gap: 6px; }
+.save-setting .save-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.save-setting .save-buttons button { white-space: nowrap; }
+.save-setting small { opacity: .8; }
+#continue .continue-stamp { margin-left: 8px; font-size: 12px; font-weight: 500; opacity: .72; white-space: nowrap; }
