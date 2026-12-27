@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.233.1', d: '2026-12-27', items: [
+    '1장 지도 위 제목이 지역과 상관없이 「안개 낀 군도」로 나오던 문제 수정 (까마귀 숲 군도·붉은돛 항로로 표시).',
+  ] },
   { v: '0.233.0', d: '2026-12-27', items: [
     '1장 새 지역 두 곳 정식 공개: 「까마귀 숲 군도」(검은까마귀 도적단)와 「붉은돛 항로」(붉은돛 해적단). 1장은 망자·도적단·해적단 중 하나로 시작.',
     '두 지역 전용 컷신·지도 그림·마을·바닥 그림·음악(「Stalkers of the Green」·「Island Raid」)·정예 부대·보스 기술 추가.',

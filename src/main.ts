@@ -2422,7 +2422,6 @@ function showForm(node: Element, f: Formation | null, fallback = '') {
   (node as HTMLElement).dataset.form = key;
   node.replaceChildren(...(f ? [formPic(f)] : fallback ? [fallback] : []));
 }
-const CHAPTER_NAMES = ['안개 낀 군도', '잿빛 해협', '마지막 성채'];
 // the chapter's realm names its ground, its goals, its elites and its chief
 /** Every realm's boss. */
 const BOSS_KINDS = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
@@ -2505,7 +2504,7 @@ function drawMap() {
   $('map').dataset.chapter = String(r.chapter); // 4장: its own chart of the coast
   $('dev-chapters').hidden = !army.developerMode;
   $('map').classList.toggle('developer-map', !!army.developerMode);
-  if (practiceStage) $('map-title').innerHTML = '<b>원정 훈련 · 훈련 군도</b>'; else $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 1 ? CHAPTER_NAMES[0] : r.chapter === 4 ? `검은왕관 · ${ch4Stage(r)}` : REALMS[realm].name}</b>`;
+  if (practiceStage) $('map-title').innerHTML = '<b>원정 훈련 · 훈련 군도</b>'; else $('map-title').innerHTML = `<b>제 ${r.chapter}장 · ${r.chapter === 4 ? `검은왕관 · ${ch4Stage(r)}` : REALMS[realm].name}</b>`;
   $('map-bar-title').textContent = $('map-title').textContent;
   // the chapter's ribbon shows once, the first time its chart opens, then fades away
   if (announced !== r.chapter && !holdRibbon) announceChapter(); // a redraw while it plays leaves it playing
