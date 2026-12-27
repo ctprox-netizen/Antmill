@@ -110,7 +110,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     ? fixed && from.includes(fixed) ? [fixed, ...carried.filter(o => o !== fixed)].slice(0, 3) : [...carried]
     : drawPeoples(seed, chapter, fixed, from);
   if (chapter === 4) return extendChapter4({ chapter, peoples, rows: [[{ type: 'battle', origin: null, field: 'coast', stock: 0, lane: (ROUTE.lanes - 1)/2, next: [], coastAssault: true }]], row: -1, col: 0, trail: [], realm: 'west' });
-  const rand = rng(seed * 7919 + chapter), realm = chapter === 1 ? 'dead' : selectedRealm && realmsForChapter(chapter).includes(selectedRealm) ? selectedRealm : drawRealm(seed, chapter);
+  const rand = rng(seed * 7919 + chapter), realm = selectedRealm && realmsForChapter(chapter).includes(selectedRealm) ? selectedRealm : drawRealm(seed, chapter);
   const EVENT_LIST = REALM_EVENTS[realm], ELITE_LIST = REALM_ELITES[realm];
   // road meetings are drawn without putting back: none twice on one map, none that an earlier chapter's map already held,
   // and only when every one is spent does the bag fill again (first with those this map has not had yet)
@@ -213,7 +213,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     else if (type === 'camp') p.stock = 1;
     else if (type === 'event') { p.stock = 1; p.event = r === ROUTE.shopRow && i === shopAt ? 'merchant' : drawEvent(); }
     // the very first battle is always the familiar coast; after that any field
-    else p.field = r === 0 && (realm === 'dead' || realm === 'north') ? 'coast' : fieldFor(realm, rand());
+    else p.field = r === 0 && (chapter === 1 || realm === 'north') ? 'coast' : fieldFor(realm, rand());
     if (type === 'elite') p.elite = ELITE_LIST[Math.floor(rand() * ELITE_LIST.length)];
   });
   }

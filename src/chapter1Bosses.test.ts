@@ -32,9 +32,9 @@ function arena(kind: typeof ISLE_BOSSES[number], distance: number) {
   return {b,boss,target,put,events,run};
 }
 
-test('island bosses have their own models and do not replace a campaign boss',()=>{
+test('island bosses have their own models and lead their own realm',()=>{
   for (const kind of ISLE_BOSSES) {
-    assert.equal(foeRealm(kind),null);
+    assert.equal(foeRealm(kind),kind==='varkan'?'bandits':'pirates');
     const f=new Figure(kind);
     f.play(kind==='varkan'?'sweep':'heavySpin');
     f.update(.1,false);

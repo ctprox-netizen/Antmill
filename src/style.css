@@ -7450,7 +7450,8 @@ html.app #hud:has(#boss-bar:not([hidden])) ~ #toast.battle-toast {
 .dev-chapter-dialog { max-height: calc(100dvh - 24px); overflow-y: auto; }
 .dev-chapter-row { display: grid; gap: 6px; margin: 8px 0; }
 .dev-chapter-options { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.dev-chapter-options button { flex: 1 1 85px; font-size: 13px; padding: 6px; min-height: 36px; }
+.dev-chapter-options button { flex: 1 1 auto; font-size: 13px; padding: 6px 10px; min-height: 36px; white-space: nowrap; }
+.game-confirm-dialog.dev-chapter-dialog { width: max-content; max-width: calc(100vw - 24px); }
 @media(max-width: 560px) { #map #dev-chapters { bottom: 54px; } }
 
 /* Separate individual combat history from readiness stats; keep the action beside the name. */
@@ -9709,3 +9710,5 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 .people-row-cells { grid-template-columns: repeat(7, minmax(max-content, 1fr)); }
 .ally-dialog.people-dialog { width: max-content; min-width: min(1100px, 96vw); max-width: 98vw; }
 .people-detail .people-detail-text p { max-width: none; }
+/* 도적단·해적단: 문장 그림이 오기 전 두목 얼굴로 대신 (초상은 여백이 커서 키워 보인다; 자리 크기는 그대로) */
+img.crest-stand-in { transform: scale(1.7); transform-origin: 50% 60%; }

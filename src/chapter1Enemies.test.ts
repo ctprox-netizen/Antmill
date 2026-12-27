@@ -9,13 +9,13 @@ import { LORE } from './lore.ts';
 
 const roster = [...BANDITS, ...PIRATES];
 
-test('the two chapter 1 prototypes have independent models and stay out of existing campaign trees', () => {
-  assert.equal(BANDITS.length, 7);
-  assert.equal(PIRATES.length, 7);
-  assert.equal(new Set(roster).size, 14);
+test('the two chapter 1 foes have their own models and their own realm trees', () => {
+  assert.equal(BANDITS.length, 12);
+  assert.equal(PIRATES.length, 12);
+  assert.equal(new Set(roster).size, 24);
   for (const k of roster) {
     assert.equal(UNITS[k].origin, undefined);
-    assert.equal(foeRealm(k), null);
+    assert.equal(foeRealm(k), (BANDITS as readonly string[]).includes(k) ? 'bandits' : 'pirates');
     assert.ok(LORE[k] && UNITS[k].note);
     const f = new Figure(k);
     f.attack();

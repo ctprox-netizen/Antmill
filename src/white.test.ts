@@ -11,7 +11,7 @@ test('white cross roster, chapter pool, and inland hosts are self-contained', ()
   const t = FOE_TREES.white;
   const kinds = [t.zero,t.root,...t.lines.flat(),...t.specials,t.boss];
   assert.equal(new Set(kinds).size,14);
-  assert.deepEqual(realmsForChapter(1),['dead']);
+  assert.deepEqual(realmsForChapter(1),['dead','bandits','pirates']);
   assert.deepEqual(realmsForChapter(2),['north','south','west']);
   assert.deepEqual(realmsForChapter(3),['white','lion','wolf']);
   assert.equal(houseOf('white'),'alpine');

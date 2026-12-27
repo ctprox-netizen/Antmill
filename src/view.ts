@@ -125,6 +125,7 @@ export class View {
   private march: { t: number; hold: number; cam: number; end: number; units: Map<number, { at: number; walk: number; x: number; z: number }>; zoom: number; from: { x: number; z: number }; home: { x: number; z: number }; done: () => void } | null = null; // 능선 대회전 진입
   private intro: { t: number; sail: number; units: Map<number, { at: number; walk: number; x: number; z: number; boat: number; seat: number; start: number; deck: number }>; end: number; zoom: number; done: () => void } | null = null;
   private dist = 40; private distTarget = 40;
+  private prizes: { lid: THREE.Object3D; open: boolean; t: number; cage: boolean; folk?: THREE.Object3D }[] = []; // 포로 구출의 철창 문·보물 약탈의 상자 뚜껑, by grave
   private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; hx: number; hz: number; gx: number; gz: number; S: number; t: number; sail: number }[] = [];
   private seals: { fill: THREE.Mesh; rim: THREE.Mesh; done: boolean }[] = []; // 무덤 봉인: a gold disc fills each grave as it is shut
   private ground: THREE.Object3D | null = null;
@@ -904,6 +905,12 @@ export class View {
       return { rim, fill, done: false };
     });
     this.ships = [];
+    this.prizes = [];
+    if (b.goal === 'seal' && (b.realm === 'bandits' || b.realm === 'pirates')) for (const t of b.island.graves) { // what the seal is here: a cage of villagers, a pirates' chest
+      const g = toWorld(t), home = toWorld(b.island.camp), p = b.realm === 'bandits' ? prisonCage(b.island, g) : treasureChest(b.island, g);
+      p.g.rotation.y = Math.atan2(home.x - g.x, home.z - g.z);
+      this.world.add(p.g); this.prizes.push({ lid: p.lid, open: false, t: 0, cage: b.realm === 'bandits', folk: p.folk });
+    }
     if (b.island.continental) {
       // Soft banks of ground mist hide the outer entry ranks, while the battlefield remains dry land.
       if (b.mode !== 'breach' && b.realm !== 'white' && b.realm !== 'lion' && !b.island.coastAssault && !b.island.convoy && !b.island.street) { // 3장: 백십자 and 황금사자 march in in plain sight; the steppe comes out of its own dust
@@ -1507,6 +1514,7 @@ diffuseColor *= texture2D(map, wuv);
   }
 
   frame(dt: number, real = dt) {
+    for (const p of this.prizes) if (p.open && p.t < 1) { p.t = Math.min(1, p.t + dt * 1.6); const a = 1 - (1 - p.t) ** 3; if (p.cage) p.lid.rotation.y = -1.9 * a; else p.lid.rotation.x = -1.95 * a; if (p.folk && p.t > 0.6) p.folk.visible = false; } // the freed go home // the freed cage's door swings, the chest's lid goes back
     this.clock += real;
     const b = this.b;
     if (!b) return;
@@ -2811,6 +2819,7 @@ diffuseColor *= texture2D(map, wuv);
       }
       case 'sealed': {
         const g = toWorld(b.island.graves[e.grave]), y = groundAt(b.island, g.x, g.z);
+        const prize = this.prizes[e.grave]; if (prize) prize.open = true;
         this.burst(new THREE.Vector3(g.x, y + 0.3, g.z), '#ffcf4a', 16, 2.4, null, 0.08, 1.0, y);
         break;
       }
@@ -3538,7 +3547,8 @@ function longship(island: Island, t: Tile, realm: Realm = 'north') {
   // each fleet its own: the north's red-and-white, the south's red with ochre, the west's ash grey with a red bar on a tarred hull
   const LOOK = { north: { hull: '#5a3e28', dark: '#3a281a', shields: ['#e8dcc4', '#b8322a'], sail: ['#b8322a', '#e8dcc4', '#b8322a', '#e8dcc4', '#b8322a'] },
     south: { hull: '#8a6038', dark: '#5a3a1e', shields: ['#c8a060', '#8a4a24'], sail: ['#b0442a', '#d8a040', '#b0442a', '#b0442a', '#d8a040'] },
-    west: { hull: '#2e2a28', dark: '#1a1816', shields: ['#3a3c42', '#2a2b30'], sail: ['#55575e', '#55575e', '#8a1e1a', '#55575e', '#55575e'] } }[realm === 'south' || realm === 'west' ? realm : 'north'];
+    west: { hull: '#2e2a28', dark: '#1a1816', shields: ['#3a3c42', '#2a2b30'], sail: ['#55575e', '#55575e', '#8a1e1a', '#55575e', '#55575e'] },
+    pirates: { hull: '#3e2a1c', dark: '#24180f', shields: ['#223657', '#a8231c'], sail: ['#a8231c', '#a8231c', '#a8231c', '#a8231c', '#a8231c'] } }[realm === 'south' || realm === 'west' || realm === 'pirates' ? realm : 'north'];
   const wood = new THREE.MeshLambertMaterial({ color: LOOK.hull, flatShading: true }), dark = new THREE.MeshLambertMaterial({ color: LOOK.dark, flatShading: true });
   // a box pinched to a point at both ends and narrowed at the keel
   const hullGeo = new THREE.BoxGeometry(0.7, 0.3, 2.3, 1, 2, 6), pos = hullGeo.attributes.position;
@@ -4736,11 +4746,51 @@ function castleGate(island: Island, at = { x: 0, z: -31.2 }, yaw = 0) {
   return g;
 }
 
+/** 포로 구출: a wooden cage of bars on a sledge, two villagers inside; its door swings open when they are freed. */
+function prisonCage(island: Island, at: { x: number; z: number }) {
+  const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: '#4e3826', flatShading: true }), iron = new THREE.MeshLambertMaterial({ color: '#6b6862', flatShading: true });
+  const W = 0.9, D = 0.7, H = 0.85, bar = 0.04;
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  box(W + 0.14, 0.08, D + 0.14, 0, 0.04, 0, wood);
+  for (let i = 0; i < 4; i++) box(W + 0.1, 0.05, 0.12, 0, H + 0.08, -D / 2 + 0.06 + (i * (D - 0.12)) / 3, wood); // the roof: four planks, the sky between them
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.08, H, 0.08, (x * W) / 2, H / 2 + 0.06, (z * D) / 2, wood); // corner posts
+  for (let i = 1; i < 5; i++) { const x = -W / 2 + (i * W) / 5; box(bar, H, bar, x, H / 2 + 0.06, -D / 2, iron); } // back bars
+  for (const s of [-1, 1]) for (let i = 1; i < 4; i++) box(bar, H, bar, (s * W) / 2, H / 2 + 0.06, -D / 2 + (i * D) / 4, iron); // side bars
+  const door = new THREE.Group(); door.position.set(-W / 2, 0, D / 2); g.add(door); // hinged on its left post
+  for (let i = 1; i < 5; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(bar, H, bar), iron); o.position.set((i * W) / 5, H / 2 + 0.06, 0); o.castShadow = true; door.add(o); }
+  for (const y of [0.2, H - 0.05]) { const o = new THREE.Mesh(new THREE.BoxGeometry(W, 0.05, 0.04), wood); o.position.set(W / 2, y, 0); door.add(o); }
+  const folk = new THREE.Group(); g.add(folk);
+  for (const [x, c] of [[-0.18, '#8a6a48'], [0.2, '#6a5a7a']] as const) { // two villagers, crouched
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.36, 7), new THREE.MeshLambertMaterial({ color: c, flatShading: true })); body.position.set(x, 0.26, -0.05);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshLambertMaterial({ color: '#d8b48c' })); head.position.set(x, 0.5, -0.05);
+    folk.add(body, head);
+  }
+  g.position.set(at.x, groundAt(island, at.x, at.z), at.z); g.scale.setScalar(TILE); g.userData.noMirror = true;
+  return { g, lid: door, folk };
+}
+/** 보물 약탈: an iron-bound chest of the red sails, its lid thrown back and gold showing once it is taken. */
+function treasureChest(island: Island, at: { x: number; z: number }) {
+  const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: '#6a3a22', flatShading: true }), band = new THREE.MeshLambertMaterial({ color: '#2e2a26', flatShading: true }), gold = new THREE.MeshLambertMaterial({ color: GOLD, emissive: '#5a4210', flatShading: true });
+  const W = 0.62, D = 0.4, H = 0.3;
+  const add = (m: THREE.Mesh, to: THREE.Object3D = g) => { m.castShadow = m.receiveShadow = true; to.add(m); return m; };
+  add(new THREE.Mesh(new THREE.BoxGeometry(W, H, D).translate(0, H / 2, 0), wood));
+  for (const x of [-0.2, 0.2]) add(new THREE.Mesh(new THREE.BoxGeometry(0.05, H + 0.01, D + 0.02).translate(x, H / 2, 0), band));
+  add(new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.06, D - 0.06).translate(0, H - 0.02, 0), gold)); // the hoard, under the lid
+  for (let i = 0; i < 5; i++) add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 8).translate(-0.18 + i * 0.09, H + 0.02 + (i % 2) * 0.012, (i % 3 - 1) * 0.06), gold));
+  const lid = new THREE.Group(); lid.position.set(0, H, -D / 2); g.add(lid); // hinged at the back
+  add(new THREE.Mesh(new THREE.CylinderGeometry(D / 2, D / 2, W, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).translate(0, 0, D / 2), wood), lid);
+  for (const x of [-0.2, 0.2]) add(new THREE.Mesh(new THREE.CylinderGeometry(D / 2 + 0.012, D / 2 + 0.012, 0.05, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).translate(x, 0, D / 2), band), lid);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.2), new THREE.MeshLambertMaterial({ color: '#a8231c', side: THREE.DoubleSide })); flag.position.set(0.34, 0.62, -0.1); g.add(flag); // a red rag on a stake by it
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.75, 5).translate(0.2, 0.37, -0.1), band));
+  g.position.set(at.x, groundAt(island, at.x, at.z), at.z); g.scale.setScalar(TILE * 1.4); g.userData.noMirror = true;
+  return { g, lid, folk: undefined };
+}
+
 function banner(island: Island, at: { x: number; z: number }, realm: Realm) {
   const g = new THREE.Group(), wf = island.wallFace, su = wf ? at.x * wf.ux + at.z * wf.uz : 0;
   const y = wf?.walk !== undefined && su > wf.out - 0.2 && su < wf.in + 0.2 ? Math.max(groundAt(island, at.x, at.z), wf.walk) : groundAt(island, at.x, at.z);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.6, 6).translate(0, 0.8, 0), new THREE.MeshLambertMaterial({ color: '#5a3c24', flatShading: true }));
-  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.42, 4, 1).translate(0.33, 1.32, 0), new THREE.MeshLambertMaterial({ color: realm === 'dead' ? '#3d4a3a' : '#8a2420', side: THREE.DoubleSide, flatShading: true }));
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.42, 4, 1).translate(0.33, 1.32, 0), new THREE.MeshLambertMaterial({ color: realm === 'dead' ? '#3d4a3a' : realm === 'bandits' ? '#1b2226' : '#8a2420', side: THREE.DoubleSide, flatShading: true }));
   const pos = cloth.geometry.attributes.position; // a little ripple in the cloth
   for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 9) * 0.03);
   cloth.geometry.computeVertexNormals();

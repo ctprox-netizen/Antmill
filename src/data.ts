@@ -1,7 +1,7 @@
 // Every balance number lives here. Distances are in world units (a hex tile is 2 across), times in seconds.
 export type Origin = 'wetland' | 'nomad' | 'coast' | 'mountain' | 'forest' | 'noble' | 'crescent' | 'citadel' | 'alpine' | 'ashen' | 'hawk' | 'greytower' | FoeOrigin;
 /** 적 세력 플레이어블: a foe realm's host, played as one of the army's peoples once its boss has fallen three times (PLAY_TREES). */
-export const FOE_PEOPLES = ['dead', 'north', 'south', 'west', 'white', 'lion', 'wolf'] as const;
+export const FOE_PEOPLES = ['dead', 'bandits', 'pirates', 'north', 'south', 'west', 'white', 'lion', 'wolf'] as const;
 export type FoePeople = (typeof FOE_PEOPLES)[number];
 export type FoeOrigin = `f_${FoePeople}`;
 export const foeOrigin = (r: FoePeople): FoeOrigin => `f_${r}`;
@@ -10,6 +10,8 @@ export const foePeopleOf = (o: FoeOrigin): FoePeople => o.slice(2) as FoePeople;
 /** The foe kinds that have a played-side version (`p_` + the kind): each realm's tree as the army would raise it. */
 export const PLAY_BASES = [
   'boneHusk', 'skeleton', 'archerSkel', 'charger', 'armoredSkel', 'pikeSkel', 'boneKnight', 'bowSkel', 'wraithArcher', 'ghoul', 'boneRider',
+  'banditThug', 'banditRaider', 'banditKnife', 'banditArcher', 'banditShield', 'banditAxe', 'banditDeserter', 'banditAssassin', 'banditBlade', 'banditHunter',
+  'pirateSwab', 'pirateDeckhand', 'pirateHarpoon', 'pirateCutlass', 'pirateShield', 'pirateTwins', 'pirateDuelist', 'pirateBoatswain', 'pirateCrossbow',
   'thrall', 'raider', 'javelinRaider', 'shieldRaider', 'berserkRaider', 'spearRaider', 'bloodBreaker', 'huscarl', 'bowRaider', 'stormJavelin',
   'sandSlave', 'sandLevy', 'javScout', 'horseScout', 'scimitar', 'twinScimitar', 'sandGuard', 'sandJavelin', 'heatJavelin', 'horseRaider', 'desertCavalry',
   'serf', 'ironLevy', 'ironXbow', 'ironShield', 'heavyMace', 'executioner', 'heavyXbow', 'ironPiercer',
@@ -22,12 +24,12 @@ export type PlayKind = `p_${(typeof PLAY_BASES)[number]}`;
 export const HOUSES: readonly Origin[] = ['noble', 'crescent', 'citadel', 'alpine', 'ashen', 'hawk', 'greytower'];
 export const isHouse = (o?: Origin | null) => !!o && HOUSES.includes(o);
 /** The house whose lands a realm of 2장 is: the fjord lord in the north, the golden crescent in the south, the black-iron citadel in the west. */
-export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : realm === 'white' ? 'alpine' : realm === 'lion' ? 'ashen' : realm === 'wolf' ? 'hawk' : realm === 'dead' ? 'greytower' : 'noble');
+export const houseOf = (realm: string): Origin => (realm === 'south' ? 'crescent' : realm === 'west' ? 'citadel' : realm === 'white' ? 'alpine' : realm === 'lion' ? 'ashen' : realm === 'wolf' ? 'hawk' : realm === 'dead' || realm === 'bandits' || realm === 'pirates' ? 'greytower' : 'noble');
 /** The three peoples who live on the islands: the villages, the starting draw and the prisoners come from these. */
 export const PEOPLES: Origin[] = ['coast', 'mountain', 'forest', 'wetland', 'nomad'];
 // Chapter 1 prototypes. Keep out of the campaign draw until encounters and save migration are ready.
-export const BANDITS = ['banditThug', 'banditKnife', 'banditRaider', 'banditArcher', 'banditShield', 'banditAssassin', 'banditDeserter'] as const;
-export const PIRATES = ['pirateDeckhand', 'pirateCutlass', 'pirateShield', 'pirateHarpoon', 'pirateCrossbow', 'pirateTwins', 'pirateBoatswain'] as const;
+export const BANDITS = ['banditThug', 'banditKnife', 'banditRaider', 'banditArcher', 'banditShield', 'banditAssassin', 'banditDeserter', 'banditAxe', 'banditHunter', 'banditBlade', 'banditRavenXbow', 'banditBanner'] as const;
+export const PIRATES = ['pirateDeckhand', 'pirateCutlass', 'pirateShield', 'pirateHarpoon', 'pirateCrossbow', 'pirateTwins', 'pirateBoatswain', 'pirateSwab', 'pirateDuelist', 'pirateBoarder', 'pirateMarksman', 'pirateDrummer'] as const;
 export const ISLE_BOSSES = ['varkan', 'roque'] as const;
 export const isIsleBoss = (kind: UnitKind) => kind === 'varkan' || kind === 'roque';
 export type UnitKind = BaseKind | PlayKind;
@@ -236,7 +238,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   varkan: { name: '까마귀왕 바르칸', hp: 305, dmg: 12, cooldown: 1.5, range: MELEE + .25, speed: 1.85, def: 3, note: '쇠뇌로 후열을 겨누고 전방을 두 번 벤다. 체력 절반에 암살자 둘을 부른다.' },
   roque: { name: '해적왕 로크', hp: 354, dmg: 16, cooldown: 1.75, range: MELEE + .3, speed: 1.55, def: 4, note: '갈고리로 당겨 주위를 회전 베기한다. 체력 절반에 함포 세 발을 부른다.' },
   banditThug: { name: '건달', tier: 0, hp: 38, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.8, note: '갑옷 없이 몽둥이를 들고 달려드는 하급병' },
-  banditKnife: { name: '도적', tier: 1, hp: 42, dmg: 6, cooldown: .92, range: MELEE, speed: 2.6, eva: 10, note: '빠르게 접근해 단검으로 연달아 찌름' },
+  banditKnife: { name: '도적', tier: 2, hp: 42, dmg: 6, cooldown: .92, range: MELEE, speed: 2.6, eva: 10, note: '빠르게 접근해 단검으로 연달아 찌름' },
   banditRaider: { name: '도적 약탈병', tier: 1, hp: 48, dmg: 9, cooldown: 1.35, range: MELEE, speed: 2, def: 1, note: '가죽 갑옷과 한손검을 갖춘 주력 보병' },
   banditArcher: { name: '도적 궁수', tier: 2, hp: 28, dmg: 7, cooldown: 1.8, range: 6, speed: 2, ranged: true, acc: 75, note: '단궁으로 빠르게 사격. 근접전에 취약' },
   banditShield: { name: '도적 방패병', tier: 2, hp: 54, dmg: 6, cooldown: 1.45, range: MELEE, speed: 1.65, shield: .45, def: 2, note: '방패로 화살을 막아 궁수 앞에서 버팀' },
@@ -247,8 +249,18 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   pirateCutlass: { name: '해적 검객', tier: 2, hp: 43, dmg: 8, cooldown: 1.15, range: MELEE, speed: 2.65, charge: true, def: 1, note: '커틀러스로 첫 돌격. 창병에게 약함' },
   pirateShield: { name: '해적 방패병', tier: 2, hp: 55, dmg: 7, cooldown: 1.35, range: MELEE, speed: 1.85, shield: .5, def: 2, note: '둥근 방패로 사격을 견디며 전진' },
   pirateHarpoon: { name: '작살잡이', tier: 2, hp: 41, dmg: 11, cooldown: 2.1, range: 4.8, speed: 1.95, ranged: true, ammo: 2, acc: 80, pierce: .25, meleePierce: 0, melee: { dmg: 7, cooldown: 1.35 }, note: '작살 두 자루를 던진 뒤 곡도로 싸움' },
-  pirateCrossbow: { name: '해적 석궁병', tier: 2, hp: 31, dmg: 11, cooldown: 2.9, range: 6.5, speed: 1.65, ranged: true, pierce: .35, acc: 78, note: '재장전이 길지만 방어력 35%를 무시' },
+  pirateCrossbow: { name: '해적 석궁병', tier: 3, hp: 31, dmg: 11, cooldown: 2.9, range: 6.5, speed: 1.65, ranged: true, pierce: .35, acc: 78, note: '재장전이 길지만 방어력 35%를 무시' },
   pirateTwins: { name: '쌍검 해적', tier: 3, hp: 51, dmg: 8, cooldown: .85, range: MELEE, speed: 2.3, eva: 8, note: '양손의 커틀러스로 번갈아 베는 근접 공격수' },
+  banditAxe: { name: '산채 도끼병', tier: 3, hp: 64, dmg: 11, cooldown: 1.5, range: MELEE, speed: 1.75, def: 2, note: '큰 도끼로 방패째 내려찍는 산채의 행동대' },
+  banditHunter: { name: '숲 사냥꾼', tier: 3, hp: 34, dmg: 9, cooldown: 2, range: 7, speed: 2, ranged: true, acc: 80, note: '장궁으로 멀리서 노림. 숲에서 사슴을 잡던 솜씨' },
+  banditBlade: { name: '복면 칼잡이', tier: 4, hp: 54, dmg: 9, cooldown: .85, range: MELEE, speed: 3.2, eva: 18, flank: 1.6, note: '쌍단검의 우두머리. 교전 중인 적의 측후방 피해 1.6배' },
+  banditRavenXbow: { name: '까마귀 쇠뇌수', tier: 4, hp: 42, dmg: 15, cooldown: 3, range: 7, speed: 1.7, ranged: true, pierce: .35, acc: 80, note: '바르칸이 직접 고른 사수. 쇠뇌가 방어력 35%를 무시' },
+  banditBanner: { name: '까마귀 기수', herald: true, flees: true, hp: 44, dmg: 4, cooldown: 1.6, range: MELEE, speed: 1.9, eva: 10, note: '까마귀 깃발. 근처 도적 공격 빨라짐. 쓰러지면 무리가 흔들림' },
+  pirateSwab: { name: '사환', tier: 0, hp: 32, dmg: 5, cooldown: 1.4, range: MELEE, speed: 1.9, note: '갑판을 닦다 끌려 나온 어린 선원. 몽둥이 하나뿐' },
+  pirateDuelist: { name: '붉은돛 결투가', tier: 4, hp: 72, dmg: 12, cooldown: .95, range: MELEE, speed: 2.4, def: 2, eva: 10, shield: .25, note: '커틀러스와 작은 방패로 맞받아치는 해적단의 검술가' },
+  pirateBoarder: { name: '도선 돌격병', tier: 3, hp: 66, dmg: 10, cooldown: 1.4, range: MELEE, speed: 2, def: 3, shield: .45, charge: true, note: '방패를 앞세우고 갈고리 줄을 타고 넘어오는 돌격병' },
+  pirateMarksman: { name: '갑판 저격수', tier: 4, hp: 42, dmg: 17, cooldown: 3.2, range: 7.5, speed: 1.6, ranged: true, pierce: .45, acc: 84, note: '돛대 위에서 무거운 쇠뇌로 지휘관을 노림. 방어력 45% 무시' },
+  pirateDrummer: { name: '해적 북잡이', herald: true, flees: true, hp: 42, dmg: 4, cooldown: 1.6, range: MELEE, speed: 1.9, eva: 12, note: '갑판 북. 근처 해적 공격 빨라짐. 쓰러지면 무리가 흔들림' },
   pirateBoatswain: { name: '갑판장', tier: 4, hp: 86, dmg: 16, cooldown: 2.1, range: MELEE + .35, speed: 1.35, def: 2, cleave: 2, note: '무거운 닻을 휘둘러 전방 셋을 공격' },
   skeleton: { name: '망자 병사', tier: 1, hp: 40, dmg: 7, cooldown: 1.4, range: MELEE, speed: 1.6, eva: 5, note: '기본 망자. 섬이 깊어지면 네 갈래로 나뉨' },
   shieldSkel: { name: '방패 망자', tier: 2, hp: 45, dmg: 6, cooldown: 1.4, range: MELEE, speed: 1.5, shield: 0.4, def: 2, note: '화살 피해 40%만. 도끼에 약함' },
@@ -578,7 +590,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
 
 export const FOES = {
   topCap: 0.1, // 0.173: at most this share of a fight's host (at least one) comes at the top tier (T4)
-  realmMight: { south: 0.88, west: 1.03, white: 0.97, lion: 0.77, wolf: 0.86 } as Partial<Record<Realm, number>>, // 0.173: the 2장 realms evened out (the south's flankers and riders hit harder than their numbers say)
+  realmMight: { bandits: 0.85, pirates: 0.9, south: 0.88, west: 1.03, white: 0.97, lion: 0.77, wolf: 0.86 } as Partial<Record<Realm, number>>, // 0.173: the 2장 realms evened out (the south's flankers and riders hit harder than their numbers say)
   highTierStep: [0.06, 0.02] as readonly number[], // tier 3 and tier 4 shares added per step past the 8th
   lateMight: 0.04, // 0.173: and each foe this much stronger a step past the 3rd island (stageMight)
   lateCrowd: 0.06, // 0.173: the host grows this much a step past the 3rd island, for the strength the rarer high tiers no longer bring
@@ -822,11 +834,11 @@ export const stageMight = (n: number) => 1 + FOES.lateMight * Math.max(0, n - 3)
 export const foeTiers = (n: number): [number, number] => { const sh = tierShares(n); return [1, sh[4] > 0 ? 3 : sh[3] > 0 ? 2 : 1]; };
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
-export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['varkan','pirateCrossbow','heroBuckler','alpineRetainer','alpineHalberd','alpineGuard','crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
+export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['varkan','pirateCrossbow','pirateMarksman','banditRavenXbow','heroBuckler','alpineRetainer','alpineHalberd','alpineGuard','crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
 export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'pirateHarpoon', 'javelineer', 'axethrower', 'slinger', 'stoneSlinger','nomadJavelin','nomadVeteranJav','nomadEliteJav','marshSling','marshVeteranSling','heroThrow','heroSling']);
 export const SHORT: Partial<Record<UnitKind, string>> = {
-  banditThug: '건달', banditKnife: '도적', banditRaider: '약탈', banditArcher: '단궁', banditShield: '검방', banditAssassin: '암살', banditDeserter: '탈영',
-  pirateDeckhand: '갑판원', pirateCutlass: '검객', pirateShield: '원방', pirateHarpoon: '작살', pirateCrossbow: '석궁', pirateTwins: '쌍검', pirateBoatswain: '갑판장',
+  banditThug: '건달', banditKnife: '도적', banditRaider: '약탈', banditArcher: '단궁', banditShield: '검방', banditAssassin: '암살', banditDeserter: '탈영', banditAxe: '도끼', banditHunter: '사냥', banditBlade: '복면', banditRavenXbow: '쇠뇌', banditBanner: '기수',
+  pirateDeckhand: '선원', pirateCutlass: '검객', pirateShield: '원방', pirateHarpoon: '작살', pirateCrossbow: '석궁', pirateTwins: '쌍검', pirateBoatswain: '닻', pirateSwab: '사환', pirateDuelist: '결투', pirateBoarder: '돌격', pirateMarksman: '저격', pirateDrummer: '북',
   crownShield:'방패', crownPike:'장창', crownCrossbow:'쇠뇌', crownMace:'철퇴', crownHeavy:'중갑', crownKnight:'창기', crownGuard:'친위', crownPriest:'사제', crownKing:'왕', raider: '약탈', shieldRaider: '방패벽', berserkRaider: '분노전사', javelinRaider: '투창', bowRaider: '사냥꾼', spearRaider: '수호자', huscarl: '호위병', hornblower: '뿔나팔', jarl: '족장', frostShield: '서리방패', warmonger: '전쟁광', bloodBreaker: '파쇄자', stormJavelin: '폭풍투창', skeleton: '병사', boneKnight: '철갑기사', pikeSkel: '장창', halberdSkel: '미늘창', bowSkel: '명궁', wraithArcher: '망령궁', ghoul: '약탈귀', boneRider: '기수', charger: '돌격', shieldSkel: '방패', archerSkel: '궁수', armoredSkel: '갑옷', spearSkel: '창병', shaman: '주술사', general: '장군', boneHusk: '잔해', thrall: '노예', sandSlave: '부역병', serf: '농노',
   sandLevy: '징집', scimitar: '곡도', twinScimitar: '쌍곡도', gladiator: '검투사', javScout: '척후', sandJavelin: '투창', heatJavelin: '열풍투창', horseScout: '정찰기병', horseRaider: '약탈기병', desertCavalry: '기병대', sandGuard: '호위대', warDrummer: '전고수', sandLord: '군주',
   whiteServant: '짐꾼', whiteRecruit: '신참', whiteSpear: '창병', whitePike: '장창', whiteVeteranPike: '정예장창', whiteAxe: '도끼', whiteHalberd: '미늘창', whiteVeteranHalberd: '정예미늘창', whiteXbow: '쇠뇌', whitePavise: '방패쇠뇌', whiteVeteranXbow: '정예쇠뇌', whiteBanner: '기수', whiteGreatsword: '대검', whiteCaptain: '총대장',
@@ -928,10 +940,16 @@ const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entrie
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 /** 무대: who the army fights in a chapter. The first chapter is always the dead; each later one is drawn from LATER_REALMS. */
-export type Realm = 'dead' | 'north' | 'south' | 'west' | 'white' | 'lion' | 'wolf';
-export const inlandRealm = (realm: Realm): realm is 'west' | 'white' | 'south' | 'lion' | 'wolf' => realm === 'west' || realm === 'white' || realm === 'south' || realm === 'lion' || realm === 'wolf';
+export type Realm = 'dead' | 'bandits' | 'pirates' | 'north' | 'south' | 'west' | 'white' | 'lion' | 'wolf';
+export const inlandRealm = (realm: Realm): realm is 'bandits' | 'west' | 'white' | 'south' | 'lion' | 'wolf' => realm === 'bandits' || realm === 'west' || realm === 'white' || realm === 'south' || realm === 'lion' || realm === 'wolf';
 export const REALMS: Record<Realm, { name: string; foe: string; intro: string; filler: UnitKind; boss: UnitKind; guards: UnitKind[]; landing: boolean; herald: UnitKind; lair: string; bossTitle: string; sail?: string; fields?: Partial<Record<Field, string>>; goals?: Partial<Record<GoalKind, { name: string; note: string; count: string }>>; }> = {
   dead: { name: '안개 낀 군도', foe: '망자', intro: '무덤에서 망자가 일어난다', filler: 'skeleton', boss: 'general', guards: ['armoredSkel', 'shieldSkel'], landing: false, herald: 'shaman', lair: '망자의 왕릉', bossTitle: '장군' },
+  bandits: { name: '까마귀 숲 군도', foe: '도적단', intro: '숲 아래 마을이 불타고 있다. 검은까마귀 도적단이 길을 막는다', filler: 'banditRaider', boss: 'varkan', guards: ['banditDeserter', 'banditShield'], landing: false, herald: 'banditBanner', lair: '까마귀 산채', bossTitle: '두목',
+    goals: { seal: { name: '포로 구출', note: '철창 곁에 서서 붙잡힌 마을 사람을 모두 풀어 줌', count: '구출' }, hunt: { name: '까마귀 기수 사냥', note: '숨은 까마귀 기수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 쓰러뜨린 곳의 길로는 더 오지 않음', count: '까마귀 기수' }, hold: { name: '마을 지키기', note: '마을 예배당을 지켜라', count: '예배당' } },
+    fields: { coast: '안개 낀 강어귀', plain: '벌목 평지', openfield: '불탄 밭', meadow: '숲속 구릉', pass: '바위 골짜기', forest: '까마귀 숲', marsh: '숲 늪지', town: '약탈당한 마을' } },
+  pirates: { name: '붉은돛 항로', foe: '해적단', intro: '섬 사이 물길에 붉은 돛이 들어찼다. 붉은돛 해적단이 뭍으로 밀려든다', filler: 'pirateDeckhand', boss: 'roque', guards: ['pirateBoatswain', 'pirateShield'], landing: true, herald: 'pirateDrummer', lair: '해적왕의 포구', bossTitle: '해적왕',
+    goals: { seal: { name: '보물 약탈', note: '상륙 지점의 보물 상자 곁에 서서 모두 차지함. 상자마다 금 +10', count: '상자' }, hunt: { name: '북잡이 사냥', note: '숨은 북잡이 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 쓰러뜨린 곳의 배는 더 오지 않음', count: '북잡이' }, hold: { name: '등대 지키기', note: '포구 등대를 지켜라', count: '등대' } },
+    fields: { coast: '해적 포구', plain: '해안 평지', openfield: '소금기 들판', meadow: '바닷가 구릉', pass: '절벽 물길', forest: '해안 숲', marsh: '갯벌', town: '불탄 항구' } },
   north: { name: '얼어붙은 해안', foe: '침략자', intro: '군도를 떠나 얼어붙은 북쪽 섬에 닿았다. 그러나 수평선 너머로 북방 전사들의 붉은 돛이 몰려온다', filler: 'raider', boss: 'jarl', guards: ['huscarl', 'shieldRaider'], landing: true, herald: 'hornblower', lair: '족장의 상륙지', bossTitle: '족장',
     goals: { seal: { name: '배 불태우기', note: '상륙 지점에 서서 배를 모두 불태움. 이기면 피오르 철퇴 종사 합류', count: '불태움' }, hunt: { name: '뿔나팔수 사냥', note: '숨은 뿔나팔수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 쓰러뜨린 곳의 배는 더 오지 않음. 이기면 피오르 철퇴 종사 합류', count: '뿔나팔수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 피오르 철퇴 종사 합류', count: '봉화' } },
     fields: { coast: '눈 덮인 해변', plain: '설원', openfield: '얼어붙은 들판', meadow: '눈 덮인 구릉', pass: '피오르 협곡', forest: '침엽수림', marsh: '얼어붙은 개펄', town: '불탄 어촌' } },
@@ -1017,7 +1035,29 @@ const WOLF_MIX: Record<Field, Partial<Record<UnitKind, number>>> = {
   marsh: { wolfSaber: .28, wolfLightHorse: .06, wolfHorseBow: .14, wolfBanner: .05, wolfLasso: .04 },
   town: { wolfSaber: .26, wolfLightHorse: .1, wolfHorseBow: .14, wolfBanner: .06, wolfLasso: .05 },
 };
-export const RAIDS: Record<Exclude<Realm, 'dead'>, Record<Field, Partial<Record<UnitKind, number>>>> = { north: NORTH_MIX, south: SOUTH_MIX, west: WEST_MIX, white: WHITE_MIX, lion: LION_MIX, wolf: WOLF_MIX };
+/** 검은까마귀 도적단: archers and knives in the woods, shields on open ground */
+const BANDIT_MIX: Record<Field, Partial<Record<UnitKind, number>>> = {
+  coast: { banditKnife: 0.16, banditArcher: 0.14, banditShield: 0.12, banditAssassin: 0.05, banditBanner: 0.05 },
+  plain: { banditKnife: 0.14, banditArcher: 0.12, banditShield: 0.16, banditAssassin: 0.05, banditBanner: 0.05 },
+  openfield: { banditKnife: 0.12, banditArcher: 0.12, banditShield: 0.18, banditAssassin: 0.04, banditBanner: 0.06 },
+  meadow: { banditKnife: 0.14, banditArcher: 0.16, banditShield: 0.12, banditAssassin: 0.05, banditBanner: 0.05 },
+  pass: { banditKnife: 0.1, banditArcher: 0.2, banditShield: 0.18, banditAssassin: 0.04, banditBanner: 0.05 },
+  forest: { banditKnife: 0.18, banditArcher: 0.2, banditShield: 0.08, banditAssassin: 0.07, banditBanner: 0.05 },
+  marsh: { banditKnife: 0.16, banditArcher: 0.16, banditShield: 0.12, banditAssassin: 0.05, banditBanner: 0.05 },
+  town: { banditKnife: 0.16, banditArcher: 0.1, banditShield: 0.16, banditAssassin: 0.06, banditBanner: 0.06 },
+};
+/** 붉은돛 해적단: cutlasses and shields off the boats, harpoons and crossbows behind */
+const PIRATE_MIX: Record<Field, Partial<Record<UnitKind, number>>> = {
+  coast: { pirateCutlass: 0.16, pirateShield: 0.14, pirateHarpoon: 0.12, pirateCrossbow: 0.06, pirateDrummer: 0.05 },
+  plain: { pirateCutlass: 0.18, pirateShield: 0.12, pirateHarpoon: 0.1, pirateCrossbow: 0.08, pirateDrummer: 0.05 },
+  openfield: { pirateCutlass: 0.2, pirateShield: 0.12, pirateHarpoon: 0.08, pirateCrossbow: 0.08, pirateDrummer: 0.05 },
+  meadow: { pirateCutlass: 0.15, pirateShield: 0.12, pirateHarpoon: 0.12, pirateCrossbow: 0.08, pirateDrummer: 0.05 },
+  pass: { pirateCutlass: 0.1, pirateShield: 0.2, pirateHarpoon: 0.1, pirateCrossbow: 0.1, pirateDrummer: 0.05 },
+  forest: { pirateCutlass: 0.18, pirateShield: 0.1, pirateHarpoon: 0.14, pirateCrossbow: 0.05, pirateDrummer: 0.05 },
+  marsh: { pirateCutlass: 0.14, pirateShield: 0.14, pirateHarpoon: 0.14, pirateCrossbow: 0.08, pirateDrummer: 0.05 },
+  town: { pirateCutlass: 0.16, pirateShield: 0.16, pirateHarpoon: 0.08, pirateCrossbow: 0.08, pirateDrummer: 0.06 },
+};
+export const RAIDS: Record<Exclude<Realm, 'dead'>, Record<Field, Partial<Record<UnitKind, number>>>> = { bandits: BANDIT_MIX, pirates: PIRATE_MIX, north: NORTH_MIX, south: SOUTH_MIX, west: WEST_MIX, white: WHITE_MIX, lion: LION_MIX, wolf: WOLF_MIX };
 /** A field's host mix in a realm. */
 export const fieldMix = (realm: Realm, field: Field) => (realm === 'dead' ? FIELDS[field].mix : RAIDS[realm][field]);
 /** 뿔나팔: raiders this close to a hornblower strike faster. (Raiders no longer break and run mid-fight: 0.131.) */
@@ -1039,7 +1079,8 @@ export const RAID = {
 };
 export const LATER_REALMS: Realm[] = ['north', 'south', 'west'];
 export const CHAPTER_THREE_REALMS: Realm[] = ['white', 'lion', 'wolf'];
-export const realmsForChapter = (chapter: number): Realm[] => chapter <= 1 ? ['dead'] : chapter === 2 ? LATER_REALMS : chapter === 4 ? ['west'] : CHAPTER_THREE_REALMS;
+export const CHAPTER_ONE_REALMS: Realm[] = ['dead', 'bandits', 'pirates'];
+export const realmsForChapter = (chapter: number): Realm[] => chapter <= 1 ? CHAPTER_ONE_REALMS : chapter === 2 ? LATER_REALMS : chapter === 4 ? ['west'] : CHAPTER_THREE_REALMS;
 export const codexRealmOrder = () => [...new Set(Array.from({ length: CAMPAIGN.chapters }, (_, i) => realmsForChapter(i + 1)).flat())];
 export const codexOriginOrder = (): Origin[] => [...PEOPLES, ...new Set(codexRealmOrder().map(houseOf))];
 export const MACE_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['retainer','oathshield','oathguard','maceman','heavyMace','whiteServant','ironMarshal','crownMace','crusher','hammerer','armorBreaker','marshMace','marshVeteranMace','marshGuard']);
@@ -1053,6 +1094,10 @@ export const MACE_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['retainer','
 export const FOE_TREES: Record<Realm, { zero: UnitKind; root: UnitKind; lines: [UnitKind, UnitKind, UnitKind][]; specials: UnitKind[]; boss: UnitKind }> = {
   dead: { zero: 'boneHusk', root: 'skeleton', boss: 'general', specials: ['shaman'],
     lines: [['shieldSkel', 'armoredSkel', 'boneKnight'], ['spearSkel', 'pikeSkel', 'halberdSkel'], ['archerSkel', 'bowSkel', 'wraithArcher'], ['charger', 'ghoul', 'boneRider']] },
+  bandits: { zero: 'banditThug', root: 'banditRaider', boss: 'varkan', specials: ['banditBanner'],
+    lines: [['banditShield', 'banditAxe', 'banditDeserter'], ['banditKnife', 'banditAssassin', 'banditBlade'], ['banditArcher', 'banditHunter', 'banditRavenXbow']] },
+  pirates: { zero: 'pirateSwab', root: 'pirateDeckhand', boss: 'roque', specials: ['pirateDrummer'],
+    lines: [['pirateShield', 'pirateBoarder', 'pirateBoatswain'], ['pirateCutlass', 'pirateTwins', 'pirateDuelist'], ['pirateHarpoon', 'pirateCrossbow', 'pirateMarksman']] },
   north: { zero: 'thrall', root: 'raider', boss: 'jarl', specials: ['hornblower', 'huscarl'],
     lines: [['shieldRaider', 'spearRaider', 'frostShield'], ['berserkRaider', 'warmonger', 'bloodBreaker'], ['javelinRaider', 'bowRaider', 'stormJavelin']] },
   south: { zero: 'sandSlave', root: 'sandLevy', boss: 'sandLord', specials: ['warDrummer', 'sandGuard'],
@@ -1108,6 +1153,8 @@ export const FIELDS: Record<Field, { name: string; note: string; trees: number; 
 export const FIELD_LIST = Object.keys(FIELDS) as Field[];
 /** 세력별 지형 비중: each realm's battles lean toward the ground of its concept (the dead and the north keep an even draw). */
 export const REALM_FIELDS: Partial<Record<Realm, Partial<Record<Field, number>>>> = {
+  bandits: { forest: 3, meadow: 2, pass: 2, town: 1.5, marsh: 1, plain: 1, coast: 1, openfield: 0.3 }, // 숲·골짜기·약탈당한 마을
+  pirates: { coast: 4, town: 2, marsh: 1.5, meadow: 1, plain: 1, forest: 1, pass: 1, openfield: 0.3 }, // 포구·항구·갯벌
   south: { pass: 3, openfield: 2, plain: 2, coast: 2, meadow: 1, forest: 1, marsh: 0.5, town: 1 }, // 협곡·사막 평원·바위 언덕
   west: { plain: 3, meadow: 2, town: 2, forest: 1, marsh: 1, coast: 1.5, pass: 1.5, openfield: 0.5 }, // 잿빛 평원과 성읍
   white: { pass: 3, coast: 3, forest: 2, meadow: 1, town: 1, plain: 0.5, marsh: 0.5, openfield: 0 }, // 산길·바위 산록·침엽수림
@@ -1235,6 +1282,7 @@ export const HUTS = {
 
 export const GOAL = {
   row: 7, // the eighth step: the chapter's special objective after the early village
+  chestGold: 10, // 보물 약탈 (해적단의 봉인 임무): each chest taken
   sealTime: 6, // seconds an ally must stand on a grave with no foe close to seal it
   sealReach: 1.8, sealGuard: 2.5, // a little more forgiving to occupy; nearby enemies still contest it
   sealEvery: 9, // every few seconds the dead come out of every grave still open, for as long as any stands open
@@ -1301,7 +1349,9 @@ export const MODE = {
 export type EliteKind = 'shieldwall' | 'archers' | 'riders' | 'ritual' | 'raidWall' | 'berserks' | 'skirmish' | 'housecarls'
   | 'sandRiders' | 'javelinStorm' | 'bladeBand' | 'lordGuard' | 'ironWall' | 'boltLine' | 'maceBand' | 'marshalGuard' | 'whitePikeSquare' | 'whiteHalberdCompany' | 'whiteBoltGuard' | 'whiteCaptainGuard'
   | 'lionKnightCharge' | 'lionShieldLine' | 'lionLongbowLine' | 'lionCommanderGuard'
-  | 'wolfHorseArchers' | 'wolfLancerCharge' | 'wolfSaberBand' | 'wolfKhanGuard';
+  | 'wolfHorseArchers' | 'wolfLancerCharge' | 'wolfSaberBand' | 'wolfKhanGuard'
+  | 'banditAmbush' | 'banditKnives' | 'banditShields' | 'banditRavens'
+  | 'pirateBoarding' | 'pirateCrew' | 'pirateVolley' | 'pirateCaptains';
 /** 정예 종류별 병력 배수 (ROUTE.eliteCrowd 위에 곱한다): 방패·철퇴·친위대처럼 등급이 오르면 뚫기 힘든 무리는 적게,
  *  활·쇠뇌처럼 쉽게 무너지는 무리는 조금 많이. 시뮬로 같은 단계 일반 전투보다 확실히 어렵되 이길 수 있게 맞춘 값. */
 export const ELITE_CROWD: Partial<Record<EliteKind, number>> = {
@@ -1312,6 +1362,8 @@ export const ELITE_CROWD: Partial<Record<EliteKind, number>> = {
   whitePikeSquare: 0.9, whiteHalberdCompany: 0.75, whiteBoltGuard: 1, whiteCaptainGuard: 0.8,
   lionKnightCharge: 0.85, lionShieldLine: 1, lionLongbowLine: 1, lionCommanderGuard: 1,
   wolfHorseArchers: 0.75, wolfLancerCharge: 0.85, wolfSaberBand: 0.85, wolfKhanGuard: 0.9,
+  banditAmbush: 1.05, banditKnives: 0.85, banditShields: 0.8, banditRavens: 0.9,
+  pirateBoarding: 0.8, pirateCrew: 0.85, pirateVolley: 1, pirateCaptains: 0.85,
 };
 export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partial<Record<UnitKind, number>>; captain: UnitKind }> = {
   shieldwall: { name: '방패 대열', note: '방패·창 밀집. 도끼 추천', captain: 'shieldSkel',
@@ -1322,6 +1374,24 @@ export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partia
     mix: { charger: 0.5, armoredSkel: 0.15, spearSkel: 0.05 } },
   ritual: { name: '망자의 의식', note: '주술사 우선 처치', captain: 'shaman',
     mix: { shaman: 0.3, shieldSkel: 0.2, armoredSkel: 0.1 } },
+  // 검은까마귀 도적단
+  banditAmbush: { name: '숲길 매복', note: '궁수 다수. 방패·기병 추천', captain: 'banditArcher',
+    mix: { banditArcher: 0.4, banditKnife: 0.2, banditShield: 0.1 } },
+  banditKnives: { name: '칼잡이 무리', note: '단검·암살자 돌진. 방패·창 대열 추천', captain: 'banditAssassin',
+    mix: { banditKnife: 0.35, banditAssassin: 0.2, banditRaider: 0.15 } },
+  banditShields: { name: '산채 방패벽', note: '방패·도끼 밀집. 활·도끼 추천', captain: 'banditShield',
+    mix: { banditShield: 0.4, banditRaider: 0.2, banditArcher: 0.1 } },
+  banditRavens: { name: '까마귀 친위대', note: '까마귀 기수 우선 처치', captain: 'banditBanner',
+    mix: { banditBanner: 0.12, banditShield: 0.25, banditAssassin: 0.15 } },
+  // 붉은돛 해적단
+  pirateBoarding: { name: '도선 돌격대', note: '방패 돌격. 창·방패 추천', captain: 'pirateShield',
+    mix: { pirateShield: 0.4, pirateCutlass: 0.2, pirateDeckhand: 0.1 } },
+  pirateCrew: { name: '커틀러스 선원', note: '검객 돌격. 창병 추천', captain: 'pirateCutlass',
+    mix: { pirateCutlass: 0.4, pirateTwins: 0.1, pirateDeckhand: 0.15 } },
+  pirateVolley: { name: '작살·석궁 갑판', note: '작살·석궁 다수. 방패·기병 추천', captain: 'pirateHarpoon',
+    mix: { pirateHarpoon: 0.3, pirateCrossbow: 0.2, pirateShield: 0.15 } },
+  pirateCaptains: { name: '해적왕 친위대', note: '북잡이 우선 처치', captain: 'pirateDrummer',
+    mix: { pirateDrummer: 0.12, pirateShield: 0.2, pirateTwins: 0.15 } },
   // 북방
   raidWall: { name: '방패벽 선단', note: '방패·창 밀집. 도끼 추천', captain: 'huscarl',
     mix: { shieldRaider: 0.35, spearRaider: 0.25, huscarl: 0.1 } },
@@ -1364,7 +1434,7 @@ export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partia
     mix: { executioner: 0.2, standardBearer: 0.12, ironShield: 0.2 } },
 };
 /** Which elites each realm sends. */
-export const REALM_ELITES: Record<Realm, EliteKind[]> = { dead: ['shieldwall', 'archers', 'riders', 'ritual'], north: ['raidWall', 'berserks', 'skirmish', 'housecarls'],
+export const REALM_ELITES: Record<Realm, EliteKind[]> = { dead: ['shieldwall', 'archers', 'riders', 'ritual'], bandits: ['banditAmbush', 'banditKnives', 'banditShields', 'banditRavens'], pirates: ['pirateBoarding', 'pirateCrew', 'pirateVolley', 'pirateCaptains'], north: ['raidWall', 'berserks', 'skirmish', 'housecarls'],
   south: ['sandRiders', 'javelinStorm', 'bladeBand', 'lordGuard'], west: ['ironWall', 'boltLine', 'maceBand', 'marshalGuard'], white: ['whitePikeSquare','whiteHalberdCompany','whiteBoltGuard','whiteCaptainGuard'],
   lion: ['lionKnightCharge', 'lionShieldLine', 'lionLongbowLine', 'lionCommanderGuard'], wolf: ['wolfHorseArchers', 'wolfLancerCharge', 'wolfSaberBand', 'wolfKhanGuard'] };
 export const ELITE_LIST = REALM_ELITES.dead;
@@ -1539,6 +1609,8 @@ const drawn = (ids: EventId[]) => ids.filter((id) => EV_ART.includes(id));
 const NEW_COMMON = drawn(['mercs', 'sellswords', 'fieldHospital', 'duel', 'gamble', 'oldMap', 'spring', 'hunt', 'deserter', 'smith', 'oldField', 'brokenCart', 'storyteller', 'plague', 'instructor', 'ambush']);
 export const REALM_EVENTS: Record<Realm, EventId[]> = {
   dead: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', ...NEW_COMMON, ...drawn(['tomb', 'lantern', 'watchman', 'greyKnights'])],
+  bandits: ['armory', 'refugees', 'chapel', 'merchant', 'ruins', 'burnt', ...NEW_COMMON, ...drawn(['watchman', 'greyKnights'])],
+  pirates: ['wreck', 'burnt', 'whalers', 'refugees', 'merchant', 'trader', ...NEW_COMMON, ...drawn(['lantern', 'greyKnights'])],
   north: ['wreck', 'burnt', 'captive', 'ice', 'whalers', 'abbey', 'storm', 'trader', ...NEW_COMMON, ...drawn(['runestone'])],
   south: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader', ...NEW_COMMON, ...drawn(['oasis', 'sandstorm', 'slavers'])],
   west: ['wreck', 'burnt', 'captive', 'whalers', 'abbey', 'trader', ...NEW_COMMON, ...drawn(['ironMine', 'taxman', 'boltNest'])],
@@ -2012,6 +2084,12 @@ export const PLAY_TREES: Record<FoePeople, PlayTree> = {
   dead: { name: '망자 군단', blurb: '무덤에서 일어난 군단. 보병·궁·돌격 세 갈래, 돌격은 3티어에서 두 갈래로 끝남. 망령 궁수가 군단의 얼굴', recruit: 'boneHusk', face: 'wraithArcher',
     recruitNote: '반쯤 부서진 해골 신병. 싸게 많이 세움',
     up: { boneHusk: ['skeleton', 'archerSkel', 'charger'], skeleton: ['armoredSkel', 'pikeSkel'], armoredSkel: ['boneKnight'], archerSkel: ['bowSkel'], bowSkel: ['wraithArcher'], charger: ['ghoul', 'boneRider'] } },
+  bandits: { name: '검은까마귀 도적단', blurb: '단검·검방·활 세 갈래. 약탈병이 3티어에서 방패와 도끼로 갈리고, 단검은 4티어까지. 탈영 기사가 도적단의 얼굴', recruit: 'banditThug', face: 'banditDeserter',
+    recruitNote: '몽둥이를 든 건달. 싸고 빠르게 모임',
+    up: { banditThug: ['banditRaider', 'banditKnife', 'banditArcher'], banditRaider: ['banditShield', 'banditAxe'], banditShield: ['banditDeserter'], banditKnife: ['banditAssassin'], banditAssassin: ['banditBlade'], banditArcher: ['banditHunter'] } },
+  pirates: { name: '붉은돛 해적단', blurb: '갑판원이 3티어에서 검객·방패·쌍검 셋으로 갈리고, 작살은 3티어 석궁에서 끝남. 갑판장이 해적단의 얼굴', recruit: 'pirateSwab', face: 'pirateBoatswain',
+    recruitNote: '몽둥이를 든 사환. 갑판 맨 끝의 손',
+    up: { pirateSwab: ['pirateDeckhand', 'pirateHarpoon'], pirateDeckhand: ['pirateCutlass', 'pirateShield', 'pirateTwins'], pirateTwins: ['pirateDuelist'], pirateShield: ['pirateBoatswain'], pirateHarpoon: ['pirateCrossbow'] } },
   north: { name: '북방 약탈단', blurb: '도끼와 둥근 방패의 바다 전사. 근접이 3티어에서 셋으로 갈리고, 투척 갈래는 3티어에서 끝남', recruit: 'thrall', face: 'huscarl',
     recruitNote: '몽둥이를 든 신병. 약탈단의 맨 앞줄',
     up: { thrall: ['raider', 'javelinRaider'], raider: ['shieldRaider', 'berserkRaider', 'spearRaider'], berserkRaider: ['bloodBreaker'], spearRaider: ['huscarl'], javelinRaider: ['bowRaider', 'stormJavelin'] } },

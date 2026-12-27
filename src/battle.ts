@@ -938,7 +938,7 @@ export function goalState(b: Battle): { done: boolean; lost: boolean; text: stri
   const foes = b.units.filter((u) => alive(u) && u.side === 'enemy');
   if (b.goal === 'seal') {
     const shut = b.seals!.filter((s) => s >= GOAL.sealTime).length;
-    return { done: shut === b.seals!.length && !foes.length, lost: false, text: `✚ ${REALMS[b.realm].goals?.seal?.count ?? '봉인'} ${shut}/${b.seals!.length}` };
+    return { done: shut === b.seals!.length && !foes.length, lost: false, text: `${b.realm === 'bandits' ? '⛓' : b.realm === 'pirates' ? '◆' : '✚'} ${REALMS[b.realm].goals?.seal?.count ?? '봉인'} ${shut}/${b.seals!.length}` };
   }
   if (b.goal === 'hunt') {
     const left = b.units.filter((u) => u.marked && alive(u)).length;

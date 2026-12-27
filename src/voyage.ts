@@ -6,7 +6,7 @@ import type { Realm } from './data.ts';
 export type Isle = Realm | 'lion' | 'wolf' | 'capital' | 'ruin';
 export type Spot = { x: number; y: number; w: number; chapter: number };
 /** The islands of each chapter: the one the run went to (or goes to) sits in the middle, the others above and below. */
-const COLUMNS: Isle[][] = [['dead'], ['north', 'west', 'south'], ['white', 'lion', 'wolf'], ['capital']];
+const COLUMNS: Isle[][] = [['bandits', 'dead', 'pirates'], ['north', 'west', 'south'], ['white', 'lion', 'wolf'], ['capital']];
 const COL_X = [2.0, 3.15, 4.3, 5.45], ISLE_W = 0.8, STACK = 0.58; // in screen heights; the stacked ones are cut off at the edge
 export const WORLD_W = 6.3; // the chart's width in screen heights
 /** 폐허가 된 대륙: the ruined homeland the army sets out from. Its picture (4:3) is the continent's eastern shore, the
@@ -79,6 +79,7 @@ export function sail(chapter: number, to: Isle, past: Isle[], names: Partial<Rec
     for (const id of ISLE_LIST) {
       const d = ISLES[id], img = document.createElement('img');
       img.src = art(id); img.alt = ''; img.className = 'voyage-isle';
+      img.onerror = () => { img.onerror = null; img.src = art('dead'); }; // an island with no picture yet: 1장's own stands in
       if (!seen.has(id)) img.classList.add('fog'); // ahead, or not this run's road
       if (id === to) img.classList.add('fog', 'goal');
       img.style.left = `${(d.x - d.w / 2) * H}px`; img.style.width = `${d.w * H}px`; img.style.top = `${d.y * H}px`;

@@ -522,7 +522,7 @@ test('player attack-move orders close to fight with a lancer or knight and resum
 
 
 test('listed factions follow chapter progression and only lance riders can charge',()=>{
- assert.deepEqual(codexRealmOrder(),['dead','north','south','west','white','lion','wolf']);
+ assert.deepEqual(codexRealmOrder(),['dead','bandits','pirates','north','south','west','white','lion','wolf']);
  assert.deepEqual(codexOriginOrder(),['coast','mountain','forest','wetland','nomad','greytower','noble','crescent','citadel','alpine','ashen','hawk']);
  assert.equal(!!UNITS.horseRaider.charge,false); assert.equal(!!UNITS.horseArcher.charge,false);
  assert.ok(UNITS.horseScout.charge && UNITS.lancer.charge && UNITS.knight.charge);
@@ -712,7 +712,7 @@ test('측면 우회: a fighter behind a friend already engaged walks round to an
 });
 
 test('직선 이동: on open level ground a move order walks a straight line, not a hex-grid zigzag', () => {
-  const army = newArmy(1, ['swordsman'], 9);
+  const army = newArmy(1, ['swordsman'], 9, undefined, undefined, 'dead');
   const battle = startBattle(makeIsland(9), army, 9);
   battle.nextWave = Infinity;
   const u = battle.units.find((o) => o.side === 'ally' && !o.hero)!;
