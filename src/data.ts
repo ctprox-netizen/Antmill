@@ -1891,7 +1891,7 @@ export type RelicId =
   | 'coastFlag' | 'clanShield' | 'hammer' | 'ram' | 'horn' | 'mail' | 'contract' | 'seal' | 'ledger' | 'bloodFlag'
   | 'royalBanner' | 'goldQuiver' | 'crownHelm' | 'wagon' | 'ballista'
   | 'generalHelm' | 'tombSeal' | 'jarlMace' | 'redSail' | 'sandDrum' | 'goldCrescent' | 'marshalBaton' | 'siegeXbow' | 'captainPurse' | 'whitePikes'
-  | 'lionLance' | 'royalBow' | 'wolfPelt' | 'khanBow' | 'crowCloak' | 'varkanSack' | 'roqueHook' | 'rumKeg' | 'hornRing' | 'steppeBanner' | 'lastArrows';
+  | 'lionLance' | 'royalBow' | 'wolfPelt' | 'khanBow' | 'crowCloak' | 'varkanSack' | 'roqueHook' | 'rumKeg' | 'hornRing' | 'steppeBanner' | 'lastArrows' | 'battleSheath' | 'gateShield' | 'spearOrder' | 'throwBelt' | 'warhorse' | 'throwGrip';
 /** fit: which soldiers it helps, so an elite's spoils can be sure to hold one for the army at hand (army.ts fits). */
 export type RelicFit = 'horseArcher' | 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'charge' | 'thrown' | 'hero' | null;
 export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit; boss?: Realm | 'lion' | 'wolf' }> = {
@@ -1903,16 +1903,16 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   feather: { tier: 1, name: '사냥꾼의 깃털', note: '숲 출신 병사 이동 +15%', fit: 'forest' },
   horseshoe: { tier: 1, name: '편자 꾸러미', note: '돌격 피해 +30%', fit: 'charge' },
   levy: { tier: 1, name: '징집 명부', note: '마을 고용 비용 -10', fit: null },
-  bell: { tier: 1, name: '성당 종', note: '전투 승리 금 +10', fit: null },
+  bell: { tier: 1, name: '성당 종', note: '전투에서 이기면 부상병 1명이 회복 (이번 전투에서 다친 병사 제외)', fit: null },
   journal: { tier: 1, name: '노병의 일지', note: '병사가 얻는 경험치 +20%', fit: null },
   canteen: { tier: 1, name: '군용 수통', note: '근접 병종 체력 +10%', fit: 'melee' },
-  boots: { tier: 1, name: '가죽 장화', note: '아군 모두 이동 +8%', fit: null },
+  boots: { tier: 1, name: '가죽 장화', note: '아군 모두 이동 +12%', fit: null },
   marchMap: { tier: 1, name: '행군 지도', note: '야영지 효과 +50%', fit: null },
   shell: { tier: 1, name: '순례자의 조가비', note: '갈림길에서 얻는 금·경험치 +30%', fit: null },
   cloak: { tier: 1, name: '장수의 망토', note: '장수 체력 +15%', fit: 'hero' },
   pitch: { tier: 1, name: '송진 항아리', note: '활·쇠뇌 아군의 공격이 10% 확률로 불을 붙임(투창·투석은 제외), 모든 불이 2초 더 탄다', fit: 'ranged' },
   javQuiver: { tier: 1, name: '가죽 투창 통', note: '투척 능력 아군 던질 무기 +1', fit: 'thrown' },
-  helm: { tier: 1, name: '철 투구', note: '아군이 받는 화살 피해 -8%', fit: null },
+  helm: { tier: 1, name: '철 투구', note: '아군이 받는 화살 피해 -15%', fit: null },
   rope: { tier: 1, name: '매듭 밧줄', note: '아군이 진흙·덤불·바위·비탈에서 느려지지 않는다', fit: null },
   drum: { tier: 1, name: '군악대 북', note: '웨이브가 일어날 때 5초간 아군 이동 +30%', fit: null },
   coastFlag: { tier: 2, name: '해안 연대 군기', note: '돌격 저지 능력 아군 공격력 +20%', fit: 'spear' },
@@ -1930,6 +1930,12 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   hornRing: { tier: 2, name: '뿔 깍지', note: '궁기병이 움직이면서 쏜 화살 피해 +25%', fit: 'horseArcher' },
   steppeBanner: { tier: 1, name: '초원의 바람 깃발', note: '궁기병이 근접 공격을 받으면 2초간 이동 +35% (궁기병마다 6초에 한 번)', fit: 'horseArcher' },
   lastArrows: { tier: 2, name: '마지막 화살', note: '궁기병 화살통의 마지막 3발은 피해 2배', fit: 'horseArcher' },
+  battleSheath: { tier: 3, name: '백전의 칼집', note: '근접 병사가 근접 공격으로 적을 쓰러뜨리면 3초간 공격 간격 -25%', fit: 'melee' },
+  gateShield: { tier: 3, name: '성문 방패', note: '방패 병사는 체력이 절반 아래로 떨어지면 받는 피해 -35%', fit: 'shield' },
+  spearOrder: { tier: 3, name: '창벽 군령', note: '돌격을 막아낸 돌격 저지 병사는 5초간 받는 피해 -30%', fit: 'spear' },
+  throwBelt: { tier: 3, name: '투척병의 허리띠', note: '투척 병사가 던질 무기를 다 쓰면 전투마다 한 번 2개를 다시 얻음', fit: 'thrown' },
+  warhorse: { tier: 3, name: '군마 혈통서', note: '기마 병사 체력 +20%, 이동 +5%', fit: 'mounted' },
+  throwGrip: { tier: 2, name: '무게추 손잡이', note: '투척 능력 아군의 투척 피해 +20%', fit: 'thrown' },
   crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 체력·공격 +20%', fit: 'hero' },
   wagon: { tier: 3, name: '보급 마차', note: '부대 상한 +2명, 앞으로 들를 마을마다 지원자 +1명', fit: null },
   ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '쇠뇌 볼트가 일직선을 모두 꿰뚫는다', fit: 'xbow' },
@@ -1968,7 +1974,7 @@ export const RELIC_DROP = {
   eliteOffer: 3, eliteTiers: [0.5, 0.42, 0.08], eliteTiersLate: [0.3, 0.5, 0.2], lateRow: 10, // an elite: choose one of three, richer late in the chapter
   merchantWares: 2, merchantTiers: [0.6, 0.35, 0.05], price: [0, 50, 90, 160],
   ruinsTiers: [0.7, 0.3, 0], ruinsGold: 50,
-  contractGold: 15, ledgerGold: 30, ledgerNoRoom: 60, bellGold: 10, levyOff: 10,
+  contractGold: 15, ledgerGold: 30, ledgerNoRoom: 60, levyOff: 10,
 };
 
 

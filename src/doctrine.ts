@@ -116,10 +116,10 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['받는 피해 −10%, 공격 +10%', { hp: 0.1, taken: -0.1, dmg: 0.1 }],
     ['적을 쓰러뜨릴 때마다 자기 체력 6% 회복', { hp: 0.1, taken: -0.1, dmg: 0.1, killHeal: 0.06 }],
   ] },
-  recruitDrill: { name: '신병 훈련', group: 'role', who: '1단계 신병', counts: (k) => !!UNITS[k].origin && (UNITS[k].tier ?? 1) === 1, steps: [
+  recruitDrill: { name: '신병 훈련', group: 'role', who: '2단계 이하 병사', at: [2, 4, 6], counts: (k) => !!UNITS[k].origin && (UNITS[k].tier ?? 1) <= 2, steps: [
     ['경험치 +30%', { xp: 0.3 }],
-    ['경험치 +20%, 다음 전투까지 신병 승급 비용 −25%', { xp: 0.5, recruitCut: 0.25 }],
-    ['전투가 끝나면 신병 1명의 경험치가 승급 기준까지 참', { xp: 0.5, recruitCut: 0.25, freePromote: true }],
+    ['경험치 +20%, 다음 전투까지 2단계 이하 병사 승급 비용 −25%', { xp: 0.5, recruitCut: 0.25 }],
+    ['전투가 끝나면 2단계 이하 병사 1명의 경험치가 승급 기준까지 참', { xp: 0.5, recruitCut: 0.25, freePromote: true }],
   ] },
   // ---- 부족 ----
   coastLine: { name: '해안 연대', group: 'people', origin: 'coast', at: DOCTRINE.peopleAt, who: '해안 도시 병사', counts: of('coast'), steps: [

@@ -603,3 +603,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.233.0: 1장 도적단·해적단 정식 공개(CH1_EXTRA_LIVE=true). 해적 보스 전장 bossLair 'pirates'(붉은돛 포구). 지역 장수 rena(bandits)·drek(pirates). 투척=근접 병종, 투척 피해는 자기 능력치+throwDmg만.
 - 0.234.0: 상륙 시 army.peoples 유지(적 세력 원정 2장 민족 4개 버그), 예전 저장 복구. 도적단·해적단 보스 유물 4종(crowCloak, varkanSack, roqueHook, rumKeg)으로 보스 보상·교리 선택 복구. 폰 자동 품질 해상도 1.25배 시작·땅 메시 0.7배(setTerrainDetail).
 - 0.235.0: 궁기병 묶음. RelicFit/EquipmentFit 'horseArcher'(quiver 있는 병종). 유물 hornRing·steppeBanner·lastArrows, 장비 spareQuiver·shortBow·curvedSabre, 교리 ringShot·steppeRider(2·4·6). Unit.quiverMax가 늘어난 화살통 상한. 이동 사격 피해는 stillFor(0.3) 기준, 더하기로 중첩.
+- 0.236.0: 직군 전설 유물 battleSheath·gateShield·spearOrder·throwBelt·warhorse, 희귀 throwGrip. 4티어 장비 masterBow·siegeFrame·fortShield·knightPike·twinAxe·steelBarding(fx boltDmg·ignoreShield·braceStun·doubleThrow·meleeTaken). bell=승리 시 부상병 1명 회복(bellGold 삭제), helm 0.85, boots 1.12. recruitDrill은 tier<=2를 2·4·6에서 센다.

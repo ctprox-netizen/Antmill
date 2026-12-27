@@ -46,3 +46,17 @@ test('궁기병 묶음이 든 전투가 끝까지 돌아간다', () => {
   for (let i = 0; i < 60 * 40 && !b.over; i++) step(b, 1 / 60);
   assert.ok(b.units.some((x) => x.side === 'ally' && x.kind === 'horseArcher' && (x.arrows ?? 0) >= 0));
 });
+
+test('직군 전설 유물·4티어 장비를 다 단 전투가 끝까지 돌아간다', () => {
+  const kinds = ['conscript', 'shieldbearer', 'axeman', 'nomadJavelin', 'horseArcher', 'hunter'] as UnitKind[];
+  const a = newArmy(1, kinds as never, 41);
+  a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = 1; });
+  a.relics = ['battleSheath', 'gateShield', 'spearOrder', 'throwBelt', 'warhorse', 'throwGrip', 'bell', 'helm', 'boots'];
+  const gear = ['knightPike', 'fortShield', undefined, 'twinAxe', 'steelBarding', 'masterBow'];
+  a.soldiers.forEach((s, i) => { if (gear[i]) (s as { equipment?: string }).equipment = gear[i]; });
+  a.doctrines = ['recruitDrill'];
+  const b = startBattle(makeIsland(41), a, 41);
+  assert.equal(b.docs?.[0].tier, 2, '2단계 이하 병사를 센다');
+  for (let i = 0; i < 60 * 40 && !b.over; i++) step(b, 1 / 60);
+  assert.ok(b.units.length > 0);
+});

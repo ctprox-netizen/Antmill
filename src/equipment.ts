@@ -14,6 +14,10 @@ export type EquipmentFx = {
   range?: number; // shoots this much farther
   arrows?: number; // 궁기병: more arrows in the quiver
   shotCd?: number; // 궁기병: shoots this much quicker (the sword not)
+  boltDmg?: number; ignoreShield?: true; // 공성용 쇠뇌 틀: a heavier bolt, no shield turns it
+  braceStun?: number; // 기사 사냥 장창: a charge stopped stands stunned this much longer
+  doubleThrow?: number; // 쌍날 투척도끼: this often a second weapon flies with the first (one spent)
+  meleeTaken?: number; // 강철 마갑: less from blows up close
   sabreDmg?: number; fastDraw?: true; // 궁기병: harder with the sword drawn; draws it in half the time
 };
 export type EquipmentStats = {
@@ -71,6 +75,12 @@ export const EQUIPMENT = {
  barbedJav:{name:'미늘 투창촉',tier:3,price:102,fit:'thrown',note:'공격력 +15%, 맞은 적이 두 배로 오래 비틀거린다',stats:{dmg:.15,fx:{throwStun:2}}},
  // 4 전설
  dragonScale:{name:'용비늘 갑옷',tier:4,price:185,note:'최대 체력 +18%, 방어력 +2, 원거리 피해 10% 감소',stats:{hp:.18,def:2,shield:.90}},
+ masterBow:{name:'명궁의 활',tier:4,price:190,fit:'ranged',note:'사거리 +1, 사격 간격 -10%',stats:{fx:{range:1,shotCd:.1}}},
+ siegeFrame:{name:'공성용 쇠뇌 틀',tier:4,price:192,fit:'xbow',note:'볼트 피해 +25%, 적의 방패가 볼트를 막지 못한다',stats:{fx:{boltDmg:.25,ignoreShield:true}}},
+ fortShield:{name:'탑 방패',tier:4,price:188,fit:'shield',note:'방어력 +3, 받는 원거리 피해 -20%',stats:{def:3,shield:.8}},
+ knightPike:{name:'기사 사냥 장창',tier:4,price:186,fit:'spear',note:'기병에게 주는 피해 +50%, 돌격을 막으면 기절 +0.5초',stats:{fx:{antiHorse:.5,braceStun:.5}}},
+ twinAxe:{name:'쌍날 투척도끼',tier:4,price:186,fit:'thrown',note:'던질 때 20% 확률로 하나 더 던진다 (무기는 하나만 줄어듦)',stats:{fx:{doubleThrow:.2}}},
+ steelBarding:{name:'강철 마갑',tier:4,price:190,fit:'mounted',note:'최대 체력 +25%, 받는 근접 피해 -15%',stats:{hp:.25,fx:{meleeTaken:.15}}},
  kingslayer:{name:'왕살해자의 검',tier:4,price:195,fit:'melee',note:'공격력 +20%, 방어력 관통 +10%',stats:{dmg:.20,pierce:.10}},
  phantomBoots:{name:'유령 기병화',tier:4,price:190,note:'이동 속도 +15%, 회피 +5%, 최대 체력 -7%',stats:{speed:.15,eva:5,hp:-.07}},
 } satisfies Record<string, EquipmentDef>;
