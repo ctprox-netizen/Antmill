@@ -42,10 +42,11 @@ import { meleeClass, defOf, setAuto, silentWave, hireMercs, addFoeHero, attack, 
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { FIELD_KEY, drawFieldMap, fieldSteps, openingYaw, GEAR_TAG, Preview, View, setTerrainDetail, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
-import { forget, load, noteRelic, save, seenRelics, noteEquipment, seenEquipment, perkEarned, earnPerk, spendPerk, type At } from './save.ts';
+import { forget, load, loadReport, PERM_CORE, guardPermanent, snapshotPermanent, noteRelic, save, seenRelics, noteEquipment, seenEquipment, perkEarned, earnPerk, spendPerk, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 import { addFeatures } from './features.ts';
+import { hasSaveFile, mirrorNow, mirrorSoon, restoreFromFile, exportSave, unpackSave, applySave, openSaveFolder, ago } from './saveFile.ts';
 import { FOE_UNLOCK, foeBossKills, foeSlots, forgetFoeBosses, noteFoeBoss, unlockedFoes } from './unlocks.ts';
 import { playStory } from './story.ts';
 import { escapeHost, escapeIsland, escapeMap, escapeMapHint, escapeRoute, type EscapeBattle } from './escapeTutorial.ts';
@@ -62,6 +63,19 @@ import { TIPS, tipsSeen, markTip, resetTips, tipsOff, setTipsOff, type TipId } f
 import { openUnitHistory } from './unitHistory.ts';
 import { RosterDrag } from './rosterDrag.ts';
 import { resolveCursor, CURSOR_HOTSPOTS, cursorImageSource, nativeCursor, type GameCursor, type CursorSize, type CursorUI, type CursorState } from './cursorState.ts';
+const KEEP_KEYS = new Set(['isles-always-confine', 'isles-cursor-size', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-gear-tag', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
+  'isles-quality', 'isles-text-size', 'isles-show-info', 'isles-terrain-aid', 'isles-vol', 'isles-window', 'isles-windowed', 'isles.settingsTab', 'isles.exe', 'isles.tipsOff']);
+// 0.244.3 영구 데이터 보호: anything of lasting progress found garbled or wiped is put back from its backup, then a fresh copy is taken
+const permRestored = (() => { try { return guardPermanent(localStorage, Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? ''), KEEP_KEYS); } catch { return 0; } })();
+if (permRestored) { sessionStorage.setItem('isles-restored', 'perm:' + permRestored); location.reload(); } // read again from the start, so nothing that read the lost values first writes them back
+{ const note = sessionStorage.getItem('isles-restored'); if (note) { sessionStorage.removeItem('isles-restored'); setTimeout(() => toast(note === 'all' ? '저장 파일(문서\\ISLES)에서 진행 데이터를 불러왔습니다' : note === 'run' ? '손상된 원정 저장을 저장 파일에서 복구했습니다' : `손상된 해금·기록 데이터 ${note.slice(5)}개를 백업에서 복구했습니다`), 1800); } }
+// the Windows app: a storage that has lost everything (a new PC, a wiped webview) or a run that cannot be read is taken back from the save file
+if (hasSaveFile) void (async () => {
+  load(localStorage);
+  const r = await restoreFromFile(localStorage, PERM_CORE, loadReport.problem === 'corrupt');
+  if (r) { sessionStorage.setItem('isles-restored', r); location.reload(); return; }
+  void mirrorNow(localStorage, __VERSION__);
+})();
 
 // No native hover tooltips (the white browser box): every title attribute becomes the aria-label, and SVG <title> children go the same way.
 function stripTips(root: ParentNode | Element) {
@@ -148,8 +162,26 @@ let escapeHarborAt = 0;
 let skipEscapePrologue = false;
 let practicePointer: TutorialPointer | undefined;
 let practiceBase = 0; // soldiers before the practice village: 고용 단계가 끝났는지
-const keep = (where: At = at) => { at = where; if (tutorial || practiceStage || testing || (!army?.heroes.length && !army?.soldiers.length)) return; try { if (army.runHistory?.ended) return; syncHistory(army); save(localStorage, army, at); } catch { /* storage full or blocked: play on unsaved */ } };
-const drop = (developer = !!army?.developerMode) => { try { forget(localStorage, developer); } catch { /* nothing to drop */ } };
+const keep = (where: At = at) => { at = where; if (tutorial || practiceStage || testing || (!army?.heroes.length && !army?.soldiers.length)) return; try { if (army.runHistory?.ended) return; syncHistory(army); lastSaved = save(localStorage, army, at); saveWorked(); } catch (e) { saveFailed(e); } }
+// 0.244.3 저장 보호: a save that fails is told at once (and stays told until one works); the time of the last good one is shown
+let lastSaved: number | undefined, permSnapAt = 0;
+const storageKeys = () => Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '');
+function saveWarn(text: string | null) {
+  let w = document.getElementById('save-warn');
+  if (!text) { if (w) w.hidden = true; return; }
+  if (!w) { w = document.createElement('div'); w.id = 'save-warn'; w.setAttribute('role', 'alert'); document.body.append(w); }
+  w.textContent = text; w.hidden = false;
+}
+function saveWorked() {
+  saveWarn(null);
+  if (Date.now() - permSnapAt > 20000) { permSnapAt = Date.now(); try { snapshotPermanent(localStorage, storageKeys(), KEEP_KEYS); } catch { /* */ } }
+  mirrorSoon(localStorage, __VERSION__, () => saveWarn('⚠ 저장 파일(문서\\ISLES)을 쓰지 못했습니다. 게임 안 저장은 되어 있으니, 설정 › 기타에서 저장 내보내기를 해 두세요.'));
+}
+function saveFailed(e: unknown) {
+  const full = e instanceof DOMException && (e.name === 'QuotaExceededError' || e.code === 22);
+  saveWarn(`⚠ 자동 저장 실패${full ? ' (저장 공간 부족)' : ''} · 지금 진행이 저장되지 않았습니다. 설정 › 기타 › 저장 내보내기로 백업해 두세요. 마지막 정상 저장: ${ago(lastSaved)}`);
+};
+const drop = (developer = !!army?.developerMode) => { try { forget(localStorage, developer); } catch { /* nothing to drop */ } lastSaved = undefined; try { snapshotPermanent(localStorage, storageKeys(), KEEP_KEYS); } catch { /* */ } mirrorSoon(localStorage, __VERSION__); };
 /** The army as it marched into a fight, to fight it again after a loss. */
 let beforeFight: string | null = null;
 const freeze = (a: Army) => { const { rand: _, runHistory: __, ...rest } = a; return JSON.stringify(rest); };
@@ -428,8 +460,6 @@ function confirmAbandonExpedition(): Promise<boolean> {
 }
 
 /** 데이터 초기화: every stored key of the game but the settings (sound, graphics, controls), after a confirmation; then a fresh start. */
-const KEEP_KEYS = new Set(['isles-always-confine', 'isles-cursor-size', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-gear-tag', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
-  'isles-quality', 'isles-text-size', 'isles-show-info', 'isles-terrain-aid', 'isles-vol', 'isles-window', 'isles-windowed', 'isles.settingsTab', 'isles.exe', 'isles.tipsOff']);
 function resetKeys(keys: string[]) { return keys.filter((k) => /^isles[-.:]/.test(k) && !KEEP_KEYS.has(k)); }
 function confirmResetData() {
   const overlay = el('div', { className: 'game-confirm-overlay' });
@@ -441,7 +471,7 @@ function confirmResetData() {
   accept.onclick = () => {
     const keys = resetKeys(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? ''));
     for (const k of keys) localStorage.removeItem(k);
-    location.reload();
+    void mirrorNow(localStorage, __VERSION__).finally(() => location.reload()); // the save file too, or it would bring everything back
   };
   overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '데이터 초기화 확인' },
     confirmCrest('flag', '⚑'), el('small', { className: 'game-confirm-kicker' }, '되돌릴 수 없음'), el('h2', {}, '진행 데이터를 모두 지울까요?'),
@@ -451,6 +481,41 @@ function confirmResetData() {
   cancel.focus();
 }
 $('reset-data').onclick = () => { sfx.ui('click'); confirmResetData(); };
+// 0.244.3 저장 관리: export, import, the save folder, and when the run was last saved
+function saveInfo() {
+  const info = document.getElementById('save-info'); if (!info) return;
+  if (lastSaved === undefined) { load(localStorage); if (loadReport.t) lastSaved = loadReport.t; }
+  info.textContent = `원정 ${ago(lastSaved)}${hasSaveFile ? ' · 저장 파일: 문서\\ISLES\\save.json' : ''}`;
+}
+$('save-folder').hidden = !hasSaveFile;
+$('save-folder').onclick = async () => { sfx.ui('click'); const at = await openSaveFolder(); if (at) toast('저장 폴더: ' + at); };
+$('save-export').onclick = async () => {
+  sfx.ui('click');
+  try { keep(); const at = await exportSave(localStorage, __VERSION__); toast(hasSaveFile ? '저장을 내보냈습니다: ' + at : '저장 파일을 내려받았습니다: ' + at); }
+  catch { toast('저장 내보내기에 실패했습니다'); }
+};
+$('save-import').onclick = () => { sfx.ui('click'); $<HTMLInputElement>('save-import-file').click(); };
+$<HTMLInputElement>('save-import-file').onchange = async (ev) => {
+  const input = ev.target as HTMLInputElement, file = input.files?.[0]; input.value = '';
+  if (!file) return;
+  const got = unpackSave(await file.text());
+  if (typeof got === 'string') { toast(got); return; }
+  const overlay = el('div', { className: 'game-confirm-overlay' });
+  const cancel = el('button', { type: 'button', className: 'game-confirm-cancel' }, '취소');
+  const accept = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '불러오기');
+  cancel.onclick = () => overlay.remove();
+  accept.onclick = () => {
+    try { applySave(localStorage, got.data, resetKeys(storageKeys())); } catch { overlay.remove(); toast('저장 공간이 부족해 불러오지 못했습니다'); return; }
+    void mirrorNow(localStorage, __VERSION__).finally(() => location.reload());
+  };
+  const when = got.saved ? new Date(got.saved).toLocaleString('ko-KR') : '알 수 없음';
+  overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '저장 불러오기 확인' },
+    confirmCrest('flag', '⚑'), el('small', { className: 'game-confirm-kicker' }, '저장 불러오기'), el('h2', {}, '이 저장으로 바꿀까요?'),
+    el('p', {}, `${when}에 내보낸 저장${got.version ? ` (v${got.version})` : ''}입니다. 지금의 원정·기록·해금은 이 저장의 내용으로 바뀝니다.`),
+    el('div', { className: 'game-confirm-actions' }, cancel, accept)));
+  document.body.append(overlay);
+  cancel.focus();
+};
 
 /** 항해: the sea chart, the ship to this chapter's island, then the chapter's story over it. 4장: to the old capital, under 검은왕관's story and crossing theme. */
 async function voyageInto(realm: Realm) {
@@ -595,10 +660,21 @@ function confirmQuit() {
 }
 $('title-quit').hidden = !('__TAURI_INTERNALS__' in window); // a web page cannot close its own tab
 $('title-quit').onclick = () => confirmQuit();
+const loadTold = new Set<string>();
+/** What loading found, told once a session: recovered from a backup, or a save that cannot be read (kept aside). */
+function reportLoad() {
+  if (loadReport.t) lastSaved = loadReport.t;
+  const say = (k: string, text: string) => { if (!loadTold.has(k)) { loadTold.add(k); setTimeout(() => toast(text), 600); } };
+  if (loadReport.recovered) say('rec', '저장 파일이 손상되어 직전 정상 저장에서 복구했습니다');
+  if (loadReport.problem === 'future') say('future', '이 원정 저장은 더 새로운 버전에서 만들어져 불러올 수 없습니다. 원본은 따로 보관해 두었습니다');
+  if (loadReport.problem === 'corrupt') say('bad', '원정 저장이 손상되어 불러올 수 없습니다. 원본은 따로 보관해 두었습니다 (설정 › 기타 › 저장 내보내기에 포함)');
+}
 function updateTitleCampaignButtons() {
   const saved = load(localStorage, developerUnlocked);
+  reportLoad();
   $('continue').hidden = !saved;
   $('continue').textContent = developerUnlocked ? '개발 원정 이어하기' : '이어하기';
+  if (saved && loadReport.t) $('continue').append(el('small', { className: 'continue-stamp' }, ago(loadReport.t))); // 마지막 저장, on the same line
   $('new-run').textContent = developerUnlocked ? '개발 원정 시작' : '새로 시작';
 }
 $('new-run').onclick = () => beginExpedition(false);
@@ -843,6 +919,7 @@ addEventListener('keydown', (e) => {
 }, true);
 let settingsPaused = false;
 function openSettings() {
+  saveInfo();
   if (!$('settings').hidden) return;
   handPick(); minimapPick(); cursorSizePick(); glowPick(); winPick(); alwaysConfineInput.checked = alwaysConfine;
   keyCapture = null; renderKeyBinds();
@@ -900,7 +977,7 @@ $('map-menu').onclick = () => {
   const resume = el('button', { type: 'button', className: 'primary game-confirm-cancel' }, '원정 계속하기');
   resume.onclick = close;
   overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '메뉴' },
-    el('small', { className: 'game-confirm-kicker' }, 'MENU'), el('h2', {}, '메뉴'),
+    el('small', { className: 'game-confirm-kicker' }, 'MENU'), el('h2', {}, '메뉴'), el('small', { className: 'save-stamp' }, ago(lastSaved)),
     el('div', { className: 'map-menu-list' }, resume,
       el('button', { type: 'button', onclick: go('map-home') }, '메인 화면으로'),
       el('button', { type: 'button', onclick: go('map-settings') }, '설정'),

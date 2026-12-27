@@ -72,6 +72,73 @@ fn is_portable() -> bool {
         .unwrap_or(false)
 }
 
+/// 0.244.3 저장 파일: the save kept as a real file in Documents\ISLES (Steam Cloud can carry that folder), beside the
+/// webview's own storage. Only plain .json names inside that folder are ever touched.
+fn save_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    use tauri::Manager;
+    let base = app
+        .path()
+        .document_dir()
+        .or_else(|_| app.path().app_data_dir())
+        .map_err(|e| e.to_string())?;
+    let dir = base.join("ISLES");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+fn save_name_ok(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() < 80
+        && name.ends_with(".json")
+        && !name.contains("..")
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+}
+
+/// Writes whole or not at all: into a temporary file first, the old file kept as .bak, then put in its place.
+#[tauri::command]
+fn save_put(app: tauri::AppHandle, name: String, data: String) -> Result<String, String> {
+    if !save_name_ok(&name) {
+        return Err("bad name".into());
+    }
+    let dir = save_dir(&app)?;
+    let path = dir.join(&name);
+    let tmp = dir.join(format!("{name}.tmp"));
+    std::fs::write(&tmp, data.as_bytes()).map_err(|e| e.to_string())?;
+    if path.exists() {
+        let _ = std::fs::copy(&path, dir.join(format!("{name}.bak")));
+    }
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    Ok(path.display().to_string())
+}
+
+/// The file, or its .bak when the file itself is missing or empty.
+#[tauri::command]
+fn save_get(app: tauri::AppHandle, name: String) -> Result<Option<String>, String> {
+    if !save_name_ok(&name) {
+        return Err("bad name".into());
+    }
+    let dir = save_dir(&app)?;
+    for path in [dir.join(&name), dir.join(format!("{name}.bak"))] {
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            if !text.trim().is_empty() {
+                return Ok(Some(text));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Opens the save folder in Explorer; returns where it is.
+#[tauri::command]
+fn open_save_folder(app: tauri::AppHandle) -> Result<String, String> {
+    let dir = save_dir(&app)?;
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("explorer").arg(&dir).spawn();
+    }
+    Ok(dir.display().to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     if let Ok(game) = std::env::current_exe() {
@@ -99,7 +166,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![install_update, is_portable])
+        .invoke_handler(tauri::generate_handler![install_update, is_portable, save_put, save_get, open_save_folder])
         .run(tauri::generate_context!())
         .expect("error while running the game");
 }
