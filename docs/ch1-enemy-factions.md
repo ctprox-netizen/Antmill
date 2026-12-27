@@ -191,4 +191,4 @@ node tools/ch1-balance.mjs 501 6 > /tmp/ch1-501.csv
 
 ## 지역 전용 사건 (그림 대기)
 
-`crowToll`(숲길 통행세), `crowCache`(장물 동굴), `crowTurncoat`(까마귀 탈주자) / `galleyRowers`(노예선 노잡이), `smugglers`(밀수꾼의 거래), `tideChest`(썰물의 상자). `public/assets/ui/ev-<id>.webp`(1344×756 원본을 그대로)가 들어오면 빌드 때 자동으로 길에 나온다.
+`crowToll`(숲길 통행세), `crowCache`(장물 동굴), `crowTurncoat`(까마귀 탈주자) / `galleyRowers`(노예선 노잡이), `smugglers`(밀수꾼의 거래), `tideChest`(썰물의 상자). `public/assets/ui/ev-<id>.webp`(세로 3:4, 864×1152)가 들어오면 빌드 때 자동으로 길에 나온다.
