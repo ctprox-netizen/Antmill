@@ -67,10 +67,14 @@ function node(n: RunNode, pic?: Pic) {
   return d;
 }
 export function showRunHistory(root: HTMLElement, store: Storage, pic?: Pic, card?: (r: RunHistory) => HTMLElement) {
+  let filter: 'all' | 'clear' | 'lost' = 'all'; // 0.244: 클리어 / 패배·원정 포기를 모아 보는 탭
   function list() {
-    const records = readHistory(store);
-    root.replaceChildren(el('p', '이 기기에 저장된 최근 원정 25개 · 일반 원정만 기록됩니다.', 'sub'));
-    if (!records.length) root.append(el('p', '아직 완료된 원정 기록이 없습니다. 원정을 클리어하거나 포기하면 기록이 남습니다.', 'rh-empty'));
+    const all = readHistory(store), records = all.filter((r) => filter === 'all' || (filter === 'clear' ? r.outcome === 'clear' : r.outcome !== 'clear'));
+    const tabs = el('div', '', 'rh-tabs rh-filter');
+    const kinds: ['all' | 'clear' | 'lost', string][] = [['all', `전체 (${all.length})`], ['clear', `클리어 (${all.filter((r) => r.outcome === 'clear').length})`], ['lost', `패배 · 원정 포기 (${all.filter((r) => r.outcome !== 'clear').length})`]];
+    for (const [k, t] of kinds) { const tb = button(t, () => { filter = k; list(); }); tb.setAttribute('role', 'tab'); tb.setAttribute('aria-selected', String(filter === k)); tabs.append(tb); }
+    root.replaceChildren(el('p', '이 기기에 저장된 최근 원정 25개 · 일반 원정만 기록됩니다.', 'sub'), tabs);
+    if (!records.length) root.append(el('p', all.length ? '이 분류의 기록이 없습니다.' : '아직 완료된 원정 기록이 없습니다. 원정을 클리어하거나 포기하면 기록이 남습니다.', 'rh-empty'));
     const grid = el('div', '', 'rh-runs');
     for (const r of records) {
       const b = button('', () => detail(r)); b.className = 'rh-run ' + (r.outcome ?? 'abandoned');
