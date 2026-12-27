@@ -1,5 +1,5 @@
 import { makeContinentalBattlefield, makeIsland } from './island.ts';
-import { key, ring } from './hex.ts';
+import { key, ring, toWorld } from './hex.ts';
 import type { Host } from './battle.ts';
 import type { Place, Route } from './route.ts';
 
@@ -39,6 +39,19 @@ export function escapeIsland(place: EscapeBattle) {
     }]));
     island.camp = island.tiles.get('0,0')!;
     island.graves = [island.tiles.get('4,-2')!];
+    // the burning street: houses in blocks along both sides of the road, an alley between blocks, none by the gate or the looters' way in
+    const hexDist = (a: { q: number; r: number }, b: { q: number; r: number }) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+    for (const tile of island.tiles.values()) {
+      const off = Math.abs(tile.r + tile.q / 2), along = tile.q;
+      if (off < 1.9 || off > 3.6) continue; // one row of houses each side, not a whole town
+      if (hexDist(tile, island.camp) < 2 || hexDist(tile, island.graves[0]) < 2) continue;
+      if (((along % 3) + 3) % 3 === 2) continue; // an alley between pairs
+      const w = toWorld(tile), gate = toWorld(island.camp);
+      const gx = gate.x - 4.5, gz = gate.z - 6.5, ahead = (w.x - gx) * Math.SQRT1_2 + (w.z - gz) * Math.SQRT1_2; // the wall's line runs through the gate, faced along +45°
+      if (Math.hypot(w.x - gx, w.z - gz) < 7.5 || ahead < 4.2) continue; // the gate's ground and a lane along the city wall stay clear of houses
+      if (hexDist(tile, { q: 0, r: 0 }) >= 7) continue; // the ring's rim stays walkable
+      tile.wall = true;
+    }
   }
   island.escape = place;
   return island;
