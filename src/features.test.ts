@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeContinentalBattlefield, makeIsland, linked } from './island.ts';
 import { addFeatures } from './features.ts';
-import { key, neighbours, toWorld } from './hex.ts';
+import { dist, key, neighbours, toWorld } from './hex.ts';
 import type { Island, Tile } from './island.ts';
 
 const fields = ['plain', 'meadow', 'forest', 'openfield'] as const;
@@ -40,6 +40,7 @@ test('1~3장 구조물: a low wall runs whole with one way through; a tower has 
       assert.ok(bridges.length >= 1, 'a stream with no bridge');
       for (const b of bridges) assert.ok([0, 1, 2].some((j) => [j, j + 3].every((k) => { const o = at(neighbours(b)[k]); return o && !o.stream && o.h === b.h; })), 'a bridge to nowhere');
       for (const t of wet) assert.ok(!neighbours(t).some((h) => at(h)?.watch), 'a stream under a tower');
+      for (const b of bridges) assert.ok(!ts.some((o) => o.low && dist(o, b) <= 2), 'a bridge whose rails run into a stone wall');
     }
     for (const t of ts) if (t.low || t.watch) { const p = toWorld(t), c = toWorld(isl.camp); assert.ok(Math.hypot(p.x - c.x, p.z - c.z) > 2, 'a work on the camp'); }
   }

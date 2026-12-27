@@ -835,6 +835,8 @@ test('the dead come in higher tiers further on: tier 1 at first, mixed in betwee
 });
 
 test('a shaman calls a fallen body back up, weaker, once', () => {
+  const keepMight = FOES.realmMight.dead; FOES.realmMight.dead = 1; // 동작 확인용: 망자 1인 배율(0.243 규칙 편성)과 무관하게
+  try {
   const army = start('coast', 1, 6);
   const b = startBattle(makeIsland(6), army, 6);
   quiet(b);
@@ -858,6 +860,7 @@ test('a shaman calls a fallen body back up, weaker, once', () => {
   shaman.calls = 0;
   step(b, 0.05);
   assert.equal(b.units.filter((u) => u.kind === 'skeleton' && !u.fallen).length, 0, 'once only');
+  } finally { FOES.realmMight.dead = keepMight; }
 });
 
 test('a struck shaman cannot raise for a while, and those it raised fall with it', () => {
@@ -1158,6 +1161,8 @@ test('the general charges the farthest shooter, and a spear in the way stops it'
 });
 
 test('below half health the general throws away its shield, takes full damage, and twice calls its guard', () => {
+  const keepMight = FOES.realmMight.dead; FOES.realmMight.dead = 1; // 동작 확인용: 망자 1인 배율(0.243 규칙 편성)과 무관하게
+  try {
   const { b, g, allies } = generalFight(7);
   for (const u of allies.slice(1)) u.fallen = true;
   putAt(b, allies[0], g.x + 6, g.z); // out of reach of everything
@@ -1174,9 +1179,12 @@ test('below half health the general throws away its shield, takes full damage, a
   assert.equal(guards().length, GENERAL.horns * GENERAL.hornGuards.length);
   assert.ok(guards().every((u) => u.tier === GENERAL.hornTier), 'reinforcements use the tuned guard tier');
   assert.ok(guards().every((u) => Math.abs(u.power - foePower(u.kind, GENERAL.hornTier) * FOES.might * FOES.levelMight[1]) < 1e-9));
+  } finally { FOES.realmMight.dead = keepMight; }
 });
 
 test('an elite band brings its own kinds and a much tougher captain in the last wave', () => {
+  const keepMight = FOES.realmMight.dead; FOES.realmMight.dead = 1; // 동작 확인용: 망자 1인 배율(0.243 규칙 편성)과 무관하게
+  try {
   const army = start('coast', 1, 8);
   army.island = 4; // before shamans rise elsewhere
   army.route.row = army.island - 1; // difficulty follows the equivalent map step
@@ -1188,6 +1196,7 @@ test('an elite band brings its own kinds and a much tougher captain in the last 
   const plain = b.units.find((u) => u.side === 'enemy' && u.kind === cap.kind && !u.captain && u.tier === 3);
   assert.ok(cap && cap.tier === 3 && cap.maxHp >= UNITS.shaman.hp * foePower('shaman', 3) * 2);
   if (plain) assert.ok(cap.maxHp >= plain.maxHp * 2 - 0.01);
+  } finally { FOES.realmMight.dead = keepMight; }
 });
 
 test('camp recovery rolls independently for every wounded soldier and reports those recovered', () => {

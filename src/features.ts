@@ -73,13 +73,14 @@ export function addFeatures(isl: Island, seed: number, layout = isl.inlandLayout
     for (const t of isl.tiles.values()) {
       const p = toWorld(t), s = (p.x - c.x) * u.x + (p.z - c.z) * u.z, d = (p.x - c.x) * n.x + (p.z - c.z) * n.z;
       if (Math.abs(s - s0 - 1.4 * Math.sin(d * 0.3 + ph)) < TILE * 0.95 && t.h === 0 && clearOf(t) && !t.wall && !t.low && !t.road && !t.trail && !t.ladder && !t.watch && t.ramp < 0
-        && !neighbours(t).some((h) => { const o = isl.tiles.get(key(h)); return o?.watch || o?.ladder; })) bed.push(t); // (clear of the watchtower and its ladder)
+        && !neighbours(t).some((h) => { const o = isl.tiles.get(key(h)); return o?.watch || o?.ladder || o?.low; })) bed.push(t); // (nor against the low wall: its end would hang over the water) // (clear of the watchtower and its ladder)
     }
     if (bed.length >= 6) {
       const across = (t: Tile) => { const p = toWorld(t); return (p.x - c.x) * n.x + (p.z - c.z) * n.z; };
       const inBed = new Set(bed);
       const bank = (t: Tile, j: number) => { const o = isl.tiles.get(key({ q: t.q + DIRS[j % 6].q, r: t.r + DIRS[j % 6].r })); return !!o && !inBed.has(o) && !o.wall && !o.watch && !o.ladder && o.h === t.h; };
-      const spans = (t: Tile) => [0, 1, 2].some((j) => bank(t, j) && bank(t, j + 3)); // a bridge joins two banks on its own level, straight across
+      const lowNear = (t: Tile) => [...isl.tiles.values()].some((o) => o.low && dist(o, t) <= 2); // a bridge's rails reach well into its banks: none where a wall's end would run into them
+      const spans = (t: Tile) => !lowNear(t) && [0, 1, 2].some((j) => bank(t, j) && bank(t, j + 3)); // a bridge joins two banks on its own level, straight across
       const sorted = bed.filter(spans).sort((a, b) => Math.abs(across(a)) - Math.abs(across(b)));
       const bridges = sorted.slice(0, 1);
       const far = sorted.find((t) => dist(t, sorted[0]) >= 4 && Math.sign(across(t)) !== Math.sign(across(sorted[0]) || 1));

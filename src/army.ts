@@ -635,7 +635,7 @@ export function injure(army: Army): string {
   return `${UNITS[s.kind].name} 1명 ${WOUNDS[s.wound].name}`;
 }
 /** Keep the individual recovery record consistent for every healing source. */
-function recoverUnit(unit: Soldier | Hero, army?: Army): TraitId | null {
+export function recoverUnit(unit: Soldier | Hero, army?: Army): TraitId | null {
   if (!unit.hurt) return null;
   // a soldier's wound may leave its scar as it heals
   const scar = army && !('perks' in unit) && army.soldiers.includes(unit) ? rollScar(army.seed, unit, army.island) : null;
@@ -1101,6 +1101,9 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   }
   // 대기: those left at camp still learn a little from an island won
   for (const p of army.prisoners ?? []) p.xp += PRISONER.battleXp; // 포로: the same few points after every fight, called in, left out or waiting alike
+  // 포로 승급 (0.244): 경험치가 차면 버튼 없이 저절로, 갈래가 여럿이면 무작위로
+  for (const p of army.prisoners ?? []) for (let n = 0, ways = prisonerPromotions(p); ways.length && n < 8; n++, ways = prisonerPromotions(p))
+    promotePrisoner(p, ways[Math.floor(rng(army.seed * 911 + p.id * 31 + army.island * 7 + n)() * ways.length)], army);
   if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0)));
   // First fall: a 50% chance to be wounded, otherwise no lasting effect; a wounded soldier who falls again dies.
   // A wound incurred in this battle cannot heal immediately; only earlier wounds are eligible.

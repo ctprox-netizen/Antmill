@@ -1179,7 +1179,7 @@ test('fire assessment accounts for armour, shield orientation and available HP, 
 
 function operationFixture(){
   const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['crossbow','crossbow','swordsman'],23),23);
-  b.nextWave=Infinity;b.realm='lion';b.t=1;
+  b.nextWave=Infinity;b.realm='lion';b.t=1;b.foeMight=1;
   for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
   const allies=b.units.filter(u=>u.side==='ally'&&!u.hero);b.units=[...allies];
   const pos=(u:Unit,x:number,z:number)=>Object.assign(u,{x,z,tile:tileAt(b,x,z)!});

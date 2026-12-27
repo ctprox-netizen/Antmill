@@ -601,8 +601,8 @@ export const MASS: Partial<Record<UnitKind, number>> = {
 
 export const FOES = {
   topCap: 0.1, // 0.173: at most this share of a fight's host (at least one) comes at the top tier (T4)
-  realmMight: { bandits: 0.897, pirates: 1.047, north: 1.053, south: 0.8, west: 1.212, white: 1.078, lion: 0.796, wolf: 0.86 } as Partial<Record<Realm, number>>, // 0.243: 인원비(realmCrowd)를 넣은 만큼 1인 배율을 나눠 팩션 총전투력은 그대로
-  realmCrowd: { bandits: 0.83, pirates: 0.72, north: 0.95, south: 1.1, west: 0.85, white: 0.9, lion: 0.9 } as Partial<Record<Realm, number>>, // ENEMY_BALANCE_RULES 3장 팩션 인원비. 1장은 망자(145%)를 1로 둔 상대값, 2·3장은 장 평균=1. 망자는 여러 기준의 바탕이라 손대지 않음 // 0.173: the 2장 realms evened out (the south's flankers and riders hit harder than their numbers say)
+  realmMight: { dead: 0.68, bandits: 0.897, pirates: 0.888, north: 1.176, south: 0.706, west: 1.412, white: 1.07, lion: 1.103, wolf: 0.905 } as Partial<Record<Realm, number>>, // 0.244: ENEMY_BALANCE_RULES 3장 1인 평균 목표(망자 70 ~ 철왕국 120)에 맞춘 1인 배율. 인원은 realmCrowd, 최종값은 승률 실험으로 보정
+  realmCrowd: { dead: 1.6, bandits: 0.83, pirates: 0.97, north: 0.85, south: 1.25, west: 0.75, white: 0.85, lion: 0.72, wolf: 0.82 } as Partial<Record<Realm, number>>, // 0.244: 세력별 인원비(망자 1.6 물량 ~ 사자 0.72 정예). 인원이 적고 강할수록 실제로 어려워져 실험으로 보정
   highTierStep: [0.06, 0.02] as readonly number[], // tier 3 and tier 4 shares added per step past the 8th
   lateMight: 0.04, // 0.173: and each foe this much stronger a step past the 3rd island (stageMight)
   lateCrowd: 0.06, // 0.173: the host grows this much a step past the 3rd island, for the strength the rarer high tiers no longer bring
@@ -1319,6 +1319,8 @@ export const GOAL = {
   sealEvery: 9, // every few seconds the dead come out of every grave still open, for as long as any stands open
   sealEveryLater: 7, // from 2장
   sealFirst: 2, sealBatch: 1, // the first group at each grave, then how many each grave sends each time
+  sealClearTime: 1.5, // 포로 구출·보물 약탈: 섬 병력이 다 쓰러지면 남은 철창·상자가 이 몇 초 안에 저절로 열림
+  sealSurge: 2, sealSurgeDelay: 2, // 하나를 풀 때 남은 곳마다 되찾으러 오는 무리(+아군 수의 6분의 1), 몇 초 뒤
   sealSpentSlow: 2, // once the island's own host is all out, the open graves (one at a time, in turn) send their dead this many times less often
   sealHold: 3.2, // an ally this close to an open grave holds it: nothing rises there
   crowd: { seal: 1.0, hunt: 0.8, hold: 1.1 } as Record<GoalKind, number>, // objective islands stay near ordinary battle density
@@ -1925,7 +1927,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   marchMap: { tier: 1, name: '행군 지도', note: '야영지 효과 +50%', fit: null },
   shell: { tier: 1, name: '순례자의 조가비', note: '갈림길에서 얻는 금·경험치 +30%', fit: null },
   cloak: { tier: 1, name: '장수의 망토', note: '장수 체력 +15%', fit: 'hero' },
-  pitch: { tier: 1, name: '송진 항아리', note: '활·쇠뇌 아군의 공격이 10% 확률로 불을 붙임(투창·투석은 제외), 모든 불이 2초 더 탄다', fit: 'ranged' },
+  pitch: { tier: 1, name: '송진 항아리', note: '활·쇠뇌 공격이 10% 확률로 불을 붙임 (투척 제외), 모든 불 2초 더', fit: 'ranged' },
   javQuiver: { tier: 1, name: '가죽 투창 통', note: '투척 능력 아군 던질 무기 +1', fit: 'thrown' },
   helm: { tier: 1, name: '철 투구', note: '아군이 받는 화살 피해 -15%', fit: null },
   rope: { tier: 1, name: '매듭 밧줄', note: '아군이 진흙·덤불·바위·비탈에서 느려지지 않는다', fit: null },
@@ -1934,9 +1936,9 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   clanShield: { tier: 2, name: '산악 씨족 방패 문장', note: '방패 능력 아군이 받는 피해 -20%', fit: 'shield' },
   hammer: { tier: 2, name: '명장의 망치', note: '근접 공격이 방어력 25% 무시', fit: 'melee' },
   ram: { tier: 2, name: '파성추 쇠머리', note: '방패 든 적에게 주는 피해 +35%', fit: null },
-  horn: { tier: 2, name: '망루 나팔', note: '활·석궁 병종이 높은 곳에서 쏠 때 받는 보너스(사거리·피해) 두 배 (투척 제외)', fit: 'ranged' },
+  horn: { tier: 2, name: '망루 나팔', note: '활·쇠뇌가 높은 곳에서 쏠 때 사거리·피해 보너스 두 배 (투척 제외)', fit: 'ranged' },
   mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 병종이 받는 피해 -20%', cost: '근접 병종 이동 -15%', fit: 'melee' },
-  contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 1명이 부대를 따라다니며 자동 엄호', cost: '전투 후 금 -15 (전투 전 금이 15 미만이면 따라오지 않음)', fit: null },
+  contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 1명이 따라와 자동 엄호', cost: '전투 후 금 -15 (금이 15 미만이면 안 옴)', fit: null },
   seal: { tier: 2, name: '기사단 인장', note: '장수 공훈이 40% 빨리 쌓임', fit: 'hero' },
   ledger: { tier: 2, name: '몸값 장부', note: '정예 승리 금 +30. 포로를 못 데려오면 금 +60', fit: null },
   bloodFlag: { tier: 2, name: '피 묻은 깃발', note: '아군이 쓰러질 때마다 공격 +10% (최대 50%)', fit: null },

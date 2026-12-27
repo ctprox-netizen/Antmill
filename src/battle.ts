@@ -302,6 +302,7 @@ export interface Battle {
   waves: UnitKind[][];
   tiers: number[][]; // the tier of each in waves
   wave: number; // the next wave to rise
+  sealSurge?: boolean; // 포로 구출·보물 약탈: 하나를 막 풀어 남은 곳의 무리가 되찾으러 몰려온다
   perchSent?: number; // 망루: how many of the foe's shooters have been sent up it
   nextWave: number; // when it rises
   arcNoticeAt?: number; // the last 측면!/후방! called anywhere on the field
@@ -969,16 +970,23 @@ export const sealHostFixed = (b: Battle) => b.realm === 'bandits' || b.realm ===
 function goalStep(b: Battle) {
   if (b.goal !== 'seal') return;
   const graves = b.island.graves, c = toWorld(b.island.camp);
+  // 포로 구출의 철창·보물 약탈의 상자는 적이 나오는 곳이 아니다: 거기 지키는 무리는 그 섬의 병력이 전부, 다 나오면 더는 없다
+  const fixed = sealHostFixed(b);
+  // 그 섬의 병력이 다 나와 쓰러졌으면 남은 철창·상자는 곧 저절로 열린다: 싸움이 끝난 뒤 하나씩 서서 기다리지 않게
+  const cleared = fixed && (b.sealLeft ?? 0) <= 0 && !b.units.some((u) => alive(u) && u.side === 'enemy');
   graves.forEach((t, i) => {
     if (b.seals![i] >= GOAL.sealTime) return;
     const g = toWorld(t);
     const on = b.units.some((u) => alive(u) && u.side === 'ally' && d2(u, g) <= GOAL.sealReach);
     const near = b.units.some((u) => alive(u) && u.side === 'enemy' && u.rising <= 0 && d2(u, g) <= GOAL.sealGuard);
-    if (on && !near && (b.seals![i] += b.dt!) >= GOAL.sealTime) b.events.push({ type: 'sealed', grave: i });
+    const pace = cleared ? GOAL.sealTime / GOAL.sealClearTime : on && !near ? 1 : 0;
+    if (pace && (b.seals![i] += b.dt! * pace) >= GOAL.sealTime) {
+      b.events.push({ type: 'sealed', grave: i });
+      // 하나를 풀면 남은 곳의 무리가 되찾으러 몰려온다: 처음에 다 쏟아지는 대신 풀 때마다 싸움이 온다
+      if (fixed && (b.sealLeft ?? 0) > 0) { b.sealSurge = true; b.nextBatch = Math.min(b.nextBatch ?? 0, b.t + GOAL.sealSurgeDelay); }
+    }
   });
   if (b.t < b.nextBatch! || !b.pool!.length) return;
-  // 포로 구출의 철창·보물 약탈의 상자는 적이 나오는 곳이 아니다: 거기 지키는 무리는 그 섬의 병력이 전부, 다 나오면 더는 없다
-  const fixed = sealHostFixed(b);
   if (fixed && (b.sealLeft ?? 0) <= 0) return;
   // the dead come out in a thin, steady trickle for as long as a grave stands open: a few at first,
   // then one at a time from each open grave in turn (the host cycles, so it never runs dry; once the island's own host is
@@ -991,10 +999,11 @@ function goalStep(b: Battle) {
   // While the island's own host lasts every other open grave sends; once it is spent, one open grave at a time, in turn.
   const held = (i: number) => { const g = toWorld(graves[i]); return b.units.some((u) => alive(u) && u.side === 'ally' && d2(u, g) <= GOAL.sealHold); };
   const free = open.filter((i) => !held(i)), spent = (b.sealLeft ?? 0) <= 0;
-  const from = spent ? (free.length ? [free[b.sealTurn % free.length]] : []) : free;
+  const surge = !!b.sealSurge; b.sealSurge = false;
+  const from = spent ? (free.length ? [free[b.sealTurn % free.length]] : []) : free.length ? free : surge ? open : [];
   for (const i of from) {
     const t = graves[i], crew: Unit[] = [];
-    for (let k = 0, n = first ? GOAL.sealFirst + Math.floor(b.n / 4) : GOAL.sealBatch; k < n; k++) {
+    for (let k = 0, n = first ? GOAL.sealFirst + (fixed ? 0 : Math.floor(b.n / 4)) : surge ? GOAL.sealSurge + Math.floor(b.n / 6) : GOAL.sealBatch; k < n; k++) {
       if (fixed && (b.sealLeft ?? 0) <= 0) break;
       const [kind, tier] = b.pool!.shift()!;
       b.pool!.push([kind, tier]);
@@ -1018,6 +1027,7 @@ const worth = (k: UnitKind, power: number) => { const st = UNITS[k] as typeof UN
 /** A skirmish for the title screen: the army against one host of the dead of about the same worth, rising at once; each side hunts the other down. */
 export function startSkirmish(island: Island, army: Army, seed: number, edge = 1): Battle {
   const b = startBattle(island, army, seed);
+  b.foeMight /= FOES.realmMight[b.realm] ?? 1; // 타이틀 전투는 가치(worth)로 양쪽을 맞추니 세력 1인 배율은 빼고
   const r = rng(seed * 17 + 3);
   const mine = b.units.reduce((a, u) => a + worth(u.kind, u.power), 0) * edge;
   const kinds: UnitKind[] = ['skeleton', 'skeleton', 'charger', 'shieldSkel', 'archerSkel', 'armoredSkel', 'spearSkel', 'shaman'];
@@ -1400,8 +1410,8 @@ function prisonerStep(b: Battle) {
     if (u.target && alive(u.target)) continue;
     u.target = null;
     let n: Unit | null = null;
-    for (const o of foes) if (d2(u, o) <= BATTLE.aggro && (!n || d2(u, o) < d2(u, n))) n = o;
-    if (n) { u.target = n; u.march = u.amove = false; } // 돌진: it breaks from the ranks for the foe in sight
+    for (const o of foes) if (d2(u, o) <= STANCE.lineBreak && (!n || d2(u, o) < d2(u, n))) n = o; // 0.244: 대열에 붙은 적만 (멀리 보이는 적에 대열을 깨고 달려가지 않는다)
+    if (n) { u.target = n; u.march = u.amove = false; }
   }
   if (b.t < (b.prisonerThink ?? 0)) return;
   b.prisonerThink = b.t + PRISONER.rethink;
@@ -1411,6 +1421,7 @@ function prisonerStep(b: Battle) {
   const aim = foes.reduce((m, o) => (Math.hypot(o.x - mx, o.z - mz) < Math.hypot(m.x - mx, m.z - mz) ? o : m));
   for (const u of free) u.form = 'square';
   order(b, free.map((u) => u.id), { x: aim.x, z: aim.z }, false, true); // 진형: the square marches on, fighting what it meets
+  matchPace(b, free.map((u) => u.id), true); // 발맞춤: 방진이 흩어지지 않게
 }
 
 /** 주술사·기수 사냥: a wave whose every grave has lost its hunted one never comes (rise skips it): nothing should warn of it. */
@@ -1788,6 +1799,7 @@ export function setAuto(b: Battle, ids: number[], on: boolean, line = false) {
     u.stance = undefined; u.followLead = undefined; u.hold = false; u.patrol = undefined; u.march = false; u.amove = false; u.target = null; u.homing = false;
     resetMountedRun(u);
     if (on) {
+      if (u.autoLine && (u.form ?? 'base') === 'base') u.form = 'square'; // 0.244 진형 위임: 대형 없이(자유) 맡기면 방진으로, 정해 둔 대형은 그대로 지켜 이동
       const dx = a ? u.x - a.x : 0, dz = a ? u.z - a.z : 0, l = Math.hypot(dx, dz), k = l > STANCE.anchorSpread ? STANCE.anchorSpread / l : 1;
       u.autoOff = { x: dx * k, z: dz * k };
     } else { u.foe = null; u.post = offObstacles(b, { x: u.x, z: u.z }); u.wheelPhase = undefined; u.backUntil = 0; u.backFrom = undefined; }
@@ -4031,6 +4043,20 @@ const CLIFF_PROBES = Array.from({ length: 12 }, (_, a) => ({
 }));
 const SAFE_TILE_RADIUS_SQ = (TILE - EDGE - 1e-8) ** 2;
 
+/** 돌담 (0.244): the wall is a thin line through its hexes, not the whole hex; a body may stand inside a wall hex up to the
+ *  stones' face (it still belongs to its own tile, so it never crosses). True when (px, pz) keeps clear of tile t's wall line. */
+function clearOfLowWall(b: Battle, t: Tile, px: number, pz: number) {
+  const c = toWorld(t), runs = DIRS.filter((d) => b.island.tiles.get(key({ q: t.q + d.q, r: t.r + d.r }))?.low);
+  const ends = runs.length ? runs.map((d) => toWorld(d)) : [];
+  if (runs.length === 1) { const w = toWorld(runs[0]); ends.push({ x: -w.x * 0.475, z: -w.z * 0.475 } as never); } // an end: the stones run on to near the edge
+  if (!ends.length) return Math.hypot(px - c.x, pz - c.z) > TILE; // a lone stub: keep off it
+  const need = 0.42 + EDGE;
+  for (const e of ends) {
+    const ex = e.x, ez = e.z, L2 = ex * ex + ez * ez, k = Math.max(0, Math.min(1, ((px - c.x) * ex + (pz - c.z) * ez) / L2));
+    if (Math.hypot(px - c.x - ex * k, pz - c.z - ez * k) < need) return false;
+  }
+  return true;
+}
 /** Standing at a point on tile t keeps the body off higher ground it cannot climb (no sinking into a cliff wall). */
 function clearOfCliffs(b: Battle, t: Tile, px: number, pz: number) {
   // TILE is the hex apothem: all probes are inside t when the entire body is in its inscribed circle.
@@ -4038,6 +4064,7 @@ function clearOfCliffs(b: Battle, t: Tile, px: number, pz: number) {
   if (dx * dx + dz * dz < SAFE_TILE_RADIUS_SQ) return true;
   for (const probe of CLIFF_PROBES) {
     const o = tileAt(b, px + probe.x, pz + probe.z);
+    if (o && o !== t && o.low && o.h <= t.h && dist(o, t) === 1) { if (!clearOfLowWall(b, o, px, pz)) return false; continue; } // 돌담: up to its face
     if (o && o !== t && (o.h > t.h || o.wall) && !linked(t, o)) return false;
   }
   return true;
@@ -4083,7 +4110,8 @@ function onLadder(b: Battle, u: Unit, t: Tile, px: number, pz: number): [number,
 /** Move a unit to a point if it may stand there (on the island, not across a cliff); otherwise slide along the edge. */
 export function place(b: Battle, u: Unit, x: number, z: number) {
   const ok = (px: number, pz: number) => {
-    const t = tileAt(b, px, pz);
+    let t = tileAt(b, px, pz);
+    if (t && t.low && t !== u.tile && dist(t, u.tile) === 1 && t.h <= u.tile.h && clearOfLowWall(b, t, px, pz)) t = u.tile; // 돌담 칸 가장자리: 제 칸 소속 그대로 담 앞까지
     if (!t || (t !== u.tile && !linked(u.tile, t))) return null;
     if (t !== u.tile && barred(b, u)?.(t)) return null; // 공성: not down the Crown's stairs into the yard
     if (t !== u.tile && t.watch && b.units.filter((o) => o.tile === t && alive(o)).length >= FEATURE.towerCap) return null; // 망루: its top holds so many

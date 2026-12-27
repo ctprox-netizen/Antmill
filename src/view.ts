@@ -3223,7 +3223,13 @@ diffuseColor *= texture2D(map, wuv);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
     const hit = this.ground && ray.intersectObject(this.ground, true)[0];
-    const tile = hit && this.b!.island.tiles.get(key(fromWorld(hit.point.x, hit.point.z)));
+    // 망루: its platform stands high over its hex, so a click on it would fall through to the ground behind; take the platform first
+    const isl = this.b!.island, o = ray.ray.origin, d = ray.ray.direction, R = TILE * 2 / Math.sqrt(3) * 0.95;
+    for (const t of isl.tiles.values()) if (t.watch && d.y < 0) {
+      const c = toWorld(t), top = watchTop(isl, t), k = (top - o.y) / d.y, x = o.x + d.x * k, z = o.z + d.z * k;
+      if (k > 0 && Math.hypot(x - c.x, z - c.z) < R && (!hit || k < hit.distance + 0.01)) return { tile: t, x, z };
+    }
+    const tile = hit && isl.tiles.get(key(fromWorld(hit.point.x, hit.point.z)));
     return hit && tile ? { tile, x: hit.point.x, z: hit.point.z } : null;
   }
 
