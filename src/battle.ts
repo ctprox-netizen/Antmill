@@ -1410,8 +1410,8 @@ function prisonerStep(b: Battle) {
     if (u.target && alive(u.target)) continue;
     u.target = null;
     let n: Unit | null = null;
-    for (const o of foes) if (d2(u, o) <= BATTLE.aggro && (!n || d2(u, o) < d2(u, n))) n = o;
-    if (n) { u.target = n; u.march = u.amove = false; } // 돌진: it breaks from the ranks for the foe in sight
+    for (const o of foes) if (d2(u, o) <= STANCE.lineBreak && (!n || d2(u, o) < d2(u, n))) n = o; // 0.244: 대열에 붙은 적만 (멀리 보이는 적에 대열을 깨고 달려가지 않는다)
+    if (n) { u.target = n; u.march = u.amove = false; }
   }
   if (b.t < (b.prisonerThink ?? 0)) return;
   b.prisonerThink = b.t + PRISONER.rethink;
@@ -1421,6 +1421,7 @@ function prisonerStep(b: Battle) {
   const aim = foes.reduce((m, o) => (Math.hypot(o.x - mx, o.z - mz) < Math.hypot(m.x - mx, m.z - mz) ? o : m));
   for (const u of free) u.form = 'square';
   order(b, free.map((u) => u.id), { x: aim.x, z: aim.z }, false, true); // 진형: the square marches on, fighting what it meets
+  matchPace(b, free.map((u) => u.id), true); // 발맞춤: 방진이 흩어지지 않게
 }
 
 /** 주술사·기수 사냥: a wave whose every grave has lost its hunted one never comes (rise skips it): nothing should warn of it. */
@@ -1798,6 +1799,7 @@ export function setAuto(b: Battle, ids: number[], on: boolean, line = false) {
     u.stance = undefined; u.followLead = undefined; u.hold = false; u.patrol = undefined; u.march = false; u.amove = false; u.target = null; u.homing = false;
     resetMountedRun(u);
     if (on) {
+      if (u.autoLine && (u.form ?? 'base') === 'base') u.form = 'square'; // 0.244 진형 위임: 대형 없이(자유) 맡기면 방진으로, 정해 둔 대형은 그대로 지켜 이동
       const dx = a ? u.x - a.x : 0, dz = a ? u.z - a.z : 0, l = Math.hypot(dx, dz), k = l > STANCE.anchorSpread ? STANCE.anchorSpread / l : 1;
       u.autoOff = { x: dx * k, z: dz * k };
     } else { u.foe = null; u.post = offObstacles(b, { x: u.x, z: u.z }); u.wheelPhase = undefined; u.backUntil = 0; u.backFrom = undefined; }

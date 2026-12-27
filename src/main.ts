@@ -4515,7 +4515,7 @@ function renderSetup() {
     el('span', {}, injuryCount ? `부상 ${injuryCount}명 · 회복 안내` : '부상 회복 안내'),
     el('small', {}, `출전 ${recoveryPct(CAMPAIGN.recoveryFought)} · 대기 ${recoveryPct(CAMPAIGN.recoveryReserve)}`));
   recoverHelp.onclick = () => showRecoveryGuide(recoverHelp);
-  const camp = el('div', { className: 'bench' }, el('h4', {}, el('span', {}, `대기 병력 (${bench.length + restHeroes.length}명)`), el('small', {}, el('i', { className: 'bench-how' }, '두 번 누르거나 끌어서 넣고 빼기 · '), `병사 ${army.soldiers.length}/${armyCap(army)}`)),
+  const camp = el('div', { className: 'bench' }, el('h4', {}, el('span', {}, `대기 병력 (${bench.length + restHeroes.length}명)`), el('small', {}, el('i', { className: 'bench-how' }, '두 번 누르기·끌기로 편성 · '), `병사 ${army.soldiers.length}/${armyCap(army)}`)),
     recoverHelp, el('div', { className: 'slots bench-slots' }, ...(items.length ? items : [el('p', { className: 'empty' }, army.soldiers.length ? '모두 출전 중' : '병사가 없습니다. 마을에서 고용하세요')])));
   // the host waiting on this island, so the free room under the bench tells what the army will meet
   const host = hostHere();
