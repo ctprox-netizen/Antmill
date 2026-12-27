@@ -4910,9 +4910,14 @@ function groundPic(name: GroundPic) {
   return tex;
 }
 
+/** 땅 메시의 촘촘함: 폰·저품질은 0.7 (삼각형 약 절반). The next battle's ground picks it up. */
+let terrainDetail = 1;
+export const setTerrainDetail = (d: number) => { terrainDetail = d; };
+
 function terrain(island: Island, realm: Realm = 'dead', preview = false) {
+  const detail = preview ? 1 : terrainDetail;
   const cold = realm === 'north';
-  const size = longField(island) ? 168 : island.coastAssault ? 110 : island.continental ? 96 : 34 * TILE, seg = preview ? 96 : longField(island) ? 540 : island.coastAssault ? 366 : island.continental ? 320 : Math.round(170 * TILE); // 능선 대회전: a wider field, more ground round it
+  const size = longField(island) ? 168 : island.coastAssault ? 110 : island.continental ? 96 : 34 * TILE, seg = preview ? 96 : Math.round(detail * (longField(island) ? 540 : island.coastAssault ? 366 : island.continental ? 320 : Math.round(170 * TILE))); // 능선 대회전: a wider field, more ground round it
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {

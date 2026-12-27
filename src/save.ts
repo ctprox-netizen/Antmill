@@ -1,5 +1,5 @@
 import { heroDef, heroLook } from './heroes.ts';
-import { RELICS } from './data.ts';
+import { RELICS, PEOPLES } from './data.ts';
 // The run in progress, kept in localStorage so it can be continued later. Pure apart from the storage passed in.
 import { rng } from './hex.ts';
 import { extendChapter4 } from './route.ts';
@@ -32,6 +32,10 @@ export function load(store: Store, developer = false): Saved | null {
     for (const x of s.army.soldiers) { // 부상 · 흉터 before left and right: the old arm and leg went to the right
       if (x.wound === 'arm' || x.wound === 'leg') x.wound += 'R';
       if (Array.isArray(x.scars)) x.scars = x.scars.map((t: string) => t === 'stiffArm' || t === 'limp' ? t + 'R' : t);
+    }
+    if (!s.army.peoples?.length) { // 0.233.1까지: the five peoples picked before the voyage were dropped on landing; a foe people still on the road (or the ally) says it was taken along
+      const foe = [...(s.army.route.peoples ?? []), s.army.ally].filter((o) => typeof o === 'string' && o.startsWith('f_'));
+      if (foe.length) s.army.peoples = [...new Set([...PEOPLES, ...foe])];
     }
     extendChapter4(s.army.route); // 4장: the road past the coast, for a run saved with the coast alone
     if (!s.army.heroSquads) { for (const h of s.army.heroes ?? []) if (!h.squad) h.squad = 1; s.army.heroSquads = true; } // a hero that stood apart now leads 1부대
