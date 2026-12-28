@@ -1311,6 +1311,9 @@ export const FEATURE = {
   wade: 0.55, wadeMounted: 0.45, wadeHurt: 1.2, // pace in the stream (afoot, mounted); hits taken there
 } as const;
 
+/** 망루 수비 (0.246.1): the square at the foot of a tower the foe holds — how far out in front of it, how far apart, how close one
+ *  of the army must come to the tower to be met, and how far from its place a man of it goes to meet him. */
+export const TOWER_WATCH = { front: 1.8, gap: 0.95, reach: 6, leash: 5 };
 export const GOAL = {
   row: 7, // the eighth step: the chapter's special objective after the early village
   chestGold: 10, // 보물 약탈 (해적단의 봉인 임무): each chest taken
@@ -1364,6 +1367,9 @@ export const MODES: Record<BattleMode, { name: string; icon: string; note: strin
   escort: { name: '호송', icon: '⛟', note: '보급 수레를 끝까지 지켜 보내라', crowd: 1.1 },
 };
 export const MODE_LIST = Object.keys(MODES) as BattleMode[];
+/** 세력 고유 전투 (0.246.0): the realm's own fight, one or two on its chapter's map, all in one row (no road meets two). */
+export type SigKind = 'purge' | 'loot' | 'cannon';
+export const SIG_OF: Partial<Record<Realm, SigKind>> = { dead: 'purge', bandits: 'loot', pirates: 'cannon' };
 export const MODE = {
   from: 2, // ordinary fights from this step on may be one of the kinds above
   share: 0.5, // ...this often

@@ -354,6 +354,18 @@ export class Sound {
     const name = heavy || GREAT.has(weapon) ? 'great' : THRUST.has(weapon) ? 'spear' : 'sword';
     if (!this.take(name, 0.9)) this.hiss(heavy ? 0.32 : 0.18, heavy ? 500 : 1400, 1.2, heavy ? 0.35 : 0.18, 'bandpass', heavy ? 180 : 600);
   }
+  /** 함포 사격: a far gun's thump, then the shot landing: a deep crack and earth thrown up */
+  cannon() {
+    if (!this.ready('cannon', 0.4)) return;
+    this.tone('sine', 72, 30, 0.7, 0.55); this.hiss(0.9, 260, 0.6, 0.5, 'lowpass', 80);
+    this.tone('triangle', 140, 45, 0.35, 0.3, 0.02); this.hiss(0.4, 1400, 0.7, 0.18, 'bandpass', 400, 0.03);
+  }
+  /** 함포 사격: the gun far off over the water, as the circle is marked */
+  cannonFar() { if (this.ready('cannonFar', 1)) { this.tone('sine', 55, 40, 0.5, 0.18); this.hiss(0.6, 180, 0.6, 0.12, 'lowpass', 90); } }
+  /** 세력 고유 전투: a stone or cart struck */
+  chip(stone: boolean) { if (this.ready('chip', 0.12)) this.hiss(0.08, stone ? 2600 : 1100, 1.2, 0.14, 'bandpass'); }
+  /** 묘지 정화: the dread deepens — the funeral bell, lower */
+  dread() { this.bell(82, 0.2, 3.6); this.hiss(2.2, 220, 0.7, 0.06, 'lowpass', 90, 0.1); }
   hit(heavy = false) {
     if (!this.ready('hit', 0.05)) return;
     this.hiss(heavy ? 0.18 : 0.09, heavy ? 300 : 900, 0.8, heavy ? 0.45 : 0.22, 'lowpass');
@@ -475,6 +487,7 @@ export class Sound {
         break;
       case 'charging': this.gallop(); break; // a charge called: the full hoofbeats, over the quiet ones of riders on the move
       case 'end': if (e.won) this.win(); else this.lose(); break;
+      case 'sig': if (e.what === 'blast') this.cannon(); else if (e.what === 'aim') this.cannonFar(); else if (e.what === 'hack') this.chip(b.sig?.kind === 'purge'); else if (e.what === 'dread') this.dread(); else if (e.what === 'stone') { this.hit(true); this.bell(130, 0.12, 2); } else if (e.what === 'cart' || e.what === 'silenced') this.perk(); break;
     }
   }
 }

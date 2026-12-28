@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { newArmy } from './army.ts';
+import { makeIsland } from './island.ts';
+import { addFeatures } from './features.ts';
+import { startBattle, step } from './battle.ts';
+import { toWorld } from './hex.ts';
+
+// 망루 수비 (0.246.1): the foe's shooter up the tower, the rest of its wave keeps a square at its foot and does not charge
+test('망루 점령: 같은 무리는 망루 밑에 남는다', () => {
+  const b = startBattle(addFeatures(makeIsland(7), 7), newArmy(1, ['spearman', 'spearman', 'crossbow'], 7), 7);
+  const w = [...b.island.tiles.values()].find((t) => t.watch)!;
+  assert.ok(w);
+  for (let i = 0; i < 2400 && b.phase !== 'over' && !b.units.some((u) => u.perchedAt); i++) step(b, 0.05);
+  const up = b.units.find((u) => u.perchedAt);
+  assert.ok(up, 'a shooter holds the tower');
+  const mates = b.units.filter((u) => u.towerPost);
+  assert.ok(mates.length >= 1 && mates.every((u) => u.wave === up!.wave));
+  for (let i = 0; i < 200; i++) step(b, 0.05);
+  const tw = toWorld(w);
+  for (const u of mates.filter((x) => !x.fallen)) assert.ok(Math.hypot(u.x - tw.x, u.z - tw.z) < 4, `${u.kind} stays by the tower`);
+});
+
+test('거점 사수·호송에서는 적이 망루를 노리지 않는다', () => {
+  for (const seed of [7, 11]) for (const way of ['hold', 'escort'] as const) {
+    const b = startBattle(addFeatures(makeIsland(seed), seed), newArmy(1, ['spearman', 'spearman', 'crossbow'], seed), seed, false, false, way === 'hold' ? 'hold' : undefined, undefined, way === 'escort' ? 'escort' : undefined);
+    if (![...b.island.tiles.values()].some((t) => t.watch)) continue;
+    for (let i = 0; i < 1200 && b.phase !== 'over'; i++) step(b, 0.05);
+    assert.ok(!b.units.some((u) => u.perch), `${way} ${seed}`);
+  }
+});

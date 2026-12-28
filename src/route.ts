@@ -1,6 +1,6 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
-import { PEOPLES, ORIGINS, NOBLE_COMPANY, REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind , type TraitId , CHAPTER_ONE_ALL } from './data.ts';
+import { PEOPLES, ORIGINS, NOBLE_COMPANY, REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, SIG_OF, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind , type TraitId , CHAPTER_ONE_ALL } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, equipmentTierForRow, type EquipmentId } from './equipment.ts';
 
@@ -8,7 +8,7 @@ export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goa
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
 /** One cell of a village's hiring board: who can be hired there; sold once taken. */
 export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean; traits?: TraitId[]; hidden?: TraitId } // traits: the would-be soldier's 기질 (hidden: a second, unseen till its first fight)
-export interface Place { legend?: string | null; legendHired?: true; revealed?: true; scene?: string; storyNote?: string; storyLast?: import('./roadStory.ts').StoryLast; storyLoot?: number; storyDigs?: number; storyWin?: string; foreignHouse?: Origin; type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true; clash?: true; convoy?: true; street?: true; throne?: true; stub?: true; locked?: true; title?: string; allyVillage?: true; skipped?: true }
+export interface Place { sig?: import('./data.ts').SigKind; legend?: string | null; legendHired?: true; revealed?: true; scene?: string; storyNote?: string; storyLast?: import('./roadStory.ts').StoryLast; storyLoot?: number; storyDigs?: number; storyWin?: string; foreignHouse?: Origin; type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true; clash?: true; convoy?: true; street?: true; throne?: true; stub?: true; locked?: true; title?: string; allyVillage?: true; skipped?: true }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 /** 4장's road keeps what one place leaves for the next: the carts that came through the forest (for the siege's rams), the
  *  siege's preparation chosen, and the palace spy hired (for the boss, once it is made). */
@@ -266,6 +266,18 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     const can = rows.flatMap((row, r) => row.map((q, i) => ({ q, r, i }))).filter(({ q, r, i }) => r > 0 && r < ROUTE.campRow && q.type === 'battle' && !q.mode && !ROUTE.restRows.some((v) => Math.abs(v - r) <= 1) && !villageNear(r, i));
     const pick = can[Math.floor(rand() * can.length)];
     if (pick) { const q = pick.q; q.type = 'village'; q.origin = o; q.field = null; stockVillage(q, pick.r); counts.set(o, 1); }
+  }
+  // 세력 고유 전투: one or two plain fights in a single row become the realm's own (a road crosses each row once: never two on it)
+  const sigKind = SIG_OF[realm];
+  if (sigKind) {
+    const sr = rng(seed * 7919 + chapter * 13 + 5);
+    const can = rows.map((row, r) => ({ r, cols: row.map((_, i) => i).filter((i) => row[i].type === 'battle' && !row[i].goal) }))
+      .filter(({ r, cols }) => r >= MODE.from && r !== G && r < ROUTE.campRow && cols.length);
+    if (can.length) {
+      const { r, cols } = can[Math.floor(sr() * can.length)];
+      const n = cols.length >= 2 && sr() < 0.5 ? 2 : 1;
+      for (const i of [...cols].sort(() => sr() - 0.5).slice(0, n)) { rows[r][i].sig = sigKind; delete rows[r][i].mode; }
+    }
   }
   // A single campaign-wide draw, independent of realm, chapter and the ordinary map RNG.
   if (chapter === 2 || chapter === 3) {
