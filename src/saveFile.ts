@@ -68,6 +68,16 @@ export async function exportSave(store: Storage, version: string): Promise<strin
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   return name;
 }
+/** 버그 제보 파일: 저장 내보내기와 같은 곳으로 (웹은 내려받기, Windows 앱은 저장 폴더). */
+export async function exportBugFile(text: string): Promise<string> {
+  const name = `isles-bug-${stamp()}.json`;
+  if (tauri) { const at = await call<string>('save_put', { name, data: text }); void call('open_save_folder').catch(() => {}); return at; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return name;
+}
 export async function openSaveFolder(): Promise<string | null> { if (!tauri) return null; try { return await call<string>('open_save_folder'); } catch { return null; } }
 /** 마지막 저장: how long ago, in words. */
 export function ago(t: number | undefined, now = Date.now()): string {

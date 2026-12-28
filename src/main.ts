@@ -39,7 +39,7 @@ for (const d of loadDeeds(localStorage).open) openDoctrine(d); // 해금 기록:
 import { SWORD_BOWS, HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KEY_ACTIONS, type KeyAction, type KeyMap } from './keymap.ts';
-import { meleeClass, defOf, setAuto, silentWave, hireMercs, addFoeHero, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { meleeClass, defOf, setAuto as setAuto0, silentWave, hireMercs as hireMercs0, addFoeHero as addFoeHero0, attack as attack0, terrainAt, callPrisoners as callPrisoners0, forceWin as forceWin0, selfSteered, clearQueue as clearQueue0, queueOrder as queueOrder0, lineOrder as lineOrder0, goalState, modeState, cartProgress, escortWaveAt, holdGround as holdGround0, matchPace as matchPace0, stop as stop0, hostFor, hasSwordSwap, type Host, order as order0, readyStats, result, setFormation as setFormation0, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { FIELD_KEY, drawFieldMap, fieldIcon, fieldTex, fieldSteps, openingYaw, GEAR_TAG, Preview, View, setTerrainDetail, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -48,7 +48,7 @@ import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 import { addFeatures } from './features.ts';
 import { LANGS, lang, setLang, initI18n } from './i18n.ts';
-import { hasSaveFile, mirrorNow, mirrorSoon, restoreFromFile, exportSave, unpackSave, applySave, openSaveFolder, ago } from './saveFile.ts';
+import { hasSaveFile, mirrorNow, mirrorSoon, restoreFromFile, exportSave, exportBugFile, unpackSave, applySave, openSaveFolder, ago } from './saveFile.ts';
 import { FOE_UNLOCK, foeBossKills, foeSlots, forgetFoeBosses, noteFoeBoss, unlockedFoes } from './unlocks.ts';
 import { playStory } from './story.ts';
 import { escapeHost, escapeIsland, escapeMap, escapeMapHint, escapeRoute, type EscapeBattle } from './escapeTutorial.ts';
@@ -64,7 +64,9 @@ import { whyLine, newTally } from './battleWhy.ts';
 import { TIPS, tipsSeen, markTip, resetTips, tipsOff, setTipsOff, type TipId } from './firstTips.ts';
 import { openUnitHistory } from './unitHistory.ts';
 import { RosterDrag } from './rosterDrag.ts';
-import { openDevPanel } from './devPanel.ts';
+import { openDevPanel, devAct } from './devPanel.ts';
+import { recStart, recStop, recFrame, recCmd, snapshot, parseBug, battleHash, decode, Player, type BugRec } from './replay.ts';
+import { DEV_FEATURES } from './features.ts';
 import { resolveCursor, CURSOR_HOTSPOTS, cursorImageSource, nativeCursor, type GameCursor, type CursorSize, type CursorUI, type CursorState } from './cursorState.ts';
 const KEEP_KEYS = new Set(['isles-lang', 'isles-always-confine', 'isles-cursor-size', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-gear-tag', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
   'isles-quality', 'isles-text-size', 'isles-show-info', 'isles-terrain-aid', 'isles-vol', 'isles-window', 'isles-windowed', 'isles.settingsTab', 'isles.exe', 'isles.tipsOff']);
@@ -143,6 +145,29 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
 const newRunSeed = () => Math.floor(Math.random() * 524288); // independent from clock; bounded to keep legacy terrain seed arithmetic precise
 let runSeed = newRunSeed();
 let army: Army;
+// 버그 제보 기록: 전투 명령은 모두 여기를 지나 기록된다; 재생 중에는 기록된 명령만 들어간다 (손 입력은 막힘)
+let player: Player | null = null, playerApplying = false;
+const rc = <A extends unknown[], R>(name: string, fn: (b: Battle, ...a: A) => R) => (b: Battle, ...a: A): R => {
+  if (b === battle && fighting) { if (player && !playerApplying) return undefined as R; recCmd(name, a); }
+  return fn(b, ...a);
+};
+const marchDone = (b: Battle) => { for (const u of b.units) if (u.side === 'ally' && u.rising >= 1e4) u.rising = 0; if (b.clash) b.clash.marching = false; };
+const CMD_FNS: Record<string, (b: Battle, ...a: never[]) => unknown> = { setAuto: setAuto0, hireMercs: hireMercs0, addFoeHero: addFoeHero0, attack: attack0, callPrisoners: callPrisoners0, forceWin: forceWin0, clearQueue: clearQueue0, queueOrder: queueOrder0, lineOrder: lineOrder0, holdGround: holdGround0, matchPace: matchPace0, stop: stop0, order: order0, setFormation: setFormation0, dev: devAct, marchDone };
+const setAuto = rc('setAuto', setAuto0);
+const hireMercs = rc('hireMercs', hireMercs0);
+const addFoeHero = rc('addFoeHero', addFoeHero0);
+const attack = rc('attack', attack0);
+const callPrisoners = rc('callPrisoners', callPrisoners0);
+const forceWin = rc('forceWin', forceWin0);
+const clearQueue = rc('clearQueue', clearQueue0);
+const queueOrder = rc('queueOrder', queueOrder0);
+const lineOrder = rc('lineOrder', lineOrder0);
+const holdGround = rc('holdGround', holdGround0);
+const matchPace = rc('matchPace', matchPace0);
+const stop = rc('stop', stop0);
+const order = rc('order', order0);
+const setFormation = rc('setFormation', setFormation0);
+const devCmd = rc('dev', devAct), marchCmd = rc('marchDone', marchDone);
 // The PIN unlocks only this session; campaign identity is fixed in each separate save.
 let developerUnlocked = false;
 let battle: Battle;
@@ -165,7 +190,7 @@ let escapeHarborAt = 0;
 let skipEscapePrologue = false;
 let practicePointer: TutorialPointer | undefined;
 let practiceBase = 0; // soldiers before the practice village: 고용 단계가 끝났는지
-const keep = (where: At = at) => { at = where; if (tutorial || practiceStage || testing || (!army?.heroes.length && !army?.soldiers.length)) return; try { if (army.runHistory?.ended) return; syncHistory(army); lastSaved = save(localStorage, army, at); saveWorked(); } catch (e) { saveFailed(e); } }
+const keep = (where: At = at) => { at = where; if (tutorial || practiceStage || testing || player || (!army?.heroes.length && !army?.soldiers.length)) return; try { if (army.runHistory?.ended) return; syncHistory(army); lastSaved = save(localStorage, army, at); saveWorked(); } catch (e) { saveFailed(e); } }
 // 0.244.3 저장 보호: a save that fails is told at once (and stays told until one works); the time of the last good one is shown
 let lastSaved: number | undefined, permSnapAt = 0;
 const storageKeys = () => Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '');
@@ -188,7 +213,7 @@ const drop = (developer = !!army?.developerMode) => { try { forget(localStorage,
 /** The army as it marched into a fight, to fight it again after a loss. */
 let beforeFight: string | null = null;
 const freeze = (a: Army) => { const { rand: _, runHistory: __, ...rest } = a; return JSON.stringify(rest); };
-const thaw = (s: string): Army => { const a = JSON.parse(s); return restoreDeveloperGold({ ...a, runHistory: army.runHistory, rand: rng(a.seed * 31 + a.nextId) }); };
+const thaw = (s: string): Army => { const a = JSON.parse(s); return restoreDeveloperGold({ ...a, runHistory: army?.runHistory ?? a.runHistory, rand: rng(a.seed * 31 + a.nextId) }); };
 
 // Install the loading cursor before awaiting models, not only after initialization.
 if (matchMedia('(any-pointer: fine)').matches || '__TAURI_INTERNALS__' in window) {
@@ -204,7 +229,7 @@ let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), perkPick: (all = false) => choosePerk(all), deedUnlock: (ids: DoctrineId[]) => showDeedUnlocks(ids), firstName: (s: Soldier) => showFirstName(s), guideCard: (g: GuideStep) => showGuide(g), tutBattle: () => startTutorialBattle(), runSummary: (h: import('./runHistory.ts').RunHistory) => showRunSummary(h), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, replay: (text: string) => { const r = parseBug(text); if (typeof r !== 'string') startReplay(r); return typeof r === 'string' ? r : 'ok'; }, get player() { return player; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), perkPick: (all = false) => choosePerk(all), deedUnlock: (ids: DoctrineId[]) => showDeedUnlocks(ids), firstName: (s: Soldier) => showFirstName(s), guideCard: (g: GuideStep) => showGuide(g), tutBattle: () => startTutorialBattle(), runSummary: (h: import('./runHistory.ts').RunHistory) => showRunSummary(h), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
 let briefingTimer = 0;
 const SCREENS = ['title', 'settings', 'notes', 'share', 'test', 'codex', 'run-history', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
@@ -923,18 +948,71 @@ async function toggleGameFullscreen() {
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
   else await document.documentElement.requestFullscreen?.().catch(() => {});
 }
+// 버그 제보 파일: 전투 중 F8 또는 퇴각 메뉴로 저장 (누구나), 개발자 패널 '기록'으로 열어 그대로 재생
+let replayRush = 0; // 재생 빨리 감기: 한 화면에 더 돌릴 진행 호출 수
+async function saveBugFile() {
+  if (!fighting || !battle) { toast('전투 중에만 저장할 수 있습니다'); return; }
+  const r = snapshot(battle, `${army.route.chapter}장 ${army.route.row + 1}번째 칸`);
+  if (!r) { toast('이 전투는 기록되지 않았습니다 (연습·튜토리얼 전투)'); return; }
+  try { const at = await exportBugFile(JSON.stringify(r)); toast(hasSaveFile ? '버그 제보 파일 저장: ' + at : '버그 제보 파일을 내려받았습니다: ' + at); }
+  catch (e) { toast('버그 제보 파일 저장 실패: ' + String(e)); }
+}
+function startReplay(r: BugRec) {
+  if (r.v !== __VERSION__) toast(`기록한 버전 ${r.v} · 지금 ${__VERSION__}: 다르면 장면이 어긋날 수 있습니다`);
+  recStop();
+  for (const k of ['wall', 'tower', 'stream'] as const) { if (r.dev?.[k] !== undefined) DEV_FEATURES[k] = r.dev[k]; else delete DEV_FEATURES[k]; }
+  player = new Player(r); replayRush = 0;
+  beforeFight = r.before;
+  army = thaw(r.before); runSeed = army.seed;
+  document.querySelectorAll('.game-confirm-overlay').forEach((o) => o.remove());
+  for (const id of ['title', 'map', 'setup', 'village', 'end']) { const e = document.getElementById(id); if (e) e.hidden = true; }
+  const go = player; player = null; // 시작 절차(용병 배치 등)는 평소처럼, 그다음부터 기록대로
+  inkCover(() => {
+    chargeTold = false; throwTold = false; bossTold.clear();
+    attemptStart = army.runHistory?.elapsedMs ?? 0;
+    $('retreat-flag').hidden = false;
+    battle = fieldBattle(army);
+    armMercs();
+    view.show(battle);
+    show('hud'); devWinButton();
+    hudRelics(); doctrineBanner();
+    fighting = true; paused = false; setPaused(false);
+    select([]); renderCards();
+    if (battle.island.coastAssault) landingIntro(battle);
+    if (battle.island.clash) marchIntro(battle);
+    if (battle.island.throne) throneTour(battle, () => view.playThroneIntro());
+    if (battle.island.convoy || battle.island.street) throneTour(battle, () => view.playRoadIntro());
+    recStop(); player = go;
+    if (r.h0 && battleHash(battle) !== r.h0) toast('주의: 시작 장면이 기록과 다릅니다 (버전 차이일 수 있음)');
+    toast(`버그 제보 재생 시작 · ${r.note ?? ''} · 저장 시점 ${Math.round(r.t ?? 0)}초`);
+    inkReveal();
+  });
+}
+function replayEnded() {
+  const r = player!.r, same = r.hash && battleHash(battle) === r.hash;
+  setPaused(true); replayRush = 0;
+  toast(r.hash ? (same ? '재생 끝: 저장한 순간과 똑같은 장면입니다' : '재생 끝: 저장한 순간과 장면이 다릅니다 (버전 차이일 수 있음)') : '재생 끝');
+}
+const replayStatus = () => (player ? { calls: player.calls, total: player.total, rush: replayRush } : null);
+addEventListener('keydown', (e) => {
+  if (e.key !== 'F8' || e.repeat || !fighting) return;
+  e.preventDefault(); e.stopImmediatePropagation(); void saveBugFile();
+}, true);
 /** 개발자 패널: 개발 원정이면 어디서든 F10 (편성 화면에는 단추도). */
 function openDeveloperPanel() {
   let wasPaused = false;
   openDevPanel({
+    allowed: () => !!(army?.developerMode || developerUnlocked || player),
     opened: () => { wasPaused = paused; if (fighting) setPaused(true); }, closed: () => { if (fighting && !wasPaused) setPaused(false); },
     army: () => army ?? null, battle: () => (fighting ? battle : null), save: () => keep(),
     refresh: () => { if (!$('setup').hidden) renderSetup(); else if (!fighting && !$('map').hidden) drawMap(); }, // 다시 그리기만: 지도 진입 처리(showMap)는 다시 하지 않는다
     label: (s) => ('name' in s ? s.name ?? '장수' : `${UNITS[s.kind].name} #${s.id}`), groups: TEST_GROUPS, realm: () => realmOf(army.route),
+    act: (name, arg) => { if (fighting) devCmd(battle, name, arg); },
+    replay: { open: (text) => { const r = parseBug(text); if (typeof r === 'string') return r; startReplay(r); return null; }, status: replayStatus, rush: (n) => { replayRush = n; }, save: () => { void saveBugFile(); } },
   });
 }
 addEventListener('keydown', (e) => {
-  if (e.key !== 'F10' || e.repeat || !army?.developerMode) return;
+  if (e.key !== 'F10' || e.repeat || !(army?.developerMode || developerUnlocked || player)) return;
   e.preventDefault(); e.stopImmediatePropagation();
   const open = document.querySelector<HTMLButtonElement>('.dev-panel .dev-units-head .primary');
   if (open) open.click(); else openDeveloperPanel(); // F10 다시 누르면 닫기
@@ -2935,7 +3013,7 @@ function drawMap() {
     const here = pos(r.row, r.col), hr = radOf(r.row, r.rows[r.row][r.col]);
     const pawn = document.createElementNS(ns, 'g');
     pawn.classList.add('army-pawn'); pawn.setAttribute('aria-hidden', 'true');
-    const k = hr / 25 * 2.6; // drawn round its foot, scaled with the coin
+    const k = hr / 25 * 1.45; // drawn round its foot, scaled with the coin (0.246.8: 2.6 stood twice the coin tall)
     pawn.innerHTML = `<g class="pawn-body" transform="scale(${k.toFixed(2)})"><ellipse class="pawn-shadow" cx="0" cy="0" rx="11" ry="3.5"/>`
       + `<path class="pawn-pole" d="M0 0 V-46"/><path class="pawn-flag" d="M1 -45 H25 L19 -37.5 L25 -30 H1 Z"/><path class="pawn-flag-band" d="M1 -40 H22"/>`
       + `<circle class="pawn-knob" cx="0" cy="-47" r="2.4"/><path class="pawn-shield" d="M-9 -22 H3 V-13 Q3 -5 -3 -2 Q-9 -5 -9 -13 Z"/></g>`;
@@ -4688,6 +4766,7 @@ $('start').onclick = () => {
     chargeTold = false; throwTold = false; bossTold.clear();
     commit(army.route); keep('here');
     beforeFight = freeze(army);
+    recStop(); player = null;
     attemptStart = army.runHistory?.elapsedMs ?? 0;
     $('retreat-flag').hidden = false;
     if (here()?.type === 'boss' && army.route.chapter === 1 && !army.developerMode) { earnPerk(localStorage); wantTip('perk'); } // 특전: reaching the 1장 boss is enough, win or lose
@@ -4705,6 +4784,7 @@ $('start').onclick = () => {
     if (battle.island.clash) marchIntro(battle);
     if (battle.island.throne) throneTour(battle, () => view.playThroneIntro());
     if (battle.island.convoy || battle.island.street) throneTour(battle, () => view.playRoadIntro()); // 숲길 호송·시가전: down the way first
+    recStart(beforeFight, __VERSION__, { ...DEV_FEATURES }, battleHash(battle));
     inkReveal();
   });
 };
@@ -4764,12 +4844,11 @@ function marchIntro(b: Battle) {
   document.body.append(skip);
   void view.playMarch().then(() => {
     skip.remove();
-    for (const u of own) u.rising = 0;
-    if (token !== marchToken) return; // a restart began another: that one has its own
+    if (token !== marchToken) { for (const u of own) u.rising = 0; return; } // a restart began another: that one has its own
     $('hud').classList.remove('cinematic');
     marchPlaying = false;
-    if (battle !== b) return;
-    if (b.clash) b.clash.marching = false;
+    if (battle !== b) { for (const u of own) u.rising = 0; return; }
+    if (!player) { if (fighting) marchCmd(b); else marchDone(b); } // 버그 제보: 행군이 끝난 순간도 기록 (재생은 기록대로)
     const cl = clashFor(b); if (cl) toast(`${ORIGINS[cl.people].name} 연합군과 합류!`);
   });
 }
@@ -5117,6 +5196,7 @@ function startTutorialBattle(place = escapeBattle) {
   practiceStage = null;
   demo = false;
   tutorial = true;
+  recStop(); player = null;
   battle = startBattle(escapeIsland(place), army, 4242, false, false, undefined, escapeHost(place));
   tutFrozen = freeze(army);
   battle.tactics = [];
@@ -5372,6 +5452,7 @@ function startTest() {
   const foeRows = testSetup.foe.filter((r) => !r[3]); // 장수 on their side are added on their own, after
   const testRealm=foeRows.length?kindRealm(foeRows[0][0]):undefined;
   if(testRealm && inlandRealm(testRealm) && foeRows.every(([k])=>kindRealm(k)===testRealm))army.route.realm=testRealm;
+  recStop(); player = null;
   battle = startBattle(testRealm && inlandRealm(testRealm) && army.route.realm === testRealm
     ? makeContinentalBattlefield(seed, testSetup.field ?? 'coast', undefined, false, testRealm)
     : makeIsland(seed, testSetup.field ?? 'coast'), army, seed);
@@ -5428,12 +5509,14 @@ $('retreat-flag').onclick = () => {
   setPaused(true);
   retreatMenu.hidden = false;
 };
+$('retreat-bug').onclick = () => { void saveBugFile(); };
 $('retreat-cancel').onclick = () => {
   retreatMenu.hidden = true;
   setPaused(retreatWasPaused);
 };
 $('retreat-restart').onclick = () => {
   if (!beforeFight) return;
+  const wasPlayer = player; recStop(); player = null;
   army = thaw(beforeFight);
   attemptStart = army.runHistory?.elapsedMs ?? 0;
   chargeTold = false; throwTold = false; bossTold.clear();
@@ -5453,8 +5536,10 @@ $('retreat-restart').onclick = () => {
   if (battle.island.clash) marchIntro(battle); // 능선 대회전: down from the gate again, the army marching up
   if (battle.island.throne) throneTour(battle, () => view.playThroneIntro());
     if (battle.island.convoy || battle.island.street) throneTour(battle, () => view.playRoadIntro()); // 숲길 호송·시가전: down the way first
+  if (wasPlayer) { player = new Player(wasPlayer.r); replayRush = 0; toast('재생을 처음부터 다시 합니다'); } else recStart(beforeFight, __VERSION__, { ...DEV_FEATURES }, battleHash(battle));
 };
 $('retreat-map').onclick = () => {
+  if (player) { location.reload(); return; } // 재생 중이던 남의 원정은 저장하지 않고 버린다
   if (beforeFight) army = thaw(beforeFight);
   retreatMenu.hidden = true;
   fighting = false;
@@ -5462,6 +5547,7 @@ $('retreat-map').onclick = () => {
   showMap();
 };
 $('retreat-title').onclick = () => {
+  if (player) { location.reload(); return; }
   if (beforeFight) army = thaw(beforeFight);
   retreatMenu.hidden = true;
   fighting = false;
@@ -6723,8 +6809,22 @@ function frame(now: number) {
     const coast = coastFor(battle);
     const clash = clashFor(battle);
     const convoy = convoyFor(battle);
-    if (coast) stepCoastBattle(coast,real * scale); else if (clash) stepClashBattle(clash, real * scale); else if (convoy) stepConvoyBattle(convoy, real * scale); else if (streetFor(battle)) stepStreetBattle(streetFor(battle)!, real * scale); else if (throneFor(battle)) stepThroneBattle(throneFor(battle)!, real * scale); else step(battle, real * scale);
-    if (battle.sig) { stepSig(battle, real * scale); while (battle.sig.news.length) toast(battle.sig.news.shift()!); }
+    const advance = (dt: number) => {
+      if (coast) stepCoastBattle(coast, dt); else if (clash) stepClashBattle(clash, dt); else if (convoy) stepConvoyBattle(convoy, dt); else if (streetFor(battle)) stepStreetBattle(streetFor(battle)!, dt); else if (throneFor(battle)) stepThroneBattle(throneFor(battle)!, dt); else step(battle, dt);
+      if (battle.sig) stepSig(battle, dt);
+    };
+    if (player) { // 재생: 멈춰 있지 않으면 기록된 진행 호출을 하나씩 (시간 0인 호출은 몰아서)
+      if (scale > 0) for (let n = 0; n < 1 + replayRush; n++) {
+        let dt: number | null;
+        do {
+          playerApplying = true; try { for (const [name, args] of player.due()) CMD_FNS[name]?.(battle, ...(decode(battle, args) as never[])); } finally { playerApplying = false; }
+          dt = player.next(); if (dt !== null) advance(dt);
+        } while (dt === 0);
+        if (player.done) { replayEnded(); break; }
+        if (replayRush && player.total - player.calls <= replayRush * 2) replayRush = 0;
+      }
+    } else { recFrame(real * scale); advance(real * scale); }
+    if (battle.sig) while (battle.sig.news.length) toast(battle.sig.news.shift()!);
     while (battle.notes?.length) toast(battle.notes.shift()!);
     if (convoy) { // 공성 자재 호위: the woods break out, a cart goes down
       const seen = convoyNews.get(convoy) ?? { ambush: 0, raid: 0, lost: 0 };
@@ -6771,7 +6871,7 @@ function frame(now: number) {
         const test = testing; // a test fight never reaches finish(): it would settle (and save) the made-up army
         // Let the finishing-blow close-up play out before the result covers it.
         const endedBattle = battle;
-        const end = () => { if (battle !== endedBattle || !fighting) return; if (!$('settings').hidden) { window.setTimeout(end, 120); return; } if (view.finishing) { window.setTimeout(end, 120); return; } if (test) { if (testing) testEnd(e.won); } else if (tutorial) tutorialEnd(e.won); else finish(e.won); };
+        const end = () => { if (battle !== endedBattle || !fighting) return; if (!$('settings').hidden) { window.setTimeout(end, 120); return; } if (view.finishing) { window.setTimeout(end, 120); return; } if (player) toast(`재생: 전투 종료 (${e.won ? '승리' : '패배'})`); else if (test) { if (testing) testEnd(e.won); } else if (tutorial) tutorialEnd(e.won); else finish(e.won); };
         window.setTimeout(end, 1500);
       }
       if (e.type === 'boss') {

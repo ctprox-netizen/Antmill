@@ -95,8 +95,8 @@ function hackAt(b: Battle, s: SigState, at: P, dt: number, onHit: (u: Unit) => v
     blows += ranged ? SIG.hackRanged : SIG.hack;
     if (u.target && !u.target.fallen) continue; // busy with a foe: still counted, not seen swinging
     u.facing = Math.atan2(at.x - u.x, at.z - u.z);
-    const next = s.swing.get(u.id) ?? b.t + Math.random() * 0.6;
-    if (b.t >= next) { s.swing.set(u.id, b.t + 1.1 + Math.random() * 0.3); onHit(u); }
+    const next = s.swing.get(u.id) ?? b.t + b.rand() * 0.6; // b.rand: 버그 제보 재생이 똑같이 되도록
+    if (b.t >= next) { s.swing.set(u.id, b.t + 1.1 + b.rand() * 0.3); onHit(u); }
     else if (!s.swing.has(u.id)) s.swing.set(u.id, next);
   }
   return blows * dt;
