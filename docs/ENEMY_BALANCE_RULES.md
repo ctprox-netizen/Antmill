@@ -1,5 +1,7 @@
 # Antmill 적 병종과 팩션 밸런스 규칙
 
+[게임 디자인 헌장](GAME_DESIGN_PILLARS.md) · [부대 구성](ARMY_DESIGN_RULES.md) · [전술적 지휘](TACTICS_DESIGN_RULES.md)
+
 적마다 다른 전술적 문제를 제시하고, 플레이어가 편성·배치·지휘·성장으로 대응할 수 있게 한다. 이 문서와 [전투 노드](ENCOUNTER_BALANCE_RULES.md), [보스](BOSS_BALANCE_RULES.md)의 수치는 첫 실험을 위한 목표다. 코드에 적용되거나 실측된 값으로 인용하지 않는다.
 
 ## 1. 비교 대상

@@ -1,5 +1,7 @@
 # Antmill 적 편성과 전투 노드 밸런스 규칙
 
+[게임 디자인 헌장](GAME_DESIGN_PILLARS.md) · [전술적 지휘](TACTICS_DESIGN_RULES.md) · [원정과 조합](ROGUELIKE_RULES.md)
+
 [적 병종](ENEMY_BALANCE_RULES.md)과 [보스](BOSS_BALANCE_RULES.md)의 전투력을 노드 단위로 조립한다. 아래 범위는 기본 난이도의 초기 검토 목표다.
 
 ## 1. 전투력 예산

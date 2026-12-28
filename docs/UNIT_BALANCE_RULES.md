@@ -1,5 +1,7 @@
 # Antmill 병종 밸런스 설계 규칙
 
+[게임 디자인 헌장](GAME_DESIGN_PILLARS.md) · [부대 구성](ARMY_DESIGN_RULES.md) · [성장과 애착](GROWTH_DESIGN_RULES.md)
+
 원본 적의 전투력은 [적 병종 규칙](ENEMY_BALANCE_RULES.md)을 따른다. 이 문서의 해금 아군 기준은 아군용 병종에만 적용한다.
 
 **설계 원칙**　팩션을 선택할 이유가 되는 4티어 대표병종을 만든다. 같은 역할의 일반 4티어보다 확실히 강해도 된다. 상대는 편성이나 배치로 대응할 수 있어야 한다.
