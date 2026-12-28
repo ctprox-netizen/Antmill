@@ -42,7 +42,7 @@ import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KE
 import { meleeClass, defOf, setAuto, silentWave, hireMercs, addFoeHero, attack, terrainAt, callPrisoners, forceWin, selfSteered, clearQueue, queueOrder, lineOrder, goalState, modeState, cartProgress, escortWaveAt, holdGround, matchPace, stop, hostFor, hasSwordSwap, type Host, order, readyStats, result, setFormation, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
-import { FIELD_KEY, drawFieldMap, fieldSteps, openingYaw, GEAR_TAG, Preview, View, setTerrainDetail, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
+import { FIELD_KEY, drawFieldMap, fieldIcon, fieldTex, fieldSteps, openingYaw, GEAR_TAG, Preview, View, setTerrainDetail, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
 import { forget, load, loadReport, PERM_CORE, guardPermanent, snapshotPermanent, noteRelic, save, seenRelics, noteEquipment, seenEquipment, perkEarned, earnPerk, spendPerk, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
@@ -1610,41 +1610,49 @@ function fieldBattle(a: Army): Battle {
 /** 세력 고유 전투: the stop's own fight set out on the battle just begun. */
 function sigBattle(b: Battle): Battle { const s = here()?.sig; if (s) setupSig(b, s, islandSeed()); return b; }
 /** 전장 미리보기: the coming field drawn whole (from a copy of the army: looking changes nothing), with what each mark means. */
+/** The wooden frame round the preview map, its border in pixels (a percentage would be of the whole dialog's width). */
+const frameWrap = (cv: HTMLCanvasElement, size: number) => { const w = el('div', { className: 'field-map-wrap' }, cv); w.style.padding = `${Math.round(size * 0.045)}px`; return w; };
 function fieldPreview() {
   let b: Battle;
   try { b = fieldBattle({ ...(JSON.parse(freeze(army)) as Army), rand: () => 0.5 }); } catch { sfx.ui('error'); return; }
   sfx.ui('open');
-  const size = Math.round(Math.max(240, Math.min(innerHeight - 190, innerWidth - 300, 820)));
+  const size = Math.round(Math.max(240, Math.min((innerHeight - 200) / 1.09, (innerWidth - 470) / 1.09, 760))); // 1.09: the wooden frame round it
   const cv = el('canvas', { className: 'field-map' }) as HTMLCanvasElement;
   drawFieldMap(cv, b, openingYaw(b, view.heading), size);
   const K = FIELD_KEY, cold = b.realm === 'north' || b.realm === 'white';
   const lv = b.realm === 'south' ? ['#a88a5c', '#c4a572', '#dcc08e'] : cold ? ['#7f8a7a', '#a2ad9c', '#c4ccbf'] : ['#4f6b38', '#78924f', '#a3b56f'];
   const ts = [...b.island.tiles.values()], steps = fieldSteps(b.island);
   const key = (mark: HTMLElement, text: string) => el('li', {}, mark, el('span', {}, text));
-  const dot = (col: string, cls = '') => { const m = el('i', { className: `fk ${cls}` }); m.style.setProperty('--c', col); return m; };
+  const pic = (n: Parameters<typeof fieldIcon>[0]) => el('img', { className: 'fk-img', src: fieldIcon(n), alt: '' });
+  const swatch = (n: Parameters<typeof fieldTex>[0]) => { const m = el('i', { className: 'fk tex' }); m.style.backgroundImage = `url(${fieldTex(n)})`; return m; };
+  const land = b.realm === 'south' ? 'sand' : cold ? 'snow' : 'grass';
+  const sig = b.sig;
   const items = [
-    key(dot(K.camp, 'sq'), '아군 시작'),
-    key(dot(K.foe, 'ring'), b.mode === 'breach' ? '적 진지' : '적 출현 지점'),
-    ...(b.shrine ? [key(dot(K.camp, 'house'), '지킬 거점')] : []),
-    key(el('i', { className: 'fk steps' }, ...lv.map((c) => { const m = el('b'); m.style.background = c; return m; })), '지형 높이 (밝을수록 높음)'),
-    ...(steps.cliff ? [key(dot(K.cliff, 'line'), '절벽 (못 지나감)')] : []),
+    key(pic('ally_start'), '아군 시작'),
+    key(pic(b.mode === 'breach' ? 'enemy_camp' : 'enemy_spawn'), b.mode === 'breach' ? '적 진지' : '적 출현 지점'),
+    ...(b.shrine ? [key(pic('shrine'), '지킬 거점')] : []),
+    ...(sig?.stones?.length ? [key(pic('gravestone'), '비석 (부수면 망자가 약해짐)')] : []),
+    ...(sig?.carts?.length ? [key(pic('cart'), '약탈 수레 (붙으면 멈춤)')] : []),
+    ...(sig?.battery ? [key(pic('battery'), '해안 포대 (점령하면 포격 정지)')] : []),
+    key(el('i', { className: 'fk steps' }, ...lv.map((c, i) => { const m = el('b'); m.style.backgroundImage = `linear-gradient(rgba(255,248,226,${(0.13 * (i + 1)).toFixed(2)}), rgba(255,248,226,${(0.13 * (i + 1)).toFixed(2)})), url(${fieldTex(land)})`; void c; return m; })), '지형 높이 (밝을수록 높음)'),
+    ...(steps.cliff ? [key(el('i', { className: 'fk cliff' }), '절벽 (못 지나감)')] : []),
     ...(steps.slope ? [key(el('i', { className: 'fk dash' }), '비탈 (오르내릴 수 있음)')] : []),
     ...(ts.some((t) => t.ramp >= 0 && !t.ladder) ? [key(el('i', { className: 'fk arrow' }, '↑'), '비탈길 (화살표 쪽이 오르막)')] : []),
-    ...(ts.some((t) => t.mud) ? [key(dot(K.mud, 'hex'), '늪 (느려짐)')] : []),
-    ...(b.island.water?.size ? [key(dot(K.water, 'hex'), '물 (못 지나감)')] : []),
-    ...(b.island.massif?.size ? [key(dot(K.massif, 'hex'), '바위산 (못 지나감)')] : []),
-    ...(ts.some((t) => t.wall && !t.low) ? [key(dot(K.house, 'hex'), '건물 (못 지나감)')] : []),
-    ...(ts.some((t) => t.low) ? [key(dot(K.wall, 'bar'), '돌담 (틈으로 통과, 뒤에 서면 엄폐)')] : []),
-    ...(ts.some((t) => t.watch) ? [key(dot(K.tower, 'sq x'), '망루 (사다리로 오름, 최대 3명)')] : []),
-    ...(ts.some((t) => t.stream) ? [key(dot(K.stream, 'hex'), '개울 (건너면 느려짐)')] : []),
-    ...(ts.some((t) => t.bridge) ? [key(dot(K.bridge, 'bar'), '다리')] : []),
+    ...(ts.some((t) => t.mud) ? [key(swatch('mud'), '늪 (느려짐)')] : []),
+    ...(b.island.water?.size ? [key(swatch('water'), '물 (못 지나감)')] : []),
+    ...(b.island.massif?.size ? [key(swatch('rock'), '바위산 (못 지나감)')] : []),
+    ...(ts.some((t) => t.wall && !t.low && !t.rampart && !t.tower && !t.gate) ? [key(pic('house'), '건물 (못 지나감)')] : []),
+    ...(ts.some((t) => t.low) ? [key(pic('wall'), '돌담 (틈으로 통과, 뒤에 서면 엄폐)')] : []),
+    ...(ts.some((t) => t.watch) ? [key(pic('tower'), '망루 (사다리로 오름, 최대 3명)')] : []),
+    ...(ts.some((t) => t.stream) ? [key(swatch('water'), '개울 (건너면 느려짐)')] : []),
+    ...(ts.some((t) => t.bridge) ? [key(pic('bridge'), '다리')] : []),
   ];
   const close = () => { removeEventListener('keydown', onKey, true); overlay.remove(); sfx.ui('click'); };
   const onKey = (e: KeyboardEvent) => { if (e.code === 'Escape' || e.code === 'KeyM') { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
   const overlay = el('div', { className: 'game-confirm-overlay field-preview-overlay', onclick: (e: Event) => { if (e.target === overlay) close(); } },
     el('div', { className: 'field-preview', role: 'dialog', 'aria-label': '전장 미리보기' },
       el('h2', {}, '전장 미리보기'),
-      el('div', { className: 'field-preview-body' }, cv, el('ul', { className: 'field-key' }, ...items)),
+      el('div', { className: 'field-preview-body' }, frameWrap(cv, size), el('ul', { className: 'field-key' }, ...items)),
       el('div', { className: 'field-preview-foot' }, el('small', {}, '전투가 시작될 때의 화면 방향 그대로입니다'), el('button', { type: 'button', className: 'primary', onclick: close }, '닫기'))));
   document.body.append(overlay);
   addEventListener('keydown', onKey, true);
