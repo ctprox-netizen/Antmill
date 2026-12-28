@@ -30,7 +30,7 @@ type ModelName = (typeof MODELS)[number];
 export type Assets = Record<ModelName, GLTF>;
 /** Models wanted only later in a run (4장's props, public/models/ch4.glb): fetched in the background once the game is open,
  *  so they cost the first load nothing. A battle drawn before one has come simply goes without it. */
-export const lateModels: { walls?: GLTF; ram?: GLTF; ch4?: GLTF; city?: GLTF; throne?: GLTF; siege?: GLTF; bars?: GLTF; castle?: GLTF; palace?: GLTF } = {};
+export const lateModels: { walls?: GLTF; ram?: GLTF; ch4?: GLTF; city?: GLTF; throne?: GLTF; siege?: GLTF; bars?: GLTF; castle?: GLTF; palace?: GLTF; realms?: GLTF } = {};
 
 export async function loadAssets(onProgress: (done: number, total: number) => void): Promise<Assets> {
   const loader = new GLTFLoader();
@@ -51,6 +51,7 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/palace.glb`).then((g) => { lateModels.palace = g; }, () => { /* the palace from the hall set then */ });
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/castle.glb`).then((g) => { lateModels.castle = g; }, () => { /* the capital's gate in code then */ });
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/barricade.glb`).then((g) => { lateModels.bars = g; }, () => { /* the street's barricades from the town set then */ });
+  void loader.loadAsync(`${import.meta.env.BASE_URL}models/realms.glb`).then((g) => { lateModels.realms = g; }, () => { /* 1~3장 세력 소품: the shared trees and houses then */ });
   void loader.loadAsync(`${import.meta.env.BASE_URL}models/siege.glb`).then((g) => { lateModels.siege = g; }, () => { /* walls, gate, camp and palace stonework in code then */ });
   void Promise.all(UNIT_MODELS.map(async (k) => {
     try {
@@ -797,6 +798,21 @@ export class View {
         }
         if (t.rock) { const name = ROCKS[hash % ROCKS.length]; rocks.push({ name, x: p.x, y, z: p.z, rot: u * Math.PI * 2, h: (ROCK_H[name] ?? 0.62) * (0.85 + 0.3 * u) }); }
       }
+      const rm = lateModels.realms;
+      if (rm && (b.realm === 'south' || b.realm === 'west')) { // 1~3장 세력 소품 (0.244.5): the same spots, the realm's own look
+        const own: typeof puts = [];
+        if (b.realm === 'south') for (let i = puts.length - 1; i >= 0; i--) { // 붉은 모래: palms and cactus where the trees were
+          const p = puts[i], k = Math.round(p.rot * 1000) % 5, name = ['palmTall', 'palmPair', 'cactus', 'palmTall', 'cactus'][k];
+          own.push({ ...p, name, h: name === 'cactus' ? 1.05 * p.h / 1.55 : 1.95 * p.h / 1.55 }); puts.splice(i, 1);
+        }
+        for (let i = rocks.length - 1; i >= 0; i--) { // 붉은 모래: red sandstone; 잿빛 철왕국: now and then an iron-spiked barrier
+          const p = rocks[i], k = Math.round(p.rot * 1000) % 5;
+          if (b.realm === 'south' && p.name === 'rockMoss') p.name = 'rockBoulder'; // no moss in the sand
+          if (b.realm === 'south' && k < 2) { own.push({ ...p, name: 'rockRed', h: 0.75 * p.h / 0.62 }); rocks.splice(i, 1); }
+          if (b.realm === 'west' && k === 0) { own.push({ ...p, name: 'ironStakes', h: 0.6 }); rocks.splice(i, 1); }
+        }
+        for (const m of swaying(rm, own, { palmTall: 0.1, palmPair: 0.1 }, true)) this.world.add(m);
+      }
       for (const m of swaying(this.assets.nature, puts, { treeBirch: 0.22, treeOak: 0.14, treeRound: 0.16, treePair: 0.16, treePine: 0.12, treeFir: 0.1 }, true)) this.world.add(m);
       for (const m of swaying(this.assets.nature, rocks, {}, true)) this.world.add(m);
     }
@@ -815,7 +831,7 @@ export class View {
         const y = groundAt(isl, x, z);
         return y < SEA_Y + 0.2 ? null : y;
       };
-      this.flora = new Flora(this.assets.flora, isl, cold, spot);
+      this.flora = new Flora(this.assets.flora, isl, cold, spot, b.realm === 'south');
       this.world.add(this.flora.group);
       { // a few scatters of loose stones about the island
         let seed = isl.seed * 6151 + 17;
@@ -3633,8 +3649,10 @@ function longship(island: Island, t: Tile, realm: Realm = 'north') {
 
 function hut(island: Island, at: { x: number; z: number }, model: GLTF, realm: Realm) {
   const g = new THREE.Group(), y = groundAt(island, at.x, at.z), k = Math.abs(Math.round(at.x * 7 + at.z * 13));
-  const home = realm === 'dead' ? (k % 2 ? 'cottageThatch' : 'cottageShingle') : 'fisherHut';
-  g.add(piece(model, home, { len: 1.65 }), piece(model, realm === 'dead' ? 'cottageBurnt' : 'fisherBurnt', { len: 1.65 })); // standing, and what is left once burnt
+  const own = lateModels.realms && (realm === 'south' || realm === 'west') ? lateModels.realms : null; // 0.244.5: 흙벽돌 집 / 돌집
+  const home = own ? (realm === 'south' ? (k % 2 ? 'mudHouse' : 'mudHouse2') : k % 3 ? 'stoneHouse' : 'forgeHouse') : realm === 'dead' ? (k % 2 ? 'cottageThatch' : 'cottageShingle') : 'fisherHut';
+  const burnt = own ? (realm === 'south' ? 'mudHouseBurnt' : 'stoneHouseBurnt') : realm === 'dead' ? 'cottageBurnt' : 'fisherBurnt';
+  g.add(piece(own ?? model, home, { len: 1.65 }), piece(own ?? model, burnt, { len: 1.65 })); // standing, and what is left once burnt
   g.children[1].visible = false;
   g.position.set(at.x, y, at.z);
   g.rotation.y = (at.x * 7.3 + at.z * 3.1) % (Math.PI * 2);
@@ -4988,7 +5006,8 @@ function buildings(island: Island, model: GLTF, realm: Realm) {
     for (const d of sea) { const w = toWorld(d); x -= w.x * 0.12; z -= w.z * 0.12; }
     const fit = sea.length ? 0.78 : 1;
     const name = realm === 'dead' || realm === 'white' || realm === 'south' || realm === 'west' || realm === 'lion' || realm === 'wolf' ? ['cottageThatch', 'cottageShingle', 'cottageThatch', 'cottageShingle'][h] : ['fisherBurnt', 'fisherHut', 'cottageBurnt', 'fisherBurnt'][h];
-    const g = piece(model, island.escape ? ['cottageBurnt', 'cottageThatch', 'fisherBurnt', 'cottageShingle'][h] : name, { len: 2.15 * fit }); // 훈련 성문: the city burning, half its homes gutted
+    const own = !island.escape && lateModels.realms && (realm === 'south' || realm === 'west') ? (realm === 'south' ? ['mudHouse', 'mudHouse2', 'mudHouse', 'mudHouse2'] : ['stoneHouse', 'stoneHouse', 'forgeHouse', 'stoneHouse'])[h] : null; // 0.244.5: 흙벽돌 집 / 돌집·대장간
+    const g = own ? piece(lateModels.realms!, own, { len: 2.15 * fit }) : piece(model, island.escape ? ['cottageBurnt', 'cottageThatch', 'fisherBurnt', 'cottageShingle'][h] : name, { len: 2.15 * fit }); // 훈련 성문: the city burning, half its homes gutted
     g.position.set(x, groundAt(island, x, z), z);
     g.rotation.y = (h % 3) * (Math.PI / 3) + ((t.q * 3 + t.r) % 2) * 0.3;
     g.userData.noMirror = true; // houses stand back from the water; their reflections only read as floating boxes

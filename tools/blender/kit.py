@@ -20,6 +20,7 @@ PAL = dict(
   plaster='#d6cbb2', timber='#4a3523', roofRed='#9c4e38', roofBlue='#56657c', roofGrey='#6e6a64', thatch='#a88d55',
   straw='#c9b06a', sack='#c2ab7e', water='#4e7e98', ember='#e0702a', coal='#2a2420', ash='#5d5852', soot='#2f2b28',
   earth='#7a6146', grass='#5f7040', rock='#8b8780', rock2='#6f6b65', candle='#e8dcb8', purple='#5a3a7a',
+  leaf='#5f7a36', leafD='#46602a', adobe='#b98a5a', adobeL='#d2a676', sandstone='#b06e46', cactus='#5d7a4a',
 )
 NAMES = list(PAL)
 SHADES = [0.72, 0.82, 0.92, 1.0, 1.08]
