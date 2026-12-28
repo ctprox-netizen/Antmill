@@ -913,6 +913,7 @@ export function promotePrisoner(p: Soldier, to: { kind: UnitKind; tier: number }
 
 export interface BattleResult {
   won: boolean;
+  sigGold?: number; // 세력 고유 전투: the stones, carts or battery the fight won (paid on a win)
   kills: Map<number, number>; // soldier id -> kills
   xp: Map<number, number>; // soldier id -> experience earned fighting (not counting the survivor's bonus)
   heroKills: Map<number, number>; // hero id -> kills
@@ -1087,6 +1088,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   gold += goalGold;
   const hutGold = res.won && res.huts ? Math.round(res.huts[0] * HUTS.gold * rewardMul(army.route.chapter)) : 0;
   gold += hutGold;
+  if (res.won && res.sigGold) gold += Math.round(res.sigGold * rewardMul(army.route.chapter));
   if (res.won && elite && owns(army, 'ledger')) gold += RELIC_DROP.ledgerGold + (hasRoom(army) ? 0 : RELIC_DROP.ledgerNoRoom);
   giveTraits(army);
   // 손버릇 · 노름꾼 · 낭비벽 · 대식가: those who fought a won battle and stand at the end bring in (or spend) their own gold

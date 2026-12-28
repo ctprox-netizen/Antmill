@@ -1364,6 +1364,9 @@ export const MODES: Record<BattleMode, { name: string; icon: string; note: strin
   escort: { name: '호송', icon: '⛟', note: '보급 수레를 끝까지 지켜 보내라', crowd: 1.1 },
 };
 export const MODE_LIST = Object.keys(MODES) as BattleMode[];
+/** 세력 고유 전투 (0.246.0): the realm's own fight, one or two on its chapter's map, all in one row (no road meets two). */
+export type SigKind = 'purge' | 'loot' | 'cannon';
+export const SIG_OF: Partial<Record<Realm, SigKind>> = { dead: 'purge', bandits: 'loot', pirates: 'cannon' };
 export const MODE = {
   from: 2, // ordinary fights from this step on may be one of the kinds above
   share: 0.5, // ...this often

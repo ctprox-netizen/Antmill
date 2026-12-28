@@ -81,6 +81,7 @@ export interface Unit {
   citadelSwap?: { toSword: boolean; start: number; end: number }; // timed draw/sheath; no attacks while in progress
   stun: number;
   rising: number; // enemies: seconds left climbing out of the grave
+  dread?: number; // 묘지 정화: the steps of the dead's dread already in this one's strength
   charged: boolean; // chargers: already spent the first blow
   kv?: { x: number; z: number }; // a shove's speed, sliding off with BATTLE.friction
   shover?: Unit; // who gave it that shove (a fall off a cliff is their kill)
@@ -261,6 +262,7 @@ export type BattleEvent =
   | { type: 'shrine'; by: number; ranged?: boolean } // 거점 사수: the dead strike the chapel (ranged: an arrow or bolt loosed at it)
   | { type: 'hut'; by: number; hut: number; burnt: boolean } // a blow on a hut; burnt when it falls
   | { type: 'end'; won: boolean }
+  | { type: 'sig'; what: 'hack' | 'stone' | 'cart' | 'lost' | 'dread' | 'aim' | 'blast' | 'silenced'; x: number; z: number; by?: number; i?: number } // 세력 고유 전투
   | { type: 'outpost'; x: number; z: number } // 4장 공성: a tower of the wall has fallen
   | { type: 'bar'; by: number; x: number; z: number; ranged?: boolean } // 4장 시가전: a soldier strikes (or shoots at) a barricade at this point
   | { type: 'gate'; x: number; z: number; broken: boolean } // 4장 공성: the ram strikes the gate; or the gate gives way
@@ -328,6 +330,7 @@ export interface Battle {
   hunt?: boolean; // a skirmish (the title screen): one host each, and both sides seek the other out to the last
   goal?: GoalKind; // a goal island: won by its own task, not by putting down every wave
   mode?: BattleMode; // 전투 유형 of an ordinary fight
+  sig?: import('./signature.ts').SigState; // 세력 고유 전투 (0.246.0)
   fortThreat?: { attacker: Unit; until: number }; // recent ranged hit on the garrison
   flag?: { x: number; z: number; tile: Tile; held: number }; // 진지 돌파: the defenders' banner, and how long it has been stood on
   throne?: { phase: 1 | 2; doors: { x: number; z: number; hp: number; max: number; broken: boolean }; king: number; riseUntil: number; shield: boolean;
@@ -5689,6 +5692,7 @@ export function result(b: Battle): BattleResult {
     fallenHeroes: allies.filter((u) => u.fallen && u.hero).map((u) => u.armyId),
     ...(b.mercs ? { mercs: { n: b.mercs.kinds.length, came: !!b.mercs.arrived, lost: b.units.filter((u) => u.merc && u.fallen && !u.fled).length, routed: !!b.mercs.routed, alive: b.units.filter((u) => u.merc && alive(u)).map((u) => u.kind) } } : {}),
     ...(b.shrine ? { shrine: b.shrine.hp / b.shrine.max } : {}),
+    ...(b.sig?.gold ? { sigGold: b.sig.gold } : {}),
     ...(b.huts?.length ? { huts: [b.huts.filter((h) => h.hp > 0).length, b.huts.length] as [number, number] } : {}),
     ...(b.felled ? { felled: b.felled } : {}),
     ...(allies.some((u) => u.docFx?.xp) ? { xpMul: new Map(allies.filter((u) => !u.hero && u.docFx?.xp).map((u) => [u.armyId, 1 + u.docFx!.xp!] as [number, number])) } : {}),

@@ -16,6 +16,7 @@ import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
 import { DIRS, TILE, fromWorld, key, neighbours, ring, rng, toWorld, type Hex } from './hex.ts';
 import { BATTLE_MIN_ZOOM, WATER_LEVEL, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
+import { SIG } from './signature.ts';
 import { tileAt, plannedWay, wavePoints, silentWave, type General, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
 import { EQUIPMENT } from './equipment.ts';
 /** 설정: 전투 중 머리 위 장비 표시 (on unless turned off). */
@@ -449,6 +450,7 @@ export class View {
   zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, this.minZoom(), 5); this.camera.updateProjectionMatrix(); }
 
   private glideTo: THREE.Vector3 | null = null;
+  private sigView: SigView | null = null; // 세력 고유 전투 (0.246.0): its stones, carts, ship and circles
   private boarders: Boarder[] = []; // 0.245.3 훈련 부두: refugees who walk down the jetty onto the ship once the hold starts
   private boardAt = -1;
   /** 훈련 부두: the 승선 countdown has begun at this battle time; the refugees start down the jetty. */
@@ -978,6 +980,7 @@ export class View {
     this.boarders = b.island.escape === 'harbor' ? harborCrowd(b.island, this.world) : []; this.boardAt = -1;
     this.prizes = [];
     if (b.island.escape) this.world.add(escapeScenery(b.island));
+    this.sigView = b.sig ? buildSig(b, this.world) : null;
     if (b.goal === 'seal' && (b.realm === 'bandits' || b.realm === 'pirates')) for (const t of b.island.graves) { // what the seal is here: a cage of villagers, a pirates' chest
       const g = toWorld(t), home = toWorld(b.island.camp), p = b.realm === 'bandits' ? prisonCage(b.island, g) : treasureChest(b.island, g);
       p.g.rotation.y = Math.atan2(home.x - g.x, home.z - g.z);
@@ -1587,6 +1590,7 @@ diffuseColor *= texture2D(map, wuv);
 
   frame(dt: number, real = dt) {
     for (const p of this.panic) runPanic(this.b?.island, p, real);
+    if (this.sigView && this.b?.sig) tickSig(this.sigView, this.b, this.clock);
     for (const q of this.boarders) runBoarder(this.b?.island, q, real, this.b && this.boardAt >= 0 ? this.b.t - this.boardAt : -1);
     for (const p of this.prizes) if (p.open && p.t < 1) { p.t = Math.min(1, p.t + dt * 1.6); const a = 1 - (1 - p.t) ** 3; if (p.cage) p.lid.rotation.y = -1.9 * a; else p.lid.rotation.x = -1.95 * a; if (p.folk && p.t > 0.6) p.folk.visible = false; } // the freed go home // the freed cage's door swings, the chest's lid goes back
     this.clock += real;
@@ -2888,6 +2892,33 @@ diffuseColor *= texture2D(map, wuv);
         bv.fig.attack(false);
         const d = new THREE.Vector3(bv.unit.x - e.x, 0, bv.unit.z - e.z).normalize();
         this.burst(at.addScaledVector(d, 0.6), '#a8835a', 4, 1.3, d, 0.07, 0.4, y);
+        break;
+      }
+      case 'sig': { // 세력 고유 전투
+        const sv = this.sigView, s = b.sig; if (!sv || !s) break;
+        const y = groundAt(b.island, e.x, e.z), at = new THREE.Vector3(e.x, y + 0.5, e.z);
+        if (e.what === 'hack') {
+          const bv = e.by !== undefined ? this.units.get(e.by) : undefined;
+          if (bv) { if (UNITS[bv.unit.kind].ranged) { bv.fig.shoot(true); this.loose(b, bv, at, -1, false, false); } else bv.fig.attack(false); }
+          const dv = bv ? new THREE.Vector3(bv.unit.x - e.x, 0, bv.unit.z - e.z).normalize() : null;
+          this.burst(at, s.kind === 'purge' ? '#8a8580' : '#a8835a', 4, 1.3, dv, 0.07, 0.4, y);
+        } else if (e.what === 'stone' && e.i !== undefined) {
+          const g = sv.stones[e.i]; if (g) { g.userData.fell = this.clock; }
+          this.burst(at, '#8a8580', 18, 2.2, new THREE.Vector3(0, 1, 0), 0.1, 1.1, y);
+          this.burst(at, '#b89cff', 12, 1.6, new THREE.Vector3(0, 1, 0), 0.06, 0.9, y);
+          this.shake = Math.max(this.shake, 0.12);
+        } else if (e.what === 'cart' && e.i !== undefined) {
+          this.burst(at, '#a8835a', 14, 2, new THREE.Vector3(0, 1, 0), 0.08, 0.9, y);
+          this.burst(at, '#fff2b0', 10, 1.6, new THREE.Vector3(0, 1, 0), 0.05, 0.8, y);
+        } else if (e.what === 'lost' && e.i !== undefined) { const g = sv.carts[e.i]; if (g) g.visible = false; }
+        else if (e.what === 'blast') {
+          this.burst(at, '#ff8a3a', 16, 3, new THREE.Vector3(0, 1, 0), 0.09, 0.6, y);
+          this.burst(at, '#3a3330', 18, 2.2, new THREE.Vector3(0, 1, 0), 0.14, 1.4, y);
+          this.burst(at, '#7a6a52', 14, 2.6, new THREE.Vector3(0, 1, 0), 0.08, 1, y);
+          this.shake = Math.max(this.shake, 0.3);
+          if (sv.ship) this.burst(sv.ship.position.clone().add(new THREE.Vector3(0, 1.4, 0)), '#cfc8bc', 8, 0.8, new THREE.Vector3(0, 1, 0), 0.16, 1.6, SEA_Y);
+        } else if (e.what === 'silenced') this.burst(at, '#cfc8bc', 16, 1.4, new THREE.Vector3(0, 1, 0), 0.15, 1.6, y);
+        else if (e.what === 'dread') for (const g of sv.stones) if (g.visible && !g.userData.fell) this.burst(g.position.clone().add(new THREE.Vector3(0, 1, 0)), '#b89cff', 10, 1.2, new THREE.Vector3(0, 1, 0), 0.06, 1.2, g.position.y);
         break;
       }
       case 'hut': { // a blow on a hut: splinters; burnt, it falls in, smoking
@@ -4994,6 +5025,104 @@ function runBoarder(island: Island | undefined, q: Boarder, dt: number, since: n
   }
   const ground = groundAt(island, q.x, q.z);
   q.fig.root.position.set(q.x, q.leg >= 1 ? Math.max(ground, dockY) : ground, q.z);
+}
+// ---------- 세력 고유 전투 (0.246.0): what each realm's own fight shows ----------
+interface SigView { stones: THREE.Group[]; rune?: THREE.MeshBasicMaterial; carts: THREE.Group[]; cartRings: THREE.Mesh[]; aim?: THREE.Group; hold?: THREE.Group; holdFill?: THREE.Mesh; ship?: THREE.Group; gun?: THREE.Group }
+const SIG_GOOD = '#4fa3ff', SIG_BAD = '#ff8a2a';
+function flatRing(inner: number, outer: number, color: string, opacity: number) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.renderOrder = 3; m.userData.noMirror = true; return m;
+}
+function buildSig(b: Battle, world: THREE.Object3D): SigView {
+  const s = b.sig!, isl = b.island, camp = toWorld(isl.camp), v: SigView = { stones: [], carts: [], cartRings: [] };
+  if (s.kind === 'purge') {
+    const stone = new THREE.MeshLambertMaterial({ color: '#77736c' }), dark = new THREE.MeshLambertMaterial({ color: '#5a5751' });
+    v.rune = new THREE.MeshBasicMaterial({ color: '#b48cff', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
+    for (const p of s.stones ?? []) {
+      const g = new THREE.Group(), y = groundAt(isl, p.x, p.z);
+      g.position.set(p.x, y, p.z); g.rotation.y = Math.atan2(camp.x - p.x, camp.z - p.z);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.15, 0.2), stone); slab.position.y = 0.6; slab.castShadow = true; g.add(slab);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.2, 14, 1, false, 0, Math.PI), stone); cap.rotation.set(Math.PI / 2, 0, Math.PI / 2); cap.position.y = 1.18; g.add(cap);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.16, 0.36), dark); foot.position.y = 0.08; g.add(foot);
+      const cross = new THREE.Group(); // the rune: a cross gone wrong, glowing as the dread deepens
+      const a = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.5), v.rune), c = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.07), v.rune);
+      c.position.y = -0.08; cross.add(a, c); cross.position.set(0, 0.68, 0.106); cross.rotation.z = Math.PI; g.add(cross);
+      const back = cross.clone(); back.position.z = -0.106; back.rotation.y = Math.PI; g.add(back);
+      const ring = flatRing(1.05, 1.22, '#b48cff', 0.35); ring.position.y = 0.06; g.add(ring);
+      world.add(g); v.stones.push(g);
+    }
+  } else if (s.kind === 'loot') {
+    const wood = new THREE.MeshLambertMaterial({ color: '#7a5636' }), sack = new THREE.MeshLambertMaterial({ color: '#b39a6a' }), gold = new THREE.MeshLambertMaterial({ color: '#d9a93a', emissive: '#5a3a00' });
+    for (const _ of s.carts ?? []) {
+      const g = new THREE.Group(), body = new THREE.Group();
+      const model = lateModels.realms?.scene.getObjectByName('lootCart') ? piece(lateModels.realms, 'lootCart', { len: 1.5 }) : null;
+      if (model) body.add(model);
+      else {
+        const bed = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.3, 1.2), wood); bed.position.y = 0.5; body.add(bed);
+        for (const [x, z] of [[-0.45, 0.35], [0.45, 0.35], [-0.45, -0.35], [0.45, -0.35]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 12), wood); w.rotation.z = Math.PI / 2; w.position.set(x, 0.28, z); body.add(w); }
+        for (let k = 0; k < 3; k++) { const sk = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), sack); sk.position.set(-0.2 + k * 0.2, 0.78, -0.3 + k * 0.28); body.add(sk); }
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.24), gold); chest.position.set(0.18, 0.76, 0.1); body.add(chest);
+      }
+      body.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+      g.add(body);
+      const ring = flatRing(0.95, 1.12, SIG_BAD, 0.6); ring.position.y = 0.06; g.add(ring); v.cartRings.push(ring);
+      world.add(g); v.carts.push(g);
+    }
+  } else if (s.battery) {
+    const tile = isl.tiles.get(s.battery.tile);
+    if (tile) { v.ship = longship(isl, tile, 'pirates'); world.add(v.ship); }
+    const bat = s.battery, y = groundAt(isl, bat.x, bat.z), out = Math.atan2(bat.x, bat.z);
+    const gun = new THREE.Group(), iron = new THREE.MeshLambertMaterial({ color: '#2b2a29' }), wood = new THREE.MeshLambertMaterial({ color: '#6b4a2e' });
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.8), wood); bed.position.y = 0.2; gun.add(bed);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 1.05, 12), iron); barrel.rotation.x = Math.PI / 2 - 0.18; barrel.position.set(0, 0.44, 0.12); gun.add(barrel);
+    for (const x of [-0.3, 0.3]) for (const z of [-0.25, 0.25]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.06, 10), wood); w.rotation.z = Math.PI / 2; w.position.set(x, 0.13, z); gun.add(w); }
+    gun.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+    gun.position.set(bat.x, y, bat.z); gun.rotation.y = out; world.add(gun); v.gun = gun;
+    const hold = new THREE.Group(); hold.position.set(bat.x, y + 0.07, bat.z);
+    hold.add(flatRing(SIG.holdReach - 0.16, SIG.holdReach, '#f0c560', 0.7));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(SIG.holdReach - 0.18, 40), new THREE.MeshBasicMaterial({ color: SIG_GOOD, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }));
+    fill.rotation.x = -Math.PI / 2; fill.renderOrder = 3; fill.scale.setScalar(0.001); hold.add(fill); v.holdFill = fill;
+    world.add(hold); v.hold = hold;
+    const aim = new THREE.Group(); aim.visible = false;
+    aim.add(flatRing(SIG.shotRadius - 0.16, SIG.shotRadius, '#ff3a1a', 0.95));
+    const core = new THREE.Mesh(new THREE.CircleGeometry(SIG.shotRadius, 40), new THREE.MeshBasicMaterial({ color: '#ff3a2a', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+    core.rotation.x = -Math.PI / 2; core.renderOrder = 3; aim.add(core); aim.userData.core = core;
+    for (const r of [0, Math.PI / 2]) { // 조준선: a cross through it, so it reads as a gun's mark and not a landing's
+      const bar = new THREE.Mesh(new THREE.PlaneGeometry(SIG.shotRadius * 2.3, 0.1), new THREE.MeshBasicMaterial({ color: '#ff3a1a', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+      bar.rotation.set(-Math.PI / 2, 0, r); bar.position.y = 0.01; bar.renderOrder = 4; aim.add(bar);
+    }
+    world.add(aim); v.aim = aim;
+  }
+  return v;
+}
+function tickSig(v: SigView, b: Battle, clock: number) {
+  const s = b.sig!, isl = b.island;
+  if (v.rune) v.rune.opacity = Math.min(0.95, 0.35 + (s.dread ?? 0) * 0.15 + Math.sin(clock * (2 + (s.dread ?? 0))) * 0.08);
+  for (const g of v.stones) if (g.userData.fell !== undefined) { // a broken stone tips over and sinks a little
+    const k = Math.min(1, (clock - g.userData.fell) / 0.6);
+    g.children[0].rotation.x = -1.35 * k * k; g.children[0].position.set(0, 0.6 - 0.4 * k, -0.45 * k);
+    for (const c of g.children.slice(1)) if (c !== g.children[2]) c.visible = k < 0.2 && c.visible;
+  }
+  (s.carts ?? []).forEach((c, i) => {
+    const g = v.carts[i]; if (!g || !g.visible) return;
+    g.position.set(c.x, groundAt(isl, c.x, c.z), c.z); g.rotation.y = c.facing;
+    const ring = v.cartRings[i];
+    if (c.taken) { ring.visible = false; g.children[0].rotation.z = 0.35; }
+    else (ring.material as THREE.MeshBasicMaterial).color.set(c.stopped ? SIG_GOOD : SIG_BAD);
+  });
+  if (v.holdFill && s.battery) {
+    v.holdFill.scale.setScalar(Math.max(0.001, s.battery.silenced ? 1 : s.battery.hold / SIG.holdTime));
+    if (s.battery.silenced && v.hold) { v.hold.visible = false; if (v.gun) v.gun.rotation.z = 0.5; }
+  }
+  if (v.aim) {
+    v.aim.visible = !!s.shot;
+    if (s.shot) {
+      const k = Math.min(1, (b.t - s.shot.from) / (s.shot.at - s.shot.from));
+      v.aim.position.set(s.shot.x, groundAt(isl, s.shot.x, s.shot.z) + 0.08, s.shot.z);
+      (v.aim.userData.core as THREE.Mesh).scale.setScalar(Math.max(0.05, k));
+      ((v.aim.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.4 * Math.abs(Math.sin(clock * 9));
+    }
+  }
 }
 function castleGate(island: Island, at = { x: 0, z: -31.2 }, yaw = 0) {
   const g = new THREE.Group(), z = 0; // built facing +z about its own centre, then set down at `at`, turned by `yaw`
