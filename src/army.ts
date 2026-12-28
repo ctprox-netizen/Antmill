@@ -42,6 +42,7 @@ export interface Army {
   peoples?: Origin[]; // 이번 원정의 다섯 세력 (적 세력 플레이어블 포함); none: the five islanders
   heroSquads?: boolean; // heroes are formed like soldiers (0.139): in older saves a hero's squad 0 meant 'apart, but fighting'
   perk?: RunPerk; // 특전 chosen at the start of this run
+  devDocTier?: Partial<Record<DoctrineId, number>>; // 개발자 패널: a doctrine's step fixed by hand
   doctrines?: DoctrineId[]; // 교리: the ways of war held, one taken from each boss's spoils at most
   docOffer?: DoctrineId[]; // the boss's two doctrines beside its two relics, until one of the four is taken
   contract?: UnitKind[]; // 계약 용병단: the company hired for the next plain fight

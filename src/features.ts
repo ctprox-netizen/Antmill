@@ -16,6 +16,9 @@ function everyReached(isl: Island) {
 }
 
 /** Lay the works on an ordinary field (not a boss's arena, a hill to hold or take, a ring or an escort: those keep their own ground). */
+/** 개발자 패널: 망루·돌담·개울을 항상(true)·없음(false)으로; 비우면 무작위. */
+export const DEV_FEATURES: { wall?: boolean; tower?: boolean; stream?: boolean } = {};
+
 export function addFeatures(isl: Island, seed: number, layout = isl.inlandLayout): Island {
   if (!isl.graves.length) return isl;
   const rand = rng(seed * 31 + 7);
@@ -28,6 +31,7 @@ export function addFeatures(isl: Island, seed: number, layout = isl.inlandLayout
   const sound = () => everyReached(isl) && isl.graves.every((g, i) => approachLanes(isl, g) >= Math.min(3, lanes0[i]));
   const flat = layout !== 'river' && layout !== 'wetland' && layout !== 'gorge' && layout !== 'village' && isl.continental;
   const want = { wall: rand() < FEATURE.wallChance, tower: rand() < FEATURE.towerChance, stream: flat && rand() < FEATURE.streamChance };
+  for (const k of ['wall', 'tower', 'stream'] as const) { const f = DEV_FEATURES[k]; if (f !== undefined) want[k] = f && (k !== 'stream' || !!flat); } // 개발자 패널
   const got = { wall: false, tower: false, stream: false };
   const lay = () => {
   // the low wall: a run of hexes square to the way across, a gap in it
@@ -92,6 +96,6 @@ export function addFeatures(isl: Island, seed: number, layout = isl.inlandLayout
   }
   };
   lay();
-  if (!got.wall && !got.tower && !got.stream) { want.wall = want.tower = true; lay(); } // never a bare field
+  if (!got.wall && !got.tower && !got.stream) { want.wall = DEV_FEATURES.wall !== false; want.tower = DEV_FEATURES.tower !== false; lay(); } // never a bare field (개발자 패널의 '없음'은 지킨다)
   return isl;
 }
