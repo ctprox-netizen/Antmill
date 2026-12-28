@@ -20,12 +20,14 @@ const SIZE: Record<string, { h?: number; len?: number; sink?: number }> = {
   barricade: { len: 1.4 }, spikes: { len: 1.35 },
   // 0.244.6: 해적 진영 (public/models/realms.glb)
   cannon: { len: 0.95 }, powderKegs: { h: 0.55 }, pirateFlag: { h: 1.9 },
+  gibbet: { h: 1.6 }, lanternPost: { h: 1.15 }, lootCart: { len: 1.15 }, crowBanner: { h: 1.9 },
   whiteBanner: { h: 1.9 }, lionBanner: { h: 2.0 }, wolfTotem: { h: 1.6 }, horsePost: { len: 1.1 },
 };
 const LEAVINGS = ['spears', 'shield', 'sword', 'wheel', 'helmet', 'armor'];
 const GRAVEYARD = ['grave', 'grave2', 'grave3', 'graveLean', 'grave', 'bones', 'coffin', 'skullStake', 'fence'];
 const CAMP = ['campfire', 'rack', 'loot'];
 const REALM_CAMP: Partial<Record<string, string[]>> = { // 세력 진영 (realms.glb)
+  bandits: ['campfire', 'lootCart', 'crowBanner'], // 검은까마귀: what they took, under their black banner
   pirates: ['campfire', 'cannon', 'powderKegs', 'pirateFlag'], // 해적단: their guns and powder ashore, their flag planted
   white: ['campfire', 'rack', 'whiteBanner'], // 백십자: the company's red banner with its white cross
   lion: ['campfire', 'rack', 'lionBanner'], // 황금사자: the royal gold banner
@@ -63,6 +65,7 @@ export function buildDecor(model: GLTF, build: GLTF, b: Battle, realms: GLTF | u
         if (p) puts.push({ ...p, name: GRAVEYARD[Math.floor(rand() * GRAVEYARD.length)], turn: rand() * Math.PI * 2 });
       }
       if (gi === b.island.graves.length - 1) { const p = near(g, 0.9, 1.4); if (p) puts.push({ ...p, name: 'banner', turn: rand() * Math.PI * 2 }); }
+      if (realms) { const p = near(g, 1.2, 1.9); if (p) puts.push({ ...p, name: gi % 2 ? 'gibbet' : 'lanternPost', turn: rand() * Math.PI * 2 }); } // 0.244.9: a gibbet or a dim lantern by each grave
     });
   } else if (b.island.graves.length) { // the raiders' camp by their tent: a fire, a rack of arms, their plunder
     const tent = b.features?.find((f) => f.kind === 'tent');

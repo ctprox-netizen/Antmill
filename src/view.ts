@@ -812,11 +812,16 @@ export class View {
         if (t.rock) { const name = ROCKS[hash % ROCKS.length]; rocks.push({ name, x: p.x, y, z: p.z, rot: u * Math.PI * 2, h: (ROCK_H[name] ?? 0.62) * (0.85 + 0.3 * u) }); }
       }
       const rm = lateModels.realms;
-      if (rm && (b.realm === 'south' || b.realm === 'west' || b.realm === 'north' || b.realm === 'white' || b.realm === 'wolf')) { // 1~3장 세력 소품 (0.244.5): the same spots, the realm's own look
+      if (rm && (b.realm === 'south' || b.realm === 'west' || b.realm === 'north' || b.realm === 'white' || b.realm === 'wolf' || b.realm === 'dead' || b.realm === 'bandits')) { // 1~3장 세력 소품 (0.244.5): the same spots, the realm's own look
         const own: typeof puts = [];
         if (b.realm === 'south') for (let i = puts.length - 1; i >= 0; i--) { // 붉은 모래: palms and cactus where the trees were
           const p = puts[i], k = Math.round(p.rot * 1000) % 5, name = ['palmTall', 'palmPair', 'cactus', 'palmTall', 'cactus'][k];
           own.push({ ...p, name, h: name === 'cactus' ? 1.05 * p.h / 1.55 : 1.95 * p.h / 1.55 }); puts.splice(i, 1);
+        }
+        if (b.realm === 'dead' || b.realm === 'bandits') for (let i = puts.length - 1; i >= 0; i--) { // 망자: bare twisted trees among the living; 도적단: a crow tree here and there
+          const p = puts[i], k = Math.round(p.rot * 1000) % 6;
+          if (b.realm === 'dead' && k < 2) { own.push({ ...p, name: k ? 'deadTree' : 'deadTree2', h: p.h * 0.95 }); puts.splice(i, 1); }
+          if (b.realm === 'bandits' && k === 0) { own.push({ ...p, name: 'crowTree', h: p.h }); puts.splice(i, 1); }
         }
         for (let i = rocks.length - 1; i >= 0; i--) { // 붉은 모래: red sandstone; 잿빛 철왕국: now and then an iron-spiked barrier
           const p = rocks[i], k = Math.round(p.rot * 1000) % 5;
@@ -826,8 +831,10 @@ export class View {
           if (b.realm === 'north' && k === 0) { own.push({ ...p, name: 'runeStone', h: 0.95 }); rocks.splice(i, 1); } // 북방: a carved rune stone
           if (b.realm === 'white' && k === 0) { own.push({ ...p, name: 'crossShrine', h: 1.15 }); rocks.splice(i, 1); } // 백십자: a wayside cross
           if (b.realm === 'wolf' && k === 0) { own.push({ ...p, name: 'cairn', h: 1.2 }); rocks.splice(i, 1); } // 푸른늑대: an ovoo of stones
+          if (b.realm === 'dead' && k === 0) { own.push({ ...p, name: 'ruinWall', h: 0.95 }); rocks.splice(i, 1); } // 망자: a fallen chapel wall
+          if (b.realm === 'bandits' && k === 0) { own.push({ ...p, name: 'stumpAxe', h: 0.5 }); rocks.splice(i, 1); } // 도적단: a chopping stump
         }
-        for (const m of swaying(rm, own, { palmTall: 0.1, palmPair: 0.1 }, true)) this.world.add(m);
+        for (const m of swaying(rm, own, { palmTall: 0.1, palmPair: 0.1, deadTree: 0.03, deadTree2: 0.03, crowTree: 0.03 }, true)) this.world.add(m);
       }
       for (const m of swaying(this.assets.nature, puts, { treeBirch: 0.22, treeOak: 0.14, treeRound: 0.16, treePair: 0.16, treePine: 0.12, treeFir: 0.1 }, true)) this.world.add(m);
       for (const m of swaying(this.assets.nature, rocks, {}, true)) this.world.add(m);
@@ -5238,6 +5245,7 @@ function terrain(island: Island, realm: Realm = 'dead', preview = false) {
     rockTop = new THREE.Color(cold ? '#cfd6da' : '#e0d2bd'), rockFoot = new THREE.Color(cold ? '#6d7378' : '#8e8990'), cobble = new THREE.Color(cold ? '#7a7266' : '#bdb29e'), c = new THREE.Color();
   const RG = REALM_GROUND[realm];
   if (RG) { grass.set(RG.grass); grass2.set(RG.grass2); darkGrass.set(RG.dark); high.set(RG.high); sand.set(RG.sand); dirt.set(RG.dirt); mud.set(RG.mud); cobble.set(RG.cobble); rockTop.set(RG.rockTop); rockFoot.set(RG.rockFoot); }
+  if (realm === 'dead') { grass.set('#5c6650'); grass2.set('#69705a'); darkGrass.set('#3a4236'); } // 망자: the grass grey and sickly under the mist
   if (realm === 'white' && island.field === 'forest') { grass.set('#566345'); grass2.set('#697950'); darkGrass.set('#394632'); }
   if (realm === 'wolf' && island.field === 'forest') { grass.set('#5e5a30'); grass2.set('#6e6838'); darkGrass.set('#40401f'); } // 자작나무 숲: fallen birch leaves over moss
   if (realm === 'lion' && island.field === 'forest') { grass.set('#5e5a34'); grass2.set('#6e6236'); darkGrass.set('#3e3c24'); } // 왕실 사냥림: oak leaves over moss

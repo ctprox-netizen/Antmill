@@ -329,4 +329,74 @@ pole((-0.68, 0, 0.82), (0.68, 0, 0.82), 0.045, 'wood', 7)
 box(0.4, 0.3, 0.12, -0.15, 0, 0.88, 'leather', 0.04); box(0.3, 0.03, 0.3, -0.15, -0.16, 0.72, 'red'); box(0.3, 0.03, 0.3, -0.15, 0.16, 0.72, 'red')
 cyl(0.13, 0.22, 0.4, -0.3, 0.11, 'wood', 10, r2=0.11); torus(0.12, 0.012, 0.4, -0.3, 0.18, 'iron', (0, 0, 0), 10, 4)
 finish('horsePost')
+
+# ── 1장: 망자 (안개 낀 군도) ──
+def gnarl(x, y, z, length, ang, tilt, depth, seed, m='bark'):
+    """A twisted bare branch and its forks."""
+    random.seed(seed)
+    ex = x + math.cos(ang) * math.sin(tilt) * length; ey = y + math.sin(ang) * math.sin(tilt) * length; ez = z + math.cos(tilt) * length
+    mx, my, mz = (x + ex) / 2 + J(0.08), (y + ey) / 2 + J(0.08), (z + ez) / 2
+    r = 0.05 * depth + 0.015
+    pole((x, y, z), (mx, my, mz), r, m, 6); pole((mx, my, mz), (ex, ey, ez), r * 0.8, m, 6)
+    if depth > 0:
+        for k in range(2 if depth < 3 else 3):
+            gnarl(ex, ey, ez, length * 0.62, ang + (k - 0.5) * 1.3 + J(0.4), min(1.45, tilt + 0.35 + J(0.2)), depth - 1, seed * 7 + k + 1, m)
+def dead_tree(seed, h=1.0, lean=0.12):
+    random.seed(seed)
+    cyl(0.13 * h, 0.15, 0, 0, 0.07, 'bark', 7, r2=0.1 * h)
+    for k in range(4): pole((0, 0, 0.05), (math.cos(k * 1.6) * 0.3 * h, math.sin(k * 1.6) * 0.3 * h, -0.02), 0.035 * h, 'bark', 5)  # roots
+    pole((0, 0, 0), (lean * h, 0, 0.75 * h), 0.1 * h, 'bark', 7)
+    for k in range(3): gnarl(lean * h, 0, 0.75 * h, 0.5 * h, k * 2.1 + J(0.3), 0.55 + J(0.2), 3 if k == 0 else 2, seed + k * 13)
+dead_tree(3); finish('deadTree')
+dead_tree(17, 0.85, -0.18); finish('deadTree2')
+# ruinWall — a fallen chapel wall: a gothic window arch, broken top, stones lying about, ivy
+ashlar_box(1.6, 0.35, 1.4, 0, 0, 0.7)
+box(0.42, 0.4, 0.75, -0.25, 0, 0.75, 'soot')  # the window opening, dark
+prism([(-0.46, 1.12), (-0.04, 1.12), (-0.25, 1.38)], 0.4, 0, 'soot')
+for k, (x, z) in enumerate(((0.55, 1.5), (0.2, 1.6), (-0.6, 1.48))): box(0.3, 0.32, 0.2 + 0.1 * k, x, 0, z, 'stone2', 0.03)
+for k in range(6): rock(J(1.0), -0.35 + J(0.3), 0.06, 0.13, 'stone2' if k % 2 else 'stone', k + 81, (1.2, 0.9, 0.6))
+for k in range(5): ball(0.1, 0.5 + J(0.2), -0.19, 0.3 + k * 0.22, 'grass', 1, (1, 0.4, 1))  # ivy
+finish('ruinWall')
+# gibbet — a gallows post with a hanging iron cage, bones inside
+cyl(0.07, 2.0, 0, 0, 1.0, 'wood2', 7); beam((0, 0, 1.92), (0.75, 0, 1.92), 0.08, 'wood2'); beam((0, 0, 1.45), (0.4, 0, 1.92), 0.05, 'wood2')
+pole((0.7, 0, 1.9), (0.7, 0, 1.55), 0.012, 'iron', 4)
+for k in range(8): a = k * math.tau / 8; pole((0.7 + math.cos(a) * 0.17, math.sin(a) * 0.17, 1.55), (0.7 + math.cos(a) * 0.17, math.sin(a) * 0.17, 0.95), 0.012, 'iron', 4)
+for z in (0.95, 1.55): torus(0.17, 0.015, 0.7, 0, z, 'iron', (0, 0, 0), 12, 4)
+ball(0.08, 0.7, 0, 1.08, 'marble', 1); pole((0.66, 0, 1.0), (0.76, 0.05, 1.25), 0.02, 'marble', 4)
+for k in range(4): rock(math.cos(k * 1.6) * 0.2, math.sin(k * 1.6) * 0.2, 0.05, 0.09, 'rock2', k + 91, (1, 1, 0.7))
+finish('gibbet')
+# lanternPost — a crooked post with a lantern, a sickly glow inside
+pole((0, 0, 0), (0.05, 0, 1.2), 0.045, 'wood2', 6); beam((0.05, 0, 1.15), (0.35, 0, 1.2), 0.04, 'wood2')
+pole((0.33, 0, 1.2), (0.33, 0, 1.05), 0.01, 'iron', 4)
+box(0.16, 0.16, 0.2, 0.33, 0, 0.94, 'iron', 0.01); box(0.12, 0.12, 0.15, 0.33, 0, 0.94, 'candle'); cyl(0.11, 0.08, 0.33, 0, 1.08, 'iron', 4, r2=0.02)
+for k in range(3): rock(J(0.2), J(0.2), 0.04, 0.07, 'rock2', k + 95, (1, 1, 0.7))
+finish('lanternPost')
+
+# ── 1장: 도적단 (까마귀 숲) ──
+# crowTree — a dead tree with crows on its branches
+dead_tree(29, 1.0, 0.08)
+for k, (x, y, z) in enumerate(((0.35, 0.1, 1.05), (-0.3, 0.2, 0.98), (0.1, -0.3, 1.2))):
+    ball(0.06, x, y, z + 0.06, 'blackCloth', 1, (1.4, 0.8, 1)); ball(0.035, x + 0.06, y, z + 0.12, 'blackCloth', 1); cyl(0.012, 0.04, x + 0.1, y, z + 0.12, 'yellow', 4, (0, math.pi / 2, 0), r2=0.0)
+finish('crowTree')
+# lootCart — a stolen handcart heaped with sacks, a chest, a candlestick
+box(1.0, 0.6, 0.08, 0, 0, 0.42, 'plank', 0.01)
+for s in (-1, 1): box(1.0, 0.05, 0.22, 0, s * 0.3, 0.55, 'wood2', 0.01)
+for s in (-1, 1): cyl(0.24, 0.06, 0, s * 0.36, 0.24, 'wood2', 12, (math.pi / 2, 0, 0)); torus(0.24, 0.025, 0, s * 0.36, 0.24, 'iron', (math.pi / 2, 0, 0), 12, 4)
+for s in (-1, 1): beam((0.5, s * 0.22, 0.45), (1.05, s * 0.2, 0.15), 0.05, 'wood2')
+for k, (x, y) in enumerate(((-0.25, 0.1), (0.05, -0.1), (-0.05, 0.15))): sack(x, y, 0.46, 0.17, k)
+box(0.3, 0.22, 0.2, 0.3, 0.05, 0.56, 'wood', 0.02); box(0.32, 0.24, 0.04, 0.3, 0.05, 0.67, 'gold', 0.01)
+pole((-0.35, -0.15, 0.5), (-0.35, -0.15, 0.85), 0.02, 'gold', 5)
+finish('lootCart')
+# crowBanner — a black banner on a crooked pole, a white crow mark, a skull on top
+pole((0, 0, 0), (0.08, 0, 2.2), 0.04, 'wood2', 6); ball(0.08, 0.08, 0, 2.27, 'marble', 1, (1, 1, 1.1))
+pole((0.06, 0, 2.1), (0.62, 0, 2.08), 0.02, 'wood2', 5)
+poly([(0.08, 0, 2.06), (0.6, 0, 2.04), (0.6, 0, 1.25), (0.45, 0, 1.4), (0.34, 0, 1.2), (0.22, 0, 1.4), (0.08, 0, 1.25)], [(0, 1, 2, 3, 4, 5, 6)], 'blackCloth', 0.02)
+prism([(0.2, 1.75), (0.34, 1.82), (0.48, 1.75), (0.34, 1.62)], 0.035, -0.012, 'marble')
+for k in range(5): rock(math.cos(k * 1.25) * 0.16, math.sin(k * 1.25) * 0.16, 0.05, 0.08, 'rock', k + 101, (1, 1, 0.7))
+finish('crowBanner')
+# stumpAxe — a chopping stump, an axe bitten into it, split logs
+cyl(0.3, 0.42, 0, 0, 0.21, 'bark', 10); cyl(0.27, 0.02, 0, 0, 0.43, 'woodL', 10)
+beam((0.05, 0, 0.42), (0.35, 0.05, 0.85), 0.04, 'wood'); box(0.18, 0.04, 0.12, 0.02, 0, 0.45, 'ironL', 0.01, (0, 0.6, 0))
+for k in range(3): box(0.12, 0.12, 0.42, 0.45 + k * 0.05, -0.3 + k * 0.17, 0.06, 'woodL', 0.02, (0, math.pi / 2, J(0.4)))
+finish('stumpAxe')
 export()
