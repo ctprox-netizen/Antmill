@@ -142,4 +142,100 @@ for k in range(3): beam((-0.85 + k * 0.7, -0.6, 1.2), (-0.5 + k * 0.6, 0.65, 1.3
 box(0.5, 0.06, 0.85, -0.3, -0.77, 0.43, 'soot')
 for k in range(5): rock(J(1.1), -0.95 + J(0.2), 0.05, 0.13, 'stone2', k + 31, (1, 0.9, 0.5))
 finish('stoneHouseBurnt')
+
+# ── 북방 침략자 ──
+def longhouse(burnt=False):
+    L, W = 2.6, 1.3
+    for s in (-1, 1): box(L, 0.14, 0.75, 0, s * W / 2, 0.375, 'wood2', 0.02)  # low plank walls (long sides along X)
+    for s in (-1, 1): box(0.14, W, 0.9, s * L / 2, 0, 0.45, 'wood', 0.02)  # gable ends
+    for k in range(7): box(0.06, 0.02, 0.7, -L / 2 + 0.25 + k * (L - 0.5) / 6, -W / 2 - 0.075, 0.38, 'dark')  # plank seams
+    box(0.4, 0.05, 0.62, -L / 2 - 0.05, 0, 0.31, 'soot' if burnt else 'dark')  # door in the gable end (-X)
+    if not burnt:
+        for s in (-1, 1):  # the turf-and-thatch roof, a bowed ridge
+            poly([(-L / 2 - 0.15, s * (W / 2 + 0.2), 0.62), (L / 2 + 0.15, s * (W / 2 + 0.2), 0.62), (L / 2 + 0.1, 0, 1.45), (-L / 2 - 0.1, 0, 1.45)], [(0, 1, 2, 3)], 'thatch', 0.06)
+        box(L + 0.2, 0.12, 0.08, 0, 0, 1.47, 'wood2')
+        for s in (-1, 1):  # crossed carved gable boards: dragon heads
+            beam((s * (L / 2 + 0.12), -0.35, 1.05), (s * (L / 2 + 0.12), 0.18, 1.75), 0.06, 'wood2'); beam((s * (L / 2 + 0.12), 0.35, 1.05), (s * (L / 2 + 0.12), -0.18, 1.75), 0.06, 'wood2')
+        for k, x in enumerate((-0.7, 0.1, 0.9)): cyl(0.13, 0.03, x, -W / 2 - 0.1, 0.5, 'red' if k % 2 else 'blue', 10, (math.pi / 2, 0, 0))  # shields on the wall
+        box(0.5, 0.4, 0.35, L / 2 + 0.45, 0.2, 0.17, 'bark')  # woodpile
+    else:
+        box(L - 0.2, W - 0.2, 0.06, 0, 0, 0.05, 'coal')
+        for k in range(4): beam((-1.0 + k * 0.65, -0.55, 0.75 - 0.2 * (k % 2)), (-0.8 + k * 0.6, 0.5, 0.15), 0.08, 'coal')
+        for s in (-1, 1): box(L - 0.1, 0.16, 0.12, 0, s * W / 2, 0.76, 'soot')
+        for k in range(4): ball(0.13, J(1.0), J(0.4), 0.12, 'ash', 1, (1, 1, 0.5))
+longhouse(); finish('longhouse')
+longhouse(True); finish('longhouseBurnt')
+# runeStone — a tall carved standing stone, a serpent band of red-painted runes, snow on its shoulder
+prism([(-0.28, 0), (0.3, 0), (0.24, 1.2), (0.05, 1.42), (-0.22, 1.25)], 0.2, 0, 'stone2')
+for k in range(7):
+    z = 0.2 + k * 0.15; x = 0.18 * math.sin(k * 0.9)
+    box(0.12, 0.03, 0.05, x, -0.105, z, 'red')
+torus(0.17, 0.025, 0, -0.1, 0.75, 'red', (math.pi / 2, 0, 0), 14, 4)
+box(0.36, 0.24, 0.07, 0.02, 0, 1.3, 'marble', 0.03, (0, 0.25, 0))
+for k in range(3): rock(J(0.4), J(0.3), 0.03, 0.09, 'rock2', k + 41, (1, 0.9, 0.5))
+finish('runeStone')
+
+# ── 해적단 ──
+# cannon — a ship's gun on a wooden truck carriage, pointing -Y, a few balls
+box(0.5, 0.9, 0.22, 0, 0.05, 0.28, 'wood2', 0.02)
+for sx in (-1, 1):
+    for sy in (-0.3, 0.35): cyl(0.13, 0.08, sx * 0.28, sy, 0.13, 'wood', 10, (0, math.pi / 2, 0))
+cyl(0.13, 1.1, 0, -0.1, 0.52, 'iron', 12, (math.pi / 2 - 0.08, 0, 0), r2=0.1)
+torus(0.13, 0.03, 0, -0.62, 0.57, 'ironL', (math.pi / 2, 0, 0), 12, 4); ball(0.12, 0, 0.45, 0.48, 'iron', 1)
+for k in range(3): ball(0.07, 0.45 + (k % 2) * 0.12, 0.3 + k * 0.08, 0.07, 'iron', 1)
+finish('cannon')
+# powderKegs — kegs stacked, one marked, a coil of slow match
+for x, y in ((-0.25, 0.1), (0.2, 0.15), (0, -0.25)): barrel(x, y, 0.22, 0.17, 0.44)
+barrel(-0.02, 0.12, 0.6, 0.16, 0.4)
+box(0.12, 0.02, 0.12, 0, -0.42, 0.25, 'blackCloth')
+torus(0.1, 0.02, 0.45, -0.3, 0.03, 'rope', (0, 0, 0), 12, 4)
+finish('powderKegs')
+# pirateFlag — a pole with a black flag, a skull mark, a red streamer
+pole((0, 0, 0), (0, 0, 2.4), 0.04, 'wood2', 6)
+poly([(0.03, 0, 2.35), (0.95, 0, 2.3), (0.92, 0, 1.75), (0.03, 0, 1.8)], [(0, 1, 2, 3)], 'blackCloth', 0.02)
+ball(0.1, 0.48, -0.02, 2.08, 'marble', 1, (1, 0.4, 1)); box(0.32, 0.03, 0.05, 0.48, -0.02, 1.92, 'marble', 0, (0, 0.6, 0)); box(0.32, 0.03, 0.05, 0.48, -0.02, 1.92, 'marble', 0, (0, -0.6, 0))
+poly([(0.03, 0, 2.4), (0.5, 0, 2.43), (0.03, 0, 2.48)], [(0, 1, 2)], 'red', 0.015)
+for k in range(5): rock(math.cos(k * 1.25) * 0.18, math.sin(k * 1.25) * 0.18, 0.05, 0.08, 'rock', k + 51, (1, 1, 0.7))
+finish('pirateFlag')
+
+# ── 1~3장 상륙선 ──
+# raidHull — a raiders' longship, simplified: a clinker hull pinched at both ends, an open deck, curled stem and stern posts,
+# a mast with its yard. Bow toward +Y (game -z). Sail and shields are added in the game in each fleet's colours.
+# Size as the old code ship: 2.3 long, 0.7 wide, deck at 0.2 above the water line (z 0).
+L2, W2 = 1.15, 0.36
+def half_w(y): return W2 * (1 - (y / L2) ** 2 * 0.92)
+N = 14; secs = []
+for k in range(N + 1):
+    y = -L2 + 2 * L2 * k / N; w = half_w(y); rise = 0.14 * (y / L2) ** 2
+    secs.append([(-w, y, 0.32 + rise), (-w * 0.82, y, 0.08 + rise * 0.6), (0, y, -0.12 + rise * 0.4), (w * 0.82, y, 0.08 + rise * 0.6), (w, y, 0.32 + rise)])
+vs = [p for s in secs for p in s]; fs = []
+for k in range(N):
+    for j in range(4): a = k * 5 + j; fs.append((a, a + 1, a + 6, a + 5))
+o = poly(vs, fs, 'wood', 0.03)
+for k in range(N + 1):  # the strakes: dark lines along the hull
+    pass
+for zz in (0.14, 0.24):
+    for s in (-1, 1):
+        pts = [(s * half_w(-L2 + 2 * L2 * k / N) * (0.86 + 0.14 * (zz - 0.08) / 0.24) + s * 0.012, -L2 + 2 * L2 * k / N, zz + 0.14 * ((-L2 + 2 * L2 * k / N) / L2) ** 2 * (0.6 + 0.4 * (zz - 0.08) / 0.24)) for k in range(1, N)]
+        for a, b in zip(pts, pts[1:]): beam(a, b, 0.018, 'wood2')
+# the deck: planks across, inside the hull
+for k in range(12):
+    y = -0.85 + k * 0.155; w = half_w(y) * 0.86
+    box(2 * w, 0.14, 0.03, 0, y, 0.2, 'plank' if k % 2 else 'woodL')
+# gunwale rail
+for s in (-1, 1):
+    pts = [(s * half_w(-L2 + 2 * L2 * k / N), -L2 + 2 * L2 * k / N, 0.33 + 0.14 * ((-L2 + 2 * L2 * k / N) / L2) ** 2) for k in range(N + 1)]
+    for a, b in zip(pts, pts[1:]): beam(a, b, 0.035, 'wood2')
+# stem and stern posts curling up and in
+for s in (1, -1):
+    prev = (0, s * L2, 0.46)
+    for k in range(1, 7):
+        a = k / 6 * 2.4; p = (0, s * (L2 + 0.08 * math.sin(a)), 0.46 + 0.32 * (1 - math.cos(a * 0.7)))
+        beam(prev, p, 0.07 - k * 0.006, 'dark'); prev = p
+    ball(0.06, *prev, 'dark', 1)
+# mast, yard, a few chests (the rowing benches) along the deck
+pole((0, 0.05, 0.18), (0, 0.05, 1.75), 0.035, 'dark', 7)
+pole((-0.5, 0.05, 1.6), (0.5, 0.05, 1.6), 0.02, 'dark', 6)
+for y in (-0.7, 0.62): box(0.2, 0.14, 0.1, 0.18, y, 0.26, 'wood2', 0.01); box(0.2, 0.14, 0.1, -0.18, y, 0.26, 'wood2', 0.01)
+finish('raidHull')
 export()

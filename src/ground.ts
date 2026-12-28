@@ -83,7 +83,7 @@ export function shipSpot(island: Island, t: Tile): ShipSpot {
 function findShipSpot(island: Island, t: Tile): ShipSpot {
   const c = toWorld(t);
   // tested against the ground as drawn (its coast wobbles and blurs past the tiles), with a small margin all round
-  const S = TILE * 0.9, BODY = 1.15 * S, HALF_L = BODY + 0.2, HALF_W = 0.4 * S + 0.18;
+  const S = TILE * 1.3, BODY = 1.15 * S, HALF_L = BODY + 0.2, HALF_W = 0.4 * S + 0.18; // 0.244.6: a bigger boat, its men standing on its deck
   const land = (x: number, z: number) => island.tiles.has(key(fromWorld(x, z))) || groundAt(island, x, z) > SEA_Y - 0.02;
   const clearAt = (cx: number, cz: number, hx: number, hz: number) => {
     for (let a = -1; a <= 1; a += 0.125) for (const w of [-1, -0.5, 0, 0.5, 1])
