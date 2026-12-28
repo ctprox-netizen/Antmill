@@ -1246,6 +1246,7 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 .retreat-actions button>b { font-size:14px; line-height:1.2; }
 .retreat-actions button>small { color:#c2ad86; font-size:10px; }
 .retreat-cancel { width:100%; margin-top:12px; min-height:42px; }
+.retreat-bug { display:block; width:100%; margin-top:10px; min-height:32px; font-size:13px; white-space:nowrap; } /* 버그 제보 파일 (0.246.8) */
 @media(max-height:480px) {
  .retreat-sheet { padding:10px 14px; width:min(360px,calc(100% - 24px)); }
  .retreat-crest { width:36px; height:36px; margin-bottom:4px; font-size:22px; }
