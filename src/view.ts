@@ -1957,7 +1957,7 @@ diffuseColor *= texture2D(map, wuv);
         v.root.rotation.set(0,ladder.yaw,0);
         v.ring.visible=false;
         if(!fighting) v.fig.onLadder(climb.k*ladder.rungs);
-      } else if(b.clash) v.ring.visible=u.side==='ally'||!!u.marked;
+      } else v.ring.visible=u.side==='ally'||!!u.marked; // back on once off the rungs (망루 꼭대기에서도 발밑 원)
       if (u.side === 'ally') {
         const sel = this.selected.has(u.id);
         // gold: a sellsword, or a soldier in line under the king's banner
@@ -2078,12 +2078,12 @@ diffuseColor *= texture2D(map, wuv);
       const show = this.markerT > -0.9 && !!this.b;
       this.markerNote.hidden = !show;
       if (show) {
-        const p = new THREE.Vector3(this.notePos.x, groundAt(this.b!.island, this.notePos.x, this.notePos.z) + 0.9, this.notePos.z).project(this.camera);
+        const p = new THREE.Vector3(this.notePos.x, this.floorAt(this.notePos.x, this.notePos.z) + 0.9, this.notePos.z).project(this.camera);
         this.markerNote.style.transform = `translate(${((p.x + 1) / 2) * this.canvas.clientWidth}px, ${((1 - p.y) / 2) * this.canvas.clientHeight}px) translate(-50%, -100%)`;
         this.markerNote.style.opacity = String(Math.min(1, (this.markerT + 0.9) * 2));
       }
     }
-    if (this.markerOn && this.marker.visible) this.marker.position.set(this.markerOn.x, groundAt(this.b!.island, this.markerOn.x, this.markerOn.z) + 0.06, this.markerOn.z);
+    if (this.markerOn && this.marker.visible) this.marker.position.set(this.markerOn.x, (this.units.get(this.markerOn.id)?.y ?? this.floorAt(this.markerOn.x, this.markerOn.z, this.markerOn.tile)) + 0.06, this.markerOn.z);
     (this.marker.material as THREE.MeshBasicMaterial).opacity = Math.min(1, this.markerT * 1.5);
     this.marker.scale.setScalar(1 + Math.max(0, this.markerT - 0.6) * 2.5); // a small ring that tightens onto the spot
 
@@ -3419,8 +3419,13 @@ diffuseColor *= texture2D(map, wuv);
     this.markerNote.textContent = note; this.notePos = note ? { x, z } : null; this.markerNote.hidden = !note;
     this.markerOn = foe ?? null;
     (this.marker.material as THREE.MeshBasicMaterial).color.set(foe ? '#ff5a4a' : force ? '#ffffff' : '#ffa53a');
-    this.marker.position.set(x, groundAt(this.b!.island, x, z) + 0.06, z);
+    this.marker.position.set(x, this.floorAt(x, z) + 0.06, z);
     this.markerT = 1.2;
+  }
+  /** 망루·다리·성벽 위: the floor a man would stand on at a spot (its platform, not the ground under it). */
+  private floorAt(x: number, z: number, on?: Tile) {
+    const isl = this.b!.island, t = on ?? isl.tiles.get(key(fromWorld(x, z)));
+    return t && (t.watch || t.bridge || t.rampart) ? standAt(isl, x, z, t) : groundAt(isl, x, z);
   }
 }
 

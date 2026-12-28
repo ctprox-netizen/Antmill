@@ -2773,6 +2773,7 @@ function act(b: Battle, u: Unit, dt: number) {
     if (d2(u, boat) < 0.7) { u.fallen = true; u.fled = true; b.events.push({ type: 'fled', id: u.id }); return; }
     return moveTo(b, u, boat, dt);
   }
+  towerFull(b, u); // 망루 정원: the top filled before it got there (a hero's own walk too, which goes on below without this)
   if (u.lane && laneRide(b, u, dt)) return; // 횡대 돌격
   if (u.sqOf !== undefined && squareMarch(b, u, dt)) return; // 장창 방진
   if (u.gen && general(b, u, dt)) return;
@@ -2782,7 +2783,6 @@ function act(b: Battle, u: Unit, dt: number) {
     else if (d2(u, r.foe) > reach(u, r.foe)) { u.foe = r.foe; moveTo(b, u, r.foe, dt * GENERAL.escortPace); return; }
     else { u.foe = r.foe; u.rushWith = undefined; }
   }
-  towerFull(b, u); // 망루 정원: the top filled before it got there
   if (towerWatch(b, u, dt)) return; // 망루 수비: the tower's wave keeps its square under it
   if (u.band !== undefined && bandMarch(b, u, dt)) return; // 북방: still in its square
   if (baseOf(u.kind) === 'shaman') callUp(b, u);
@@ -4024,7 +4024,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
     }
   }
   let dx = aim.x - u.x, dz = aim.z - u.z;
-  const d = Math.hypot(dx, dz);
+  let d = Math.hypot(dx, dz);
   if (d < 0.01) return;
   // Ground conditions affect actual movement, not just the terrain's appearance.
   // Mud is especially punishing for horses; woodland slows every formation slightly.
@@ -4035,9 +4035,19 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   const own = walkSpeed(u), stride = u.pace && (u.march || u.band !== undefined) ? Math.min(own, u.pace) : own; // 발걸음 맞춤: a march goes at the group's slowest
   let ladderPace = 1;
   if (u.tile.ladder && !u.tile.stair && u.tile.ramp >= 0) {
-    const dir = DIRS[u.tile.ramp], d = toWorld(dir);
-    if (goal?.rampart || goal?.watch || u.route?.path[0]?.rampart || u.route?.path[0]?.watch) u.scaling = u.tile;
-    if (u.scaling === u.tile && dx*d.x+dz*d.z > 0) ladderPace = CLASH.ladderPace;
+    const dir = DIRS[u.tile.ramp], dw = toWorld(dir);
+    if ((goal?.rampart || goal?.watch || u.route?.path[0]?.rampart || u.route?.path[0]?.watch) && u.scaling !== u.tile) {
+      // onto the rungs only at the foot: one who came into the ladder's hex from the side walks round to its foot first,
+      // instead of being lifted onto the ladder halfway up
+      const l = siegeLadder(b.island, u.tile, true);
+      const k = l ? ((u.x - l.foot.x) * (l.head.x - l.foot.x) + (u.z - l.foot.z) * (l.head.z - l.foot.z)) / (l.run * l.run) : 0;
+      if (!l || k <= 0.2) u.scaling = u.tile;
+      else if (!(u.tile.rampart || u.tile.watch)) {
+        const f = { x: l.foot.x - (l.head.x - l.foot.x) / l.run * 0.15, z: l.foot.z - (l.head.z - l.foot.z) / l.run * 0.15 };
+        dx = f.x - u.x; dz = f.z - u.z; d = Math.max(0.01, Math.hypot(dx, dz));
+      }
+    }
+    if (u.scaling === u.tile && dx*dw.x+dz*dw.z > 0) ladderPace = CLASH.ladderPace;
   }
   const v = (u.rootUntil ?? 0) > b.t ? 0 : Math.min(d, (has(u, 'block') ? 0.8 : 1) * (u.hMove ?? 1) * ((u.slowUntil ?? 0) > b.t ? HF.kasim.slow : 1) * relicPace(b, u) * stride * groundPace * ladderPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
   // a tree in the way: walk around it instead of into it
@@ -4182,12 +4192,19 @@ export function place(b: Battle, u: Unit, x: number, z: number) {
     if (t !== u.tile && t.watch && b.units.filter((o) => o.tile === t && alive(o)).length >= FEATURE.towerCap) return null; // 망루: its top holds so many
     return clearOfCliffs(b, t, px, pz) ? t : null;
   };
-  for (const [px, pz] of [[x, z], [x, u.z], [u.x, z]]) {
+  // 사다리 위(0.246.9): the step is taken along the rungs first, and only that point decides the tile. A raw step that strayed
+  // into the ground beside the ladder let a man halfway up walk off it in mid-air (and drop)
+  let rungs = false;
+  if (u.scaling === u.tile && u.tile.ladder && !u.tile.stair) {
+    const [lx, lz] = onLadder(b, u, u.tile, x, z);
+    if (u.scaling === u.tile) { x = lx; z = lz; rungs = true; }
+  }
+  for (const [px, pz] of rungs ? [[x, z]] : [[x, z], [x, u.z], [u.x, z]]) {
     const t = ok(px, pz);
     if (t) {
       if (t !== u.tile && (u.scaling || t.ladder))
         u.scaling = t.ladder && !t.stair && (u.tile.rampart || u.tile.watch) ? t : undefined;
-      const [lx, lz] = t === u.tile && (u.scaling === t || t.stair) ? onLadder(b, u, t, px, pz) : [px, pz];
+      const [lx, lz] = !rungs && t === u.tile && (u.scaling === t || t.stair) ? onLadder(b, u, t, px, pz) : [px, pz];
       u.x = lx; u.z = lz; u.tile = t; return;
     }
   }
@@ -4365,7 +4382,7 @@ function footOf(b: Battle, w: Tile, men: Unit[]) {
   const mx = men.reduce((a, u) => a + u.x, 0) / men.length, mz = men.reduce((a, u) => a + u.z, 0) / men.length;
   const toward = Math.atan2(mz - c.z, mx - c.x);
   const spots: { x: number; z: number }[] = [];
-  for (const r of [TILE * 1.25, TILE * 1.8, TILE * 2.4]) for (let k = 0; k < 14; k++) {
+  for (const r of [TILE * 1.25, TILE * 1.8, TILE * 2.4, TILE * 3, TILE * 3.6]) for (let k = 0; k < 14; k++) {
     const a = toward + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 7);
     const p = offObstacles(b, { x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r }), t = tileAt(b, p.x, p.z);
     if (!t || t === w || t.wall || t.watch || t.ladder || t.h !== (w.watchBase ?? t.h)) continue;
@@ -4373,11 +4390,19 @@ function footOf(b: Battle, w: Tile, men: Unit[]) {
     if (b.units.some((o) => !men.includes(o) && alive(o) && o.side === 'ally' && o.post && Math.hypot(o.post.x - p.x, o.post.z - p.z) < BATTLE.unitRadius * 2 + 0.1)) continue; // another's place
     spots.push(p);
   }
-  men.forEach((u, i) => { if (spots[i]) u.post = spots[i]; });
+  // no open ground round it (cliffs, the others' places): back off the ladder's foot instead of waiting on its rungs
+  const lad = [...b.island.tiles.values()].find((t) => t.ladder && !t.stair && t.ramp >= 0 && t.q + DIRS[t.ramp].q === w.q && t.r + DIRS[t.ramp].r === w.r);
+  const l = lad && siegeLadder(b.island, lad, true);
+  men.forEach((u, i) => {
+    if (spots[i]) { u.post = spots[i]; return; }
+    if (!l) return;
+    const ux = (l.foot.x - l.head.x) / l.run, uz = (l.foot.z - l.head.z) / l.run, back = 0.5 + (i - spots.length) * 0.45;
+    u.post = offObstacles(b, { x: l.foot.x + ux * back, z: l.foot.z + uz * back });
+  });
 }
 /** On the way up a tower that filled meanwhile (others got there first): wait at its foot instead. */
 function towerFull(b: Battle, u: Unit) {
-  if (u.side !== 'ally' || !u.march || !u.post) return;
+  if (u.side !== 'ally' || !u.post) return; // (0.246.9: any order up, not a march's alone: the rest stood on the rungs for good)
   const w = watchOf(b);
   if (!w || u.tile === w || tileAt(b, u.post.x, u.post.z) !== w) return;
   if (b.units.filter((o) => alive(o) && o.tile === w).length < FEATURE.towerCap) return;
