@@ -684,6 +684,14 @@ function setGoal(b: Battle, goal: GoalKind, r: () => number) {
     b.sealLeft = b.pool.length;
     b.waves = []; b.tiers = [];
     b.nextBatch = 0;
+    b.autoGoal = () => { // 위임: on to the open grave (cage, chest) nearest the men; standing on it is what shuts it
+      const men = b.units.filter((u) => alive(u) && u.side === 'ally' && u.auto);
+      if (!men.length) return null;
+      const c = { x: men.reduce((s, u) => s + u.x, 0) / men.length, z: men.reduce((s, u) => s + u.z, 0) / men.length };
+      let best: { x: number; z: number } | null = null;
+      graves.forEach((t, i) => { const g = toWorld(t); if (b.seals![i] < GOAL.sealTime && (!best || d2(c, g) < d2(c, best))) best = g; });
+      return best;
+    };
   }
   if (goal === 'hunt') { // three shamans, marked, wait back at the graves behind the wall of the dead
     const tier = Math.max(...b.tiers.flat(), 1);
@@ -4131,11 +4139,28 @@ function unwedge(b: Battle, u: Unit) {
  *  its first steps from the foot, so nobody jumps), and does not climb into the man above him. Off the line a crowd went up
  *  side by side, through one another, and came out at the top among the merlons beside the ladder. */
 const LADDER_GAP = 0.75;
+/** Whether a man's way goes up the ladder onto what it climbs to (a tower top, a rampart), not past it. */
+const climbing = (b: Battle, u: Unit) => {
+  const top = (s?: { watch?: boolean; rampart?: boolean } | null) => !!s && (!!s.watch || !!s.rampart);
+  return u.route?.path?.length ? u.route.path.some(top) : !!u.post && top(tileAt(b, u.post.x, u.post.z)); // the way it walks now (after a foe, say), else where it was put
+};
 function onLadder(b: Battle, u: Unit, t: Tile, px: number, pz: number): [number, number] {
   const l = siegeLadder(b.island, t, true); if (!l) return [px, pz];
   const dx = l.head.x - l.foot.x, dz = l.head.z - l.foot.z, rr = l.run * l.run;
   const along = (x: number, z: number) => ((x - l.foot.x) * dx + (z - l.foot.z) * dz) / rr;
-  const was = along(u.x, u.z), want = along(px, pz), stride = Math.hypot(px - u.x, pz - u.z) / l.run;
+  const was = along(u.x, u.z), stride = Math.hypot(px - u.x, pz - u.z) / l.run;
+  // up the rungs only for a man whose way goes over the top: one bound past the tower (the field beyond it) climbed back up
+  // toward it, and met the men coming down the one ladder, all of them stuck on it for good
+  const goesUp = climbing(b, u);
+  // one man's width of rungs: a climber meeting a man coming down from the top gives way and goes back down to let him off
+  const up = b.island.tiles.get(key({ q: t.q + DIRS[t.ramp].q, r: t.r + DIRS[t.ramp].r }));
+  const meets = goesUp && b.units.some((o) => o !== u && alive(o) && o.side === u.side && !climbing(b, o) && (o.tile === up || (o.scaling === t && along(o.x, o.z) > was)));
+  if (!goesUp || meets) { // not going up: straight down the rungs to the foot, and free of the ladder's line once there
+    if (was <= 0.25) { u.scaling = undefined; return [px, pz]; } // the bottom rungs: off the line, or a step aside drew it back onto it for ever
+    const k = Math.max(0, was - stride);
+    return [l.foot.x + dx * k, l.foot.z + dz * k];
+  }
+  const want = along(px, pz);
   let k = want > was ? was + stride : want < was ? was - stride : want; // the whole step up or down the rungs, whichever way the goal lies off the ladder's line
   if (k > was) for (const o of b.units) {
     if (o === u || o.fallen || (o.scaling !== t && !(t.stair && o.tile === t))) continue;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland } from './island.ts';
 import { addFeatures } from './features.ts';
-import { startBattle, step, order } from './battle.ts';
+import { startBattle, step, order, setAuto } from './battle.ts';
 import { toWorld } from './hex.ts';
 
 // 망루 수비 (0.246.1): the foe's shooter up the tower, the rest of its wave keeps a square at its foot and does not charge
@@ -41,4 +41,25 @@ test('망루 정원: 넘치는 병사는 망루 밑에서 멈춘다', () => {
   assert.equal(al.filter((u) => u.tile === w).length, 3);
   assert.ok(al.every((u) => !u.march), 'none still pressing to go up');
   assert.ok(al.every((u) => Math.hypot(u.x - tw.x, u.z - tw.z) < 3.5));
+});
+
+// 0.246.6: three up, then sent past the tower (or delegated): those on the one ladder came down and went back up into
+// each other, stuck on it for good
+test('망루 사다리: 위에서 내려오는 병사와 다시 오르는 병사가 엉키지 않는다', () => {
+  for (const mode of ['order', 'auto'] as const) for (const seed of [7, 11, 19]) {
+    const b = startBattle(addFeatures(makeIsland(seed), seed), newArmy(1, ['crossbow', 'crossbow', 'crossbow', 'spearman', 'spearman', 'swordsman'], seed), seed);
+    const w = [...b.island.tiles.values()].find((t) => t.watch);
+    if (!w) continue;
+    const al = b.units.filter((u) => u.side === 'ally'), tw = toWorld(w), cc = toWorld(b.island.camp);
+    const far = [...b.island.tiles.values()].map(toWorld).sort((a, c) => Math.hypot(c.x - cc.x, c.z - cc.z) - Math.hypot(a.x - cc.x, a.z - cc.z))[0];
+    const run = (n: number) => { for (let i = 0; i < n; i++) { for (const u of b.units) if (u.side === 'enemy') { u.x = far.x; u.z = far.z; u.stun = 1e9; u.hp = u.maxHp = 1e9; } step(b, 0.05); b.events.length = 0; } };
+    order(b, al.map((u) => u.id), tw); run(600);
+    assert.ok(al.filter((u) => u.tile === w).length >= 3, `${seed}: three up first`);
+    const front = { x: tw.x + (tw.x - cc.x) * 0.4, z: tw.z + (tw.z - cc.z) * 0.4 };
+    if (mode === 'order') order(b, al.map((u) => u.id), front); else setAuto(b, al.map((u) => u.id), true);
+    run(300);
+    assert.equal(b.phase, 'fight');
+    const stuck = al.filter((u) => u.tile === w || u.tile.ladder);
+    assert.equal(stuck.length, 0, `${mode} ${seed}: ${stuck.length} still on the tower or its ladder`);
+  }
 });

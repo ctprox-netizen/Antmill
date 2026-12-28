@@ -3046,6 +3046,8 @@ export class Figure {
         const ground = (.06 - this.body.position.y) / this.spec.size, base = bow.quaternion.clone(), q = new THREE.Quaternion(), x = new THREE.Vector3(1, 0, 0);
         const low = (a: number) => { q.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(x, a)); return Math.min(new THREE.Vector3(0, -radius, -.1).applyQuaternion(q).y, new THREE.Vector3(0, -radius, 0).applyQuaternion(q).y) + bow.position.y; };
         let tilt = 0; while (tilt < 1.4 && low(tilt) < ground) tilt += .05;
+        // the coarse step alone made the bow jump a notch at a time as the idle breath bobbed the body: home in on the exact lean between the last two steps
+        if (tilt > 0 && tilt < 1.4) { let lo = tilt - .05, hi = tilt; for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; if (low(mid) < ground) lo = mid; else hi = mid; } tilt = hi; }
         if (tilt) bow.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(x, tilt * (1 - lift)));
       }
     }

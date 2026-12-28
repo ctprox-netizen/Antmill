@@ -81,7 +81,8 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['던질 무기 +1, 투척 피해 +20%', { ammo: 2, throwDmg: 0.35 }],
     ['던질 무기 +1, 투척 피해 +15%, 던질 때마다 30% 확률로 무기가 줄지 않음', { ammo: 3, throwDmg: 0.5, saveThrow: 0.3 }],
   ] },
-  cavalryCharge: { name: '기병 돌격', group: 'role', who: '기마 병사', counts: (k) => hasSkill(k, 'mounted'), steps: [
+  // 돌격 능력이 있는 기병만: 궁기병·칼 든 기병은 돌격 타격이 없다
+  cavalryCharge: { name: '기병 돌격', group: 'role', who: '돌격 기병', counts: (k) => hasSkill(k, 'mounted') && hasSkill(k, 'charge'), steps: [
     ['돌격 피해 +40%, 이동 +10%', { chargeDmg: 0.4, speed: 0.1 }],
     ['돌격 피해 +40%, 이동 +5%, 돌격에 맞은 적 주변 1초 기절', { chargeDmg: 0.8, speed: 0.15, chargeStun: 1 }],
     ['돌격 피해 +10%, 이동 +5%, 돌격 기절 +0.2초, 연달아 재돌격, 체력 +15%', { chargeDmg: 0.9, speed: 0.2, chargeStun: 1.2, runMul: 2, hp: 0.15 }],
