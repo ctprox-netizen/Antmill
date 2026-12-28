@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.244.7', d: '2026-12-28', items: [
+    '해적단 상륙: 배가 해안에 붙으면 돛대에 맨 밧줄을 잡고 한 명씩 날아와 해변에 착지한다',
+  ] },
   { v: '0.244.6', d: '2026-12-28', items: [
     '배로 쳐들어오는 적: 배를 크게 새로 만들고, 적이 갑판에 선 채로 들어와 뱃전에서 내려 해변으로 올라온다',
     '북방 전장: 민가가 바이킹 장옥으로, 바위 일부가 룬석으로',

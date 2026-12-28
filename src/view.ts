@@ -65,7 +65,8 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
 interface UnitView {
   unit: Unit;
   emerging?: boolean;
-  deck?: { x: number; z: number }; // 상륙선: where it stood aboard, to go over the side from
+  rope?: THREE.Mesh; landed?: boolean; // 해적단: the rope he swings in on, and whether his feet have touched sand
+  deck?: { x: number; z: number; y: number }; // 상륙선: where it stood aboard, to go over the side from
   dashing?: boolean; // 순간 이동 (작살에 끌려옴, 장수의 돌진): drawn rushing across instead of popping up there
   wallAt?: number; // 거목 방벽: when the shield went down (the earth flies as it lands)
   leapAt?: number; leapLanding?: boolean; // 피의 도약: the leap whose chop has been played, and whether it was in the air last frame
@@ -1860,13 +1861,36 @@ diffuseColor *= texture2D(map, wuv);
         } else v.root.visible = u.rising <= wade;
         if (sh && u.rising <= wade) {
           const k = 1 - u.rising / wade, bx = v.deck?.x ?? sh.gx, bz = v.deck?.z ?? sh.gz; // over the side from where he stood (else off the rail nearest the landing), then up the beach
+          if (b.realm === 'pirates' && v.deck) { // 0.244.7 해적단: a rope from the masthead, one swing over the water, down on the beach
+            const fly = Math.min(1, k / 0.75), e = fly * fly * (3 - 2 * fly); // the swing takes most of the time, then a step or two
+            sh.g.updateMatrixWorld();
+            const top = new THREE.Vector3(0, 1.55, -0.05).applyMatrix4(sh.g.matrixWorld);
+            const land = groundAt(b.island, u.x, u.z), lx = bx + (u.x - bx) * Math.min(1, e * 0.9 + k * 0.1), lz = bz + (u.z - bz) * Math.min(1, e * 0.9 + k * 0.1);
+            const base = v.deck.y + (land - v.deck.y) * e, y = fly < 1 ? base + Math.sin(Math.PI * e) * 1.2 : Math.max(groundAt(b.island, lx, lz), SEA_Y);
+            v.sx = lx; v.sz = lz; v.y = y; v.last.set(lx, 0, lz); v.speed = 0; v.running = fly >= 1;
+            v.root.position.set(lx, y, lz); v.root.rotation.y = Math.atan2(u.x - bx, u.z - bz);
+            if (!v.rope) { v.rope = new THREE.Mesh(ROPE_GEO, ROPE_MAT); v.rope.castShadow = true; this.world.add(v.rope); }
+            v.rope.visible = fly < 0.92;
+            if (v.rope.visible) { const hand = new THREE.Vector3(lx, y + 1.0, lz); v.rope.position.copy(top); v.rope.lookAt(hand); v.rope.scale.set(1, 1, top.distanceTo(hand)); }
+            if (fly >= 1 && !v.landed) { // 착지: a puff of sand under his feet
+              v.landed = true;
+              for (let n = 0; n < 4; n++) {
+                const mesh = this.takeDust('#c9b48e', 0.3), a2 = n * 1.57 + Math.random();
+                mesh.position.set(lx + Math.cos(a2) * 0.15, y + 0.05, lz + Math.sin(a2) * 0.15); mesh.scale.set(0.6, 0.35, 0.6); this.scene.add(mesh);
+                this.dusts.push({ mesh, velocity: new THREE.Vector3(Math.cos(a2) * 0.5, 0.2, Math.sin(a2) * 0.5), life: 0, max: 0.5, floor: y });
+              }
+            }
+            landing = true;
+          } else {
           const x = bx + (u.x - bx) * k, z = bz + (u.z - bz) * k;
           v.sx = x; v.sz = z; v.y = Math.max(groundAt(b.island, x, z), SEA_Y) + 0.2 * (1 - k);
           v.root.position.set(x, v.y, z);
           v.root.rotation.y = Math.atan2(u.x - bx, u.z - bz);
           landing = true;
+          }
         }
       } else if (u.landAt !== undefined && !v.root.visible) v.root.visible = true;
+      if (v.rope && v.rope.visible && !(u.landAt !== undefined && u.rising > 0)) v.rope.visible = false; // ashore: the rope swings back to the ship
       if (u.entryWalk && u.rising > 0) landing=true; // walking animation follows simulated ground coordinates
       if (u.walkIn && u.rising > 0) { // 능선 대회전: in out of the mist, at a walk, to where it stands
         const w = u.walkIn, k = 1 - u.rising / w.t, x = w.x + (u.x - w.x) * k, z = w.z + (u.z - w.z) * k;
@@ -3564,6 +3588,7 @@ function rampAt(island: Island, x: number, z: number) {
 /** 거점 사수: a small stone chapel with a bell tower, on the tile it stands on. */
 /** 오두막: a small thatched home, the island's people */
 /** 상륙선 갑판의 자리 (배 좌표, 뱃머리 -z): two files either side of the mast, the bow and stern in the middle. */
+const ROPE_MAT = new THREE.MeshLambertMaterial({ color: '#7a5c3a' }), ROPE_GEO = new THREE.CylinderGeometry(0.022, 0.022, 1, 5).rotateX(Math.PI / 2).translate(0, 0, 0.5); // 해적단의 밧줄: one long, from its top along +z
 const DECK: [number, number][] = [[0, -0.76], [-0.13, -0.5], [0.13, -0.5], [-0.16, -0.24], [0.16, -0.24], [-0.16, 0.12], [0.16, 0.12], [0, 0.2], [-0.15, 0.42], [0.15, 0.42], [0, 0.66], [0, 0.86]];
 /** 북방: a longship's heading as it sails in (k 0..1): bow on to the shore, turning to lie as it will at the end. */
 function shipYaw(sh: { dx: number; dz: number; hx: number; hz: number }, k: number) {
