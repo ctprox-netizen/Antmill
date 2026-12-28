@@ -59,7 +59,7 @@ export function escapeIsland(place: EscapeBattle) {
 
 export function escapeHost(place: EscapeBattle): Host {
   const waves: Host['waves'] = place === 'gate' ? [['banditThug', 'banditKnife']]
-    : [['banditThug', 'banditKnife'], ['banditKnife', 'banditRaider', 'banditArcher']];
+    : [['banditThug', 'banditKnife'], ['banditKnife', 'banditRaider', 'banditArcher', 'banditThug', 'banditKnife']];
   return { waves, tiers: waves.map(wave => wave.map(() => 1)) };
 }
 

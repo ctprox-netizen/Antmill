@@ -5539,7 +5539,7 @@ function escapeBattleHint() {
   const harbor = escapeBattle === 'harbor';
   const actions = {
     select: harbor ? '대장님, 피난선 앞에 병사들을 모으십시오.' : '왕국이 무너졌습니다, 대장님. 화면에서 드래그해 살아남은 병사들을 선택하십시오.',
-    move: harbor ? '대장님, 부두로 이어지는 길에 방어선을 세우십시오.' : '대장님, 성문 앞의 빈 길을 우클릭해 병사들을 이동시키십시오.',
+    move: harbor ? '대장님, 부두 입구의 금색 원을 우클릭해 방어선을 세우십시오.' : '대장님, 성문 앞의 빈 길을 우클릭해 병사들을 이동시키십시오.',
     attack: '대장님, 약탈병입니다. 보이는 적을 우클릭해 공격하십시오.',
     fight: harbor ? '대장님, 피난민들이 승선할 때까지 버티십시오.' : '대장님, 약탈병을 물리치고 성문을 벗어나십시오.',
   };
@@ -5589,7 +5589,7 @@ function escapeOrder(foe: boolean) {
     const harbor = escapeBattle === 'harbor';
     escapePhase = harbor ? 'fight' : 'attack';
     battle.nextWave = battle.t + 1.1;
-    if (harbor) escapeHarborAt = battle.t + 28;
+    if (harbor) { escapeHarborAt = battle.t + 28; view.boardStart(battle.t); }
     escapeBattleHint();
   } else if (escapePhase === 'attack' && foe) {
     escapePhase = 'fight';
