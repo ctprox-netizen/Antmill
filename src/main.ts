@@ -5053,7 +5053,7 @@ function tutFocus(step: string | null) {
 function welcome() {
   showTitle();
   const overlay = el('div', { className: 'game-confirm-overlay tut-welcome' });
-  const flow = ['무너진 성문에서 병사 모으기', '마을에서 병력 보충', '갈림길에서 길 고르기', '야영지에서 회복·승급', '부두를 지키고 탈출'];
+  const flow = ['성문 탈출', '마을에서 보충', '갈림길 선택', '야영지 정비', '부두 사수'];
   const go = (train: boolean) => { overlay.remove(); sfx.ui('ok'); if (train) startTutorial(); else tutored(); };
   overlay.append(el('section', { className: 'game-confirm-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '처음 오셨나요' },
     confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, '환영합니다'), el('h2', {}, '처음 오셨나요?'),
@@ -5118,9 +5118,12 @@ function tutorialEnd(won: boolean) {
   const next = $('coach-next');
   $('coach').hidden = false;
   $('coach-title').textContent = won ? (harbor ? '왕국 탈출' : '성문 돌파') : '다시 집결';
-  $('coach-text').textContent = '';
+  const click = coarse ? '터치' : '우클릭';
+  $('coach-text').textContent = !won ? '병사가 모두 쓰러지면 전투에서 집니다. 적을 먼저 공격하고 병사들을 흩어 두지 마십시오.'
+    : harbor ? '원정에서는 장수를 모으고, 보스를 쓰러뜨려 교리를 얻습니다.'
+      : `${coarse ? '부대 카드로 선택' : '드래그로 선택'} · ${click}으로 이동 · 적에게 ${click}하면 공격`;
   $('coach-hint').textContent = '';
-  $('coach-step').textContent = '';
+  $('coach-step').textContent = won ? (harbor ? '훈련 완료' : '배운 것') : '패배';
   $('coach-skip').hidden = true;
   $('coach-exit').hidden = false;
   $('coach-exit').textContent = '훈련 종료';

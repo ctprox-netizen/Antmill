@@ -4844,12 +4844,29 @@ function ramModel(kit?: GLTF) {
 /** 훈련 성문: the city falling round the army — coast soldiers fleeing this way and that, stopping, turning, running on.
  *  Drawn only: no unit, nothing to click, nothing in the way. */
 interface PanicMan { fig: Figure; x: number; z: number; to: { x: number; z: number }; wait: number; speed: number }
+/** 훈련 성문의 피난민: 같은 인형이지만 색을 빼고 흙빛으로 물들여, 부대(파랑)로 보이지 않게. */
+function refugeeTone(root: THREE.Object3D) {
+  const done = new Map<THREE.Material, THREE.Material>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || Array.isArray(m.material)) return;
+    let c = done.get(m.material);
+    if (!c) {
+      c = m.material.clone();
+      c.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float g = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(vec3(g), diffuseColor.rgb, .12) * vec3(1.08, .9, .7); }'); };
+      c.customProgramCacheKey = () => 'refugee';
+      done.set(m.material, c);
+    }
+    m.material = c;
+  });
+}
 function panicCrowd(island: Island, world: THREE.Object3D): PanicMan[] {
   const r = rng(island.seed * 7 + 11), open = [...island.tiles.values()].filter((t) => !t.wall);
   const kinds: UnitKind[] = ['conscript', 'conscript', 'spearman', 'conscript', 'crossbow', 'conscript', 'spearman', 'conscript', 'conscript'];
   return kinds.map((kind, i) => {
     const at = toWorld(open[Math.floor(r() * open.length)]), fig = new Figure(kind, 1);
     fig.root.scale.setScalar(FIG * 0.95);
+    refugeeTone(fig.root); // 0.245.3: 흙빛으로 색을 빼, 고를 수 있는 아군 병사와 헷갈리지 않게
     world.add(fig.root);
     const to = toWorld(open[Math.floor(r() * open.length)]);
     return { fig, x: at.x, z: at.z, to, wait: r() * 1.5 + i * 0.1, speed: 2.6 + r() * 1.2 };
