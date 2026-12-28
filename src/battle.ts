@@ -329,6 +329,7 @@ export interface Battle {
   tombUntil?: number; // 왕릉의 군령패: the army strikes harder until then
   rumCups?: number; // 붉은돛 럼주통: cups poured this fight (three at most)
   hunt?: boolean; // a skirmish (the title screen): one host each, and both sides seek the other out to the last
+  devGod?: boolean; // 개발자 패널: no harm comes to the allies
   goal?: GoalKind; // a goal island: won by its own task, not by putting down every wave
   mode?: BattleMode; // 전투 유형 of an ordinary fight
   notes?: string[]; // what main says as a toast, taken out as it is read (망루 점령)
@@ -2471,7 +2472,7 @@ function setDoctrine(b: Battle, army: Army) {
   const on = new Map<Unit, DoctrineFx[]>();
   const give = (u: Unit, f: DoctrineFx) => on.set(u, [...(on.get(u) ?? []), f]);
   b.docs = held.map((id) => {
-    const D = DOCTRINES[id], n = doctrineCount(id, kinds, ctx), tier = doctrineTier(n, id);
+    const D = DOCTRINES[id], n = doctrineCount(id, kinds, ctx), tier = army.developerMode && army.devDocTier?.[id] !== undefined ? Math.min(army.devDocTier[id]!, D.steps.length) : doctrineTier(n, id); // 개발자 패널: a step set by hand
     const members = D.measure === 'merit' ? heroes : D.measure ? sent : sent.filter((u) => D.counts(u.kind));
     if (tier) { const f = D.steps[tier - 1][1]; for (const u of members) give(u, f); }
     if (tier && D.steps[tier - 1][1].kinFirst) for (const u of members) { // 연합의 깃발: each its own people's first step
@@ -5505,6 +5506,7 @@ const chargeBraced = (b:Battle, defender:Unit, attacker:Unit) =>
 
 /** Damage o. `plain`: burning, or a share taken for someone else: nothing pushes back, blocks or answers it. */
 export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean, plain = false) {
+  if (b.devGod && o.side === 'ally') return; // 개발자 패널: 아군 무적
   const ot = kitOf(o), bt = UNITS[by.kind];
   // 기수 사냥: a hunted bearer struck calls the whole field down on whoever struck it
   if (o.marked && by.side === 'ally' && b.goal === 'hunt' && (o.calledAt ?? -99) + 3 < b.t) {

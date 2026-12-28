@@ -9882,3 +9882,18 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 .field-key .fk.cliff { width: 22px; height: 12px; border: 0; border-radius: 0; background: linear-gradient(#2a1c10 0 3px, transparent 3px), repeating-linear-gradient(90deg, rgba(42,28,16,.8) 0 2px, transparent 2px 5px) 0 3px / 100% 9px no-repeat; }
 .field-key .fk.dash { background: repeating-linear-gradient(90deg, rgba(232,214,176,.9) 0 5px, transparent 5px 9px); }
 .field-key .fk.steps b { background-size: 60px auto; }
+/* 개발자 패널 (0.246.7) */
+.dev-panel { width: min(1040px, 96vw); max-width: none; height: min(700px, 92dvh); display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.dev-panel .dev-panel-note { color: #9fd0ff; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-panel .test-groups { flex: none; }
+.dev-panel .test-groups button { flex: 0 0 auto; white-space: nowrap; padding: 5px 14px; min-height: 36px; font-size: 13px; }
+.dev-panel .test-groups button.on { border-color: #eec875; box-shadow: inset 0 0 0 1px #eec875; color: #ffe5a2; }
+.dev-panel-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 6px; }
+.dev-panel .dev-help { margin: 2px 0 8px; max-width: none; color: var(--dim); font-size: 13px; }
+.dev-panel .dev-sec { margin-bottom: 10px; }
+.dev-panel .dev-sec h3 { margin: 0 0 5px; font-size: 13px; color: #e8d3a0; }
+.dev-panel .dev-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.dev-panel .dev-chip { padding: 4px 10px; min-height: 30px; font-size: 13px; white-space: nowrap; border: 1px solid #5a4a36; background: #241c15; color: #d8c8a8; border-radius: 4px; cursor: pointer; }
+.dev-panel .dev-chip.on { border-color: #6fb6ff; box-shadow: inset 0 0 0 1px #6fb6ff; color: #cfe7ff; background: #1b2633; }
+.dev-panel .dev-doc-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid #ffffff10; }
+.dev-panel .dev-doc-row > .dev-chip { flex: 0 0 170px; overflow: hidden; text-overflow: ellipsis; }

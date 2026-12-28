@@ -64,6 +64,7 @@ import { whyLine, newTally } from './battleWhy.ts';
 import { TIPS, tipsSeen, markTip, resetTips, tipsOff, setTipsOff, type TipId } from './firstTips.ts';
 import { openUnitHistory } from './unitHistory.ts';
 import { RosterDrag } from './rosterDrag.ts';
+import { openDevPanel } from './devPanel.ts';
 import { resolveCursor, CURSOR_HOTSPOTS, cursorImageSource, nativeCursor, type GameCursor, type CursorSize, type CursorUI, type CursorState } from './cursorState.ts';
 const KEEP_KEYS = new Set(['isles-lang', 'isles-always-confine', 'isles-cursor-size', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-gear-tag', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
   'isles-quality', 'isles-text-size', 'isles-show-info', 'isles-terrain-aid', 'isles-vol', 'isles-window', 'isles-windowed', 'isles.settingsTab', 'isles.exe', 'isles.tipsOff']);
@@ -922,6 +923,22 @@ async function toggleGameFullscreen() {
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
   else await document.documentElement.requestFullscreen?.().catch(() => {});
 }
+/** 개발자 패널: 개발 원정이면 어디서든 F10 (편성 화면에는 단추도). */
+function openDeveloperPanel() {
+  let wasPaused = false;
+  openDevPanel({
+    opened: () => { wasPaused = paused; if (fighting) setPaused(true); }, closed: () => { if (fighting && !wasPaused) setPaused(false); },
+    army: () => army ?? null, battle: () => (fighting ? battle : null), save: () => keep(),
+    refresh: () => { if (!$('setup').hidden) renderSetup(); else if (!fighting && !$('map').hidden) drawMap(); }, // 다시 그리기만: 지도 진입 처리(showMap)는 다시 하지 않는다
+    label: (s) => ('name' in s ? s.name ?? '장수' : `${UNITS[s.kind].name} #${s.id}`), groups: TEST_GROUPS, realm: () => realmOf(army.route),
+  });
+}
+addEventListener('keydown', (e) => {
+  if (e.key !== 'F10' || e.repeat || !army?.developerMode) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const open = document.querySelector<HTMLButtonElement>('.dev-panel .dev-units-head .primary');
+  if (open) open.click(); else openDeveloperPanel(); // F10 다시 누르면 닫기
+}, true);
 addEventListener('keydown', (e) => {
   if (e.key !== 'F11' || e.repeat) return;
   e.preventDefault();
@@ -4509,6 +4526,9 @@ function renderSetup() {
     let add = document.getElementById('dev-add-units');
     if (army.developerMode && !add) { add = el('button', { id: 'dev-add-units', className: 'plate-btn', type: 'button', onclick: openDeveloperUnits }, '병종 추가'); $('tree-btn').before(add); }
     if (add) add.hidden = !army.developerMode;
+    let panel = document.getElementById('dev-panel-btn');
+    if (army.developerMode && !panel) { panel = el('button', { id: 'dev-panel-btn', className: 'plate-btn', type: 'button', title: 'F10', onclick: openDeveloperPanel }, '개발자 패널'); $('tree-btn').before(panel); }
+    if (panel) panel.hidden = !army.developerMode;
   }
   const boss = here()?.type === 'boss', elite = here()?.type === 'elite', lairHere = boss ? LAIR_INFO[realmOf(army.route)] : undefined;
   const goal = here()?.goal;
