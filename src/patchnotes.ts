@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.245.2', d: '2026-12-28', items: [
+    '왕궁 결전: 알현실 바닥·붉은 카펫·계단·테라스에 풀포기와 돌 부스러기가 흩어져 있던 문제 수정 (바깥 안뜰은 그대로)',
+  ] },
   { v: '0.245.1', d: '2026-12-28', items: [
     '북방·도적 상륙: 바다 위를 떠서 미끄러지던 하선을, 뱃전을 넘어 뛰어내려 무릎 깊이 물을 헤치고 모래사장으로 걸어 올라오게 수정',
     '진지 돌파 전장 미리보기: 적 출현 지점이 세 곳으로 나오던 것을, 적 전원이 처음부터 지키는 적 진지 한 곳만 표시하도록 수정',

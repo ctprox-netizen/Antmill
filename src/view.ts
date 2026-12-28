@@ -852,6 +852,7 @@ export class View {
         for (const [ox, oz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (onCliff(isl, x + ox, z + oz) || rampAt(isl, x + ox, z + oz) !== null || !isl.tiles.has(key(fromWorld(x + ox, z + oz)))) return null;
         const t = isl.tiles.get(key(fromWorld(x, z)));
         if (!t || t.wall || t.rampart) return null;
+        if (t.hall || t.stair || t.carpet || (isl.throne && (t.h ?? 0) > 0)) return null; // 왕궁: no weeds or loose stones on the hall's floor, the stairs or the terrace
         if (t.tree) { const p = propAt(t); if (Math.hypot(p.x - x, p.z - z) < 0.45) return null; }
         const y = groundAt(isl, x, z);
         return y < SEA_Y + 0.2 ? null : y;
@@ -875,6 +876,7 @@ export class View {
         if (onCliff(isl, x, z) || rampAt(isl, x, z) !== null) return null;
         const t = isl.tiles.get(key(fromWorld(x, z)));
         if (!t || t.wall || (t.tree && Math.hypot(propAt(t).x - x, propAt(t).z - z) < 0.6)) return null;
+        if (t.hall || t.stair || t.carpet || (isl.throne && (t.h ?? 0) > 0)) return null; // 왕궁: nothing strewn indoors
         const y = groundAt(isl, x, z);
         return y < SEA_Y + 0.2 ? null : y;
       }, (x, z) => groundAt(isl, x, z)));
