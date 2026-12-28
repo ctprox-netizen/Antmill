@@ -3650,7 +3650,7 @@ function longship(island: Island, t: Tile, realm: Realm = 'north') {
 function hut(island: Island, at: { x: number; z: number }, model: GLTF, realm: Realm) {
   const g = new THREE.Group(), y = groundAt(island, at.x, at.z), k = Math.abs(Math.round(at.x * 7 + at.z * 13));
   const own = lateModels.realms && (realm === 'south' || realm === 'west') ? lateModels.realms : null; // 0.244.5: 흙벽돌 집 / 돌집
-  const home = own ? (realm === 'south' ? (k % 2 ? 'mudHouse' : 'mudHouse2') : 'stoneHouse') : realm === 'dead' ? (k % 2 ? 'cottageThatch' : 'cottageShingle') : 'fisherHut';
+  const home = own ? (realm === 'south' ? (k % 2 ? 'mudHouse' : 'mudHouse2') : k % 3 ? 'stoneHouse' : 'forgeHouse') : realm === 'dead' ? (k % 2 ? 'cottageThatch' : 'cottageShingle') : 'fisherHut';
   const burnt = own ? (realm === 'south' ? 'mudHouseBurnt' : 'stoneHouseBurnt') : realm === 'dead' ? 'cottageBurnt' : 'fisherBurnt';
   g.add(piece(own ?? model, home, { len: 1.65 }), piece(own ?? model, burnt, { len: 1.65 })); // standing, and what is left once burnt
   g.children[1].visible = false;
