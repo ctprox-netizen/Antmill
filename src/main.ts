@@ -1621,7 +1621,7 @@ function fieldPreview() {
   const dot = (col: string, cls = '') => { const m = el('i', { className: `fk ${cls}` }); m.style.setProperty('--c', col); return m; };
   const items = [
     key(dot(K.camp, 'sq'), '아군 시작'),
-    key(dot(K.foe, 'ring'), '적 출현 지점'),
+    key(dot(K.foe, 'ring'), b.mode === 'breach' ? '적 진지' : '적 출현 지점'),
     ...(b.shrine ? [key(dot(K.camp, 'house'), '지킬 거점')] : []),
     key(el('i', { className: 'fk steps' }, ...lv.map((c) => { const m = el('b'); m.style.background = c; return m; })), '지형 높이 (밝을수록 높음)'),
     ...(steps.cliff ? [key(dot(K.cliff, 'line'), '절벽 (못 지나감)')] : []),

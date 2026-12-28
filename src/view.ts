@@ -1893,10 +1893,24 @@ diffuseColor *= texture2D(map, wuv);
             }
             landing = true;
           } else {
-          const x = bx + (u.x - bx) * k, z = bz + (u.z - bz) * k;
-          v.sx = x; v.sz = z; v.y = Math.max(groundAt(b.island, x, z), SEA_Y) + 0.2 * (1 - k);
-          v.root.position.set(x, v.y, z);
-          v.root.rotation.y = Math.atan2(u.x - bx, u.z - bz);
+          // 0.245.1: as in 4장's landing — one hop over the rail from where he stood, down knee-deep into the shallows off the bow,
+          // then a wade up onto the sand (was: a glide from the deck straight over the water)
+          const HOP_K = 0.32, side = (u.id % 2 ? 1 : -1) * 0.18;
+          const ox = sh.gx + Math.cos(sh.g.rotation.y) * side, oz = sh.gz - Math.sin(sh.g.rotation.y) * side; // just past the rail, men going down either side
+          const wet = (x: number, z: number) => Math.max(groundAt(b.island, x, z), SEA_Y - 0.25);
+          if (k < HOP_K && v.deck) {
+            const h = k / HOP_K, to = wet(ox, oz), rail = v.deck.y + 0.42;
+            const lift = Math.max(0, rail - (v.deck.y + to) / 2) * 4; // a parabola whose peak just clears the rail
+            const x = bx + (ox - bx) * h, z = bz + (oz - bz) * h, y = v.deck.y + (to - v.deck.y) * h + lift * h * (1 - h);
+            v.sx = x; v.sz = z; v.y = y; v.last.set(x, 0, z); v.speed = 0; v.running = false;
+            v.root.position.set(x, y, z); v.root.rotation.y = Math.atan2(ox - bx, oz - bz);
+          } else {
+            const sx0 = v.deck ? ox : bx, sz0 = v.deck ? oz : bz, f = v.deck ? (k - HOP_K) / (1 - HOP_K) : k;
+            const x = sx0 + (u.x - sx0) * f, z = sz0 + (u.z - sz0) * f;
+            v.sx = x; v.sz = z; v.y = Math.max(groundAt(b.island, x, z), SEA_Y - 0.25 + 0.25 * f); // knee-deep off the bow, then up the sand
+            v.root.position.set(x, v.y, z);
+            v.root.rotation.y = Math.atan2(u.x - sx0, u.z - sz0);
+          }
           landing = true;
           }
         }
@@ -5768,13 +5782,14 @@ export function drawFieldMap(cv: HTMLCanvasElement, b: Battle, yaw: number, size
   });
   // where the foe comes on: every spot a wave rises at, ringed
   const spots = new Set<number>();
-  for (let w = 0; w < b.waves.length; w++) if (!silentWave(b, w)) for (const i of wavePoints(b, w)) spots.add(i);
+  if (b.mode === 'breach' && b.flag) spots.add(isl.graves.indexOf(b.flag.tile as Tile)); // 진지 돌파: the whole host stands in its fort from the start; nothing rises anywhere else
+  else for (let w = 0; w < b.waves.length; w++) if (!silentWave(b, w)) for (const i of wavePoints(b, w)) spots.add(i);
   for (const i of spots) {
     const g = isl.graves[i]; if (!g) continue;
     const p = toWorld(g), [x, y] = at(p.x, p.z);
     c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 5; c.beginPath(); c.arc(x, y, hexR * 1.15, 0, Math.PI * 2); c.stroke();
     c.strokeStyle = K.foe; c.lineWidth = 3; c.beginPath(); c.arc(x, y, hexR * 1.15, 0, Math.PI * 2); c.stroke();
-    label(x, y - hexR * 0.2, '적 출현', K.foe);
+    label(x, y - hexR * 0.2, b.mode === 'breach' ? '적 진지' : '적 출현', K.foe);
   }
   // the army's start
   { const p = toWorld(isl.camp), [x, y] = at(p.x, p.z), r = hexR * 0.8;

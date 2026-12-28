@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.245.1', d: '2026-12-28', items: [
+    '북방·도적 상륙: 바다 위를 떠서 미끄러지던 하선을, 뱃전을 넘어 뛰어내려 무릎 깊이 물을 헤치고 모래사장으로 걸어 올라오게 수정',
+    '진지 돌파 전장 미리보기: 적 출현 지점이 세 곳으로 나오던 것을, 적 전원이 처음부터 지키는 적 진지 한 곳만 표시하도록 수정',
+  ] },
   { v: '0.245.0', d: '2026-12-28', items: [
     '적 세력마다 등장 효과음이 다르다',
     '망자: 땅이 갈라지는 소리 뒤로 멀리서 조종이 울린다',
