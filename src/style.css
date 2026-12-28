@@ -9871,3 +9871,12 @@ body.tut-guide .promotion-overlay { padding-top: calc(var(--tut-guide-b, 140px) 
 body.tut-guide .promotion-overlay .promotion-dialog.promo2 { max-height: calc(100dvh - var(--tut-guide-b, 140px) - 14px); }
 body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw - 600px), 760px); }
 .tut-welcome .game-confirm-dialog, .tut-welcome .tut-flow li { word-break: keep-all; }
+/* 전장 미리보기 (0.246.3): a hand-drawn war map in a wooden frame; the legend in the map's own pictures */
+.field-map-wrap { position: relative; flex: none; background: url(/assets/fieldmap/frame.webp) center / 100% 100% no-repeat; }
+.field-map-wrap .field-map { border: 0; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(40,24,8,.5); }
+.field-key .fk-img { flex: none; width: 30px; height: 30px; object-fit: contain; margin: -6px 0; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.field-key li { min-height: 22px; }
+.field-key .fk.tex { width: 22px; height: 22px; border-radius: 0; border: 0; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: center / 66px auto; }
+.field-key .fk.cliff { width: 22px; height: 12px; border: 0; border-radius: 0; background: linear-gradient(#2a1c10 0 3px, transparent 3px), repeating-linear-gradient(90deg, rgba(42,28,16,.8) 0 2px, transparent 2px 5px) 0 3px / 100% 9px no-repeat; }
+.field-key .fk.dash { background: repeating-linear-gradient(90deg, rgba(232,214,176,.9) 0 5px, transparent 5px 9px); }
+.field-key .fk.steps b { background-size: 60px auto; }
