@@ -449,6 +449,10 @@ export class View {
   zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, this.minZoom(), 5); this.camera.updateProjectionMatrix(); }
 
   private glideTo: THREE.Vector3 | null = null;
+  private boarders: Boarder[] = []; // 0.245.3 훈련 부두: refugees who walk down the jetty onto the ship once the hold starts
+  private boardAt = -1;
+  /** 훈련 부두: the 승선 countdown has begun at this battle time; the refugees start down the jetty. */
+  boardStart(t: number) { this.boardAt = t; }
   private panic: PanicMan[] = []; // 훈련 성문: townsfolk soldiers running every way, for show (never in the battle)
   /** Bring the camera smoothly over a spot on the field (a squad called up twice). A drag takes over at once. */
   /** 상륙선 (0.244.6): where a man stands on his boat's deck, in the world, and the way the bow faces; null past its room. */
@@ -852,6 +856,7 @@ export class View {
         for (const [ox, oz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (onCliff(isl, x + ox, z + oz) || rampAt(isl, x + ox, z + oz) !== null || !isl.tiles.has(key(fromWorld(x + ox, z + oz)))) return null;
         const t = isl.tiles.get(key(fromWorld(x, z)));
         if (!t || t.wall || t.rampart) return null;
+        if (t.hall || t.stair || t.carpet || (isl.throne && (t.h ?? 0) > 0)) return null; // 왕궁: no weeds or loose stones on the hall's floor, the stairs or the terrace
         if (t.tree) { const p = propAt(t); if (Math.hypot(p.x - x, p.z - z) < 0.45) return null; }
         const y = groundAt(isl, x, z);
         return y < SEA_Y + 0.2 ? null : y;
@@ -875,6 +880,7 @@ export class View {
         if (onCliff(isl, x, z) || rampAt(isl, x, z) !== null) return null;
         const t = isl.tiles.get(key(fromWorld(x, z)));
         if (!t || t.wall || (t.tree && Math.hypot(propAt(t).x - x, propAt(t).z - z) < 0.6)) return null;
+        if (t.hall || t.stair || t.carpet || (isl.throne && (t.h ?? 0) > 0)) return null; // 왕궁: nothing strewn indoors
         const y = groundAt(isl, x, z);
         return y < SEA_Y + 0.2 ? null : y;
       }, (x, z) => groundAt(isl, x, z)));
@@ -969,6 +975,7 @@ export class View {
     });
     this.ships = []; this.crewAt.clear(); this.crewN = [];
     this.panic = b.island.escape === 'gate' ? panicCrowd(b.island, this.world) : [];
+    this.boarders = b.island.escape === 'harbor' ? harborCrowd(b.island, this.world) : []; this.boardAt = -1;
     this.prizes = [];
     if (b.island.escape) this.world.add(escapeScenery(b.island));
     if (b.goal === 'seal' && (b.realm === 'bandits' || b.realm === 'pirates')) for (const t of b.island.graves) { // what the seal is here: a cage of villagers, a pirates' chest
@@ -1580,6 +1587,7 @@ diffuseColor *= texture2D(map, wuv);
 
   frame(dt: number, real = dt) {
     for (const p of this.panic) runPanic(this.b?.island, p, real);
+    for (const q of this.boarders) runBoarder(this.b?.island, q, real, this.b && this.boardAt >= 0 ? this.b.t - this.boardAt : -1);
     for (const p of this.prizes) if (p.open && p.t < 1) { p.t = Math.min(1, p.t + dt * 1.6); const a = 1 - (1 - p.t) ** 3; if (p.cage) p.lid.rotation.y = -1.9 * a; else p.lid.rotation.x = -1.95 * a; if (p.folk && p.t > 0.6) p.folk.visible = false; } // the freed go home // the freed cage's door swings, the chest's lid goes back
     this.clock += real;
     const b = this.b;
@@ -4842,12 +4850,29 @@ function ramModel(kit?: GLTF) {
 /** 훈련 성문: the city falling round the army — coast soldiers fleeing this way and that, stopping, turning, running on.
  *  Drawn only: no unit, nothing to click, nothing in the way. */
 interface PanicMan { fig: Figure; x: number; z: number; to: { x: number; z: number }; wait: number; speed: number }
+/** 훈련 성문의 피난민: 같은 인형이지만 색을 빼고 흙빛으로 물들여, 부대(파랑)로 보이지 않게. */
+function refugeeTone(root: THREE.Object3D) {
+  const done = new Map<THREE.Material, THREE.Material>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || Array.isArray(m.material)) return;
+    let c = done.get(m.material);
+    if (!c) {
+      c = m.material.clone();
+      c.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float g = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(vec3(g), diffuseColor.rgb, .12) * vec3(1.08, .9, .7); }'); };
+      c.customProgramCacheKey = () => 'refugee';
+      done.set(m.material, c);
+    }
+    m.material = c;
+  });
+}
 function panicCrowd(island: Island, world: THREE.Object3D): PanicMan[] {
   const r = rng(island.seed * 7 + 11), open = [...island.tiles.values()].filter((t) => !t.wall);
   const kinds: UnitKind[] = ['conscript', 'conscript', 'spearman', 'conscript', 'crossbow', 'conscript', 'spearman', 'conscript', 'conscript'];
   return kinds.map((kind, i) => {
     const at = toWorld(open[Math.floor(r() * open.length)]), fig = new Figure(kind, 1);
     fig.root.scale.setScalar(FIG * 0.95);
+    refugeeTone(fig.root); // 0.245.3: 흙빛으로 색을 빼, 고를 수 있는 아군 병사와 헷갈리지 않게
     world.add(fig.root);
     const to = toWorld(open[Math.floor(r() * open.length)]);
     return { fig, x: at.x, z: at.z, to, wait: r() * 1.5 + i * 0.1, speed: 2.6 + r() * 1.2 };
@@ -4896,12 +4921,19 @@ function escapeScenery(island: Island) {
     return group;
   }
 
-  const coast = [...island.tiles.values()].filter(tile => tile.coast);
-  const shore = coast.sort((a, b) => {
-    const distance = (tile: Tile) => { const p = toWorld(tile); return Math.hypot(p.x - camp.x, p.z - camp.z); };
-    return distance(a) - distance(b);
-  })[0];
+  const shore = harborShore(island);
   if (!shore) return group;
+  { // 0.245.3: 지킬 곳 — the jetty's mouth: a gold ring on the ground and a broken stake line either side, where the move lesson points
+    const n = .19, mx = camp.x + (entry.x - camp.x) * n, mz = camp.z + (entry.z - camp.z) * n;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.55, 1.85, 44), new THREE.MeshBasicMaterial({ color: '#f0c560', transparent: true, opacity: .6, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(mx, groundAt(island, mx, mz) + .09, mz); ring.renderOrder = 2; group.add(ring);
+    const wood = new THREE.MeshLambertMaterial({ color: '#6b4a2e' });
+    for (const side of [-1, 1]) for (let k = 0; k < 4; k++) {
+      const off = side * (2.3 + k * .42), x = mx - dz * off + dx * .5, z = mz + dx * off + dz * .5;
+      const stake = new THREE.Mesh(new THREE.CylinderGeometry(.07, .09, .8 + (k % 2) * .2, 6), wood);
+      stake.position.set(x, groundAt(island, x, z) + .38, z); stake.rotation.set(dx * .35, 0, -dz * .35); stake.castShadow = true; group.add(stake);
+    }
+  }
   group.add(longship(island, shore, 'north'));
   const boat = shipSpot(island, shore), land = toWorld(shore);
   const dock = new THREE.Group();
@@ -4923,6 +4955,46 @@ function escapeScenery(island: Island) {
   return group;
 }
 
+/** 훈련 부두: the coast tile nearest the camp, where the jetty and the escape ship are. */
+function harborShore(island: Island): Tile | undefined {
+  const camp = toWorld(island.camp);
+  return [...island.tiles.values()].filter((tile) => tile.coast).sort((a, b) => {
+    const distance = (tile: Tile) => { const p = toWorld(tile); return Math.hypot(p.x - camp.x, p.z - camp.z); };
+    return distance(a) - distance(b);
+  })[0];
+}
+interface Boarder { fig: Figure; path: { x: number; z: number }[]; leg: number; x: number; z: number; delay: number }
+/** 훈련 부두: nine townsfolk huddled behind the line, who go down the jetty one by one and onto the ship while the line holds. */
+function harborCrowd(island: Island, world: THREE.Object3D): Boarder[] {
+  const shore = harborShore(island);
+  if (!shore) return [];
+  const camp = toWorld(island.camp), entry = toWorld(island.graves[0]), land = toWorld(shore), boat = shipSpot(island, shore);
+  const len = Math.hypot(entry.x - camp.x, entry.z - camp.z) || 1, dx = (entry.x - camp.x) / len, dz = (entry.z - camp.z) / len;
+  const r = rng(island.seed * 5 + 3), kinds: UnitKind[] = ['conscript', 'woodsman', 'conscript', 'highlander', 'conscript', 'woodsman', 'conscript', 'conscript', 'highlander'];
+  return kinds.map((kind, i) => {
+    const side = (r() - .5) * 3.2, back = 1.2 + r() * 1.6; // a knot just behind the camp, away from the raiders
+    const x = camp.x - dx * back - dz * side, z = camp.z - dz * back + dx * side;
+    const fig = new Figure(kind, 1);
+    fig.root.scale.setScalar(FIG * .9);
+    refugeeTone(fig.root);
+    fig.root.rotation.y = Math.atan2(land.x - x, land.z - z);
+    world.add(fig.root);
+    return { fig, x, z, leg: 0, delay: i * 2.4, path: [{ x: land.x + (r() - .5) * .5, z: land.z + (r() - .5) * .5 }, { x: boat.x, z: boat.z }] };
+  });
+}
+function runBoarder(island: Island | undefined, q: Boarder, dt: number, since: number) {
+  if (!island || !q.fig.root.visible) return;
+  const dockY = WATER_LEVEL + .78;
+  if (since < q.delay) q.fig.update(dt, false);
+  else {
+    const to = q.path[q.leg], dx = to.x - q.x, dz = to.z - q.z, d = Math.hypot(dx, dz), step = Math.min(d, 2.1 * dt);
+    if (d < .15) { q.leg++; if (q.leg >= q.path.length) { q.fig.root.visible = false; return; } }
+    else { q.x += (dx / d) * step; q.z += (dz / d) * step; q.fig.root.rotation.y = Math.atan2(dx, dz); }
+    q.fig.update(dt, true);
+  }
+  const ground = groundAt(island, q.x, q.z);
+  q.fig.root.position.set(q.x, q.leg >= 1 ? Math.max(ground, dockY) : ground, q.z);
+}
 function castleGate(island: Island, at = { x: 0, z: -31.2 }, yaw = 0) {
   const g = new THREE.Group(), z = 0; // built facing +z about its own centre, then set down at `at`, turned by `yaw`
   g.position.set(at.x, 0, at.z); g.rotation.y = yaw;

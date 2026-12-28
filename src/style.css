@@ -9866,3 +9866,8 @@ body[data-tut="roster-go"] #back { animation: tut-glow 1.1s ease-in-out infinite
 .save-setting .save-buttons button { white-space: nowrap; }
 .save-setting small { opacity: .8; }
 #continue .continue-stamp { margin-left: 8px; font-size: 12px; font-weight: 500; opacity: .72; white-space: nowrap; }
+/* 0.245.3 훈련: 부관 안내창이 승급 창 제목과 지도 제목을 가리지 않게 */
+body.tut-guide .promotion-overlay { padding-top: calc(var(--tut-guide-b, 140px) + 6px); align-items: start; }
+body.tut-guide .promotion-overlay .promotion-dialog.promo2 { max-height: calc(100dvh - var(--tut-guide-b, 140px) - 14px); }
+body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw - 600px), 760px); }
+.tut-welcome .game-confirm-dialog, .tut-welcome .tut-flow li { word-break: keep-all; }
