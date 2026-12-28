@@ -20,11 +20,17 @@ const SIZE: Record<string, { h?: number; len?: number; sink?: number }> = {
   barricade: { len: 1.4 }, spikes: { len: 1.35 },
   // 0.244.6: 해적 진영 (public/models/realms.glb)
   cannon: { len: 0.95 }, powderKegs: { h: 0.55 }, pirateFlag: { h: 1.9 },
+  whiteBanner: { h: 1.9 }, lionBanner: { h: 2.0 }, wolfTotem: { h: 1.6 }, horsePost: { len: 1.1 },
 };
 const LEAVINGS = ['spears', 'shield', 'sword', 'wheel', 'helmet', 'armor'];
 const GRAVEYARD = ['grave', 'grave2', 'grave3', 'graveLean', 'grave', 'bones', 'coffin', 'skullStake', 'fence'];
 const CAMP = ['campfire', 'rack', 'loot'];
-const PIRATE_CAMP = ['campfire', 'cannon', 'powderKegs', 'pirateFlag']; // 해적단: their guns and powder ashore, their flag planted
+const REALM_CAMP: Partial<Record<string, string[]>> = { // 세력 진영 (realms.glb)
+  pirates: ['campfire', 'cannon', 'powderKegs', 'pirateFlag'], // 해적단: their guns and powder ashore, their flag planted
+  white: ['campfire', 'rack', 'whiteBanner'], // 백십자: the company's red banner with its white cross
+  lion: ['campfire', 'rack', 'lionBanner'], // 황금사자: the royal gold banner
+  wolf: ['campfire', 'horsePost', 'wolfTotem'], // 푸른늑대: the horses tied up, the wolf post
+};
 
 interface Put { name: string; x: number; z: number; turn: number; s?: number }
 
@@ -61,7 +67,7 @@ export function buildDecor(model: GLTF, build: GLTF, b: Battle, realms: GLTF | u
   } else if (b.island.graves.length) { // the raiders' camp by their tent: a fire, a rack of arms, their plunder
     const tent = b.features?.find((f) => f.kind === 'tent');
     const at = tent ? { x: tent.x, z: tent.z } : toWorld(b.island.graves[0]);
-    for (const name of b.realm === 'pirates' && realms ? PIRATE_CAMP : CAMP) {
+    for (const name of (realms && REALM_CAMP[b.realm]) || CAMP) {
       for (let k = 0; k < 10; k++) {
         const a = rand() * Math.PI * 2, d = 1.3 + rand() * 0.9, x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d;
         if (free(x, z) && !puts.some((p) => Math.hypot(p.x - x, p.z - z) < 1)) { puts.push({ name, x, z, turn: rand() * Math.PI * 2 }); break; }

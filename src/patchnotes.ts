@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.244.8', d: '2026-12-28', items: [
+    '백십자 용병연맹 전장: 민가가 산간 목조 집으로, 바위 일부가 길가 십자 석비로, 진영에 백십자 깃발',
+    '황금사자 왕가 전장: 민가가 붉은 지붕 반목조 집으로, 진영에 금빛 사자 깃발',
+    '푸른늑대 칸국 전장: 민가가 유목 천막(게르)으로, 바위 일부가 돌무더기 제단으로, 진영에 늑대 토템과 말 묶는 말뚝',
+  ] },
   { v: '0.244.7', d: '2026-12-28', items: [
     '해적단 상륙: 배가 해안에 붙으면 돛대에 맨 밧줄을 잡고 한 명씩 날아와 해변에 착지한다',
   ] },

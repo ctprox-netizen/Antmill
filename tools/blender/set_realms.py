@@ -238,4 +238,95 @@ pole((0, 0.05, 0.18), (0, 0.05, 1.75), 0.035, 'dark', 7)
 pole((-0.5, 0.05, 1.6), (0.5, 0.05, 1.6), 0.02, 'dark', 6)
 for y in (-0.7, 0.62): box(0.2, 0.14, 0.1, 0.18, y, 0.26, 'wood2', 0.01); box(0.2, 0.14, 0.1, -0.18, y, 0.26, 'wood2', 0.01)
 finish('raidHull')
+
+# ── 3장: 백십자 용병연맹 (산간) ──
+def chalet(burnt=False):
+    ashlar_box(2.0, 1.5, 0.6, 0, 0, 0.3)  # a stone ground floor
+    if not burnt:
+        box(1.9, 1.4, 0.75, 0, 0, 0.98, 'woodL', 0.02)  # the timber upper storey
+        for k in range(6): box(0.04, 0.02, 0.72, -0.85 + k * 0.34, -0.71, 0.98, 'wood2')
+        box(1.9, 0.25, 0.06, 0, -0.85, 0.72, 'wood2'); [box(0.03, 0.03, 0.22, -0.85 + k * 0.17, -0.95, 0.85, 'wood2') for k in range(11)]  # the balcony
+        for s in (-1, 1): poly([(-1.25, s * 0.95, 1.25), (1.25, s * 0.95, 1.25), (1.25, 0, 1.75), (-1.25, 0, 1.75)], [(0, 1, 2, 3)], 'roofGrey', 0.06)  # a wide low roof
+        for x in (-0.6, 0.2, 0.8): box(0.18, 0.18, 0.12, x, 0.3 + 0.2 * (x > 0), 1.62, 'stone2', 0.03)  # stones holding the roof down
+        box(0.4, 0.06, 0.55, 0.45, -0.76, 0.28, 'wood2')
+    else:
+        box(1.86, 1.36, 0.1, 0, 0, 0.62, 'coal')
+        for k in range(4): beam((-0.9 + k * 0.6, -0.65, 0.62), (-0.7 + k * 0.55, 0.6, 1.1 - 0.25 * (k % 2)), 0.08, 'coal')
+        box(1.95, 0.08, 0.15, 0, -0.72, 0.62, 'soot'); box(1.95, 0.08, 0.15, 0, 0.72, 0.62, 'soot')
+chalet(); finish('chalet')
+chalet(True); finish('chaletBurnt')
+# crossShrine — a wayside stone cross on a stepped base, a little roof over it
+box(0.7, 0.7, 0.15, 0, 0, 0.075, 'stone2', 0.02); box(0.5, 0.5, 0.15, 0, 0, 0.22, 'stone', 0.02)
+box(0.14, 0.14, 1.1, 0, 0, 0.85, 'marble', 0.02); box(0.6, 0.14, 0.14, 0, 0, 1.15, 'marble', 0.02)
+for s in (-1, 1): poly([(-0.25, s * 0.0, 1.62), (0.25, 0, 1.62), (0.25, s * 0.22, 1.45), (-0.25, s * 0.22, 1.45)], [(0, 1, 2, 3)], 'wood2', 0.03)
+box(0.12, 0.05, 0.1, 0, -0.26, 0.33, 'candle')
+finish('crossShrine')
+
+def banner_pole(cloth, mark, h=2.2, mark2=None):
+    pole((0, 0, 0), (0, 0, h), 0.04, 'wood2', 6); ball(0.06, 0, 0, h + 0.03, 'gold', 1)
+    pole((-0.02, 0, h - 0.08), (0.6, 0, h - 0.08), 0.02, 'wood2', 5)
+    poly([(0.02, 0, h - 0.1), (0.58, 0, h - 0.1), (0.58, 0, h - 0.95), (0.3, 0, h - 1.1), (0.02, 0, h - 0.95)], [(0, 1, 2, 3, 4)], cloth, 0.02)
+    mark()
+    for k in range(5): rock(math.cos(k * 1.25) * 0.16, math.sin(k * 1.25) * 0.16, 0.05, 0.08, 'rock', k + 61, (1, 1, 0.7))
+# whiteBanner — red field, the white cross
+banner_pole('red', lambda: (box(0.1, 0.03, 0.8, 0.3, -0.005, 1.65, 'marble'), box(0.5, 0.03, 0.1, 0.3, -0.005, 1.75, 'marble')))
+finish('whiteBanner')
+
+# ── 3장: 황금사자 왕가 ──
+def timber_house(burnt=False):
+    box(1.9, 1.4, 0.95 if not burnt else 0.8, 0, 0, 0.475 if not burnt else 0.4, 'plaster' if not burnt else 'ash', 0.02)
+    for x in (-0.95, -0.32, 0.32, 0.95): box(0.07, 0.03, 0.95, x, -0.71, 0.475, 'timber')
+    for z in (0.05, 0.92): box(1.92, 0.03, 0.07, 0, -0.71, z, 'timber')
+    beam((-0.95, -0.72, 0.1), (-0.32, -0.72, 0.9), 0.05, 'timber'); beam((0.95, -0.72, 0.1), (0.32, -0.72, 0.9), 0.05, 'timber')
+    box(0.36, 0.05, 0.62, 0, -0.71, 0.31, 'soot' if burnt else 'wood2')
+    if not burnt:
+        prism([(-1.08, 0.95), (1.08, 0.95), (0, 1.75)], 1.6, 0, 'roofRed')
+        box(0.26, 0.26, 0.6, -0.55, 0.3, 1.6, 'stone2', 0.02)
+        box(0.28, 0.05, 0.28, 0.6, -0.72, 0.6, 'dark'); box(0.28, 0.05, 0.28, -0.6, -0.72, 0.6, 'dark')
+        poly([(0.55, -0.74, 0.3), (0.85, -0.74, 0.3), (0.85, -0.74, 0.05)], [(0, 1, 2)], 'yellow', 0.01)
+    else:
+        box(1.8, 1.3, 0.1, 0, 0, 0.2, 'coal')
+        for s in (-1, 1): box(1.92, 0.06, 0.3, 0, s * 0.71, 0.85, 'soot')
+        for k in range(3): beam((-0.8 + k * 0.7, -0.6, 0.95), (-0.5 + k * 0.6, 0.6, 0.4 + 0.2 * (k % 2)), 0.08, 'coal')
+timber_house(); finish('timberHouse')
+timber_house(True); finish('timberHouseBurnt')
+# lionBanner — a gold field, a red lion's shield shape, a red tail
+banner_pole('yellow', lambda: (prism([(0.18, 1.85), (0.42, 1.85), (0.42, 1.6), (0.3, 1.45), (0.18, 1.6)], 0.035, -0.01, 'red'), ball(0.05, 0.3, -0.03, 1.7, 'gold', 1)), 2.4)
+finish('lionBanner')
+
+# ── 3장: 푸른늑대 칸국 (초원) ──
+def yurt(burnt=False):
+    cyl(0.95, 0.75, 0, 0, 0.375, 'canvas' if not burnt else 'soot', 16)
+    for k in range(16): box(0.03, 0.03, 0.75, math.cos(k * math.tau / 16) * 0.96, math.sin(k * math.tau / 16) * 0.96, 0.375, 'wood2', 0, (0, 0, k * math.tau / 16))
+    torus(0.96, 0.03, 0, 0, 0.5, 'blue', (0, 0, 0), 16, 4)
+    box(0.4, 0.06, 0.6, 0, -0.95, 0.3, 'red' if not burnt else 'coal')  # the painted door
+    if not burnt:
+        cyl(0.98, 0.45, 0, 0, 0.97, 'canvas2', 16, r2=0.22); cyl(0.24, 0.08, 0, 0, 1.22, 'wood2', 10)
+        torus(0.6, 0.025, 0, 0, 1.0, 'rope', (0, 0, 0), 16, 4)
+    else:
+        cyl(0.85, 0.06, 0, 0, 0.78, 'coal', 16)
+        for k in range(5): pole((0, 0, 0.9), (math.cos(k * 1.3) * 0.9, math.sin(k * 1.3) * 0.9, 0.75), 0.03, 'coal', 5)
+yurt(); finish('yurt')
+yurt(True); finish('yurtBurnt')
+# cairn — an ovoo: a cone of stones, a pole on top hung with blue cloth
+for r, z, n in ((0.55, 0.15, 9), (0.4, 0.38, 7), (0.25, 0.6, 5), (0.1, 0.78, 2)):
+    for k in range(n): rock(math.cos(k * math.tau / n) * r, math.sin(k * math.tau / n) * r, z, 0.16, 'rock' if k % 2 else 'rock2', k + int(z * 100), (1, 1, 0.7))
+pole((0, 0, 0.6), (0, 0, 1.7), 0.03, 'wood2', 6)
+for k in range(4):
+    a = k * math.tau / 4; poly([(0, 0, 1.6 - k * 0.08), (math.cos(a) * 0.5, math.sin(a) * 0.5, 1.2 - k * 0.05), (math.cos(a) * 0.5, math.sin(a) * 0.5, 1.15 - k * 0.05)], [(0, 1, 2)], 'blue', 0.01)
+finish('cairn')
+# wolfTotem — a carved post with a wolf's head, blue streamers
+cyl(0.09, 1.7, 0, 0, 0.85, 'wood2', 8)
+box(0.24, 0.3, 0.26, 0, -0.06, 1.8, 'ash', 0.04); box(0.14, 0.22, 0.12, 0, -0.28, 1.74, 'ash', 0.03)  # the head and muzzle
+for s in (-1, 1): cyl(0.05, 0.14, s * 0.08, 0.02, 2.0, 'ash', 4, r2=0.0)  # ears
+for z in (0.9, 1.25): torus(0.1, 0.02, 0, 0, z, 'blue', (0, 0, 0), 10, 4)
+for s in (-1, 1): poly([(s * 0.09, 0, 1.55), (s * 0.4, 0.05, 1.0), (s * 0.35, 0.05, 0.95)], [(0, 1, 2)], 'blue', 0.01)
+for k in range(5): rock(math.cos(k * 1.25) * 0.2, math.sin(k * 1.25) * 0.2, 0.05, 0.09, 'rock', k + 71, (1, 1, 0.7))
+finish('wolfTotem')
+# horsePost — a hitching rail: two posts, a bar, a saddle thrown over it, a water bucket
+for x in (-0.6, 0.6): cyl(0.06, 0.9, x, 0, 0.45, 'wood2', 7)
+pole((-0.68, 0, 0.82), (0.68, 0, 0.82), 0.045, 'wood', 7)
+box(0.4, 0.3, 0.12, -0.15, 0, 0.88, 'leather', 0.04); box(0.3, 0.03, 0.3, -0.15, -0.16, 0.72, 'red'); box(0.3, 0.03, 0.3, -0.15, 0.16, 0.72, 'red')
+cyl(0.13, 0.22, 0.4, -0.3, 0.11, 'wood', 10, r2=0.11); torus(0.12, 0.012, 0.4, -0.3, 0.18, 'iron', (0, 0, 0), 10, 4)
+finish('horsePost')
 export()
