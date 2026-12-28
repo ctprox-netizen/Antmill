@@ -3390,14 +3390,18 @@ diffuseColor *= texture2D(map, wuv);
   /** Where a unit appears on screen, in client pixels. */
   /** The screen line from a figure's feet to the top of its head, for picking it by any part of the body. */
   spanOf(u: Unit, tall: number): { fx: number; fy: number; hx: number; hy: number } {
-    const r = this.canvas.getBoundingClientRect(), g = groundAt(this.b!.island, u.x, u.z);
+    const r = this.canvas.getBoundingClientRect(), g = this.feetOf(u);
     const f = new THREE.Vector3(u.x, g, u.z).project(this.camera), h = new THREE.Vector3(u.x, g + tall, u.z).project(this.camera);
     return { fx: r.left + ((f.x + 1) / 2) * r.width, fy: r.top + ((1 - f.y) / 2) * r.height, hx: r.left + ((h.x + 1) / 2) * r.width, hy: r.top + ((1 - h.y) / 2) * r.height };
   }
 
-  screenOf(u: Pick<Unit, 'x' | 'z'>): { x: number; y: number } {
+  /** Where a figure's feet are drawn: on the watchtower's top, up a ladder, or the ground (0.246.2: a box drawn round the men
+   *  up the tower took them for standing at its foot). */
+  private feetOf(u: Pick<Unit, 'x' | 'z'> & { tile?: Tile }) { return u.tile ? standAt(this.b!.island, u.x, u.z, u.tile) : groundAt(this.b!.island, u.x, u.z); }
+
+  screenOf(u: Pick<Unit, 'x' | 'z'> & { tile?: Tile }): { x: number; y: number } {
     const r = this.canvas.getBoundingClientRect();
-    const p = new THREE.Vector3(u.x, groundAt(this.b!.island, u.x, u.z) + 0.4, u.z).project(this.camera);
+    const p = new THREE.Vector3(u.x, this.feetOf(u) + 0.4, u.z).project(this.camera);
     return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
   }
 

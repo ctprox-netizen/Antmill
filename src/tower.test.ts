@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland } from './island.ts';
 import { addFeatures } from './features.ts';
-import { startBattle, step } from './battle.ts';
+import { startBattle, step, order } from './battle.ts';
 import { toWorld } from './hex.ts';
 
 // 망루 수비 (0.246.1): the foe's shooter up the tower, the rest of its wave keeps a square at its foot and does not charge
@@ -28,4 +28,17 @@ test('거점 사수·호송에서는 적이 망루를 노리지 않는다', () =
     for (let i = 0; i < 1200 && b.phase !== 'over'; i++) step(b, 0.05);
     assert.ok(!b.units.some((u) => u.perch), `${way} ${seed}`);
   }
+});
+
+// 망루 정원 (0.246.2): six sent up a tower that holds three, the other three wait at its foot instead of pushing at the ladder
+test('망루 정원: 넘치는 병사는 망루 밑에서 멈춘다', () => {
+  const b = startBattle(addFeatures(makeIsland(7), 7), newArmy(1, ['crossbow', 'crossbow', 'crossbow', 'crossbow', 'crossbow', 'crossbow'], 7), 7);
+  const w = [...b.island.tiles.values()].find((t) => t.watch)!;
+  const al = b.units.filter((u) => u.side === 'ally');
+  order(b, al.map((u) => u.id), toWorld(w));
+  for (let i = 0; i < 400; i++) step(b, 0.05);
+  const tw = toWorld(w);
+  assert.equal(al.filter((u) => u.tile === w).length, 3);
+  assert.ok(al.every((u) => !u.march), 'none still pressing to go up');
+  assert.ok(al.every((u) => Math.hypot(u.x - tw.x, u.z - tw.z) < 3.5));
 });

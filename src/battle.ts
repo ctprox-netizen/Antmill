@@ -1624,6 +1624,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
     all.forEach((u, i) => put(u, spots[i].ahead, spots[i].side));
   }
   spreadPosts(b, members, to);
+  towerRoom(b, members);
   for (const u of members) {
     if (patrol && !instant) u.patrol = offObstacles(b, { x: u.x, z: u.z }); else u.patrol = undefined;
     u.march = !instant;
@@ -2772,6 +2773,7 @@ function act(b: Battle, u: Unit, dt: number) {
     else if (d2(u, r.foe) > reach(u, r.foe)) { u.foe = r.foe; moveTo(b, u, r.foe, dt * GENERAL.escortPace); return; }
     else { u.foe = r.foe; u.rushWith = undefined; }
   }
+  towerFull(b, u); // 망루 정원: the top filled before it got there
   if (towerWatch(b, u, dt)) return; // 망루 수비: the tower's wave keeps its square under it
   if (u.band !== undefined && bandMarch(b, u, dt)) return; // 북방: still in its square
   if (baseOf(u.kind) === 'shaman') callUp(b, u);
@@ -4317,6 +4319,43 @@ function spreadPosts(b: Battle, members: Unit[], to: Tile) {
     for (const u of members) { const p = offObstacles(b, u.post!); if (ok(p)) u.post = p; }
     if (!moved) break;
   }
+}
+
+/** 망루 정원 (0.246.2): sent up a watchtower whose top is full, the ones past its room stand round its foot instead of pushing at
+ *  the ladder for good. Those already up keep their place; the rest go up in the order they were listed (the front first). */
+function towerRoom(b: Battle, members: Unit[], w = watchOf(b)) {
+  if (!w) return;
+  const up = members.filter((u) => u.post && tileAt(b, u.post.x, u.post.z) === w);
+  if (!up.length) return;
+  const others = b.units.filter((o) => alive(o) && o.tile === w && !members.includes(o)).length;
+  const keep = new Set([...up.filter((u) => u.tile === w), ...up.filter((u) => u.tile !== w)].slice(0, Math.max(0, FEATURE.towerCap - others)));
+  const left = up.filter((u) => !keep.has(u));
+  if (!left.length) return;
+  footOf(b, w, left);
+}
+/** Spots on open ground round a tower's foot, the side nearest the men first, one each. */
+function footOf(b: Battle, w: Tile, men: Unit[]) {
+  const c = toWorld(w);
+  const mx = men.reduce((a, u) => a + u.x, 0) / men.length, mz = men.reduce((a, u) => a + u.z, 0) / men.length;
+  const toward = Math.atan2(mz - c.z, mx - c.x);
+  const spots: { x: number; z: number }[] = [];
+  for (const r of [TILE * 1.25, TILE * 1.8, TILE * 2.4]) for (let k = 0; k < 14; k++) {
+    const a = toward + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 7);
+    const p = offObstacles(b, { x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r }), t = tileAt(b, p.x, p.z);
+    if (!t || t === w || t.wall || t.watch || t.ladder || t.h !== (w.watchBase ?? t.h)) continue;
+    if (spots.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < BATTLE.unitRadius * 2 + 0.1)) continue;
+    if (b.units.some((o) => !men.includes(o) && alive(o) && o.side === 'ally' && o.post && Math.hypot(o.post.x - p.x, o.post.z - p.z) < BATTLE.unitRadius * 2 + 0.1)) continue; // another's place
+    spots.push(p);
+  }
+  men.forEach((u, i) => { if (spots[i]) u.post = spots[i]; });
+}
+/** On the way up a tower that filled meanwhile (others got there first): wait at its foot instead. */
+function towerFull(b: Battle, u: Unit) {
+  if (u.side !== 'ally' || !u.march || !u.post) return;
+  const w = watchOf(b);
+  if (!w || u.tile === w || tileAt(b, u.post.x, u.post.z) !== w) return;
+  if (b.units.filter((o) => alive(o) && o.tile === w).length < FEATURE.towerCap) return;
+  footOf(b, w, [u]);
 }
 
 /** A spot to stand on, moved out of any tree it falls inside. */
