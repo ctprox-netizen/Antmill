@@ -1224,7 +1224,7 @@ export const ROUTE = {
   campShare: 0.1, eventShare: 0.27, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 0.8, bossCrowdLater: 0.8, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
-  bossCrowdRealm: { north: 0.5, south: 0.5, west: 0.5, white: 0.45, lion: 1.1, wolf: 0.75 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
+  bossCrowdRealm: { north: 0.5, south: 0.5, west: 0.5, white: 0.45, lion: 0.5, wolf: 0.6 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */
