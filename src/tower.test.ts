@@ -63,3 +63,27 @@ test('망루 사다리: 위에서 내려오는 병사와 다시 오르는 병사
     assert.equal(stuck.length, 0, `${mode} ${seed}: ${stuck.length} still on the tower or its ladder`);
   }
 });
+
+// 0.246.9: sent up a full tower, nobody is left standing on its rungs (a hero's order and one with no open ground round the foot too)
+test('망루 정원 초과: 사다리 중간에 멈춘 병사가 없다', async () => {
+  const { DEV_FEATURES } = await import('./features.ts');
+  const { siegeLadder } = await import('./ground.ts');
+  DEV_FEATURES.tower = true;
+  try {
+    const seed = 37;
+    const b = startBattle(addFeatures(makeIsland(seed), seed), newArmy(1, ['crossbow', 'crossbow', 'spearman', 'spearman', 'crossbow', 'spearman'], seed), seed);
+    const w = [...b.island.tiles.values()].find((t) => t.watch)!;
+    assert.ok(w);
+    const al = b.units.filter((u) => u.side === 'ally');
+    for (const u of b.units) if (u.side === 'enemy') { u.stun = 1e9; u.hp = u.maxHp = 1e9; }
+    order(b, al.map((u) => u.id), toWorld(w));
+    for (let i = 0; i < 700; i++) { for (const u of b.units) if (u.side === 'enemy') u.stun = 1e9; step(b, 0.05); b.events.length = 0; }
+    const onRungs = al.filter((u) => {
+      if (u.fallen || !u.tile.ladder || u.tile.stair || u.scaling !== u.tile) return false;
+      const l = siegeLadder(b.island, u.tile, true)!;
+      return ((u.x - l.foot.x) * (l.head.x - l.foot.x) + (u.z - l.foot.z) * (l.head.z - l.foot.z)) / (l.run * l.run) > 0.25;
+    });
+    assert.equal(onRungs.length, 0);
+    assert.ok(al.some((u) => u.tile === w));
+  } finally { delete DEV_FEATURES.tower; }
+});
