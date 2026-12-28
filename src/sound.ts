@@ -372,6 +372,42 @@ export class Sound {
   drum() { if (this.ready('drum', 1)) for (let i = 0; i < 3; i++) this.tone('sine', 90, 45, 0.35, 0.5, i * 0.42); }
   /** 황금사자: a bright fanfare as the knights ride in */
   trumpet() { if (this.ready('trumpet', 4)) [[392, 0], [523, 0.22], [659, 0.44], [784, 0.66]].forEach(([f, t]) => { this.tone('square', f, f, t === 0.66 ? 0.7 : 0.2, 0.05, t); this.tone('sawtooth', f * 2, f * 2, t === 0.66 ? 0.7 : 0.2, 0.015, t); }); }
+  /** A struck bell: a few inharmonic partials, a long ring. */
+  private bell(f: number, vol: number, dur: number, delay = 0) {
+    for (const [m, v] of [[1, 1], [2.0, 0.5], [2.76, 0.35], [5.4, 0.15]] as const) this.tone('sine', f * m, f * m * 0.995, dur / (m > 2 ? 2 : 1), vol * v, delay);
+  }
+  /** 망자: the earth breaking, and once in a while a far-off funeral bell */
+  deadRise() {
+    this.rise();
+    if (this.ready('toll', 7)) { this.bell(98, 0.16, 3.2); this.hiss(2.5, 300, 0.7, 0.05, 'lowpass', 120, 0.1); }
+  }
+  /** 도적단: a sharp two-note whistle, a crow answering */
+  banditWhistle() {
+    if (!this.ready('whistle', 5)) return;
+    this.tone('sine', 1900, 2300, 0.18, 0.12, 0, 30); this.tone('sine', 2400, 1700, 0.35, 0.12, 0.24, 40);
+    for (let i = 0; i < 2; i++) { this.hiss(0.16, 1300, 4, 0.16, 'bandpass', 900, 0.75 + i * 0.26); this.tone('sawtooth', 620, 480, 0.15, 0.04, 0.75 + i * 0.26); }
+  }
+  /** 해적단: the ship's bell rung twice as the boat comes in */
+  shipBell() { if (this.ready('shipBell', 3)) { this.bell(880, 0.07, 1.3); this.bell(880, 0.07, 1.6, 0.32); } }
+  /** 해적단: a whoosh down the rope */
+  ropeSwing() { if (this.ready('rope', 0.18)) this.hiss(0.45, 500, 1.5, 0.45, 'bandpass', 1800); }
+  /** 북방: the long low war horn, two blasts */
+  northHorn() {
+    if (!this.ready('horn', 2)) return;
+    for (const [d, len] of [[0, 1.4], [1.6, 2.4]]) { this.tone('sawtooth', 73, 70, len, 0.17, d, 1.2); this.tone('sawtooth', 110, 105, len, 0.07, d + 0.02, 1.2); this.hiss(len, 180, 1, 0.04, 'lowpass', 120, d); }
+  }
+  /** 붉은 모래: camel bells and a quick hand drum */
+  desertBells() {
+    if (!this.ready('desert', 4)) return;
+    for (let i = 0; i < 5; i++) this.tone('triangle', 1250 + (i % 2) * 330, 1200, 0.3, 0.035, i * 0.17);
+    [0, 0.18, 0.27, 0.54, 0.72, 0.81].forEach((t, i) => this.tone('sine', i % 3 === 0 ? 180 : 260, 120, 0.12, 0.3, 0.9 + t));
+  }
+  /** 잿빛 철왕국: armoured feet in step, a chain rattling */
+  ironMarch() {
+    if (!this.ready('iron', 4)) return;
+    for (let i = 0; i < 4; i++) { this.tone('sine', 85, 40, 0.18, 0.4, i * 0.42); this.hiss(0.09, 3200, 3, 0.06, 'bandpass', undefined, i * 0.42 + 0.02); }
+    for (let i = 0; i < 6; i++) this.tone('square', 1500 + Math.random() * 600, 1200, 0.05, 0.03, 1.75 + i * 0.05);
+  }
   /** 백십자: the marching drums, a steady double beat */
   marchDrum() { if (this.ready('march', 4)) for (let i = 0; i < 6; i++) this.tone('sine', i % 2 ? 70 : 95, 45, 0.25, i % 2 ? 0.35 : 0.5, i * 0.36); }
   horn() { if (this.ready('horn', 1)) { this.tone('sawtooth', 110, 104, 1.6, 0.16, 0, 1.5); this.tone('sawtooth', 165, 156, 1.6, 0.08, 0.02, 1.5); } }
@@ -421,8 +457,9 @@ export class Sound {
       case 'hit': this.hit(e.dmg >= 20 && !e.ranged); break;
       case 'fall': if (u?.side === 'enemy') this.bones(); else this.fallAlly(); break;
       case 'rise': if (u?.landAt !== undefined) break; // 상륙: no earth hissing loose
-        if (u?.entryAt !== undefined && b.realm === 'white') this.marchDrum(); else if (u?.entryAt !== undefined && b.realm === 'lion') this.trumpet(); else if (u?.entryAt !== undefined && b.realm === 'wolf') this.gallop(); else this.rise(); break; // 3장: each host's own entrance
-      case 'land': if (e.sail > 0) this.horn(); break; // a boat's horn as it comes in
+        if (b.realm === 'white') this.marchDrum(); else if (b.realm === 'lion') this.trumpet(); else if (b.realm === 'wolf') this.gallop();
+        else if (b.realm === 'bandits') this.banditWhistle(); else if (b.realm === 'south') this.desertBells(); else if (b.realm === 'west') this.ironMarch(); else if (b.realm === 'dead') this.deadRise(); else this.rise(); break; // each host its own entrance
+      case 'land': if (e.sail > 0) { if (b.realm === 'pirates') this.shipBell(); else if (b.realm === 'north') this.northHorn(); else this.horn(); } break; // a boat coming in: the pirates' bell, the north's war horn
       case 'warcry': this.cry(); break; // a square breaks into a charge
       case 'perk': case 'heroSkill': case 'relic': this.perk(); break;
       case 'fog': if (e.last && b.boss) this.drum(); break;

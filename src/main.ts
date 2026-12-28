@@ -196,6 +196,7 @@ if (matchMedia('(any-pointer: fine)').matches || '__TAURI_INTERNALS__' in window
 const assets = await loadAssets((d, n) => ($('load-pct').textContent = `${Math.round((d / n) * 100)}%`));
 const view = new View(canvas, assets, $('bars'));
 view.audioOut = () => sfx.battleOut;
+view.onRopeSwing = () => sfx.ropeSwing();
 const preview = new Preview($<HTMLCanvasElement>('preview'));
 let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
