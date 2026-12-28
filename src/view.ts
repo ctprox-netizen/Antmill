@@ -812,7 +812,7 @@ export class View {
         if (t.rock) { const name = ROCKS[hash % ROCKS.length]; rocks.push({ name, x: p.x, y, z: p.z, rot: u * Math.PI * 2, h: (ROCK_H[name] ?? 0.62) * (0.85 + 0.3 * u) }); }
       }
       const rm = lateModels.realms;
-      if (rm && (b.realm === 'south' || b.realm === 'west' || b.realm === 'north')) { // 1~3장 세력 소품 (0.244.5): the same spots, the realm's own look
+      if (rm && (b.realm === 'south' || b.realm === 'west' || b.realm === 'north' || b.realm === 'white' || b.realm === 'wolf')) { // 1~3장 세력 소품 (0.244.5): the same spots, the realm's own look
         const own: typeof puts = [];
         if (b.realm === 'south') for (let i = puts.length - 1; i >= 0; i--) { // 붉은 모래: palms and cactus where the trees were
           const p = puts[i], k = Math.round(p.rot * 1000) % 5, name = ['palmTall', 'palmPair', 'cactus', 'palmTall', 'cactus'][k];
@@ -824,6 +824,8 @@ export class View {
           if (b.realm === 'south' && k < 2) { own.push({ ...p, name: 'rockRed', h: 0.75 * p.h / 0.62 }); rocks.splice(i, 1); }
           if (b.realm === 'west' && k === 0) { own.push({ ...p, name: 'ironStakes', h: 0.6 }); rocks.splice(i, 1); }
           if (b.realm === 'north' && k === 0) { own.push({ ...p, name: 'runeStone', h: 0.95 }); rocks.splice(i, 1); } // 북방: a carved rune stone
+          if (b.realm === 'white' && k === 0) { own.push({ ...p, name: 'crossShrine', h: 1.15 }); rocks.splice(i, 1); } // 백십자: a wayside cross
+          if (b.realm === 'wolf' && k === 0) { own.push({ ...p, name: 'cairn', h: 1.2 }); rocks.splice(i, 1); } // 푸른늑대: an ovoo of stones
         }
         for (const m of swaying(rm, own, { palmTall: 0.1, palmPair: 0.1 }, true)) this.world.add(m);
       }
@@ -3697,9 +3699,9 @@ function longship(island: Island, t: Tile, realm: Realm = 'north') {
 
 function hut(island: Island, at: { x: number; z: number }, model: GLTF, realm: Realm) {
   const g = new THREE.Group(), y = groundAt(island, at.x, at.z), k = Math.abs(Math.round(at.x * 7 + at.z * 13));
-  const own = lateModels.realms && (realm === 'south' || realm === 'west' || realm === 'north') ? lateModels.realms : null; // 0.244.5: 흙벽돌 집 / 돌집, 0.244.6: 북방 장옥
-  const home = own ? (realm === 'north' ? 'longhouse' : realm === 'south' ? (k % 2 ? 'mudHouse' : 'mudHouse2') : k % 3 ? 'stoneHouse' : 'forgeHouse') : realm === 'dead' ? (k % 2 ? 'cottageThatch' : 'cottageShingle') : 'fisherHut';
-  const burnt = own ? (realm === 'north' ? 'longhouseBurnt' : realm === 'south' ? 'mudHouseBurnt' : 'stoneHouseBurnt') : realm === 'dead' ? 'cottageBurnt' : 'fisherBurnt';
+  const own = lateModels.realms && (realm === 'south' || realm === 'west' || realm === 'north' || realm === 'white' || realm === 'lion' || realm === 'wolf') ? lateModels.realms : null; // 0.244.5: 흙벽돌 집 / 돌집, 0.244.6: 북방 장옥
+  const home = own ? (realm === 'north' ? 'longhouse' : realm === 'white' ? 'chalet' : realm === 'lion' ? 'timberHouse' : realm === 'wolf' ? 'yurt' : realm === 'south' ? (k % 2 ? 'mudHouse' : 'mudHouse2') : k % 3 ? 'stoneHouse' : 'forgeHouse') : realm === 'dead' ? (k % 2 ? 'cottageThatch' : 'cottageShingle') : 'fisherHut';
+  const burnt = own ? (realm === 'north' ? 'longhouseBurnt' : realm === 'white' ? 'chaletBurnt' : realm === 'lion' ? 'timberHouseBurnt' : realm === 'wolf' ? 'yurtBurnt' : realm === 'south' ? 'mudHouseBurnt' : 'stoneHouseBurnt') : realm === 'dead' ? 'cottageBurnt' : 'fisherBurnt';
   g.add(piece(own ?? model, home, { len: 1.65 }), piece(own ?? model, burnt, { len: 1.65 })); // standing, and what is left once burnt
   g.children[1].visible = false;
   g.position.set(at.x, y, at.z);
@@ -5054,7 +5056,8 @@ function buildings(island: Island, model: GLTF, realm: Realm) {
     for (const d of sea) { const w = toWorld(d); x -= w.x * 0.12; z -= w.z * 0.12; }
     const fit = sea.length ? 0.78 : 1;
     const name = realm === 'dead' || realm === 'white' || realm === 'south' || realm === 'west' || realm === 'lion' || realm === 'wolf' ? ['cottageThatch', 'cottageShingle', 'cottageThatch', 'cottageShingle'][h] : ['fisherBurnt', 'fisherHut', 'cottageBurnt', 'fisherBurnt'][h];
-    const own = !island.escape && lateModels.realms && (realm === 'south' || realm === 'west') ? (realm === 'south' ? ['mudHouse', 'mudHouse2', 'mudHouse', 'mudHouse2'] : ['stoneHouse', 'stoneHouse', 'forgeHouse', 'stoneHouse'])[h] : null; // 0.244.5: 흙벽돌 집 / 돌집·대장간
+    const TOWN: Partial<Record<Realm, string[]>> = { south: ['mudHouse', 'mudHouse2', 'mudHouse', 'mudHouse2'], west: ['stoneHouse', 'stoneHouse', 'forgeHouse', 'stoneHouse'], white: ['chalet', 'chalet', 'chalet', 'chalet'], lion: ['timberHouse', 'timberHouse', 'timberHouse', 'timberHouse'], wolf: ['yurt', 'yurt', 'yurt', 'yurt'] };
+    const own = !island.escape && lateModels.realms && TOWN[realm] ? TOWN[realm]![h] : null; // 0.244.5: 흙벽돌 집 / 돌집·대장간
     const g = own ? piece(lateModels.realms!, own, { len: 2.15 * fit }) : piece(model, island.escape ? ['cottageBurnt', 'cottageThatch', 'fisherBurnt', 'cottageShingle'][h] : name, { len: 2.15 * fit }); // 훈련 성문: the city burning, half its homes gutted
     g.position.set(x, groundAt(island, x, z), z);
     g.rotation.y = (h % 3) * (Math.PI / 3) + ((t.q * 3 + t.r) % 2) * 0.3;
