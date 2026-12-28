@@ -65,6 +65,8 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
 interface UnitView {
   unit: Unit;
   emerging?: boolean;
+  rope?: THREE.Mesh; landed?: boolean; // 해적단: the rope he swings in on, and whether his feet have touched sand
+  deck?: { x: number; z: number; y: number }; // 상륙선: where it stood aboard, to go over the side from
   dashing?: boolean; // 순간 이동 (작살에 끌려옴, 장수의 돌진): drawn rushing across instead of popping up there
   wallAt?: number; // 거목 방벽: when the shield went down (the earth flies as it lands)
   leapAt?: number; leapLanding?: boolean; // 피의 도약: the leap whose chop has been played, and whether it was in the air last frame
@@ -128,6 +130,7 @@ export class View {
   private intro: { t: number; sail: number; units: Map<number, { at: number; walk: number; x: number; z: number; boat: number; seat: number; start: number; deck: number }>; end: number; zoom: number; done: () => void } | null = null;
   private dist = 40; private distTarget = 40;
   private prizes: { lid: THREE.Object3D; open: boolean; t: number; cage: boolean; folk?: THREE.Object3D }[] = []; // 포로 구출의 철창 문·보물 약탈의 상자 뚜껑, by grave
+  private crewAt = new Map<number, number>(); private crewN: number[] = []; // 상륙선: each man's place on his boat's deck
   private ships: { g: THREE.Group; x: number; z: number; dx: number; dz: number; hx: number; hz: number; gx: number; gz: number; S: number; t: number; sail: number }[] = [];
   private seals: { fill: THREE.Mesh; rim: THREE.Mesh; done: boolean }[] = []; // 무덤 봉인: a gold disc fills each grave as it is shut
   private ground: THREE.Object3D | null = null;
@@ -446,6 +449,16 @@ export class View {
   private glideTo: THREE.Vector3 | null = null;
   private panic: PanicMan[] = []; // 훈련 성문: townsfolk soldiers running every way, for show (never in the battle)
   /** Bring the camera smoothly over a spot on the field (a squad called up twice). A drag takes over at once. */
+  /** 상륙선 (0.244.6): where a man stands on his boat's deck, in the world, and the way the bow faces; null past its room. */
+  private deckSpot(u: Unit, ship: number, sh: { g: THREE.Group }) {
+    let i = this.crewAt.get(u.id);
+    if (i === undefined) { i = this.crewN[ship] ?? 0; this.crewN[ship] = i + 1; this.crewAt.set(u.id, i); }
+    const slot = DECK[i];
+    if (!slot) return null;
+    sh.g.updateMatrixWorld();
+    const p = new THREE.Vector3(slot[0], 0.2, slot[1]).applyMatrix4(sh.g.matrixWorld);
+    return { x: p.x, y: p.y, z: p.z, face: sh.g.rotation.y + Math.PI };
+  }
   lookAt(x: number, z: number) { this.glideTo = this.walled() ? new THREE.Vector3(x, 0, z).clampLength(0, this.groundEdge()) : this.inField(new THREE.Vector3(x, 0, z)); }
   /** How far the camera's centre may go: over any tile of the island, to its very edge (not a fixed 14 from the middle, which kept a fight at the misty rim off centre when zoomed in). */
   private fieldBox: { x0: number; x1: number; z0: number; z1: number } | null = null;
@@ -799,7 +812,7 @@ export class View {
         if (t.rock) { const name = ROCKS[hash % ROCKS.length]; rocks.push({ name, x: p.x, y, z: p.z, rot: u * Math.PI * 2, h: (ROCK_H[name] ?? 0.62) * (0.85 + 0.3 * u) }); }
       }
       const rm = lateModels.realms;
-      if (rm && (b.realm === 'south' || b.realm === 'west')) { // 1~3장 세력 소품 (0.244.5): the same spots, the realm's own look
+      if (rm && (b.realm === 'south' || b.realm === 'west' || b.realm === 'north')) { // 1~3장 세력 소품 (0.244.5): the same spots, the realm's own look
         const own: typeof puts = [];
         if (b.realm === 'south') for (let i = puts.length - 1; i >= 0; i--) { // 붉은 모래: palms and cactus where the trees were
           const p = puts[i], k = Math.round(p.rot * 1000) % 5, name = ['palmTall', 'palmPair', 'cactus', 'palmTall', 'cactus'][k];
@@ -810,6 +823,7 @@ export class View {
           if (b.realm === 'south' && p.name === 'rockMoss') p.name = 'rockBoulder'; // no moss in the sand
           if (b.realm === 'south' && k < 2) { own.push({ ...p, name: 'rockRed', h: 0.75 * p.h / 0.62 }); rocks.splice(i, 1); }
           if (b.realm === 'west' && k === 0) { own.push({ ...p, name: 'ironStakes', h: 0.6 }); rocks.splice(i, 1); }
+          if (b.realm === 'north' && k === 0) { own.push({ ...p, name: 'runeStone', h: 0.95 }); rocks.splice(i, 1); } // 북방: a carved rune stone
         }
         for (const m of swaying(rm, own, { palmTall: 0.1, palmPair: 0.1 }, true)) this.world.add(m);
       }
@@ -846,7 +860,7 @@ export class View {
         for (const m of swaying(this.assets.nature, stones, {}, false)) this.world.add(m);
       }
       // 지형물과 장식: walls, logs, the watchtower, a graveyard or a raiders' camp, the leavings of old fights
-      this.world.add(buildDecor(this.assets.decor, this.assets.build, b, (x, z) => {
+      this.world.add(buildDecor(this.assets.decor, this.assets.build, b, lateModels.realms, (x, z) => {
         if (onCliff(isl, x, z) || rampAt(isl, x, z) !== null) return null;
         const t = isl.tiles.get(key(fromWorld(x, z)));
         if (!t || t.wall || (t.tree && Math.hypot(propAt(t).x - x, propAt(t).z - z) < 0.6)) return null;
@@ -942,7 +956,7 @@ export class View {
       this.world.add(rim, fill);
       return { rim, fill, done: false };
     });
-    this.ships = [];
+    this.ships = []; this.crewAt.clear(); this.crewN = [];
     this.panic = b.island.escape === 'gate' ? panicCrowd(b.island, this.world) : [];
     this.prizes = [];
     if (b.island.escape) this.world.add(escapeScenery(b.island));
@@ -1838,16 +1852,45 @@ diffuseColor *= texture2D(map, wuv);
       if (u.landAt !== undefined && u.rising > 0) {
         const sh = this.ships[u.landAt];
         const wade = u.wade ?? RAID.wade;
-        v.root.visible = u.rising <= wade;
-        if (sh && v.root.visible) {
-          const k = 1 - u.rising / wade, bx = sh.gx, bz = sh.gz; // off the rail nearest the landing, then up the beach
+        const deck = sh ? this.deckSpot(u, u.landAt, sh) : null; // 0.244.6: aboard, standing on the deck as the boat comes in
+        if (u.rising > wade && deck && sh!.g.visible) {
+          v.root.visible = true; v.deck = deck;
+          v.sx = deck.x; v.sz = deck.z; v.last.set(deck.x, 0, deck.z); v.y = deck.y; v.speed = 0; v.running = false;
+          v.root.position.set(deck.x, deck.y, deck.z); v.root.rotation.y = deck.face;
+          landing = true;
+        } else v.root.visible = u.rising <= wade;
+        if (sh && u.rising <= wade) {
+          const k = 1 - u.rising / wade, bx = v.deck?.x ?? sh.gx, bz = v.deck?.z ?? sh.gz; // over the side from where he stood (else off the rail nearest the landing), then up the beach
+          if (b.realm === 'pirates' && v.deck) { // 0.244.7 해적단: a rope from the masthead, one swing over the water, down on the beach
+            const fly = Math.min(1, k / 0.75), e = fly * fly * (3 - 2 * fly); // the swing takes most of the time, then a step or two
+            sh.g.updateMatrixWorld();
+            const top = new THREE.Vector3(0, 1.55, -0.05).applyMatrix4(sh.g.matrixWorld);
+            const land = groundAt(b.island, u.x, u.z), lx = bx + (u.x - bx) * Math.min(1, e * 0.9 + k * 0.1), lz = bz + (u.z - bz) * Math.min(1, e * 0.9 + k * 0.1);
+            const base = v.deck.y + (land - v.deck.y) * e, y = fly < 1 ? base + Math.sin(Math.PI * e) * 1.2 : Math.max(groundAt(b.island, lx, lz), SEA_Y);
+            v.sx = lx; v.sz = lz; v.y = y; v.last.set(lx, 0, lz); v.speed = 0; v.running = fly >= 1;
+            v.root.position.set(lx, y, lz); v.root.rotation.y = Math.atan2(u.x - bx, u.z - bz);
+            if (!v.rope) { v.rope = new THREE.Mesh(ROPE_GEO, ROPE_MAT); v.rope.castShadow = true; this.world.add(v.rope); }
+            v.rope.visible = fly < 0.92;
+            if (v.rope.visible) { const hand = new THREE.Vector3(lx, y + 1.0, lz); v.rope.position.copy(top); v.rope.lookAt(hand); v.rope.scale.set(1, 1, top.distanceTo(hand)); }
+            if (fly >= 1 && !v.landed) { // 착지: a puff of sand under his feet
+              v.landed = true;
+              for (let n = 0; n < 4; n++) {
+                const mesh = this.takeDust('#c9b48e', 0.3), a2 = n * 1.57 + Math.random();
+                mesh.position.set(lx + Math.cos(a2) * 0.15, y + 0.05, lz + Math.sin(a2) * 0.15); mesh.scale.set(0.6, 0.35, 0.6); this.scene.add(mesh);
+                this.dusts.push({ mesh, velocity: new THREE.Vector3(Math.cos(a2) * 0.5, 0.2, Math.sin(a2) * 0.5), life: 0, max: 0.5, floor: y });
+              }
+            }
+            landing = true;
+          } else {
           const x = bx + (u.x - bx) * k, z = bz + (u.z - bz) * k;
           v.sx = x; v.sz = z; v.y = Math.max(groundAt(b.island, x, z), SEA_Y) + 0.2 * (1 - k);
           v.root.position.set(x, v.y, z);
           v.root.rotation.y = Math.atan2(u.x - bx, u.z - bz);
           landing = true;
+          }
         }
       } else if (u.landAt !== undefined && !v.root.visible) v.root.visible = true;
+      if (v.rope && v.rope.visible && !(u.landAt !== undefined && u.rising > 0)) v.rope.visible = false; // ashore: the rope swings back to the ship
       if (u.entryWalk && u.rising > 0) landing=true; // walking animation follows simulated ground coordinates
       if (u.walkIn && u.rising > 0) { // 능선 대회전: in out of the mist, at a walk, to where it stands
         const w = u.walkIn, k = 1 - u.rising / w.t, x = w.x + (u.x - w.x) * k, z = w.z + (u.z - w.z) * k;
@@ -3544,6 +3587,9 @@ function rampAt(island: Island, x: number, z: number) {
 /** Town houses on the wall tiles: a plastered box under a pitched roof, in a few colours, turned to the hex. */
 /** 거점 사수: a small stone chapel with a bell tower, on the tile it stands on. */
 /** 오두막: a small thatched home, the island's people */
+/** 상륙선 갑판의 자리 (배 좌표, 뱃머리 -z): two files either side of the mast, the bow and stern in the middle. */
+const ROPE_MAT = new THREE.MeshLambertMaterial({ color: '#7a5c3a' }), ROPE_GEO = new THREE.CylinderGeometry(0.022, 0.022, 1, 5).rotateX(Math.PI / 2).translate(0, 0, 0.5); // 해적단의 밧줄: one long, from its top along +z
+const DECK: [number, number][] = [[0, -0.76], [-0.13, -0.5], [0.13, -0.5], [-0.16, -0.24], [0.16, -0.24], [-0.16, 0.12], [0.16, 0.12], [0, 0.2], [-0.15, 0.42], [0.15, 0.42], [0, 0.66], [0, 0.86]];
 /** 북방: a longship's heading as it sails in (k 0..1): bow on to the shore, turning to lie as it will at the end. */
 function shipYaw(sh: { dx: number; dz: number; hx: number; hz: number }, k: number) {
   const a = Math.atan2(sh.dx, sh.dz), b = Math.atan2(sh.hx, sh.hz), d = Math.atan2(Math.sin(b - a), Math.cos(b - a)), e = Math.max(0, (k - 0.55) / 0.45);
@@ -3625,10 +3671,12 @@ function longship(island: Island, t: Tile, realm: Realm = 'north') {
   }
   hullGeo.computeVertexNormals();
   const hull = new THREE.Mesh(hullGeo, wood); hull.position.y = 0.12;
+  const built = lateModels.realms?.scene.getObjectByName('raidHull') ? piece(lateModels.realms, 'raidHull', { len: 2.45 }) : null; // 0.244.6: the Blender longship, its deck open
+  if (built) built.position.y = -0.12 * 2.45 / 2.52; // its keel under the water line
   // the crew's shields hung along the rail
   [-1, 1].forEach((side) => [-0.6, -0.2, 0.2, 0.6].forEach((z, i) => {
     const sh = new THREE.Mesh(realm === 'west' ? new THREE.PlaneGeometry(0.16, 0.22) : new THREE.CircleGeometry(realm === 'south' ? 0.075 : 0.1, 8), new THREE.MeshLambertMaterial({ color: LOOK.shields[(i + (side > 0 ? 1 : 0)) % 2], side: THREE.DoubleSide }));
-    sh.position.set(side * 0.37 * (1 - (z / 1.15) ** 2 * 0.9), 0.24, z); sh.rotation.y = side * Math.PI / 2; g.add(sh);
+    sh.position.set(side * (built ? 0.375 * (1 - (z / 1.15) ** 2 * 0.92) : 0.37 * (1 - (z / 1.15) ** 2 * 0.9)), built ? 0.17 : 0.24, z); sh.rotation.y = side * Math.PI / 2; g.add(sh);
   }));
   const prow = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.6, 5).translate(0, 0.3, 0), dark); prow.position.set(0, 0.32, -1.12); prow.rotation.x = -0.5;
   const stern = prow.clone(); stern.position.z = 1.15; stern.rotation.x = 0.5;
@@ -3637,7 +3685,7 @@ function longship(island: Island, t: Tile, realm: Realm = 'north') {
   const stripes = LOOK.sail;
   stripes.forEach((col, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.8), new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide })); m.position.set(-0.36 + i * 0.18, 1.15, 0); sail.add(m); });
   sail.rotation.y = Math.PI / 2;
-  for (const m of [hull, prow, stern, mast]) { m.castShadow = true; g.add(m); }
+  if (built) { g.add(built); sail.position.y = -0.1; } else for (const m of [hull, prow, stern, mast]) { m.castShadow = true; g.add(m); }
   g.add(sail);
   // the prow points at the beach, the stern out to sea
   g.position.set(x, SEA_Y, z);
@@ -3649,9 +3697,9 @@ function longship(island: Island, t: Tile, realm: Realm = 'north') {
 
 function hut(island: Island, at: { x: number; z: number }, model: GLTF, realm: Realm) {
   const g = new THREE.Group(), y = groundAt(island, at.x, at.z), k = Math.abs(Math.round(at.x * 7 + at.z * 13));
-  const own = lateModels.realms && (realm === 'south' || realm === 'west') ? lateModels.realms : null; // 0.244.5: 흙벽돌 집 / 돌집
-  const home = own ? (realm === 'south' ? (k % 2 ? 'mudHouse' : 'mudHouse2') : k % 3 ? 'stoneHouse' : 'forgeHouse') : realm === 'dead' ? (k % 2 ? 'cottageThatch' : 'cottageShingle') : 'fisherHut';
-  const burnt = own ? (realm === 'south' ? 'mudHouseBurnt' : 'stoneHouseBurnt') : realm === 'dead' ? 'cottageBurnt' : 'fisherBurnt';
+  const own = lateModels.realms && (realm === 'south' || realm === 'west' || realm === 'north') ? lateModels.realms : null; // 0.244.5: 흙벽돌 집 / 돌집, 0.244.6: 북방 장옥
+  const home = own ? (realm === 'north' ? 'longhouse' : realm === 'south' ? (k % 2 ? 'mudHouse' : 'mudHouse2') : k % 3 ? 'stoneHouse' : 'forgeHouse') : realm === 'dead' ? (k % 2 ? 'cottageThatch' : 'cottageShingle') : 'fisherHut';
+  const burnt = own ? (realm === 'north' ? 'longhouseBurnt' : realm === 'south' ? 'mudHouseBurnt' : 'stoneHouseBurnt') : realm === 'dead' ? 'cottageBurnt' : 'fisherBurnt';
   g.add(piece(own ?? model, home, { len: 1.65 }), piece(own ?? model, burnt, { len: 1.65 })); // standing, and what is left once burnt
   g.children[1].visible = false;
   g.position.set(at.x, y, at.z);

@@ -18,15 +18,18 @@ const SIZE: Record<string, { h?: number; len?: number; sink?: number }> = {
   well: { h: 1.1 }, woodpile: { h: 1.0 }, haystack: { h: 0.95 }, stall: { h: 1.15 },
   netRack: { len: 1.25 }, fishRack: { h: 1.0 }, rowboat: { len: 1.35, sink: 0.07 }, posts: { h: 1.05 },
   barricade: { len: 1.4 }, spikes: { len: 1.35 },
+  // 0.244.6: 해적 진영 (public/models/realms.glb)
+  cannon: { len: 0.95 }, powderKegs: { h: 0.55 }, pirateFlag: { h: 1.9 },
 };
 const LEAVINGS = ['spears', 'shield', 'sword', 'wheel', 'helmet', 'armor'];
 const GRAVEYARD = ['grave', 'grave2', 'grave3', 'graveLean', 'grave', 'bones', 'coffin', 'skullStake', 'fence'];
 const CAMP = ['campfire', 'rack', 'loot'];
+const PIRATE_CAMP = ['campfire', 'cannon', 'powderKegs', 'pirateFlag']; // 해적단: their guns and powder ashore, their flag planted
 
 interface Put { name: string; x: number; z: number; turn: number; s?: number }
 
 /** Every prop of the island, instanced per model. `ground` gives the height to stand on, or null where nothing may go. */
-export function buildDecor(model: GLTF, build: GLTF, b: Battle, ground: (x: number, z: number) => number | null, height: (x: number, z: number) => number): THREE.Group {
+export function buildDecor(model: GLTF, build: GLTF, b: Battle, realms: GLTF | undefined, ground: (x: number, z: number) => number | null, height: (x: number, z: number) => number): THREE.Group {
   const group = new THREE.Group();
   let seed = b.island.seed * 4211 + 977;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -58,7 +61,7 @@ export function buildDecor(model: GLTF, build: GLTF, b: Battle, ground: (x: numb
   } else if (b.island.graves.length) { // the raiders' camp by their tent: a fire, a rack of arms, their plunder
     const tent = b.features?.find((f) => f.kind === 'tent');
     const at = tent ? { x: tent.x, z: tent.z } : toWorld(b.island.graves[0]);
-    for (const name of CAMP) {
+    for (const name of b.realm === 'pirates' && realms ? PIRATE_CAMP : CAMP) {
       for (let k = 0; k < 10; k++) {
         const a = rand() * Math.PI * 2, d = 1.3 + rand() * 0.9, x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d;
         if (free(x, z) && !puts.some((p) => Math.hypot(p.x - x, p.z - z) < 1)) { puts.push({ name, x, z, turn: rand() * Math.PI * 2 }); break; }
@@ -71,7 +74,7 @@ export function buildDecor(model: GLTF, build: GLTF, b: Battle, ground: (x: numb
   for (const p of puts) (byName.get(p.name) ?? byName.set(p.name, []).get(p.name)!).push(p);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   for (const [name, list] of byName) {
-    const node = model.scene.getObjectByName(name === 'bonfire' ? 'campfire' : name) ?? build.scene.getObjectByName(name); // 모닥불 진지: the camp's fire, built bigger
+    const node = model.scene.getObjectByName(name === 'bonfire' ? 'campfire' : name) ?? build.scene.getObjectByName(name) ?? realms?.scene.getObjectByName(name); // 모닥불 진지: the camp's fire, built bigger
     const src = (node as THREE.Mesh)?.isMesh ? (node as THREE.Mesh) : (node?.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh | undefined);
     if (!src) continue;
     const geo = src.geometry;
