@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.244.9', d: '2026-12-28', items: [
+    '망자 전장: 풀빛이 잿빛으로 가라앉고, 나무 셋 중 하나는 잎 없이 뒤틀린 고목, 바위 일부는 무너진 예배당 벽',
+    '망자 무덤가: 무덤마다 철장이 매달린 교수대나 희미한 등불 기둥',
+    '검은까마귀 도적단 전장: 진영에 약탈품 수레와 검은 까마귀 깃발, 숲에 까마귀 앉은 고목, 바위 일부는 도끼 꽂힌 그루터기',
+  ] },
   { v: '0.244.8', d: '2026-12-28', items: [
     '백십자 용병연맹 전장: 민가가 산간 목조 집으로, 바위 일부가 길가 십자 석비로, 진영에 백십자 깃발',
     '황금사자 왕가 전장: 민가가 붉은 지붕 반목조 집으로, 진영에 금빛 사자 깃발',
