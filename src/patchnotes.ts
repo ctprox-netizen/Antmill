@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.244.5', d: '2026-12-28', items: [
+    '남방 붉은 모래 전장: 나무 자리에 야자수·선인장, 바위 일부가 붉은 사암으로, 덤불은 줄이고 마른 색으로, 민가는 흙벽돌 집',
+    '서방 잿빛 철왕국 전장: 민가가 돌집으로, 바위 일부가 철 가시 방벽으로',
+  ] },
   { v: '0.244.4', d: '2026-12-28', items: [
     '설정 › 게임에 「언어」 선택 추가 (지금은 한국어만, 다른 언어는 번역이 끝나면 추가)',
   ] },

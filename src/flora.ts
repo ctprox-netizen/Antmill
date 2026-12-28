@@ -46,11 +46,11 @@ const WIND_U = { uTime: { value: 0 }, uWind: { value: new THREE.Vector2(WIND.x, 
 interface Spot { x: number; y: number; z: number; rot: number; s: number }
 
 /** Where each kind grows on this island: fixed by its seed. `ground` gives the height to stand on, or null where none may grow. */
-export function placeFlora(island: Island, cold: boolean, ground: (x: number, z: number) => number | null): Record<FloraKind, Spot[]> {
+export function placeFlora(island: Island, cold: boolean, ground: (x: number, z: number) => number | null, dry = false): Record<FloraKind, Spot[]> {
   let seed = island.seed * 7121 + 3301;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const out = Object.fromEntries(KINDS.map((k) => [k, [] as Spot[]])) as Record<FloraKind, Spot[]>;
-  const per = cold ? COLD : PER[island.field];
+  const per = cold ? COLD : dry ? { bush: (PER[island.field].bush ?? 0) * 0.5, stump: PER[island.field].stump } : PER[island.field]; // 붉은 모래: half the scrub, no ferns or flowers
   // patches: a slow rolling field over the island, so plants gather in some stretches and leave others bare
   const waves = [0, 1, 2].map((i) => { const a = rand() * Math.PI * 2, f = (0.16 + rand() * 0.14) * (1 + i * 0.6); return { x: Math.cos(a) * f, z: Math.sin(a) * f, p: rand() * Math.PI * 2 }; });
   const patch = (x: number, z: number) => 0.5 + waves.reduce((s, w) => s + Math.sin(x * w.x + z * w.z + w.p), 0) / 6;
@@ -102,9 +102,10 @@ export class Flora {
   private active = new Set<string>();
   private uniforms = WIND_U;
 
-  constructor(model: GLTF, island: Island, cold: boolean, ground: (x: number, z: number) => number | null) {
-    const spots = placeFlora(island, cold, ground);
+  constructor(model: GLTF, island: Island, cold: boolean, ground: (x: number, z: number) => number | null, dry = false) {
+    const spots = placeFlora(island, cold, ground, dry);
     const material = swayMaterial(model, this.uniforms);
+    if (dry) material.color.setRGB(1.3, 1.1, 0.68); // 붉은 모래: the scrub sun-dried
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     for (const k of KINDS) {
       const list = spots[k];
