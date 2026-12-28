@@ -242,7 +242,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   // 망자: 승급 트리 (FOE_TREES). 병사(T1)에서 방패·창·궁·돌격 네 갈래가 T4까지 오른다
   boneHusk: { name: '망자 잔해', tier: 0, hp: 28, dmg: 5, cooldown: 1.5, range: MELEE, speed: 1.5, note: '반쯤 부서진 해골. 가장 약한 망자, 앞쪽 섬에 많음' },
   // 검은까마귀 도적단
-  varkan: { name: '까마귀왕 바르칸', hp: 490, dmg: 19, cooldown: 1.5, range: MELEE + .25, speed: 1.85, def: 7, note: '쇠뇌로 후열을 겨누고 전방을 두 번 벤다. 체력 절반에 암살자 둘을 부른다.' },
+  varkan: { name: '까마귀왕 바르칸', hp: 440, dmg: 19, cooldown: 1.5, range: MELEE + .25, speed: 1.85, def: 3, note: '쇠뇌로 후열을 겨누고 전방을 두 번 벤다. 체력 절반에 암살자 둘을 부른다.' },
   roque: { name: '해적왕 로크', hp: 470, dmg: 19, cooldown: 1.75, range: MELEE + .3, speed: 1.55, def: 6, note: '갈고리로 당겨 주위를 회전 베기한다. 체력 절반에 함포 세 발을 부른다.' },
   banditThug: { name: '건달', tier: 0, hp: 38, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.8, note: '갑옷 없이 몽둥이를 들고 달려드는 하급병' },
   banditKnife: { name: '도적', tier: 2, hp: 42, dmg: 6, cooldown: .92, range: MELEE, speed: 2.6, eva: 10, note: '빠르게 접근해 단검으로 연달아 찌름' },
@@ -686,7 +686,7 @@ export type BossKit = typeof JARL;
 export const BOSS_KITS: Partial<Record<UnitKind, BossKit>> = {
   jarl: JARL,
   // 모래 군주: rides in fast and far, a wide rain of javelins on the shooters, and the sand blown up round its men
-  sandLord: { ...JARL, rushFrom: 3, rushRange: 9, rushEvery: 8, rushSpeed: 3.2, rushDmg: 1.8, rushSplash: 0.9, rushStun: 0.8,
+  sandLord: { ...JARL, rushFrom: 3, rushRange: 9, rushEvery: 10, rushSpeed: 3.2, rushDmg: 1.8, rushSplash: 0.9, rushStun: 0.8,
     throwFirst: 5, throwEvery: 8, throwWind: 1.6, throwRadius: 1.6, throwDmg: 2.02, throwStun: 0.6, throwRange: 10,
     wallAt: 0.5, wallEvery: 16, wallReach: 5, wallTime: 6, shipCrew: ['sandGuard', 'horseScout', 'javScout'] },
   // 잿빛 원수: slow rush, a long-marked crossbow volley, the shield wall from early on and held longer
@@ -701,7 +701,7 @@ export const BOSS_KITS: Partial<Record<UnitKind, BossKit>> = {
     wallAt: 0.5, wallEvery: 18, wallTime: 5, shipCrew: ['wolfLancer', 'wolfVetHorseBow', 'wolfHorseSword'] },
   ironMarshal: { ...JARL, rushFrom: 2, rushRange: 6, rushEvery: 12, rushSpeed: 2.3, rushDmg: 1.4, rushSplash: 1.4, rushStun: 1.2,
     throwFirst: 7, throwEvery: 10, throwWind: 2.1, throwRadius: 1.8, throwDmg: 2.46, throwStun: 0.8, throwRange: 10,
-    wallAt: 0.66, wallEvery: 16, wallReach: 6, wallTime: 8, shipCrew: ['executioner', 'ironShield', 'ironXbow'] },
+    wallAt: 0.66, wallEvery: 16, wallReach: 6, wallTime: 8, shipCrew: ['ironShield', 'ironShield', 'ironXbow'] }, // no executioners: two of them a call outweighed the whole host
 };
 /** 보스 고유 패턴: each boss its own moves (battle.ts bossOwn), and which of the shared ones it keeps (uses).
  *  Shared: 증원 (every boss, at kit.shipsAt), rush (방패 돌진 계열), throw (marked ground), cry (함성), wall (방패벽). */
@@ -801,7 +801,7 @@ export const BOSS_MOVES: Partial<Record<UnitKind, { cry: string; rush: string; t
   whiteCaptain: { cry: '전열 정비', rush: '미늘창 돌격', throw: '쇠뇌 엄호 사격', wall: '방진 재정비', wallTip: '측면을 공략하고 집중 사격 구역에서 이탈', crew: '장창·미늘창·쇠뇌병' },
   lionCommander: { cry: '사자 군기 함성', rush: '기사단 돌격', throw: '장궁 일제사격', wall: '방패 전열', wallTip: '화살이 잘 안 통함, 창병으로 돌격을 막고 근접으로 밀어붙이기', crew: '기사·중갑 보병·장궁병' },
   wolfKhan: { cry: '늑대 함성', rush: '기마 돌격', throw: '화살비', wall: '위장 후퇴', wallTip: '화살이 잘 안 통함, 쫓지 말고 창병으로 받아치기', crew: '창기병·궁기병·기마 검병' },
-  ironMarshal: { cry: '진군 북', rush: '방패 돌진', throw: '쇠뇌 사격', wall: '강철 방패벽', wallTip: '화살이 잘 안 통함, 근접으로 밀어붙이기', crew: '집행관과 방패병' },
+  ironMarshal: { cry: '진군 북', rush: '방패 돌진', throw: '쇠뇌 사격', wall: '강철 방패벽', wallTip: '화살이 잘 안 통함, 근접으로 밀어붙이기', crew: '방패병과 석궁병' },
 };
 /** 2장 보스 기술 표 for a unit kind (the jarl's when it has none). */
 export const bossKit = (k: UnitKind): BossKit => BOSS_KITS[k] ?? JARL;
@@ -1224,7 +1224,7 @@ export const ROUTE = {
   campShare: 0.1, eventShare: 0.27, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 0.8, bossCrowdLater: 0.8, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
-  bossCrowdRealm: { north: 0.5, south: 0.5, west: 0.5, white: 0.45, lion: 0.5, wolf: 0.6 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
+  bossCrowdRealm: { north: 0.35, south: 0.8, west: 0.4, white: 0.45, lion: 0.5, wolf: 0.6 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */

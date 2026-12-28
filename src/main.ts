@@ -1792,7 +1792,7 @@ const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
     ['처형', `${O.ironMarshal.execEvery}초마다 반경 ${O.ironMarshal.execReach} 안에서 체력 ${O.ironMarshal.execBelow * 100}% 미만인 병사를 골라(노란 원) 걸어감. 닿으면 붉은 원 ${O.ironMarshal.execWind}초 뒤 내려찍어 즉사(장수는 최대 체력 ${O.ironMarshal.execHero * 100}% 피해). 그 전에 물리면 빗나감`],
     ['일제사격 명령', `${O.ironMarshal.volleyEvery}초마다 쇠뇌병 ${O.ironMarshal.volleyMin}명 이상이 노릴 수 있는 병사 발밑에 붉은 원(반경 ${O.ironMarshal.volleyRadius}). ${O.ironMarshal.volleyWind}초 뒤 사거리 안 쇠뇌병 전원이 그 자리로 사격(각 공격력 ×${O.ironMarshal.volleyDmg}). 원 밖으로 나가면 피함`],
     ['강철 방패벽', `체력 ${Math.round(bossKit('ironMarshal').wallAt * 100)}% 이하부터 ${bossKit('ironMarshal').wallEvery}초마다 반경 ${bossKit('ironMarshal').wallReach} 안의 적이 ${bossKit('ironMarshal').wallTime}초간 화살 피해 ${Math.round(JARL.wallCut * 100)}%만 받음`],
-    ['육상 증원', `체력 ${bossKit('ironMarshal').shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 집행관과 방패병 합류`],
+    ['육상 증원', `체력 ${bossKit('ironMarshal').shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 방패병과 석궁병 합류`],
   ],
   whiteCaptain: [
     ['장창 방진', `주변 창·미늘창병 최대 ${O.whiteCaptain.squareSize}명이 총대장 앞에 방진을 짜고 천천히 전진. 방진 병사는 정면 근접 피해 ×${O.whiteCaptain.squareFront}. 측면·후방은 보통`],
