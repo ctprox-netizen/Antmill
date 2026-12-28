@@ -1311,6 +1311,9 @@ export const FEATURE = {
   wade: 0.55, wadeMounted: 0.45, wadeHurt: 1.2, // pace in the stream (afoot, mounted); hits taken there
 } as const;
 
+/** 망루 수비 (0.246.1): the square at the foot of a tower the foe holds — how far out in front of it, how far apart, how close one
+ *  of the army must come to the tower to be met, and how far from its place a man of it goes to meet him. */
+export const TOWER_WATCH = { front: 1.8, gap: 0.95, reach: 6, leash: 5 };
 export const GOAL = {
   row: 7, // the eighth step: the chapter's special objective after the early village
   chestGold: 10, // 보물 약탈 (해적단의 봉인 임무): each chest taken

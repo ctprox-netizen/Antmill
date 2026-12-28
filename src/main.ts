@@ -6697,6 +6697,7 @@ function frame(now: number) {
     const convoy = convoyFor(battle);
     if (coast) stepCoastBattle(coast,real * scale); else if (clash) stepClashBattle(clash, real * scale); else if (convoy) stepConvoyBattle(convoy, real * scale); else if (streetFor(battle)) stepStreetBattle(streetFor(battle)!, real * scale); else if (throneFor(battle)) stepThroneBattle(throneFor(battle)!, real * scale); else step(battle, real * scale);
     if (battle.sig) { stepSig(battle, real * scale); while (battle.sig.news.length) toast(battle.sig.news.shift()!); }
+    while (battle.notes?.length) toast(battle.notes.shift()!);
     if (convoy) { // 공성 자재 호위: the woods break out, a cart goes down
       const seen = convoyNews.get(convoy) ?? { ambush: 0, raid: 0, lost: 0 };
       if (convoy.ambush > seen.ambush) toast(convoy.ambush === 1 ? '매복! 숲에서 왕관군이 수레를 노립니다' : '매복! 양쪽 숲에서 왕관군이 나옵니다');

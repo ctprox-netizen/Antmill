@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, SHATTER, DOC_RULE, doctrineTier, doctrineCount, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally } from './battleWhy.ts';
-import { FEATURE, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
+import { FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
 const BOSS_OWN_SKIP = new Set<UnitKind>(['varkan', 'roque']); // 섬 보스는 능력치를 직접 맞췄다
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
@@ -49,8 +49,9 @@ export interface Unit {
   guardRole?: 'reserve' | 'sortie' | 'screen' | 'shooter';
   fortChase?: { id: number; d: number; t: number }; // 진지 돌파: the attacker in the camp a guard is after, and when it last got nearer
   fortLeash?: number; // 진지 돌파: until then the guard keeps its post (its last chase got nowhere)
-  perch?: Tile | null; perchSince?: number; // 망루: the watchtower this shooter is sent up to hold (null: gave it up)
+  perch?: Tile | null; perchSince?: number; perchedAt?: number; // 망루: the watchtower this shooter is sent up to hold (null: gave it up)
   guard?: boolean; // 진지 돌파: a defender at its post (home), stirring only when the living come close
+  towerPost?: { x: number; z: number }; // 망루 수비 (0.246.1): the wave whose shooter holds the tower stands in a square under it, here
   band?: number; // 북방: the wave whose square it marches in, while the square holds
   slot?: { f: number; s: number }; // its place in that square: ahead (f) and to the side (s) of the square's centre front
   entryAt?: number; // inland entry index, never a boat
@@ -330,6 +331,7 @@ export interface Battle {
   hunt?: boolean; // a skirmish (the title screen): one host each, and both sides seek the other out to the last
   goal?: GoalKind; // a goal island: won by its own task, not by putting down every wave
   mode?: BattleMode; // 전투 유형 of an ordinary fight
+  notes?: string[]; // what main says as a toast, taken out as it is read (망루 점령)
   sig?: import('./signature.ts').SigState; // 세력 고유 전투 (0.246.0)
   fortThreat?: { attacker: Unit; until: number }; // recent ranged hit on the garrison
   flag?: { x: number; z: number; tile: Tile; held: number }; // 진지 돌파: the defenders' banner, and how long it has been stood on
@@ -2770,6 +2772,7 @@ function act(b: Battle, u: Unit, dt: number) {
     else if (d2(u, r.foe) > reach(u, r.foe)) { u.foe = r.foe; moveTo(b, u, r.foe, dt * GENERAL.escortPace); return; }
     else { u.foe = r.foe; u.rushWith = undefined; }
   }
+  if (towerWatch(b, u, dt)) return; // 망루 수비: the tower's wave keeps its square under it
   if (u.band !== undefined && bandMarch(b, u, dt)) return; // 북방: still in its square
   if (baseOf(u.kind) === 'shaman') callUp(b, u);
   // Garrison response: only a detachment may leave the flag under ranged
@@ -3656,15 +3659,46 @@ const watchOf = (b: Battle) => { let w = WATCHES.get(b.island); if (w === undefi
  *  (the top held, the ladder fought over) gives it up and fights as any other. */
 function perchStep(b: Battle, u: Unit, dt: number): boolean {
   if (u.perch === undefined) {
-    if (u.side !== 'enemy' || u.guard || u.gen || b.boss || b.mode || !UNITS[u.kind].ranged || (b.perchSent ?? 0) >= FEATURE.towerPerch) return false;
+    if (u.side !== 'enemy' || u.guard || u.gen || b.boss || b.mode || b.goal === 'hold' || b.shrine || b.island.escape || !UNITS[u.kind].ranged || (b.perchSent ?? 0) >= FEATURE.towerPerch) return false; // 0.246.1: not where the foe must come at the army or what it guards (거점 사수·성당, 호송 수레, 포위망·고지 사수 by mode, the training's harbor)
     const w = watchOf(b); if (!w) return false;
     u.perch = w; u.perchSince = b.t; b.perchSent = (b.perchSent ?? 0) + 1;
   }
   const w = u.perch; if (!w) return false;
   const fire = b.units.find((o) => alive(o) && o.side !== u.side && inReach(u, o, b));
-  if (u.tile === w) { if (fire) { u.foe = fire; strike(b, u, fire); } else u.foe = null; return true; }
+  if (u.tile === w) { if (!u.perchedAt) { u.perchedAt = b.t; holdTower(b, u, w); } if (fire) { u.foe = fire; strike(b, u, fire); } else u.foe = null; return true; }
   if (b.t - (u.perchSince ?? b.t) > 30) { u.perch = null; return false; }
   u.foe = null; moveTo(b, u, toWorld(w), dt); return true;
+}
+/** 망루 수비: the tower taken, the rest of its shooter's wave forms a square at its foot on the side the army is, and keeps it. */
+function holdTower(b: Battle, up: Unit, w: Tile) {
+  if (up.wave === undefined) return;
+  const men = b.units.filter((o) => o.side === 'enemy' && alive(o) && o !== up && o.wave === up.wave && o.perch === undefined && !o.gen && !o.guard && !o.home && !o.towerPost);
+  if (!men.length) return;
+  const tw = toWorld(w), c = toWorld(b.island.camp), len = Math.hypot(c.x - tw.x, c.z - tw.z) || 1;
+  const fx = (c.x - tw.x) / len, fz = (c.z - tw.z) / len, sx = -fz, sz = fx; // facing the camp, and across
+  const cols = Math.ceil(Math.sqrt(men.length)), gap = TOWER_WATCH.gap;
+  men.forEach((o, i) => {
+    const row = Math.floor(i / cols), col = i % cols, across = (col - (cols - 1) / 2) * gap, out = TOWER_WATCH.front + row * gap;
+    o.towerPost = { x: tw.x + fx * out + sx * across, z: tw.z + fz * out + sz * across };
+    o.band = undefined; o.form = 'square';
+  });
+  (b.notes ??= []).push('적 궁수가 망루를 점령했습니다. 그 무리가 망루 밑에 방진을 쳤습니다');
+}
+/** 망루 수비: keep the square; fight whoever comes within reach, or close to the tower; once none of the foe holds the top, march as before. */
+function towerWatch(b: Battle, u: Unit, dt: number): boolean {
+  const post = u.towerPost, w = watchOf(b);
+  if (!post || !w || u.side !== 'enemy') return false;
+  if (!b.units.some((o) => o.side === 'enemy' && alive(o) && o.perch === w && o.tile === w)) { u.towerPost = undefined; return false; } // the tower lost: the square breaks and comes on
+  const fire = b.units.find((o) => alive(o) && o.side === 'ally' && inReach(u, o, b));
+  if (fire) { u.foe = fire; strike(b, u, fire); return true; }
+  const tw = toWorld(w);
+  let near: Unit | null = null;
+  for (const o of b.units) if (alive(o) && o.side === 'ally' && d2(tw, o) <= TOWER_WATCH.reach && (!near || d2(u, o) < d2(u, near))) near = o;
+  if (near && d2(u, post) <= TOWER_WATCH.leash) { u.foe = near; moveTo(b, u, near, dt); return true; }
+  u.foe = null;
+  if (d2(u, post) > 0.3) moveTo(b, u, post, dt);
+  else u.facing = Math.atan2(post.x - tw.x, post.z - tw.z); // at its place: looking out, away from the tower
+  return true;
 }
 /** 돌담: a low wall stands close beside o, between it and the shooter (the shooter out past the wall). */
 function behindLowWall(b: Battle, o: Unit, by: Unit) {
