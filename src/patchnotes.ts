@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.244.4', d: '2026-12-28', items: [
+    '설정 › 게임에 「언어」 선택 추가 (지금은 한국어만, 다른 언어는 번역이 끝나면 추가)',
+  ] },
   { v: '0.244.3', d: '2026-12-27', items: [
     '저장 보호: 자동 저장에 실패하면 화면 위에 바로 경고 (저장 공간 부족 등), 다음 저장이 되면 사라짐',
     '마지막 저장 시각을 이어하기 버튼·지도 메뉴·설정에 표시',

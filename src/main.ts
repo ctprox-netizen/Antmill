@@ -46,6 +46,7 @@ import { forget, load, loadReport, PERM_CORE, guardPermanent, snapshotPermanent,
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 import { addFeatures } from './features.ts';
+import { LANGS, lang, setLang, initI18n } from './i18n.ts';
 import { hasSaveFile, mirrorNow, mirrorSoon, restoreFromFile, exportSave, unpackSave, applySave, openSaveFolder, ago } from './saveFile.ts';
 import { FOE_UNLOCK, foeBossKills, foeSlots, forgetFoeBosses, noteFoeBoss, unlockedFoes } from './unlocks.ts';
 import { playStory } from './story.ts';
@@ -63,7 +64,7 @@ import { TIPS, tipsSeen, markTip, resetTips, tipsOff, setTipsOff, type TipId } f
 import { openUnitHistory } from './unitHistory.ts';
 import { RosterDrag } from './rosterDrag.ts';
 import { resolveCursor, CURSOR_HOTSPOTS, cursorImageSource, nativeCursor, type GameCursor, type CursorSize, type CursorUI, type CursorState } from './cursorState.ts';
-const KEEP_KEYS = new Set(['isles-always-confine', 'isles-cursor-size', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-gear-tag', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
+const KEEP_KEYS = new Set(['isles-lang', 'isles-always-confine', 'isles-cursor-size', 'isles-bgmute', 'isles-hand', 'isles-hitglow', 'isles-gear-tag', 'isles-minimap', 'isles-mute', 'isles-pace', 'isles-pan', 'isles-perf',
   'isles-quality', 'isles-text-size', 'isles-show-info', 'isles-terrain-aid', 'isles-vol', 'isles-window', 'isles-windowed', 'isles.settingsTab', 'isles.exe', 'isles.tipsOff']);
 // 0.244.3 영구 데이터 보호: anything of lasting progress found garbled or wiped is put back from its backup, then a fresh copy is taken
 const permRestored = (() => { try { return guardPermanent(localStorage, Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? ''), KEEP_KEYS); } catch { return 0; } })();
@@ -782,6 +783,14 @@ function applyTextSize() {
   for (const sheet of Array.from(document.styleSheets)) { try { walk(sheet.cssRules); } catch { /* a sheet from another site (the fonts) */ } }
   for (const b of $('text-size-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(Number(b.dataset.text) === textSize));
 }
+// 0.244.4 언어: the languages on offer (Korean for now); choosing one starts the game again in it
+for (const l of LANGS) {
+  const b = el('button', { type: 'button', role: 'radio' }, el('b', {}, l.name), el('small', {}, l.sub));
+  b.setAttribute('aria-checked', String(l.id === lang));
+  b.onclick = () => { sfx.ui('click'); setLang(l.id); };
+  $('lang-pick').append(b);
+}
+void initI18n();
 for (const b of $('text-size-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
   textSize = Number(b.dataset.text);
   try { localStorage.setItem('isles-text-size', String(textSize)); } catch { /* visit only */ }
