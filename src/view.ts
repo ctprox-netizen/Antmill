@@ -144,6 +144,8 @@ export class View {
   private trails: { mesh: THREE.Mesh; life: number; max: number }[] = [];
   /** Set by main: the battle sound bus, or null when there is none yet or the sound is off. */
   audioOut: () => { ctx: AudioContext; out: AudioNode } | null = () => null;
+  /** Set by main: a pirate takes the rope from the mast. */
+  onRopeSwing: () => void = () => {};
   private dusts: { mesh: THREE.Mesh; velocity: THREE.Vector3; life: number; max: number; floor: number }[] = [];
   private dustPool: THREE.Mesh<THREE.IcosahedronGeometry, THREE.MeshBasicMaterial>[] = [];
   private bitPool: THREE.Mesh[] = [];
@@ -1878,7 +1880,7 @@ diffuseColor *= texture2D(map, wuv);
             const base = v.deck.y + (land - v.deck.y) * e, y = fly < 1 ? base + Math.sin(Math.PI * e) * 1.2 : Math.max(groundAt(b.island, lx, lz), SEA_Y);
             v.sx = lx; v.sz = lz; v.y = y; v.last.set(lx, 0, lz); v.speed = 0; v.running = fly >= 1;
             v.root.position.set(lx, y, lz); v.root.rotation.y = Math.atan2(u.x - bx, u.z - bz);
-            if (!v.rope) { v.rope = new THREE.Mesh(ROPE_GEO, ROPE_MAT); v.rope.castShadow = true; this.world.add(v.rope); }
+            if (!v.rope) { v.rope = new THREE.Mesh(ROPE_GEO, ROPE_MAT); v.rope.castShadow = true; this.world.add(v.rope); this.onRopeSwing(); }
             v.rope.visible = fly < 0.92;
             if (v.rope.visible) { const hand = new THREE.Vector3(lx, y + 1.0, lz); v.rope.position.copy(top); v.rope.lookAt(hand); v.rope.scale.set(1, 1, top.distanceTo(hand)); }
             if (fly >= 1 && !v.landed) { // 착지: a puff of sand under his feet
