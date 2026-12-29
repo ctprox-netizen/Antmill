@@ -15,11 +15,13 @@ export function historyEntries(hero?: Hero | null, soldier?: Soldier): HistoryEn
     { label:'명예', value: honorTitle(history) },
   ];
   if (soldier) {
+    // 활약: what it did beyond its kills, fight by fight
+    rows.splice(rows.length - 1, 0, { label:'돌격 저지', value:`${history?.stops ?? 0}회` }, { label:'아군 보호', value:`${history?.saves ?? 0}회` }, { label:'전열 유지', value:`${history?.held ?? 0}회` }, { label:'위기 생환', value:`${history?.clutch ?? 0}회` });
     rows.push({ label:'이름',value:soldier.name ?? `참전 ${Math.min(VETERAN.nameBattles,history?.battles ?? 0)}/${VETERAN.nameBattles}회` });
-    if (!soldier.name) rows.push({note:`조건: 참전 ${VETERAN.nameBattles}회 또는 ${VETERAN.exceptionalBattles}회 및 처치 ${VETERAN.exceptionalKills}명 · 이후 승리 전투 생존 시마다 ${VETERAN.awardChance * 100}%`});
+    if (!soldier.name) rows.push({note:`조건: 참전 ${VETERAN.nameBattles}회 또는 ${VETERAN.exceptionalBattles}회 및 처치·활약 ${VETERAN.exceptionalKills}점 · 이후 승리 전투 생존 시마다 ${VETERAN.awardChance * 100}%`});
     if (soldier.namedAt) rows.push({label:'이름 획득',value:`${soldier.namedAt}번째 섬`});
     rows.push({label:'별명',value:soldier.nickname ? soldier.nickname + (soldier.nicknamedAt ? ` · ${soldier.nicknamedAt}번째 섬` : '') : '미획득'});
-    if (!soldier.nickname) rows.push({note:`조건: 참전 ${VETERAN.epithetBattles}회 또는 ${VETERAN.exceptionalEpithetBattles}회 및 처치 ${VETERAN.exceptionalEpithetKills}명 · 이후 승리 전투 생존 시마다 ${VETERAN.awardChance * 100}%`});
+    if (!soldier.nickname) rows.push({note:`조건: 참전 ${VETERAN.epithetBattles}회 또는 ${VETERAN.exceptionalEpithetBattles}회 및 처치·활약 ${VETERAN.exceptionalEpithetKills}점 · 이후 승리 전투 생존 시마다 ${VETERAN.awardChance * 100}%`});
     if (soldier.joinedAt) rows.push({label:'합류',value:`${soldier.joinedAt}번째 섬`});
     rows.push({label:'부상 / 회복',value:`${history?.wounds ?? 0} / ${history?.recoveries ?? 0}회`});
     if (soldier.promotionHistory?.length) rows.push({label:'승급 이력',value:soldier.promotionHistory.map(k=>UNITS[k].name).join(' → ')});

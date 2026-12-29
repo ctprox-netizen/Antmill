@@ -9,7 +9,7 @@ import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_
 import { EQUIPMENT, EQUIPMENT_LIST, HERO_GEAR, EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT, GEAR_TIER, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
 import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
-export interface SoldierHistory { battles: number; kills: number; led?: number; /* 부대장: kills by the soldiers of the squad this hero led */ survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number; carried?: boolean } // carried: a legend's, begun from his record of every run before
+export interface SoldierHistory { battles: number; kills: number; led?: number; /* 부대장: kills by the soldiers of the squad this hero led */ survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number; carried?: boolean; stops?: number; saves?: number; held?: number; clutch?: number } // 활약: charges stopped, comrades saved, battles it held the line, battles it came back from near death // carried: a legend's, begun from his record of every run before
 export interface Soldier { id: number; kind: UnitKind; xp: number; cut?: number; /* 신병 훈련: its first promotion this much cheaper, till the next fight */  star?: boolean; form?: Formation; squad?: number; hurt?: boolean; wound?: WoundId; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[]; tier?: number; legend?: string; legendWins?: number } // legend: 전설의 용사, the key he is kept under on this device // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level?: number; xp?: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
@@ -948,11 +948,26 @@ export interface BattleResult {
   docs?: { id: DoctrineId; tier: number; n: number; q?: number; capped?: boolean }[]; // 부대 교리: each squad.s doctrines at work in this fight
   empty?: number; // the places of the muster left empty
   deedKills?: { mace: number; axe: number }; // 해금 기록
+  deeds?: Map<number, Deeds>; // 활약: soldier id -> what it did beyond its kills (only those who did something)
 }
+/** 활약 (성장 규칙 2): the deeds a fight can prove of one soldier. */
+export interface Deeds { stops: number; saves: number; held: boolean; clutch: boolean }
+/** The bars: melee damage taken (a share of its health) to have held the line, the health it fell below to have come back, a comrade near death;
+ *  and what each deed weighs against kills for a name, an epithet and the result screen. */
+export const DEEDS = { held: 0.6, clutch: 0.2, nearDeath: 0.35, saveReach: 3, // a foe close on the comrade, not one aiming from afar
+   weight: { stops: 3, saves: 2, held: 3, clutch: 3 }, shown: 3, cardAt: 3 } as const; // cardAt: a stopped charge, a held line, a near death, or two comrades saved earn a card
+/** What a record of deeds weighs, in kills. */
+export const deedMerit = (h?: Partial<Pick<SoldierHistory, 'stops' | 'saves' | 'held' | 'clutch'>>) =>
+  !h ? 0 : (h.stops ?? 0) * DEEDS.weight.stops + (h.saves ?? 0) * DEEDS.weight.saves + (h.held ?? 0) * DEEDS.weight.held + (h.clutch ?? 0) * DEEDS.weight.clutch;
+/** A whole record of deeds, told in a line (empty when there is none). */
+export const deedRecord = (h?: Partial<Pick<SoldierHistory, 'stops' | 'saves' | 'held' | 'clutch'>>) =>
+  !h ? '' : [h.stops ? `돌격 저지 ${h.stops}` : '', h.saves ? `아군 보호 ${h.saves}` : '', h.held ? `전열 유지 ${h.held}` : '', h.clutch ? `위기 생환 ${h.clutch}` : ''].filter(Boolean).join(' · ');
+/** One fight's deeds, told in a line. */
+export const deedLine = (d: Deeds) => [d.stops ? `돌격 저지 ${d.stops}회` : '', d.saves ? `아군 보호 ${d.saves}회` : '', d.held ? '전열 유지' : '', d.clutch ? '위기 생환' : ''].filter(Boolean).join(' · ');
 
 /** 해금 기록: what one fight showed, for the deeds that open the later doctrines (deeds.ts). */
 export interface DeedFacts { won: boolean; boss: boolean; chapter: number; kinds: UnitKind[]; empty: number; mace: number; axe: number; lostRun: number; houses: number; merit2: number; topTier: number }
-export interface Report { deed?: DeedFacts; fallenLegends?: string[]; gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; mercs?: { n: number; came: boolean; lost: number; routed: boolean; joined?: Soldier }; fallenSoldiers?: FallenVeteran[]; firstName?: Soldier; faces?: { dead: Face[]; injured: Face[]; recovered: Face[]; revealed?: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
+export interface Report { deeds?: { s: Soldier; line: string }[]; /* 활약: the fight's standouts */ deed?: DeedFacts; fallenLegends?: string[]; gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; mercs?: { n: number; came: boolean; lost: number; routed: boolean; joined?: Soldier }; fallenSoldiers?: FallenVeteran[]; firstName?: Soldier; faces?: { dead: Face[]; injured: Face[]; recovered: Face[]; revealed?: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
 /** 결과창의 얼굴: who fell, was hurt or healed, as a picture with a name */
 export interface Face { kind: UnitKind; name: string; hero?: boolean; look?: number; wound?: WoundId; trait?: TraitId }
 
@@ -975,6 +990,8 @@ export function recordBattleHistory(army: Army, res: BattleResult) {
     const h = s.history ??= { battles: 0, kills: 0, survived: 0, falls: 0, bestIsland: 0 };
     h.battles++;
     h.kills += res.kills.get(s.id) ?? 0;
+    const d = res.deeds?.get(s.id);
+    if (d) { if (d.stops) h.stops = (h.stops ?? 0) + d.stops; if (d.saves) h.saves = (h.saves ?? 0) + d.saves; if (d.held) h.held = (h.held ?? 0) + 1; if (d.clutch) h.clutch = (h.clutch ?? 0) + 1; }
     if (res.fallen.includes(s.id)) h.falls++;
     else h.survived++;
     h.bestIsland = Math.max(h.bestIsland, army.island);
@@ -986,6 +1003,9 @@ export function honorTitle(h?: SoldierHistory): string {
   if (!h) return '신병';
   if (h.kills >= 75) return '전장의 학살자';
   if (h.kills >= 38) return '전장의 사냥꾼';
+  if ((h.stops ?? 0) >= 6) return '기병 사냥꾼';
+  if ((h.saves ?? 0) >= 8) return '동료의 방패';
+  if ((h.held ?? 0) >= 6) return '전열의 기둥';
   if (h.survived >= 15) return '불굴의 노병';
   if (h.survived >= 7) return '백전노장';
   if (h.battles >= 7) return '고참병';
@@ -1020,13 +1040,16 @@ export const soldierLabel = (s: Pick<Soldier, 'kind' | 'name' | 'nickname'>): st
   s.name ? (s.nickname ? `${s.nickname} ${s.name}` : s.name) : UNITS[s.kind].name;
 export function earnsName(h?: SoldierHistory): boolean {
   return !!h && (h.battles >= VETERAN.nameBattles ||
-    (h.battles >= VETERAN.exceptionalBattles && h.kills >= VETERAN.exceptionalKills));
+    (h.battles >= VETERAN.exceptionalBattles && h.kills + deedMerit(h) >= VETERAN.exceptionalKills)); // 활약도 처치만큼 친다
 }
 function veteranEpithet(s: Soldier): string | undefined {
   const h = s.history;
   if (!h || (h.battles < VETERAN.epithetBattles &&
-    !(h.battles >= VETERAN.exceptionalEpithetBattles && h.kills >= VETERAN.exceptionalEpithetKills))) return;
+    !(h.battles >= VETERAN.exceptionalEpithetBattles && h.kills + deedMerit(h) >= VETERAN.exceptionalEpithetKills))) return;
   if (h.falls >= 3) return '불굴의';
+  if ((h.stops ?? 0) >= 3) return '창벽의'; // 활약: what it did best names it
+  if ((h.saves ?? 0) >= 4) return '수호의';
+  if ((h.clutch ?? 0) >= 3) return '죽지 않는';
   if (h.kills >= VETERAN.exceptionalEpithetKills) return UNITS[s.kind].ranged ? '매의 눈' : '폭풍의';
   if (UNITS[s.kind].shield !== undefined || UNITS[s.kind].guard) return '철벽의';
   if (UNITS[s.kind].mounted) return '질풍의';
@@ -1300,7 +1323,10 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const bonus = !res.won || !goal ? null : goal === 'seal' ? (goalGold ? `보물 상자 +${goalGold}금` : `${REALMS[realmOf(army.route)].goals?.seal?.name ?? '봉인'} 완료`) : goal === 'hunt' ? `${REALMS[realmOf(army.route)].goals?.hunt?.count ?? '주술사'} 현상금 +${goalGold}금` : `${REALMS[realmOf(army.route)].goals?.hold?.count ?? '성당'} 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
   const deed: DeedFacts = { won: res.won, boss, chapter: army.route.chapter, kinds: fieldedKinds, empty: res.empty ?? 0, mace: res.deedKills?.mace ?? 0, axe: res.deedKills?.axe ?? 0,
     lostRun: army.lostRun ?? 0, houses: army.housesSeen?.length ?? 0, merit2: army.heroes.filter((h) => armyMerit(army, h) >= 2).length, topTier: Math.max(0, ...army.soldiers.map((s) => UNITS[s.kind].tier ?? 1)) };
-  return { deed, fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed, ...(fallenSoldiers.length ? { fallenSoldiers } : {}), ...(firstName ? { firstName } : {}), ...(mercs ? { mercs } : {}) };
+  // 활약: the fight's standouts, by what their deeds weigh (a single stopped charge is worth telling)
+  const standouts = !res.won || !res.deeds ? [] : [...res.deeds].map(([id, d]) => ({ s: army.soldiers.find((x) => x.id === id), d, w: d.stops * DEEDS.weight.stops + d.saves * DEEDS.weight.saves + (d.held ? DEEDS.weight.held : 0) + (d.clutch ? DEEDS.weight.clutch : 0) }))
+    .filter((x): x is { s: Soldier; d: Deeds; w: number } => !!x.s && x.w >= DEEDS.cardAt).sort((a, b) => b.w - a.w).slice(0, DEEDS.shown).map(({ s, d }) => ({ s, line: deedLine(d) }));
+  return { deeds: standouts, deed, fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed, ...(fallenSoldiers.length ? { fallenSoldiers } : {}), ...(firstName ? { firstName } : {}), ...(mercs ? { mercs } : {}) };
 }
 
 

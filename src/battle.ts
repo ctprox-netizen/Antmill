@@ -10,7 +10,7 @@ import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProf
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { shipSpot, siegeLadder } from './ground.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
-import { heroPower, meritOf, armyDoctrines, type Army, type BattleResult } from './army.ts';
+import { heroPower, meritOf, armyDoctrines, DEEDS, type Army, type BattleResult, type Deeds } from './army.ts';
 import { HERO_DEFS, HERO_FX, fx, heroBody, heroDef, type HeroBody, type HeroDef, type HeroKey } from './heroes.ts';
 import { hostStage, realmOf, routeStage } from './route.ts';
 import { EQUIPMENT, EQUIP_CLEAVE, gearFx, gearFit, type EquipmentId, type EquipmentStats } from './equipment.ts';
@@ -92,6 +92,7 @@ export interface Unit {
   kills: number;
   dealt?: number; got?: number; // 피해 그래프: damage this one has done to the other side, and taken from it
   near: number; // foes that fell close by to someone else's blow, for experience
+  stops?: number; saves?: number; meleeTaken?: number; lowHp?: number; // 활약: charges stopped, comrades saved, melee blows taken, the lowest health it fell to (0..1)
   power: number; // health and damage multiplier (hero level, or the tier of one of the dead)
   tier: number; // the dead: 1 to 3; allies 0
   raised?: boolean; // a fallen body a shaman already called back up
@@ -4499,6 +4500,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
       b.events.push({ type: 'counter', id: u.id, word: '저지!' });
       if (o.side === 'ally' && b.tally) b.tally.braced++;
       if (o.side === 'ally') tactic(b, 'brace', o.id);
+      if (o.side === 'ally' && !o.hero) o.stops = (o.stops ?? 0) + 1; // 활약: 돌격 저지
       b.events.push({ type: 'attack', id: o.id, target: u.id, brace: true }); // the spear thrusts into the horse's chest...
       o.facing = Math.atan2(u.x - o.x, u.z - o.z);
       shove(u, u.x - o.x, u.z - o.z, BATTLE.braceShove, o); // ...and the rider is thrown back off it
@@ -5676,7 +5678,9 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (o.side === 'ally') { const k = hitKind(by, ranged, arc); b.tally.taken[k] = (b.tally.taken[k] ?? 0) + got; }
     else if (by.side === 'ally') { const k = by.hero && by.hk ? `h:${by.hk}` : by.kind; b.tally.dealt[k] = (b.tally.dealt[k] ?? 0) + got; }
   }
+  if (o.side === 'ally' && !o.hero && dmg > 0 && !ranged && o.side !== by.side) o.meleeTaken = (o.meleeTaken ?? 0) + Math.min(dmg, Math.max(0, o.hp)); // 활약: 전열 유지
   o.hp -= dmg;
+  if (o.side === 'ally' && !o.hero && dmg > 0) o.lowHp = Math.min(o.lowHp ?? 1, Math.max(0, o.hp) / o.maxHp); // 활약: 위기 생환
   if (o.side === 'ally' && !o.hero && o.hp > 0 && o.hp < o.maxHp * 0.25 && !o.rumDrunk && (b.rumCups ?? 0) < 3 && rel(b, 'rumKeg')) { // 붉은돛 럼주통: three cups a fight, one to a soldier
     o.rumDrunk = true; b.rumCups = (b.rumCups ?? 0) + 1; o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.25);
     b.events.push({ type: 'relic', relic: 'rumKeg', id: o.id });
@@ -5710,6 +5714,8 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (o.side === 'ally' && !o.summoned) { b.fury++; if (rel(b, 'bloodFlag') && b.fury <= 5) b.events.push({ type: 'relic', relic: 'bloodFlag' }); }
     if (by.blood && alive(by)) by.hp = Math.min(by.maxHp, by.hp + by.maxHp * TRAIT_FX.bloodHeal); // 피에 굶주림
     if (!o.summoned) by.kills++; // a summoned foe pays nothing: no gold, no experience
+    { const t = o.foe; // 활약: 아군 보호 — the foe was on a bowman, a hero or a comrade near death
+      if (by.side === 'ally' && !by.hero && o.side === 'enemy' && !o.summoned && t && t !== by && t.side === 'ally' && !t.fallen && !UNITS[o.kind].ranged && d2(o, t) <= DEEDS.saveReach ** 2 && (UNITS[t.kind].ranged || t.hero || t.hp < t.maxHp * DEEDS.nearDeath)) by.saves = (by.saves ?? 0) + 1; }
     if (!ranged && by.side === 'ally' && !by.hero && meleeClass(by.kind) && relU(b, by, 'battleSheath')) by.sheathUntil = b.t + 3; // 백전의 칼집
     if (!ranged && by.citadelSword && by.arrows !== undefined && by.docFx?.sabreKillArrow) by.arrows = Math.min(by.quiverMax ?? UNITS[by.kind].quiver!, by.arrows + by.docFx.sabreKillArrow); // 초원의 기수: an arrow off the fallen
     if (by.docFx?.killRush) by.docRushUntil = b.t + by.docFx.killRush.t; // 숲의 그림자
@@ -5791,10 +5797,17 @@ export function result(b: Battle): BattleResult {
     ...(b.huts?.length ? { huts: [b.huts.filter((h) => h.hp > 0).length, b.huts.length] as [number, number] } : {}),
     ...(b.felled ? { felled: b.felled } : {}),
     ...(allies.some((u) => u.docFx?.xp) ? { xpMul: new Map(allies.filter((u) => !u.hero && u.docFx?.xp).map((u) => [u.armyId, 1 + u.docFx!.xp!] as [number, number])) } : {}),
+    ...(() => { const deeds = new Map(allies.filter((u) => !u.hero).map((u) => [u.armyId, deedsOf(u)] as [number, Deeds]).filter(([, d]) => d.stops || d.saves || d.held || d.clutch)); return deeds.size ? { deeds } : {}; })(),
     ...(b.docs ? { docs: b.docs } : {}), ...(b.empty !== undefined ? { empty: b.empty } : {}), ...(b.deedKills ? { deedKills: b.deedKills } : {}),
   };
 }
 
+/** 활약: what one soldier did in this fight beyond its kills (army.ts DEEDS sets the bars). */
+const deedsOf = (u: Unit): Deeds => ({
+  stops: u.stops ?? 0, saves: u.saves ?? 0,
+  held: !u.fallen && !UNITS[u.kind].ranged && (u.meleeTaken ?? 0) >= u.maxHp * DEEDS.held,
+  clutch: !u.fallen && (u.lowHp ?? 1) < DEEDS.clutch,
+});
 /** For the tests: one blow of u on o, as in a fight. */
 export const strikeFor = (b: Battle, u: Unit, o: Unit) => strike(b, u, o);
 /** For the tests: how much longer than usual u takes between blows (below 1: quicker). */

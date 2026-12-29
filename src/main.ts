@@ -23,8 +23,7 @@ import {
   campMul,
   placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, takeDoctrine, type GuideStep,
   peoplesOf,
-  battleMercs, asSoldierKind,
-} from './army.ts';
+  battleMercs, asSoldierKind, deedRecord, } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
@@ -2222,6 +2221,7 @@ function gainStrip(rep: ReturnType<typeof settle>, fresh: Map<UnitKind, number>)
   for (const [k, n] of count(rep.captured ?? [])) card(face(k), '포로 합류', 'join', `${deadName(k)} 포로 합류`, n > 1 ? `×${n}` : undefined);
   if (rep.rescued) card(face(rep.rescued), '구출 합류', 'join', `${UNITS[rep.rescued].name} 합류`);
   if (rep.noble && rep.noble !== 'full') card(face(rep.noble), '합류', 'join', `${UNITS[rep.noble].name} 합류`);
+  for (const x of rep.deeds ?? []) card(face(x.s.kind), x.line.split(' · ')[0].replace(/ \d+회$/, ''), 'deed', `활약 · ${soldierLabel(x.s)}: ${x.line}`, '✦'); // 활약: who held, stopped, saved
   for (const x of rep.named) card(face(x.kind), x.name ?? '', 'named', `이름 획득: ${UNITS[x.kind].name} → ${x.name}`);
   if (rep.mercs?.joined) card(face(rep.mercs.joined.kind), rep.mercs.joined.name ?? '', 'join', `용병 합류: ${UNITS[rep.mercs.joined.kind].name} ${rep.mercs.joined.name ?? ''}`);
   const who = (f: Face) => f.hero ? el('img', { src: portrait(f.kind, 0, 2.4, f.look), alt: '' }) : face(f.kind);
@@ -4692,7 +4692,7 @@ function renderSetup() {
   const memorial = army.fallenVeterans?.length ? el('details', { className: 'bench' },
     el('summary', {}, `전사자 명부 (${army.fallenVeterans.length}명)`),
     ...army.fallenVeterans.map(x => el('p', { className: 'sub' },
-      `${soldierLabel(x)} · ${UNITS[x.kind].name} · 참전 ${x.history?.battles ?? 0}회 · 처치 ${x.history?.kills ?? 0}명 · ${x.island}번째 섬에서 전사`))) : null;
+      `${soldierLabel(x)} · ${UNITS[x.kind].name} · 참전 ${x.history?.battles ?? 0}회 · 처치 ${x.history?.kills ?? 0}명${deedRecord(x.history) ? ` · ${deedRecord(x.history)}` : ''} · ${x.island}번째 섬에서 전사`))) : null;
   $('squads').replaceChildren(tabs, sortie, camp, ...(foes ? [foes] : []), ...(memorial ? [memorial] : []));
   // the heroes over the model: a face for each, to look at one
   $('setup-stage').querySelector('.hero-row')!.replaceChildren(...army.heroes.map((h) => {

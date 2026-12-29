@@ -7691,6 +7691,7 @@ img { -webkit-user-drag:none; user-select:none; }
 #end .gain.star { border-color: #f2c766; }
 #end .gain.gear.tier-2 { border-color: #6fa0d8; } #end .gain.gear.tier-3 { border-color: #b77fe0; } #end .gain.gear.tier-4 { border-color: #ffcf5a; }
 #end .gain.join { border-color: #d8b06a; }
+#end .gain.deed { border-color: #6aa8e0; } #end .gain.deed i { background: #8cc4f0; color: #10233a; } /* 활약: blue, a good thing */
 #end .gain { cursor: pointer; }
 #end .gain.fallen { border-color: #b0453a; } #end .gain.fallen img { filter: grayscale(.85) brightness(.8); } #end .gain.fallen i { background: #c9544a; color: #fff; }
 #end .gain.hurt { border-color: #d07a4a; } #end .gain.hurt i { background: #e08a5a; color: #fff; }
