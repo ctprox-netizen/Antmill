@@ -2,7 +2,7 @@
 // mouse) can be set in 설정 → 조작. Keys are kept by KeyboardEvent.code, so a Korean keyboard layout (ㅁ for A) still works.
 
 export type KeyAction =
-  | 'attack' | 'move' | 'patrol' | 'stop' | 'hold' | 'delegate' | 'pace' | 'prison'
+  | 'attack' | 'move' | 'patrol' | 'stop' | 'hold' | 'delegate' | 'pace'
   | 'form1' | 'form2' | 'form3' | 'form4' | 'all'
   | 'panUp' | 'panDown' | 'panLeft' | 'panRight' | 'rotL' | 'rotR' | 'zoomIn' | 'zoomOut'
   | 'pause' | 'terrain' | 'lock' | 'help';
@@ -16,7 +16,6 @@ export const KEY_ACTIONS: { id: KeyAction; name: string; keys: string[] }[] = [
   { id: 'hold', name: '위치 사수', keys: ['KeyH'] },
   { id: 'delegate', name: '위임', keys: ['KeyR'] },
   { id: 'pace', name: '발걸음 맞춤', keys: ['KeyG'] },
-  { id: 'prison', name: '포로 부대 호출', keys: ['KeyT'] },
   { id: 'form1', name: '진형: 자유', keys: ['F1'] },
   { id: 'form2', name: '진형: 밀집 방진', keys: ['F2'] },
   { id: 'form3', name: '진형: 넓은 방진', keys: ['F3'] },

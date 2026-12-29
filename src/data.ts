@@ -1491,7 +1491,7 @@ export const CAMP = { drillXp: 25, forageGold: 50, healChance: 0.3 };
 export type RunPerk = 'prisoners' | 'renown' | 'command' | 'drill' | 'veterans' | 'homeland' | 'medics' | 'plunder' | 'smith' | 'dealer' | 'mapmaker';
 export const RUN_PERKS: Record<RunPerk, { name: string; icon: string; note: string; ready: boolean; art?: string }> = {
   prisoners: { name: '포로 징집', icon: '⛓', ready: true, art: 'perks/prisoners.webp',
-    note: '포로 부대 사용 가능\n적 처치 시 5% 확률로 포로 획득' },
+    note: '전투에 이기면 쓰러뜨린 적 1명이 낮은 확률로 대기 병사로 합류' },
   renown: { name: '명성 높은 용병단', icon: '⚜', ready: true, art: 'perks/renown.webp',
     note: '시작 장수를 공용 장수 3명 중에서 선택\n여관에 장수가 머물 확률 증가 · 장수 고용비 -20%' },
   command: { name: '숙련된 지휘관', icon: '✪', ready: true, art: 'perks/command.webp',
@@ -1531,14 +1531,9 @@ export const RUN_PERK_LIST = Object.keys(RUN_PERKS) as RunPerk[];
 /** 용병 계약서: how far from the army the sellsword goes after a foe, and how far it lets the army get before it walks back. */
 export const CONTRACT = { cover: 7, follow: 2.5, rethink: 1 };
 /** 포로 징집: the chance a felled foe of the scouted host joins after the fight, and how many may go out / be kept, by chapter. */
-export const PRISONER = {
-  chance: 0.02, // 0.312.0: each foe felled in a won fight (one taken at most): about two fights in five with a full field
-  caps: (chapter: number) => ({ muster: 2 + 2 * Math.max(1, chapter), army: 6 + 6 * Math.max(1, chapter) }), // 4·12, 6·18, 8·24, 10·30
-  perBattle: 1, // 0.312.0: one taken a fight at most, as a soldier (the old 포로 부대 is gone)
-  callAfter: 30, // seconds into a fight before the 포로 부대 may be called
-  rethink: 1.5, // seconds between the squad's fresh advance orders
-  battleXp: 5, // every prisoner learns this much at the end of every fight, whatever it did
-  xp: [20, 40, 100, 160, 220], // a prisoner's climb: husk → root, root → a line, then up the line (or a special's 등급), by the step it is on
+export const PRISONER = { // 포로 징집 (0.312.0): a foe taken after a won fight joins as a soldier
+  chance: 0.02, // each foe felled in a won fight: about two fights in five with a full field
+  perBattle: 1, // one taken a fight at most
 };
 export type EventId = 'armory' | 'refugees' | 'chapel' | 'merchant' | 'ruins'
   | 'wreck' | 'burnt' | 'captive' | 'ice' | 'whalers' | 'abbey' | 'storm' | 'trader' | 'whitePass' | 'whiteDeserters' | 'greyKnights' | 'whiteSmith'

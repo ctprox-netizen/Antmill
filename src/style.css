@@ -7571,7 +7571,7 @@ img { -webkit-user-drag:none; user-select:none; }
 #perf-stats { position: absolute; left: 12px; top: max(78px, calc(env(safe-area-inset-top) + 70px)); z-index: 5; white-space: pre; font: 11px/1.45 monospace; color: #f5edcf; background: rgba(18,17,14,.84); border: 1px solid #a88b55; padding: 6px 8px; border-radius: 4px; pointer-events: none; }
 @media (max-width: 700px) { #perf-stats { top: max(106px, calc(env(safe-area-inset-top) + 96px)); font-size: 10px; } }
 
-/* 특전 선택 · 포로 부대 */
+/* 특전 선택 */
 .game-confirm-dialog.run-perk-dialog { width:min(720px,94vw); }
 .run-perk-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:10px 0 4px; }
 .run-perk-cards.all { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-height: 56vh; overflow-y: auto; padding-right: 4px; }
@@ -7585,7 +7585,6 @@ img { -webkit-user-drag:none; user-select:none; }
 .run-perk-card[aria-pressed="true"] { border-color:#d8a73a; box-shadow:0 0 0 2px #f0c560; }
 .run-perk-card.locked { opacity:.45; cursor:default; }
 .run-perk-promote { flex-wrap:wrap; }
-.sq-tabs:has(.sq-prison) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 /* 지도 하단 메뉴: 메인·설정·포기는 왼쪽에 한 묶음, 부대는 오른쪽. 포기는 붉은 톤으로 구분하고 살짝 띄움 */
 #map .map-dock {
@@ -7613,12 +7612,6 @@ img { -webkit-user-drag:none; user-select:none; }
   #map .map-dock > #map-settings::before { content: "⚙"; font-size: 19px; }
   #map .map-dock > #map-give-up::before { content: "⚑"; font-size: 18px; }
 }
-
-/* 포로 탭: 출전·대기 칸의 높이는 내용과 상관없이 고정 (편성할 때마다 칸이 커졌다 줄며 누를 자리가 바뀌지 않게). 넘치면 칸 안에서 스크롤 */
-#setup #squads .prison-box { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; overflow: hidden; }
-#setup #squads .prison-box.bench { flex-grow: 1.25 !important; }
-#setup #squads .prison-box > h4, #setup #squads .prison-box > .sub { flex: 0 0 auto; }
-#setup #squads .prison-box > .slots { flex: 1 1 0 !important; min-height: 0 !important; max-height: none !important; overflow-y: auto; }
 
 /* 전투 유형·목표·진형 그림 아이콘: 글자 기호 자리에 같은 크기로 (글자 크기를 따라감) */
 .form-pic { display: inline-block; height: 1.15em; width: 1.15em; object-fit: contain; vertical-align: middle; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }

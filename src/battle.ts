@@ -3,14 +3,14 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, DOCTRINE_LIST, DOCTRINE_TEST, SHATTER, DOC_RULE, SQUAD_FULL, doctrineCount, mergeFx, openDoctrines, squadDoctrines, roleOf, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally, type TacticKind } from './battleWhy.ts';
-import { DRUM, SQUAD_MAKE, TRAIT_FX, squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
+import { DRUM, SQUAD_MAKE, TRAIT_FX, squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
 const BOSS_OWN_SKIP = new Set<UnitKind>(['varkan', 'roque']); // 섬 보스는 능력치를 직접 맞췄다
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { shipSpot, siegeLadder } from './ground.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
-import { heroPower, meritOf, availablePrisoners, armyDoctrines, type Army, type BattleResult } from './army.ts';
+import { heroPower, meritOf, armyDoctrines, type Army, type BattleResult } from './army.ts';
 import { HERO_DEFS, HERO_FX, fx, heroBody, heroDef, type HeroBody, type HeroDef, type HeroKey } from './heroes.ts';
 import { hostStage, realmOf, routeStage } from './route.ts';
 import { EQUIPMENT, EQUIP_CLEAVE, gearFx, gearFit, type EquipmentId, type EquipmentStats } from './equipment.ts';
@@ -104,7 +104,6 @@ export interface Unit {
   outpost?: boolean; // 4장 대회전: one of a small camp's garrison: goes for whoever comes close, unlike the gate's ranks
   legion?: boolean; // 4장 대회전: one of the coalition's, steered by the field, not the player
   merc?: boolean; // 계약 용병단: hired for this fight, coming in with the second wave, steered by itself
-  prisoner?: boolean; // 포로 징집: a captured foe fighting for the army, steered by itself
   sideshow?: boolean; // 왕궁 결전: one of the fight in a walled side yard, out of the army's reach (seen, not counted)
   summoned?: boolean; // called in mid-fight beyond the scouted host (raised, horn guard, boat crew, a seal grave's endless stream): no gold, no experience
   hut?: number; // 오두막: the one of b.huts it is out to burn
@@ -353,9 +352,6 @@ export interface Battle {
   seals?: number[]; // 무덤 봉인: seconds stood on each grave so far (GOAL.sealTime shuts it)
   pool?: [UnitKind, number][]; // 무덤 봉인: the dead still to come out of the graves, with their tiers
   mercs?: { kinds: UnitKind[]; arrived?: boolean; routed?: boolean; ids?: number[]; home?: { x: number; z: number } }; mercThink?: number; // 계약 용병단: who comes, and how it went
-  prisonerBench?: { id: number; kind: UnitKind; tier: number; hurt?: boolean }[]; // 포로 부대: those formed for this fight, not yet called
-  prisonersCalled?: boolean;
-  prisonerThink?: number;
   autoGoal?: () => { x: number; z: number } | null; // 위임: where a special battle's work lies (4장: the square, the gate), read fresh from its own state so a changed map still serves
   lineFoe?: Record<number, number>; autoGroups?: number;
   lineThink?: number; lineDest?: Record<number, { x: number; z: number }>; // 진형 위임: when the squads next look about, where each was last sent
@@ -1267,11 +1263,11 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
 
 /** 용병 계약서's sellsword: its own squad, with no card. */
 export const SELLSWORD_SQUAD = 11;
-/** Those that steer themselves: the 포로 부대 and the sellsword take no orders from the player. */
-/** Who fights by the AI's own manoeuvres (wheeling riders, skirmishers stepping back, hit and run): the foe, the prisoners,
+/** Those that steer themselves: the hired company, the sellsword and the legion take no orders from the player. */
+/** Who fights by the AI's own manoeuvres (wheeling riders, skirmishers stepping back, hit and run): the foe,
  *  and in a skirmish (모의 전투 자동, the title screen) our own side too. */
-export const aiSteered = (b: Pick<Battle, 'hunt'>, u: Unit) => u.side === 'enemy' || !!u.prisoner || !!u.merc || !!u.auto || (!!b.hunt && u.side === 'ally');
-export const selfSteered = (u: Unit) => !!u.prisoner || !!u.sellsword || !!u.legion || !!u.merc;
+export const aiSteered = (b: Pick<Battle, 'hunt'>, u: Unit) => u.side === 'enemy' || !!u.merc || !!u.auto || (!!b.hunt && u.side === 'ally');
+export const selfSteered = (u: Unit) => !!u.sellsword || !!u.legion || !!u.merc;
 /** The sellsword keeps close by the army and goes for any foe that comes near it, or near itself; with none, it walks back to the army. */
 function sellswordStep(b: Battle) {
   const blades = b.units.filter((u) => u.sellsword && alive(u) && u.rising <= 0);
@@ -1359,82 +1355,6 @@ function mercStep(b: Battle) {
   const aim = foes.reduce((q, o) => (Math.hypot(o.x - mx, o.z - mz) < Math.hypot(q.x - mx, q.z - mz) ? o : q));
   for (const u of free) u.form = 'square';
   order(b, free.map((u) => u.id), { x: aim.x, z: aim.z }, false, true);
-}
-/** 포로 부대 (squad PRISON_SQUAD): it has no card and takes no orders from the player. */
-export const PRISON_SQUAD = 10;
-/** 포로 징집: call the formed prisoners in, the way the foe comes onto this ground (out of a grave, off a boat, or walking
- *  in out of the mist), at the entry nearest the army. Once a fight; the number called. */
-export function callPrisoners(b: Battle): number {
-  if (b.prisonersCalled || !b.prisonerBench?.length || b.phase === 'over' || b.t < PRISONER.callAfter) return 0;
-  // our side of the field: a spot behind the camp, away from where the foe comes in
-  const camp = b.island.camp, c = toWorld(camp), graves = b.island.graves;
-  const gx = graves.reduce((a, g) => a + toWorld(g).x, 0) / (graves.length || 1), gz = graves.reduce((a, g) => a + toWorld(g).z, 0) / (graves.length || 1);
-  const L = Math.hypot(c.x - gx, c.z - gz) || 1;
-  let bx = (c.x - gx) / L, bz = (c.z - gz) / L;
-  let at = { x: c.x, z: c.z }, tile = camp;
-  for (const d of [3.5, 3, 2.5, 2, 1.5, 1]) {
-    const p = { x: c.x + bx * d, z: c.z + bz * d }, t = tileAt(b, p.x, p.z);
-    if (t && !t.wall && !t.tree && t.h === camp.h && t.ramp < 0) { at = p; tile = t; break; }
-  }
-  // 4장's long fields (the landing, the ridge): the camp is left far behind, so they come up behind the army where it stands now
-  const men = b.island.coastAssault || b.island.clash || b.island.convoy || b.island.street ? b.units.filter((u) => u.side === 'ally' && !u.legion && !u.prisoner && alive(u) && u.rising <= 0) : [];
-  let walkFrom: { x: number; z: number } | null = null;
-  if (men.length) {
-    const mx = men.reduce((a, u) => a + u.x, 0) / men.length, mz = men.reduce((a, u) => a + u.z, 0) / men.length;
-    const l = Math.hypot(c.x - mx, c.z - mz);
-    if (l > 6) {
-      const kx = (c.x - mx) / l, kz = (c.z - mz) / l, ok = (p: { x: number; z: number }) => { const t = tileAt(b, p.x, p.z); return t && !t.wall && !t.tree ? t : null; };
-      for (const d of [5, 4, 3, 2, 1, 0]) {
-        const p = { x: mx + kx * d, z: mz + kz * d }, t = ok(p);
-        if (!t) continue;
-        at = p; tile = t; bx = kx; bz = kz;
-        const from = { x: p.x + kx * 3, z: p.z + kz * 3 };
-        walkFrom = ok(from) ? from : null;
-        break;
-      }
-    }
-  }
-  const risen = b.realm === 'dead'; // the dead's ground: they climb out of it as the dead do; elsewhere they march in from behind
-  b.prisonersCalled = true;
-  const called = b.prisonerBench.map((p, i) => {
-    const u = addUnit(b, 'ally', p.kind, tile, false, p.id, foePower(p.kind, p.tier) * FOES.might * (p.hurt ? CAMPAIGN.injury : 1));
-    u.tier = p.tier; u.prisoner = true; u.squad = PRISON_SQUAD; u.form = 'square';
-    if (p.hurt) u.wounded = true;
-    const a = i * 2.4, r = 0.3 + 0.25 * Math.sqrt(i);
-    place(b, u, at.x + Math.cos(a) * r, at.z + Math.sin(a) * r);
-    u.rising = risen ? 1.2 : 1.4;
-    if (walkFrom) { u.entryWalk = { x: u.x, z: u.z }; place(b, u, walkFrom.x + Math.cos(a) * r, walkFrom.z + Math.sin(a) * r); u.rising = 1.6; } // walking up from behind
-    else if (!risen) u.entryAt = 0;
-    u.facing = Math.atan2(-bx, -bz);
-    b.events.push({ type: 'rise', id: u.id });
-    return u;
-  });
-  if (!risen && !walkFrom) for (const u of called) { startLandWalk(b, u); u.entryAt = undefined; } // only the walk in: a prisoner has no foe's entry to run back to
-  b.prisonerBench = [];
-  b.prisonerThink = 0;
-  return called.length;
-}
-/** The prisoners steer themselves: drawn up, they advance on the nearest foe; one that sees a foe close runs at it. */
-function prisonerStep(b: Battle) {
-  const men = b.units.filter((u) => u.prisoner && alive(u) && u.rising <= 0);
-  if (!men.length) return;
-  const foes = b.units.filter((o) => o.side === 'enemy' && alive(o) && o.rising <= 0);
-  for (const u of men) {
-    if (u.target && alive(u.target)) continue;
-    u.target = null;
-    let n: Unit | null = null;
-    for (const o of foes) if (d2(u, o) <= STANCE.lineBreak && (!n || d2(u, o) < d2(u, n))) n = o; // 0.244: 대열에 붙은 적만 (멀리 보이는 적에 대열을 깨고 달려가지 않는다)
-    if (n) { u.target = n; u.march = u.amove = false; }
-  }
-  if (b.t < (b.prisonerThink ?? 0)) return;
-  b.prisonerThink = b.t + PRISONER.rethink;
-  const free = men.filter((u) => !u.target);
-  if (!free.length || !foes.length) return;
-  const mx = free.reduce((a, u) => a + u.x, 0) / free.length, mz = free.reduce((a, u) => a + u.z, 0) / free.length;
-  const aim = foes.reduce((m, o) => (Math.hypot(o.x - mx, o.z - mz) < Math.hypot(m.x - mx, m.z - mz) ? o : m));
-  for (const u of free) u.form = 'square';
-  order(b, free.map((u) => u.id), { x: aim.x, z: aim.z }, false, true); // 진형: the square marches on, fighting what it meets
-  matchPace(b, free.map((u) => u.id), true); // 발맞춤: 방진이 흩어지지 않게
 }
 
 /** 주술사·기수 사냥: a wave whose every grave has lost its hunted one never comes (rise skips it): nothing should warn of it. */
@@ -2534,7 +2454,7 @@ function setDoctrine(b: Battle, army: Army) {
 /** 편성 규칙 유물: a squad of one role alone (순혈 군기) or of three roles or more (혼성 군기), marked on its soldiers. */
 function squadMake(b: Battle) {
   const by = new Map<number, Unit[]>();
-  for (const u of b.units) if (u.side === 'ally' && !u.hero && !u.sellsword && !u.merc && !u.prisoner) { const q = u.squad ?? 1; by.set(q, [...(by.get(q) ?? []), u]); }
+  for (const u of b.units) if (u.side === 'ally' && !u.hero && !u.sellsword && !u.merc) { const q = u.squad ?? 1; by.set(q, [...(by.get(q) ?? []), u]); }
   for (const us of by.values()) {
     const roles = new Set(us.map((u) => roleOf(u.kind) ?? 'none'));
     for (const u of us) { u.pure = us.length >= SQUAD_MAKE.pureMin && roles.size === 1 && !roles.has('none'); u.mixed = roles.size >= SQUAD_MAKE.mixedRoles; }
@@ -2603,7 +2523,6 @@ export function step(b: Battle, dt: number) {
   }
   waves(b);
   dangerStep(b);
-  if (b.prisonersCalled) prisonerStep(b);
   autoLineStep(b);
   if (b.mercs?.arrived) mercStep(b);
   sellswordStep(b);
@@ -2904,7 +2823,7 @@ function act(b: Battle, u: Unit, dt: number) {
   // A drawn sword fights the nearest close threat; explicit attack and move orders still take priority.
   if (citadelNear && (u.citadelSword || u.citadelSwap?.toSword) && !u.target && !(u.march && !u.amove)) u.foe = citadelNear;
 
-  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.prisoner || u.auto) && (u.arrows ?? 1) > 0 && !u.citadelSword && !u.citadelSwap) {
+  if (UNITS[u.kind].mounted && UNITS[u.kind].ranged && !u.home && !u.hold && !u.march && (u.side === 'enemy' || b.hunt || u.auto) && (u.arrows ?? 1) > 0 && !u.citadelSword && !u.citadelSwap) {
     const near = u.auto ? (u.target && alive(u.target) ? u.target : autoPick(b, u) ?? undefined) : nearestActiveEnemy(b,u);
     // 궁기병: rides round its mark and shoots while the quiver holds; cornered up close it draws its sabre, and with the quiver empty it rides in to fight
     if (near) {
@@ -5478,7 +5397,7 @@ function horn(b: Battle, u: Unit, ships = false) {
 }
 
 /** 사냥개 조련사: once a fight is near, it slips two hounds off the leash, one at each side, to run down the shooters.
- * The hounds are summoned (no gold, no experience); a captured houndmaster's hounds run with the prisoners. */
+ * The hounds are summoned (no gold, no experience); our own houndmaster's hounds run in its squad. */
 export const WOLF_KHAN = { feign: 2.5 };
 /** 3장의 등장: each host comes on in its own way, from the map's edge (walk: how far out it starts) instead of out of the
  *  mist by its entry point. 백십자 marches in as one block to its drums; 황금사자's knights ride in ahead of the foot
@@ -5511,7 +5430,7 @@ function houndStep(b: Battle) {
       const t = tileAt(b, x, z), ok = t && !t.wall && (t === u.tile || linked(u.tile, t));
       const n = addUnitAt(b, u.side, 'lionHound', ok ? x : u.x, ok ? z : u.z, u.power);
       n.tier = u.tier; n.summoned = true; n.facing = u.facing; n.post = null;
-      if (u.side === 'ally') { n.squad = u.squad; n.form = 'base'; n.prisoner = u.prisoner; }
+      if (u.side === 'ally') { n.squad = u.squad; n.form = 'base'; }
     }
     b.events.push({ type: 'skill', id: u.id });
     b.events.push({ type: 'counter', id: u.id, word: '사냥개!' });
@@ -5551,7 +5470,7 @@ function callUp(b: Battle, u: Unit) {
   body.raised = true;
   const n = addUnit(b, u.side, body.kind, body.tile, false, 0, body.power);
   n.tier = body.tier;
-  if (u.side === 'ally') { n.squad = u.squad; n.form = 'base'; n.prisoner = u.prisoner; } // a captured shaman raises our own fallen: a one-use body that steers itself as the prisoners do
+  if (u.side === 'ally') { n.squad = u.squad; n.form = 'base'; } // our own shaman raises our fallen: a one-use body in its squad
   n.raised = true;
   n.raisedBy = u.id;
   n.summoned = true;

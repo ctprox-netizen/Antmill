@@ -212,7 +212,7 @@ export interface StreetBattle {
 const encounters = new WeakMap<Battle, StreetBattle>();
 export const streetFor = (b: Battle) => encounters.get(b);
 const living = (u: Unit) => !u.fallen;
-const own = (u: Unit) => u.side === 'ally' && !u.legion && !u.prisoner && living(u);
+const own = (u: Unit) => u.side === 'ally' && !u.legion && living(u);
 const dist = (a: P, b: P) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Everything the Crown holds the town with at the start (for the prep screen and the record; the counterattacks after come besides). */
@@ -418,7 +418,7 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
     const bar = st.bars[i], tiles = c.map.barTiles[i].map(toWorld);
     let blows = 0; const hackers: Unit[] = [];
     for (const u of b.units) {
-      if (!(own(u) || (u.prisoner && living(u)) || (u.legion && living(u))) || u.rising > 0) continue;
+      if (!(own(u) || (u.legion && living(u))) || u.rising > 0) continue;
       if (dist(u, bar) > 8) continue;
       if (!(tiles.some((p) => dist(p, u) <= STREET.hackReach) || c.front[i].includes(u.tile))) continue;
       const ranged = !!UNITS[u.kind].ranged;
@@ -455,7 +455,7 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
   const inRing = (d: P, who: (u: Unit) => boolean) => b.units.filter((u) => who(u) && u.rising <= 0 && dist(u, d) <= STREET.flagR).length;
   for (let i = 1; i <= last; i++) {
     const d = st.districts[i];
-    const ours = inRing(d, (u) => own(u) || (!!u.prisoner && living(u))), helpers = inRing(d, (u) => !!u.legion && living(u)), foes = inRing(d, (u) => u.side === 'enemy' && living(u));
+    const ours = inRing(d, (u) => own(u)), helpers = inRing(d, (u) => !!u.legion && living(u)), foes = inRing(d, (u) => u.side === 'enemy' && living(u));
     if (!d.ours) {
       if (i !== frontBefore + 1 || (i === last && living(c.captain))) { d.held = Math.max(0, d.held - dt * 2); continue; }
       if (ours > 0 && foes === 0) d.held += dt * (ours >= STREET.captureMany ? STREET.captureFast : 1);
@@ -550,7 +550,7 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
   }
 }
 
-/** The freed who lived, as 포로 for the army's 포로 부대 (room allowing). */
+/** The freed who lived: they join the army as soldiers after the fight (room allowing). */
 export function freedSoldiers(c: StreetBattle, nextId: () => number): Soldier[] {
   return c.freed.filter(living).map((u) => ({ id: nextId(), kind: u.kind, tier: UNITS[u.kind].tier ?? 1, xp: 0, squad: 1 }));
 }

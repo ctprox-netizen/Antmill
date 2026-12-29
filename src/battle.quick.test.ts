@@ -823,21 +823,6 @@ for (const realm of ['bandits', 'pirates'] as const) test(`${realm} 구출형 �
   assert.equal(risen, host, `${realm}: ${risen} came, the host was ${host}`);
 });
 
-test('포로: a prisoner called into a won fight gets a battle record, and can earn a name like a soldier', async () => {
-  const { recordBattleHistory, awardVeteranNames } = await import('./army.ts');
-  const army = newArmy(1, ['swordsman'], 51);
-  const p = { id: 7001, kind: 'skeleton' as const, xp: 0, squad: 1, tier: 1 };
-  army.prisoners = [p];
-  const res = { won: true, kills: new Map([[p.id, 4]]), xp: new Map([[p.id, 10]]), heroKills: new Map(), fallen: [], fallenHeroes: [] } as any;
-  recordBattleHistory(army, res);
-  assert.equal((p as any).history?.battles, 1);
-  assert.equal((p as any).history?.kills, 4);
-  (p as any).history = { battles: 99, kills: 999, survived: 99, falls: 0, bestIsland: 9 };
-  let named = false;
-  for (let island = 1; island < 400 && !named; island++) { army.island = island; named = awardVeteranNames(army, res).named.includes(p as any); }
-  assert.ok(named && (p as any).name, 'a long-serving prisoner is given a name');
-});
-
 test('망자 무리: a wave of the dead of three or more marches as one band, then breaks on the living', () => {
   for (const seed of [61, 62, 63, 64, 65]) {
     const army = newArmy(1, Array(7).fill('swordsman'), seed);

@@ -50,7 +50,7 @@ export interface Army {
   contract?: UnitKind[]; // 계약 용병단: the company hired for the next plain fight
   guideNamed?: boolean; guideWounded?: boolean; // 입문: the run's first name and first wound have come (each once, sure to)
   guide?: GuideStep[]; // 입문 해금 (0단계): the systems opened so far this run; absent, every system is open
-  prisoners?: Soldier[]; // 포로 징집: captured foes (tier: their 등급), squad 1 in the 포로 부대, 0 waiting
+  prisoners?: Soldier[]; // 옛 저장의 포로 부대 (0.312.0 이전): fixEquipment moves them into soldiers
 }
 
 export const HERO_POOL: Pick<Hero, 'id' | 'name' | 'kind' | 'look'>[] = HERO_DEFS.map(({ id, name, kind }) => ({ id, name, kind, look: heroLook(id) }));
@@ -931,23 +931,6 @@ export function promote(s: Soldier, to: UnitKind, army?: Army): boolean {
   return dropUnfit(army, s);
 }
 
-/** 포로 징집: where a prisoner may climb, along its own people's tree (husk → root → a line, up the line), or a special's 등급. */
-export function prisonerSteps(p: Pick<Soldier, 'kind' | 'tier'>): { kind: UnitKind; tier: number; cost: number }[] {
-  const tier = p.tier ?? 1, line = foeLine(p.kind);
-  const tree = Object.values(FOE_TREES).find((t) => t.zero === p.kind || t.root === p.kind || t.lines.some((l) => l.includes(p.kind)) || t.specials.includes(p.kind));
-  if (!tree || BOSS_KINDS_ALL.has(p.kind)) return [];
-  if (p.kind === tree.zero) return [{ kind: tree.root, tier: 1, cost: PRISONER.xp[0] }];
-  if (p.kind === tree.root) return tree.lines.map((l) => ({ kind: l[0], tier: 1, cost: PRISONER.xp[1] }));
-  if (line) { const i = line.indexOf(p.kind); return i < line.length - 1 ? [{ kind: line[i + 1], tier: foeTierOf(i + 3), cost: PRISONER.xp[i + 2] }] : []; }
-  return tier < 3 ? [{ kind: p.kind, tier: tier + 1, cost: PRISONER.xp[tier + 1] }] : [];
-}
-export const prisonerPromotions = (p: Soldier) => prisonerSteps(p).filter((s) => p.xp >= s.cost);
-export function promotePrisoner(p: Soldier, to: { kind: UnitKind; tier: number }, army?: Army): boolean {
-  const step = prisonerPromotions(p).find((s) => s.kind === to.kind && s.tier === to.tier);
-  if (!step) throw new Error(`${p.kind} cannot become ${to.kind}`);
-  p.xp -= step.cost; (p.promotionHistory ??= [p.kind]).push(to.kind); p.kind = to.kind; p.tier = to.tier;
-  return dropUnfit(army, p);
-}
 
 export interface BattleResult {
   won: boolean;
@@ -987,7 +970,7 @@ export function recordBattleHistory(army: Army, res: BattleResult) {
     if (res.fallenHeroes.includes(hero.id)) h.falls++; else h.survived++;
     h.bestIsland = Math.max(h.bestIsland, army.island);
   }
-  for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) { // 포로 too: called into the fight, it has its own record
+  for (const s of army.soldiers) {
     if (!res.xp.has(s.id)) continue; // soldiers waiting at camp did not take part
     const h = s.history ??= { battles: 0, kills: 0, survived: 0, falls: 0, bestIsland: 0 };
     h.battles++;
@@ -1056,7 +1039,7 @@ const veteranAwardRoll = (army: Army, s: Soldier, epithet: boolean): boolean =>
   rng(army.seed * 131 + s.id * 7919 + army.island * 104729 + (epithet ? 15485863 : 0))() < VETERAN.awardChance;
 /** A name from the soldier's own people, one no one in the army (or on its roll of the dead) bears. */
 export function giveName(army: Army, s: Soldier) {
-  const taken = new Set([...army.heroes.map(h => h.name), ...[...army.soldiers, ...(army.prisoners ?? [])].flatMap(x => x.name ? [x.name] : []), ...(army.fallenVeterans ?? []).map(x => x.name)]);
+  const taken = new Set([...army.heroes.map(h => h.name), ...army.soldiers.flatMap(x => x.name ? [x.name] : []), ...(army.fallenVeterans ?? []).map(x => x.name)]);
   const pool = namesOf(UNITS[s.kind].origin), random = rng(army.seed * 131 + s.id * 7919);
   const left = pool.filter(n => !taken.has(n)), choices = left.length ? left : pool, root = choices[Math.floor(random() * choices.length)];
   let name = root;
@@ -1088,9 +1071,9 @@ export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldi
     ? army.soldiers.filter((s) => res.xp.has(s.id) && !res.fallen.includes(s.id) && (s.history?.battles ?? 0) >= VETERAN.guideNameBattles)
       .sort((a, b) => (b.history!.kills - a.history!.kills) || (b.history!.battles - a.history!.battles))[0]
     : undefined;
-  const taken = new Set([...army.heroes.map(h => h.name), ...[...army.soldiers, ...(army.prisoners ?? [])].flatMap(s => s.name ? [s.name] : []),
+  const taken = new Set([...army.heroes.map(h => h.name), ...army.soldiers.flatMap(s => s.name ? [s.name] : []),
     ...(army.fallenVeterans ?? []).map(s => s.name)]);
-  for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) { // 포로 earn names and epithets in the fights they are called into
+  for (const s of army.soldiers) {
     if (!res.xp.has(s.id)) continue;
     if (!s.name && (s === guideFirst || (earnsName(s.history) && veteranAwardRoll(army, s, false)))) {
       const pool = namesOf(UNITS[s.kind].origin);
@@ -1180,21 +1163,16 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
     if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0)) * (res.xpMul?.get(id) ?? 1)); // 눈썰미 · 둔함 · 신병 훈련
   }
   // 대기: those left at camp still learn a little from an island won
-  for (const p of army.prisoners ?? []) p.xp += PRISONER.battleXp; // 포로: the same few points after every fight, called in, left out or waiting alike
-  // 포로 승급 (0.244): 경험치가 차면 버튼 없이 저절로, 갈래가 여럿이면 무작위로
-  for (const p of army.prisoners ?? []) for (let n = 0, ways = prisonerPromotions(p); ways.length && n < 8; n++, ways = prisonerPromotions(p))
-    promotePrisoner(p, ways[Math.floor(rng(army.seed * 911 + p.id * 31 + army.island * 7 + n)() * ways.length)], army);
   if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0)));
   // First fall: a 50% chance to be wounded, otherwise no lasting effect; a wounded soldier who falls again dies.
   // A wound incurred in this battle cannot heal immediately; only earlier wounds are eligible.
   const injured: string[] = [], dead: UnitKind[] = [], deadNames: string[] = [], fallenLegends: string[] = [], fallenSoldiers: FallenVeteran[] = [];
   const faces: NonNullable<Report['faces']> = { dead: [], injured: [], recovered: [], revealed: [] };
-  for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) {
+  for (const s of army.soldiers) {
     if (!res.fallen.includes(s.id)) continue;
-    if (s.hurt && !(hasOp(army, 'medics') && army.soldiers.includes(s) && army.rand() < PERK_FX.medicsSurvive)) { // 야전 의무대: now and then the twice-fallen pulls through, still hurt
+    if (s.hurt && !(hasOp(army, 'medics') && army.rand() < PERK_FX.medicsSurvive)) { // 야전 의무대: now and then the twice-fallen pulls through, still hurt
       if (s.equipment) { const stock = army.equipmentInventory ??= {}; stock[s.equipment] = (stock[s.equipment] ?? 0) + 1; }
-      const list = army.soldiers.includes(s) ? army.soldiers : army.prisoners!;
-      list.splice(list.indexOf(s), 1);
+      army.soldiers.splice(army.soldiers.indexOf(s), 1);
       dead.push(s.kind);
       deadNames.push(soldierLabel(s)); faces.dead.push({ kind: s.kind, name: soldierLabel(s) });
       if (s.legend) fallenLegends.push(s.legend);
@@ -1241,7 +1219,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
     mercs = { n: res.mercs.n, came: res.mercs.came, lost: res.mercs.lost, routed: res.mercs.routed, ...(joined ? { joined } : {}) };
   }
   if (res.won) {
-    for (const unit of [...army.soldiers, ...(army.prisoners ?? []), ...army.heroes]) {
+    for (const unit of [...army.soldiers, ...army.heroes]) {
       if (!unit.hurt) continue;
       const hero = 'perks' in unit;
       const fell = hero ? res.fallenHeroes.includes(unit.id) : res.fallen.includes(unit.id);
@@ -1325,16 +1303,12 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
 }
 
 
-/** 개발자 모드: every soldier (and prisoner) always has the experience for its dearest next step, so any promotion can be tried. */
+/** 개발자 모드: every soldier always has the experience for its dearest next step, so any promotion can be tried. */
 export function fillDeveloperXp(army: Army) {
   if (!army.developerMode) return;
   for (const s of army.soldiers) {
     const need = Math.max(0, ...(PROMOTIONS[s.kind] ?? []).map((to) => promoteCost(s.kind, to)));
     if (need > s.xp) s.xp = need;
-  }
-  for (const p of army.prisoners ?? []) {
-    const need = Math.max(0, ...prisonerSteps(p).map((s) => s.cost));
-    if (need > p.xp) p.xp = need;
   }
 }
 /** 개발자 모드 편성: one soldier of a kind straight into the army (no gold, no village), or the last of that kind taken out. */

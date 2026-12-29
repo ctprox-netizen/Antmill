@@ -5,7 +5,7 @@ import {COMMON_HEROES} from './heroes.ts';
 import {makeChapter4Clash,startClashBattle,stepClashBattle,clashFor,legionPeople,legionKindsOf} from './chapter4Clash.ts';
 import {UNITS} from './data.ts';
 import {extendChapter4,makeRoute,routePeoples} from './route.ts';
-import {callPrisoners,tileAt} from './battle.ts';
+import {tileAt} from './battle.ts';
 import {walk,type Tile} from './island.ts';
 import {toWorld} from './hex.ts';
 import {CLASH} from './data.ts';

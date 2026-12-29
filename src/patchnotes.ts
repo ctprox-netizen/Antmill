@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.313.0', d: '2026-12-29', items: [
+    '포로 부대 정리 마무리: 전투 중 포로 부대 호출(노예 버튼·T 키)과 편성 화면의 포로 칸이 완전히 없어졌습니다.',
+    '조작 도움말과 단축키 설정에서 「포로 부대 호출」이 빠졌습니다.',
+  ] },
   { v: '0.312.0', d: '2026-12-29', items: [
     '포로 부대 정리: 따로 불러내던 포로 부대가 없어지고, 포로는 일반 병사로 합류합니다. 부대에 넣어 직접 조종할 수 있습니다.',
     '새 유물 「포로 징집」(희귀): 전투에 이기면 쓰러뜨린 적 1명이 낮은 확률로 대기 병사로 합류합니다 (빈자리가 있을 때). 적 병종은 아군 쪽 승급 트리를 따릅니다.',

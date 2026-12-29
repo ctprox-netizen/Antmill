@@ -92,7 +92,7 @@ export interface ThroneBattle {
 const encounters = new WeakMap<Battle, ThroneBattle>();
 export const throneFor = (b: Battle) => encounters.get(b);
 const living = (u: Unit) => !u.fallen;
-const own = (u: Unit) => u.side === 'ally' && !u.legion && !u.prisoner && !u.sideshow && living(u);
+const own = (u: Unit) => u.side === 'ally' && !u.legion && !u.sideshow && living(u);
 const dist = (a: P, b: P) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Set a unit down at a spot outright (place() only steps to a neighbouring tile). */
 const jump = (b: Battle, u: Unit, x: number, z: number) => { const t = tileAt(b, x, z); if (!t || t.wall) return; u.x = x; u.z = z; u.tile = t; u.route = null; };
