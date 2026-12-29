@@ -564,7 +564,7 @@ const hurtHero = (a: Army) => { const h = fitHero(a); if (!h) return hurt(a); h.
 const ranged = (s: Soldier) => !!UNITS[s.kind].ranged;
 const xpSome = (a: Army, test: (s: Soldier) => boolean, n: number) => { const v = Math.round(n * MEETING.xp * shell(a)); let c = 0; for (const s of a.soldiers) if (test(s)) { s.xp += v; c++; } put({ k: 'none', what: c ? `원거리 병사 ${c}명 경험치 +${v}` : '해당 병사 없음' }); };
 /** 낡은 지도: the meetings of the next steps show what they are on the map */
-const reveal = (a: Army, steps: number) => { let n = 0; for (let r = a.route.row + 1; r <= a.route.row + steps && r < a.route.rows.length; r++) for (const pl of a.route.rows[r]) if (pl.type === 'event' && !pl.revealed) { pl.revealed = true; n++; } put({ k: 'none', what: n ? `앞길 사건 ${n}곳 정체 공개` : '앞길에 숨은 사건 없음' }); };
+const reveal = (a: Army, steps: number) => { let n = 0; for (let r = a.route.row + 1; r <= a.route.row + steps && r < a.route.rows.length; r++) for (const pl of a.route.rows[r]) if ((pl.type === 'event' || pl.ambush) && !pl.revealed) { pl.revealed = true; n++; } put({ k: 'none', what: n ? `앞길 사건 ${n}곳 정체 공개` : '앞길에 숨은 사건 없음' }); };
 const desertOdds = (a: Army) => Math.min(0.85, 0.35 + 0.1 * count(a, (s) => s.xp >= 60));
 
 Object.assign(STORY_WINS, {

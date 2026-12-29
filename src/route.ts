@@ -8,7 +8,7 @@ export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goa
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
 /** One cell of a village's hiring board: who can be hired there; sold once taken. */
 export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean; traits?: TraitId[]; hidden?: TraitId } // traits: the would-be soldier's 기질 (hidden: a second, unseen till its first fight)
-export interface Place { sig?: import('./data.ts').SigKind; legend?: string | null; legendHired?: true; revealed?: true; scene?: string; storyNote?: string; storyLast?: import('./roadStory.ts').StoryLast; storyLoot?: number; storyDigs?: number; storyWin?: string; foreignHouse?: Origin; type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true; clash?: true; convoy?: true; street?: true; throne?: true; stub?: true; locked?: true; title?: string; allyVillage?: true; skipped?: true }
+export interface Place { ambush?: true; sig?: import('./data.ts').SigKind; legend?: string | null; legendHired?: true; revealed?: true; scene?: string; storyNote?: string; storyLast?: import('./roadStory.ts').StoryLast; storyLoot?: number; storyDigs?: number; storyWin?: string; foreignHouse?: Origin; type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true; clash?: true; convoy?: true; street?: true; throne?: true; stub?: true; locked?: true; title?: string; allyVillage?: true; skipped?: true }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 /** 4장's road keeps what one place leaves for the next: the carts that came through the forest (for the siege's rams), the
  *  siege's preparation chosen, and the palace spy hired (for the boss, once it is made). */
@@ -218,6 +218,49 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     if (type === 'elite') p.elite = ELITE_LIST[Math.floor(rand() * ELITE_LIST.length)];
   });
   }
+  // 갈림길 (슬더스식): where a place branches, its ways on are not two of one kind (two elites, villages, camps or meetings);
+  // a second elite becomes a fight, a second stop becomes another kind of stop where one fits (the fights a road holds stay as they were)
+  const stopKinds: PlaceType[] = ['event', 'village', 'camp'];
+  for (let r = 0; r < steps - 1; r++) for (const p of rows[r]) {
+    if (p.next.length < 2 || r + 1 === ROUTE.campRow || r + 1 === G) continue;
+    const seenKinds = new Set<PlaceType>();
+    for (const j of p.next) {
+      const q = rows[r + 1][j], t = q.type;
+      if (t === 'battle' || t === 'goal' || (r + 1 === ROUTE.shopRow && j === shopAt)) { seenKinds.add(t); continue; }
+      if (!seenKinds.has(t)) { seenKinds.add(t); continue; }
+      if (t === 'elite') { q.type = 'battle'; delete q.elite; seenKinds.add('battle'); continue; }
+      const near = new Set<PlaceType>([...rows[r].filter((x) => x.next.includes(j)).map((x) => x.type), ...q.next.map((k) => rows[r + 2]?.[k]?.type).filter((x): x is PlaceType => !!x)]);
+      const other = stopKinds.find((k) => k !== t && !seenKinds.has(k) && !near.has(k) && !(k === 'camp' && Math.abs(ROUTE.campRow - (r + 1)) === 1));
+      if (!other) continue;
+      q.type = other; q.field = null; delete q.event; q.origin = null; q.stock = 1;
+      if (other === 'village') { q.origin = peoples[Math.floor(rand() * peoples.length)]; stockVillage(q, r + 1); }
+      else if (other === 'event') q.event = drawEvent();
+      seenKinds.add(other);
+    }
+  }
+  // 정예 사냥 (슬더스식): a map holds a road that meets two elites, for the army that wants their relics; the others can still pass them by
+  const roadsOf = () => {
+    const out: number[][][] = [];
+    const walk = (r: number, i: number, path: number[][]) => { const n = [...path, [r, i]]; if (r >= steps - 1) { out.push(n); return; } for (const j of rows[r][i].next) walk(r + 1, j, n); };
+    rows[0].forEach((_, i) => walk(0, i, []));
+    return out;
+  };
+  for (let guard = 0; guard < 4; guard++) {
+    const roads = roadsOf(), elitesOn = (road: number[][]) => road.filter(([r, i]) => rows[r][i].type === 'elite').length;
+    const most = Math.max(...roads.map(elitesOn));
+    if (most >= ROUTE.eliteHunt) break;
+    const isE = (r: number, i: number) => rows[r]?.[i]?.type === 'elite';
+    const can = roads.filter((road) => elitesOn(road) === most).flatMap((road) => road.filter(([r, i]) => {
+      const q = rows[r][i];
+      if (q.type !== 'battle' || r < ROUTE.eliteFrom || r === G || r >= ROUTE.campRow) return false;
+      const parents = rows[r - 1].filter((x) => x.next.includes(i));
+      if (parents.some((x) => x.type === 'elite') || q.next.some((k) => isE(r + 1, k))) return false; // never two elites in a row
+      return parents.every((x) => x.next.length < 2 || x.next.some((k) => k !== i && !isE(r, k))); // a fork still has a way round it
+    }));
+    if (!can.length) break;
+    const [r, i] = can[Math.floor(rand() * can.length)], q = rows[r][i];
+    q.type = 'elite'; q.elite = ELITE_LIST[Math.floor(rand() * ELITE_LIST.length)];
+  }
   // one of each goal, in a shuffled order
   const goals = [...GOAL_LIST].sort(() => rand() - 0.5);
   rows[G].forEach((p, i) => (p.goal = goals[i % goals.length]));
@@ -250,7 +293,9 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     const pick = (strict: boolean) => short.filter(([r, i], k) => r > 0 && r !== G && r !== ROUTE.campRow && !ROUTE.fightRows.includes(r) && (strict ? swappable(rows[r][i]) : firm(rows[r][i]))
       && !isV(r - 1, short[k - 1]?.[1]) && !isV(r + 1, short[k + 1]?.[1])
       && !rows[r - 1].some((q) => q.next.includes(i) && q.type === 'village') && !rows[r][i].next.some((j) => rows[r + 1]?.[j]?.type === 'village'));
-    const strictCan = pick(true), can = strictCan.length ? strictCan : pick(false);
+    // a fork's ways on stay two kinds where they can: a place whose sibling is already a village comes last
+    const twin = ([r, i]: number[]) => rows[r - 1].some((q) => q.next.includes(i) && q.next.some((j) => j !== i && rows[r][j].type === 'village'));
+    const strictCan = pick(true), lone = strictCan.filter((x) => !twin(x)), can = lone.length ? lone : strictCan.length ? strictCan : pick(false);
     if (!can.length) break;
     const plain = can.filter(([r, i]) => rows[r][i].type === 'battle' && !rows[r][i].mode), from = plain.length ? plain : can; // a plain fight first
     const [r, i] = from[Math.floor(rand() * from.length)], q = rows[r][i];
@@ -266,11 +311,28 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     const villageNear = (r: number, i: number) => rows[r - 1]?.some((q, j) => q.next.includes(i) && q.type === 'village') || rows[r][i].next.some((j) => rows[r + 1]?.[j]?.type === 'village');
     // a plain fight first, away from other villages; on the short road, any fight or meeting (never the goal, the peddler or the camp)
     const all = rows.flatMap((row, r) => row.map((q, i) => ({ q, r, i }))).filter(({ q, r }) => r > 0 && r < ROUTE.campRow && r !== G && !ROUTE.fightRows.includes(r) && (q.type === 'battle' || q.type === 'camp' || q.type === 'elite' || (q.type === 'event' && q.event !== 'merchant')));
-    const apart = all.filter(({ r, i }) => !villageNear(r, i)), plainApart = apart.filter(({ q }) => q.type === 'battle' && !q.mode && !q.sig);
+    const twinOf = (r: number, i: number) => rows[r - 1].some((q) => q.next.includes(i) && q.next.some((j) => j !== i && rows[r][j].type === 'village'));
+    const apart0 = all.filter(({ r, i }) => !villageNear(r, i)), apartLone = apart0.filter(({ r, i }) => !twinOf(r, i)), apart = apartLone.length ? apartLone : apart0, plainApart = apart.filter(({ q }) => q.type === 'battle' && !q.mode && !q.sig);
     const soft = apart.filter(({ q }) => q.type !== 'elite'); // an elite only when nothing else will do
     const can = plainApart.length ? plainApart : soft.length ? soft : apart;
     const pick = can[Math.floor(rand() * can.length)];
     if (pick) { const q = pick.q; q.type = 'village'; q.origin = o; q.field = null; delete q.mode; delete q.event; delete q.elite; q.stock = 0; stockVillage(q, pick.r); counts.set(o, 1); }
+  }
+  // the fork rule once more after the guarantees: of two sibling villages, one becomes a meeting where every road through it keeps a village
+  // and its people still has another
+  {
+    const roads = roadsOf();
+    for (let r = 1; r < steps; r++) for (const p of rows[r - 1]) {
+      const vs = p.next.filter((j) => rows[r][j].type === 'village');
+      for (const j of vs.slice(1)) {
+        const q = rows[r][j], through = roads.filter((road) => road[r]?.[1] === j);
+        const keeps = through.every((road) => road.filter(([a, b]) => rows[a][b].type === 'village').length > ROUTE.villagesPerRoad);
+        const people = rows.flat().filter((x) => x !== q && x.type === 'village' && x.origin === q.origin).length > 0;
+        const near = [...rows[r - 1].filter((x) => x.next.includes(j)), ...q.next.map((k) => rows[r + 1]?.[k]).filter(Boolean)].some((x) => x!.type === 'event');
+        if (!keeps || !people || near) continue;
+        q.type = 'event'; q.origin = null; q.stock = 1; delete q.equipmentWares; q.event = drawEvent();
+      }
+    }
   }
   // 세력 고유 전투: one or two plain fights in a single row become the realm's own (a road crosses each row once: never two on it)
   const sigKind = SIG_OF[realm];
@@ -298,6 +360,12 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
       if (candidates.length) candidates[Math.floor(rare() * candidates.length)].event = 'nobleCompany';
     }
   }
+  // 매복 (슬더스의 물음표 전투): a few plain fights off the fixed steps hide under the meeting's veil; the map shows "?" and the army
+  // learns it is a fight only when it walks in (its own draw: the map above stays as it was)
+  const amb = rng(seed * 4241 + chapter * 17);
+  rows.forEach((row, r) => row.forEach((p) => {
+    if (amb() < ROUTE.ambushShare && p.type === 'battle' && !p.sig && r > 0 && r !== G && r < ROUTE.campRow && !ROUTE.fightRows.includes(r)) p.ambush = true;
+  }));
   return { chapter, peoples, rows, row: -1, col: 0, trail: [], realm };
 }
 

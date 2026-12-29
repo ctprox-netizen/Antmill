@@ -1224,6 +1224,8 @@ export const ROUTE = {
   villageShare: 0.11, // a little more often: the last fixed village became a camp
   villageWares: 2, // gear a village's stall sells
   villageStock: 6, // recruits a village can spare; a village is a meaningful recovery stop (0.315: one sure village a road, so it holds more)
+  eliteHunt: 2, // 정예 사냥: a map holds a road with this many elites where it can (the fork rule leaves a way round them)
+  ambushShare: 0.2, // 매복: of the plain fights off the fixed steps, this many hide as "?" on the map
   villagesPerRoad: 1, // every road to the general passes at least this many villages
   campShare: 0.06, eventShare: 0.25, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)

@@ -2867,7 +2867,7 @@ function drawMap() {
     if (!dev && (ri < r.row || (ri === r.row && i !== r.col))) g.classList.add('past');
     if (ri < r.row && r.trail[ri] === i) g.classList.add('been');
     // 랜덤 이벤트: a meeting on the road is not known till the army walks into it
-    const veiled = !dev && p.type === 'event' && !p.revealed && !current && !(ri < r.row && r.trail[ri] === i);
+    const veiled = !dev && (p.type === 'event' || !!p.ambush) && !p.revealed && !current && !(ri < r.row && r.trail[ri] === i);
     const name = veiled ? '알 수 없는 사건' : p.coastAssault ? '해안 관문 돌파' : p.clash ? '성벽 공성전' : p.convoy ? '공성 자재 호위' : p.street ? '왕도 시가전' : p.throne ? '왕궁 결전' : p.title ? p.title : p.stub ? (p.type === 'boss' ? '왕궁 결전 · 준비 중' : '준비 중인 전장') : !practiceStage && r.row < 0 && ri === 0 ? `${fieldName(p.field!)} ${inlandRealm(realmOf(r))?'진입로':'상륙지'}` : p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `${bossName()} · ${fieldName(p.field!)}`
       : p.type === 'elite' ? `정예 · ${eliteName(p.elite!)}` : p.type === 'camp' ? '야영지' : p.goal ? goalName(p.goal)
       : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : fieldName(p.field!);
@@ -2879,7 +2879,7 @@ function drawMap() {
     if (p.goal) g.classList.add('goal');
     const been = ri < r.row && r.trail[ri] === i || (current && (!isCombatPlace(p) || !!p.cleared));
     // a coin: a gold rim round a face of the place's colour, the picture on it; where the army has been, a tick
-    const face = been ? 'been' : p.goal ? 'goal' : shop ? 'shop' : p.type;
+    const face = been ? 'been' : p.goal ? 'goal' : shop ? 'shop' : veiled ? 'event' : p.type;
     const corners = Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 3 * k - Math.PI / 2; return `${(x + Math.cos(a) * rad).toFixed(1)},${(y + Math.sin(a) * rad).toFixed(1)}`; }).join(' ');
     const spikes = p.type === 'boss' ? `<path class="spikes" d="${Array.from({ length: 16 }, (_, k) => { const a = (k / 16) * Math.PI * 2 - Math.PI / 2, d = rad * (k % 4 === 0 ? 1.42 : k % 2 ? 1.02 : 1.2); return `${k ? 'L' : 'M'}${(x + Math.cos(a) * d).toFixed(1)} ${(y + Math.sin(a) * d).toFixed(1)}`; }).join('')}z"/>` : '';
     const nodeShape = `<polygon class="node-rim" points="${corners}"/><polygon class="node-face" points="${Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 3 * k - Math.PI / 2; return `${(x + Math.cos(a) * (rad - 4 * big)).toFixed(1)},${(y + Math.sin(a) * (rad - 4 * big)).toFixed(1)}`; }).join(' ')}"/>`;
@@ -2906,7 +2906,7 @@ function drawMap() {
       : p.type === 'event' ? (p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '폐허' : '사건') : '전투';
     // the next places are scouted: their whole host is known (the island number is certain only for them)
     const scoutAhead = hasOp(army, 'mapmaker') && isCombatPlace(p) && ri > r.row && ri <= r.row + PERK_FX.scoutRows; // 지도 제작자: two rows ahead
-    const originalHost = practiceStage ? (ri === 4 ? escapeHost('harbor') : null) : (!dev && (reachable || scoutAhead)) || (current && isCombatPlace(p) && !p.cleared) ? hostAt(ri, i) : null;
+    const originalHost = veiled ? null : practiceStage ? (ri === 4 ? escapeHost('harbor') : null) : (!dev && (reachable || scoutAhead)) || (current && isCombatPlace(p) && !p.cleared) ? hostAt(ri, i) : null;
     // The footer is deliberately minimal: place name, enemy unit portraits, and the move action.
     const activate = () => {
       if (current && isCombatPlace(p) && !p.cleared) { showSetup(true); return; }
@@ -3018,6 +3018,7 @@ function scouted(p: Place): Node[] {
     if (p.event === 'merchant' || p.event === 'ruins') return [line(p.event === 'merchant' ? '유물' : '남은 유물', wares(army, p).map((r) => RELICS[r].name).join(', '))];
     return [line('선택지', meetGoldText(army, meetXpText(EVENTS[p.event].options.join(' / '))))];
   }
+  if (p.ambush) return [line('정찰', '사건이 아니라 매복한 적 부대')];
   if (p.type === 'camp') return [line('야영지', `집중 훈련·보급·간호 중 하나, 휴식 회복 ${Math.round(CAMP.healChance * campMul(army) * 100)}%`)];
   return [];
 }
@@ -3052,7 +3053,7 @@ function enter(col: number, row?: number) {
   { const id = p.clash ? 'clash' : p.convoy ? 'convoy' : p.street ? 'street' : p.throne ? 'throne' : null; if (id) { void playStory(id).then(() => showSetup(true)); return; } } // 4장's fields: each its scene first
   if (p.type === 'village') { keep('here'); showVillage(p); }
   else if (p.type === 'camp' || p.type === 'event') showStop(p);
-  else showSetup(true);
+  else { if (p.ambush && !p.cleared) toast('매복! 길 위의 사건은 적의 덫이었다'); showSetup(true); }
 }
 
 $('squads-btn').onclick = () => {

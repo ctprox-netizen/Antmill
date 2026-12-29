@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeRoute, choices, go, finished, isCombatPlace, type Route } from './route.ts';
+import { makeRoute, choices, go, finished, isCombatPlace, type Route, type Place } from './route.ts';
 import { GOAL, ROUTE, WAVES, wavesFor } from './data.ts';
 
 /** Every path from the start to the general, as lists of place types. */
@@ -216,4 +216,25 @@ test('원정 길이: a chapter holds four ordinary fights on average, and the ge
     }
     assert.ok(Math.abs(fights / roads - 4) < 0.25, `chapter ${ch}: ${fights / roads} fights a road`);
   }
+});
+
+test('슬더스식 지도: elite hunting roads, forks of two kinds, ambushes under the "?"', () => {
+  let maps = 0, hunt = 0, forks = 0, twins = 0, amb = 0;
+  for (let seed = 1; seed <= 200; seed++) for (const ch of [1, 2, 3]) {
+    const r = makeRoute(seed, ch), steps = r.rows.length - 1; maps++;
+    const roads: Place[][] = [];
+    const walk = (ri: number, i: number, path: Place[]) => { const n = [...path, r.rows[ri][i]]; if (ri >= steps - 1) { roads.push(n); return; } for (const j of r.rows[ri][i].next) walk(ri + 1, j, n); };
+    r.rows[0].forEach((_, i) => walk(0, i, []));
+    if (Math.max(...roads.map((x) => x.filter((p) => p.type === 'elite').length)) >= ROUTE.eliteHunt) hunt++;
+    r.rows.forEach((row, ri) => row.forEach((p) => {
+      if (p.ambush) { amb++; assert.equal(p.type, 'battle'); assert.ok(!p.sig && ri > 0 && ri !== GOAL.row && ri < ROUTE.campRow && !ROUTE.fightRows.includes(ri)); }
+      if (p.next.length < 2 || ri + 1 === ROUTE.campRow || ri + 1 >= steps) return;
+      forks++;
+      const kinds = p.next.map((j) => r.rows[ri + 1][j].type).filter((t) => t !== 'battle' && t !== 'goal');
+      if (new Set(kinds).size < kinds.length) twins++;
+    }));
+  }
+  assert.ok(hunt / maps > 0.75, `maps with an elite hunting road ${hunt}/${maps}`);
+  assert.ok(twins / forks < 0.12, `forks into two of a kind ${twins}/${forks}`);
+  assert.ok(amb / maps > 0.25 && amb / maps < 0.7, `ambushes a map ${amb / maps}`);
 });
