@@ -1,7 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
 import { doctrineOffer, openDoctrines, DOCTRINES, DOCTRINE_LIST, type DoctrineId } from './doctrine.ts';
-import { REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { squadSlots, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -176,15 +176,22 @@ export function joinHero(army: Army, id: number, face: HeroFace = offeredFace(ar
   army.heroes.push({ ...h, ...face, perks: [] });
 }
 
-/** 부대: soldiers are formed into this many squads before a fight; heroes stand apart. */
-export const SQUADS = 3;
+/** 부대: soldiers are formed into at most this many squads before a fight; as many open as the muster allows (squadsOpen). */
+export const SQUADS = 4;
+/** 부대 칸: the squads open now, 2 to 4 as the muster grows. */
+export const squadsOpen = (army: Army) => squadSlots(capsOf(army).muster);
 export const squadOf = (s: Soldier) => s.squad ?? 1;
-/** Move a soldier on to the next squad (1→2→3→1). */
-export function nextSquad(s: Soldier) { s.squad = (squadOf(s) + 1) % (SQUADS + 1); } // 1→2→3→대기→1
+/** Move a soldier on to the next squad (1→2→…→대기→1). */
+export function nextSquad(s: Soldier, open = SQUADS) { s.squad = (squadOf(s) + 1) % (open + 1); }
+/** A squad no longer open (an old save, a smaller muster): its soldiers and heroes go to the last open one. */
+export function fitSquads(army: Army) {
+  const open = squadsOpen(army);
+  for (const x of [...army.soldiers, ...army.heroes]) if ((x.squad ?? 1) > open) x.squad = open;
+}
 /** 출전: soldiers not waiting at camp. */
 export const mustered = (army: Army) => army.soldiers.filter((s) => squadOf(s) > 0);
 /** A hero stands apart (0) or in a squad: 따로→1→2→3→따로. */
-export function nextHeroSquad(h: Hero) { h.squad = (heroSquadOf(h) + 1) % (SQUADS + 1); }
+export function nextHeroSquad(h: Hero, open = SQUADS) { h.squad = (heroSquadOf(h) + 1) % (open + 1); }
 /** A hero's 부대, as a soldier's: 0 waits at camp. */
 export const heroSquadOf = (h: Hero) => h.squad ?? 1;
 
@@ -925,7 +932,7 @@ export interface BattleResult {
   huts?: [number, number]; // 오두막: standing, of how many
   felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the foes of the scouted host the army put down
   xpMul?: Map<number, number>; // 신병 훈련: soldier id -> what the fight teaches it, as a multiplier
-  docs?: { id: DoctrineId; tier: number; n: number }[]; // 교리: each held one's step in this fight
+  docs?: { id: DoctrineId; tier: number; n: number; q?: number; capped?: boolean }[]; // 부대 교리: each squad.s doctrines at work in this fight
   empty?: number; // the places of the muster left empty
   deedKills?: { mace: number; axe: number }; // 해금 기록
 }
@@ -1134,7 +1141,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   army.lostRun = (army.lostRun ?? 0) + dead.length; // 전사자의 맹세
   for (const s of army.soldiers) { const o = UNITS[s.kind].origin; if (o && isHouse(o) && !(army.housesSeen ??= []).includes(o)) army.housesSeen.push(o); }
   // 신병 훈련: the cut lasts till the next fight; its last step makes one of the recruits who fought and stood ready to promote
-  const drillTier = res.docs?.find((d) => d.id === 'recruitDrill')?.tier ?? 0;
+  const drillTier = Math.max(0, ...(res.docs ?? []).filter((d) => d.id === 'recruitDrill').map((d) => d.tier)); // its highest squad
   for (const s of army.soldiers) { const cut = drillTier >= 2 && (UNITS[s.kind].tier ?? 1) <= 2 && PROMOTIONS[s.kind]?.length ? DOCTRINES.recruitDrill.steps[1][1].recruitCut : undefined; if (cut) s.cut = cut; else delete s.cut; }
   if (drillTier >= 3 && res.won) {
     const pick = army.soldiers.filter((s) => survivors.includes(s.id) && (UNITS[s.kind].tier ?? 1) <= 2 && PROMOTIONS[s.kind]?.length && !promotions(s).length).sort((a, b) => b.xp - a.xp)[0];
@@ -1201,9 +1208,12 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // 보스 전리품: the boss's own two spoils, one to choose (shown like an elite's spoils); none left, a relic as before
   const bossPick = res.won && boss ? bossRelics(realmOf(army.route)).filter((r) => !owns(army, r)) : [];
   if (bossPick.length) army.offer = bossPick;
-  // 교리: beside the boss's relics, two ways of war (the one this fight's muster is nearest, and one more); not after the last boss
+  // 교리 각성: beside the boss's relics, three doctrines to awaken (their third step); first one a squad of this fight already
+  // stood at the third step of, waiting on it, else the one the muster is nearest; not after the last boss
   if (bossPick.length && army.route.chapter < 4) {
     const d = doctrineOffer(fieldedKinds, army.doctrines ?? [], army.developerMode ? DOCTRINE_LIST : openDoctrines(), () => army.rand(), doctrineCtx(army, res.empty));
+    const waiting = (res.docs ?? []).filter((x) => x.capped && !(army.doctrines ?? []).includes(x.id)).map((x) => x.id)[0];
+    if (waiting && d.length && d[0] !== waiting) { const at = d.indexOf(waiting); if (at > 0) d.splice(at, 1); else d.pop(); d.unshift(waiting); }
     if (d.length) army.docOffer = d;
   }
   const bossRelic = res.won && boss && !bossPick.length ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;

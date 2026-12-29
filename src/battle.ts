@@ -1,9 +1,9 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
 import { hasSkill } from './skills.ts';
-import { DOCTRINES, SHATTER, DOC_RULE, doctrineTier, doctrineCount, mergeFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
+import { DOCTRINES, DOCTRINE_LIST, DOCTRINE_TEST, SHATTER, DOC_RULE, SQUAD_FULL, doctrineCount, mergeFx, openDoctrines, squadDoctrines, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally } from './battleWhy.ts';
-import { FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
+import { squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
 const BOSS_OWN_SKIP = new Set<UnitKind>(['varkan', 'roque']); // 섬 보스는 능력치를 직접 맞췄다
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
@@ -320,7 +320,7 @@ export interface Battle {
   rand: () => number;
   nextId: number;
   relics: Set<RelicId>; // the army's spoils at work in this fight
-  docs?: { id: DoctrineId; tier: number; n: number }[]; // 교리: those held, each one's step by the soldiers sent in
+  docs?: { id: DoctrineId; tier: number; n: number; q: number; capped?: boolean }[]; // 부대 교리: each squad (q) and its doctrines at work
   empty?: number; // 소수 정예: the places of the field's muster left empty
   deedKills?: { mace: number; axe: number }; // 해금 기록: foes put down by the army's maces, and shield bearers by its axes
   dt?: number; // the last step's length
@@ -487,13 +487,13 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     if (rel(b, 'horn') && st.ranged && st.ammo === undefined) u.highShot = true; // 활·석궁만: 투척은 원거리 효과를 받지 않음
     if (st.ranged && st.ammo === undefined) u.relicRange = (rel(b, 'royalBow') ? 1 : 0) + (XBOWS.has(u.kind) && rel(b, 'siegeXbow') ? 1.5 : 0);
   }
-  setDoctrine(b, army);
   for (const u of b.units) if (u.side === 'ally') {
     u.form = 'square'; // every fight starts with each squad drawn up in its own 방진 …
-    u.squad = u.hero ? army.heroes.find((h) => h.id === u.armyId)?.squad ?? 1 : army.soldiers.find((s) => s.id === u.armyId)?.squad ?? 1;
+    u.squad = Math.min(squadSlots(capsAt(army.route.chapter, army.route.row).muster), u.hero ? army.heroes.find((h) => h.id === u.armyId)?.squad ?? 1 : army.soldiers.find((s) => s.id === u.armyId)?.squad ?? 1); // a squad no longer open: the last open one
     if (u.hero) u.look = army.heroes.find((h) => h.id === u.armyId)?.look;
   }
   for (const u of b.units) if (u.sellsword) u.squad = SELLSWORD_SQUAD; // no card: it keeps by the army by itself
+  setDoctrine(b, army); // 부대 교리: once each soldier stands in its squad
   musterSquads(b);
   for (const u of b.units) if (u.side === 'ally') u.form = 'base'; // … but stands 자유 from then on: the next order keeps the block as it is, not a formation
   b.tactics = boss ? [] : rollTactics(n, seed, goal ? undefined : mode, asc(army.level, 6));
@@ -2460,30 +2460,43 @@ export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero
 export { WOLF_BANNER, HOUNDS, LASSO } from './data.ts';
 const wolfBannerPace = (b: Battle, u: Unit) => UNITS[u.kind].mounted && u.kind !== 'wolfBanner'
   && b.units.some((h) => h.kind === 'wolfBanner' && h.side === u.side && alive(h) && !h.flee && h.rising <= 0 && d2(h, u) <= WOLF_BANNER.reach) ? WOLF_BANNER.pace : 1;
-/** 교리: its step, by the soldiers it counts among those sent in; the step's numbers set on each of them. */
+/** 부대 교리: in each squad, every open doctrine its soldiers turn on, at its step (the third only once awakened); the step's
+ *  numbers set on that squad's own soldiers it counts (all of them, for the special ones). */
 function setDoctrine(b: Battle, army: Army) {
   const sent = b.units.filter((u) => u.side === 'ally' && !u.hero && u.armyId > 0 && !u.sellsword);
   b.empty = Math.max(0, musterFor(b.island.field, army.route.chapter, army.route.row) - sent.length);
   b.deedKills = { mace: 0, axe: 0 };
-  const held = (army.doctrines ?? []).filter((d) => DOCTRINES[d]);
-  if (!held.length) return;
-  const heroes = b.units.filter((u) => u.side === 'ally' && u.hero && u.armyId > 0);
-  const kinds = sent.map((u) => u.kind), ctx = { lost: army.lostRun ?? 0, merit: heroes.reduce((n, h) => n + (h.merit ?? 0), 0), empty: b.empty };
-  const on = new Map<Unit, DoctrineFx[]>();
+  if (DOCTRINE_TEST.off) return;
+  const awake = (army.doctrines ?? []).filter((d) => DOCTRINES[d]), open = army.developerMode ? DOCTRINE_LIST : [...new Set([...openDoctrines(), ...awake])]; // one awakened is open, whatever its deed
+  const squads = new Map<number, Unit[]>();
+  for (const u of sent) squads.set(u.squad ?? 1, [...(squads.get(u.squad ?? 1) ?? []), u]);
+  const on = new Map<Unit, DoctrineFx[]>(), emptyOf = new Map<Unit, number>();
   const give = (u: Unit, f: DoctrineFx) => on.set(u, [...(on.get(u) ?? []), f]);
-  b.docs = held.map((id) => {
-    const D = DOCTRINES[id], n = doctrineCount(id, kinds, ctx), tier = army.developerMode && army.devDocTier?.[id] !== undefined ? Math.min(army.devDocTier[id]!, D.steps.length) : doctrineTier(n, id); // 개발자 패널: a step set by hand
-    const members = D.measure === 'merit' ? heroes : D.measure ? sent : sent.filter((u) => D.counts(u.kind));
-    if (tier) { const f = D.steps[tier - 1][1]; for (const u of members) give(u, f); }
-    if (tier && D.steps[tier - 1][1].kinFirst) for (const u of members) { // 연합의 깃발: each its own people's first step
-      const o = UNITS[u.kind].origin, kin = isHouse(o) ? 'exileNobles' : (Object.keys(DOCTRINES) as DoctrineId[]).find((d) => DOCTRINES[d].group === 'people' && DOCTRINES[d].origin === o);
-      if (kin) give(u, DOCTRINES[kin].steps[0][1]);
+  b.docs = [];
+  for (const [q, us] of [...squads].sort((x, y) => x[0] - y[0])) {
+    const kinds = us.map((u) => u.kind), empty = Math.max(0, SQUAD_FULL - us.length);
+    for (const u of us) emptyOf.set(u, empty);
+    let list = squadDoctrines(kinds, open, awake);
+    const fixed = army.developerMode ? army.devDocTier : undefined; // 개발자 패널: a step set by hand, on every squad
+    if (fixed) list = open.flatMap((id) => {
+      const had = list.find((d) => d.id === id), set = fixed[id];
+      if (set === undefined) return had ? [had] : [];
+      const n = doctrineCount(id, kinds, { empty });
+      return set > 0 ? [{ id, n, tier: Math.min(set, DOCTRINES[id].steps.length) }] : []; // whoever it counts there
+    });
+    for (const d of list) {
+      const D = DOCTRINES[d.id], members = D.measure ? us : us.filter((u) => D.counts(u.kind)), f = D.steps[d.tier - 1][1];
+      for (const u of members) give(u, f);
+      if (f.kinFirst) for (const u of members) { // 연합의 깃발: each its own people's first step
+        const o = UNITS[u.kind].origin, kin = isHouse(o) ? 'exileNobles' : (Object.keys(DOCTRINES) as DoctrineId[]).find((x) => DOCTRINES[x].group === 'people' && DOCTRINES[x].origin === o);
+        if (kin) give(u, DOCTRINES[kin].steps[0][1]);
+      }
+      b.docs.push({ ...d, q });
     }
-    return { id, tier, n };
-  });
+  }
   for (const [u, list] of on) {
-    const f = u.docFx = mergeFx(list);
-    if (f.perEmpty && b.empty) { const add = f.perEmpty * b.empty; f.hp = (1 + (f.hp ?? 0)) * (1 + add) - 1; f.dmg = (1 + (f.dmg ?? 0)) * (1 + add) - 1; } // 소수 정예
+    const f = u.docFx = mergeFx(list), empty = emptyOf.get(u) ?? 0;
+    if (f.perEmpty && empty) { const add = f.perEmpty * empty; f.hp = (1 + (f.hp ?? 0)) * (1 + add) - 1; f.dmg = (1 + (f.dmg ?? 0)) * (1 + add) - 1; } // 소수 정예
     if (f.hp) u.hp = u.maxHp *= 1 + f.hp;
     if (f.ammo && u.ammo !== undefined) u.ammo += f.ammo;
     if (f.arrows && u.arrows !== undefined) { u.arrows += f.arrows; u.quiverMax = (u.quiverMax ?? UNITS[u.kind].quiver!) + f.arrows; } // 돌며 쏘기

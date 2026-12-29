@@ -29,9 +29,9 @@ test('궁기병 전용 장비·유물: 궁기병만 입고, 궁기병이 있어�
   assert.ok(!fitsKind('banditArcher' as UnitKind, 'horseArcher'), '걷는 궁수는 아님');
   assert.ok(fits(band(1), 'hornRing'));
   assert.ok(!fits(band(0, ['banditArcher' as UnitKind, 'banditArcher' as UnitKind]), 'hornRing'));
-  const a = band(2);
+  const a = band(1);
   (a.soldiers[0] as { equipment?: string }).equipment = 'spareQuiver';
-  const b = startBattle(makeIsland(31), a, 31);
+  const b = startBattle(makeIsland(31), a, 31); // 한 명: 돌며 쏘기 교리는 2명부터라 화살이 더 붙지 않는다
   const worn = b.units.filter((x) => x.side === 'ally' && x.kind === 'horseArcher').map((x) => x.arrows);
   assert.ok(worn.includes(UNITS.horseArcher.quiver! + 5), '여분 화살통 +5');
 });
@@ -56,7 +56,7 @@ test('직군 전설 유물·4티어 장비를 다 단 전투가 끝까지 돌아
   a.soldiers.forEach((s, i) => { if (gear[i]) (s as { equipment?: string }).equipment = gear[i]; });
   a.doctrines = ['recruitDrill'];
   const b = startBattle(makeIsland(41), a, 41);
-  assert.equal(b.docs?.[0].tier, 2, '2단계 이하 병사를 센다');
+  assert.equal(b.docs?.find((d) => d.id === 'recruitDrill')?.tier, 2, '2단계 이하 병사 5명 (궁기병은 3단계)');
   for (let i = 0; i < 60 * 40 && !b.over; i++) step(b, 1 / 60);
   assert.ok(b.units.length > 0);
 });

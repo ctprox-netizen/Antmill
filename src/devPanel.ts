@@ -123,7 +123,7 @@ export function openDevPanel(ctx: DevCtx, start: Tab = '장비') {
       ...DOCTRINE_LIST.map((d) => {
         const on = held.includes(d), steps = stepsAt(d).length;
         return h('div', { className: 'dev-doc-row' },
-          chip(DOCTRINES[d].name, on, () => { army.doctrines = on ? held.filter((x) => x !== d) : [...held, d]; changed(`${DOCTRINES[d].name} ${on ? '뺌' : '보유'}`); }, DOCTRINES[d].who),
+          chip(DOCTRINES[d].name, on, () => { army.doctrines = on ? held.filter((x) => x !== d) : [...held, d]; changed(`${DOCTRINES[d].name} ${on ? '각성 해제' : '각성'}`); }, DOCTRINES[d].who),
           h('span', { className: 'dev-chips' }, chip('자동', tiers[d] === undefined, () => { delete tiers[d]; changed(`${DOCTRINES[d].name} 단계 자동`); }),
             ...Array.from({ length: steps + 1 }, (_, i) => chip(`${i}단계`, tiers[d] === i, () => { tiers[d] = i; if (!held.includes(d) && i > 0) army.doctrines = [...held, d]; changed(`${DOCTRINES[d].name} ${i}단계 고정`); }))));
       })];

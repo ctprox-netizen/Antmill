@@ -871,6 +871,19 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 .sortie h4::before, .bench h4::before { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--line)); }
 .sortie h4 span, .bench h4 span { color: var(--ink); }
 .sortie h4 small, .bench h4 small { flex: 1; text-align: right; font-weight: 400; font-size: 12px; }
+.sortie .sq-docs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: -2px 0 6px; min-height: 26px; }
+.sortie .sq-docs-h { color: var(--dim); font-size: 12px; white-space: nowrap; }
+.sortie .sq-docs-none { color: var(--dim); font-size: 12px; white-space: nowrap; }
+.sortie .sq-doc { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 7px 0 2px; border: 1px solid #a3271c; border-radius: 12px; background: #2c1611; white-space: nowrap; cursor: help; }
+.sortie .sq-doc i { display: block; width: 20px; height: 20px; }
+.sortie .sq-doc i svg { width: 20px; height: 20px; display: block; }
+.sortie .sq-doc b { font-size: 12px; color: #f8e8c4; }
+.sortie .sq-doc em { font-style: normal; font-size: 11px; color: #7fc4ff; }
+.sortie .sq-doc.whole { border-color: #ffd45c; box-shadow: 0 0 6px #e8c46d66; }
+.sortie .sq-doc.whole em { color: #ffd45c; }
+.sortie .sq-doc.capped em { color: #f0a050; }
+.doctrine-card .doc-steps li.sealed { opacity: 0.6; }
+.doctrine-card .doc-steps li.sealed em { color: #f0a050; }
 .sortie h4 small.over { color: var(--danger); font-weight: 700; }
 .slots { display: flex; gap: 8px; overflow-x: auto; min-height: 98px; }
 .slot { position: relative; flex: 0 0 82px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 4px 5px; border-radius: 7px; cursor: pointer; text-align: center;

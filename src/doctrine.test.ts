@@ -6,9 +6,9 @@ import { makeIsland } from './island.ts';
 import { startBattle, step } from './battle.ts';
 import type { UnitKind } from './data.ts';
 
-test('교리: three steps at 3·6·9 of its soldiers, each with words and numbers', () => {
-  assert.deepEqual([0, 2, 3, 5, 6, 8, 9, 14].map((n) => doctrineTier(n)), [0, 0, 1, 1, 2, 2, 3, 3]);
-  assert.deepEqual([3, 4, 7, 9, 10].map((n) => doctrineTier(n, 'coastLine')), [0, 1, 2, 2, 3]);
+test('교리: three steps at 2·4·6 of its soldiers in one squad (부족 3·5·7), each with words and numbers', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 9].map((n) => doctrineTier(n)), [0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.deepEqual([2, 3, 4, 5, 7].map((n) => doctrineTier(n, 'coastLine')), [0, 1, 1, 2, 3]);
   for (const id of DOCTRINE_LIST) {
     assert.equal(DOCTRINES[id].steps.length, 3, id);
     for (const [line, fx] of DOCTRINES[id].steps) assert.ok(line.length > 4 && Object.keys(fx).length > 0, id);
@@ -27,22 +27,24 @@ test('교리: the offer is the nearest to whole and two more, never one held; th
   a.docOffer = [o[0]]; takeDoctrine(a, o[0]); assert.deepEqual(a.doctrines, [o[1], o[0]], 'they stack'); assert.equal(a.offer, undefined); assert.equal(a.docOffer, undefined);
 });
 
-test('교리: the fight counts those sent in and sets the step on them alone', () => {
-  const kinds = [...Array(9).fill('shieldbearer'), 'spearman', 'spearman'] as UnitKind[];
+test('부대 교리: on by default, each squad counts its own soldiers, the third step waits on 각성', () => {
+  const kinds = [...Array(6).fill('shieldbearer'), 'spearman', 'spearman', 'shieldbearer'] as UnitKind[];
   const a = newArmy(1, kinds as never, 21);
-  a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = 1; });
-  const plain = startBattle(makeIsland(21), a, 21);
-  a.doctrines = ['shieldWall', 'mountainBlood'];
+  a.route.chapter = 2; // 부대 칸 셋
+  a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = i < 6 ? 1 : 2; });
   const b = startBattle(makeIsland(21), a, 21);
-  assert.deepEqual(b.docs, [{ id: 'shieldWall', tier: 3, n: 9 }, { id: 'mountainBlood', tier: 2, n: 9 }], '부족 at 4·7·10');
-  const f = b.units.find((u) => u.kind === 'shieldbearer')!.docFx!;
+  const doc = (x: typeof b, q: number, id: string) => x.docs!.find((d) => d.q === q && d.id === id);
+  assert.equal(doc(b, 1, 'shieldWall')?.tier, 2); assert.ok(doc(b, 1, 'shieldWall')?.capped, '여섯 명이지만 각성 전');
+  assert.equal(doc(b, 2, 'spearForest')?.tier, 1, '2부대의 창병 둘');
+  assert.equal(doc(b, 2, 'shieldWall'), undefined, '2부대 방패병 하나: 꺼짐');
+  a.doctrines = ['shieldWall'];
+  const c = startBattle(makeIsland(21), a, 21);
+  assert.equal(doc(c, 1, 'shieldWall')?.tier, 3, '각성하면 3단계'); assert.equal(doc(c, 1, 'mountainBlood')?.tier, 2, '산악 부족 여섯: 3·5·7의 2단계');
+  const f = c.units.find((u) => u.kind === 'shieldbearer' && u.squad === 1)!.docFx!;
   assert.ok(Math.abs(f.taken! - (0.65 * 0.9 - 1)) < 1e-9, 'cuts multiplied'); assert.ok(Math.abs(f.hp! - (1.3 * 1.35 - 1)) < 1e-9, 'gains multiplied');
   assert.ok(f.anchor && f.lowHpDmg, 'both rules');
-  const hp = (x: typeof b, k: string) => x.units.find((u) => u.side === 'ally' && u.kind === k)!.maxHp;
-  assert.ok(hp(b, 'shieldbearer') > hp(plain, 'shieldbearer') * 1.25, 'the counted get the steps');
-  assert.equal(hp(b, 'spearman'), hp(plain, 'spearman'), 'the rest do not');
-  a.soldiers.slice(0, 4).forEach((s) => { s.squad = 0; }); // four left at camp: five sent in
-  assert.equal(startBattle(makeIsland(21), a, 21).docs?.[0].tier, 1);
+  const other = c.units.find((u) => u.kind === 'shieldbearer' && u.squad === 2)!;
+  assert.ok(!other.docFx?.anchor, '다른 부대의 방패병은 방패벽을 받지 않는다');
 });
 
 test('도끼 부대: three blows break a shield for good (never a general\'s); the bare man takes more, its shield guards nothing', async () => {
@@ -53,7 +55,7 @@ test('도끼 부대: three blows break a shield for good (never a general\'s); t
   a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = 1; });
   a.doctrines = ['axeBand'];
   const b = startBattle(makeIsland(21), a, 21);
-  assert.deepEqual(b.docs, [{ id: 'axeBand', tier: 3, n: 9 }]);
+  assert.deepEqual(b.docs?.find((d) => d.id === 'axeBand'), { id: 'axeBand', tier: 3, n: 9, q: 1 }, '잠긴 교리도 각성하면 켜진다');
   const axe = b.units.find((u) => u.side === 'ally' && u.kind === 'axeman')!;
   assert.equal(axe.docFx!.shatter, 3);
   assert.ok(UNITS.ironShield.shield !== undefined && UNITS.ironShield.wall, 'a big shield of the dead');
@@ -81,9 +83,9 @@ test('도끼 부대: three blows break a shield for good (never a general\'s); t
   for (let i = 0; i < 6; i++) hurt(b, gen, 5, axe, false);
   assert.ok(!gen.shattered, 'a general');
   // below the third step, no shield breaks
-  a.soldiers.slice(0, 3).forEach((s) => { s.squad = 0; });
+  a.soldiers.slice(0, 4).forEach((s) => { s.squad = 0; }); // five sent in
   const b2 = startBattle(makeIsland(21), a, 21), axe2 = b2.units.find((u) => u.side === 'ally' && u.kind === 'axeman')!;
-  assert.equal(b2.docs?.[0].tier, 2);
+  assert.equal(b2.docs?.find((d) => d.id === 'axeBand')?.tier, 2);
   const foe2 = addUnitAt(b2, 'enemy', 'ironShield', axe2.x + 0.8, axe2.z); foe2.maxHp = foe2.hp = 1e6;
   for (let i = 0; i < 6; i++) hurt(b2, foe2, 5, axe2, false);
   assert.ok(!foe2.shattered);
@@ -126,21 +128,24 @@ test('later doctrines in a fight: who they reach, and what they leave after it',
   const { settle } = await import('./army.ts');
   const kinds = ['conscript', 'conscript', 'conscript', 'axeman', 'marshMace', 'nomadJavelin', 'hunter'] as UnitKind[];
   const a = newArmy(1, kinds as never, 21);
-  a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = 1; });
+  a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = i < 3 ? 1 : 2; }); // 1부대 징집병 셋, 2부대 도끼병·철퇴병
   a.doctrines = ['recruitDrill', 'unionBanner', 'fewElite'];
   a.soldiers.slice(5).forEach((s) => { s.squad = 0; }); // two left at camp
   const b = startBattle(makeIsland(21), a, 21);
-  const doc = (id: string) => b.docs!.find((d) => d.id === id)!;
-  assert.equal(doc('recruitDrill').tier, 2, 'five of 2단계 or below');
-  assert.equal(doc('unionBanner').n, 3, 'coast, mountain, wetland');
-  assert.equal(b.empty, 2); assert.equal(doc('fewElite').tier, 1);
+  const doc = (q: number, id: string) => b.docs!.find((d) => d.q === q && d.id === id);
+  assert.ok((doc(1, 'recruitDrill')?.tier ?? 0) >= 1, '2단계 이하 셋');
+  assert.equal(doc(2, 'unionBanner')?.n, 2, '산악·습지');
+  assert.equal(doc(1, 'unionBanner'), undefined, '한 부족뿐');
+  assert.equal(b.empty, 2, '출전 정원의 빈 자리는 그대로 센다 (해금 기록)');
+  assert.equal(doc(2, 'fewElite')?.tier, 2, '두 명 부대: 빈 자리 셋');
+  assert.equal(doc(1, 'fewElite')?.tier, 1, '세 명 부대: 빈 자리 둘');
   const axe = b.units.find((u) => u.kind === 'axeman')!, con = b.units.find((u) => u.kind === 'conscript')!;
-  assert.ok(axe.docFx?.hp && axe.docFx.xp, '소수 정예 on all, 신병 훈련 on 2단계 too');
+  assert.ok(axe.docFx?.hp, '소수 정예는 부대원 모두');
   assert.ok(con.docFx?.xp);
   b.won = true;
   const res = result(b);
-  assert.ok(res.xpMul?.get(con.armyId)! > 1 && res.xpMul?.get(axe.armyId)! > 1);
-  b.docs = [{ id: 'recruitDrill', tier: 2, n: 6 }];
+  assert.ok(res.xpMul?.get(con.armyId)! > 1);
+  b.docs = [{ id: 'recruitDrill', tier: 2, n: 6, q: 1 }];
   const res2 = result(b);
   const rep = settle(a, res2, false);
   const s = a.soldiers.find((x) => x.kind === 'conscript')!;

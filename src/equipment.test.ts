@@ -1,6 +1,8 @@
 import { ROUTE } from './data.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { DOCTRINE_TEST } from './doctrine.ts';
+DOCTRINE_TEST.off = true; // 교리는 기본으로 켜진다: 다른 수치를 재는 이 파일에서는 끈다 (교리는 doctrine.test.ts)
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice } from './equipment.ts';
 import { buyEquipment, canWear, dismissSoldier, promote, equipEquipment, equipmentCount, fixEquipment, newArmy, sellEquipment, unequipEquipment } from './army.ts';
 import { hurt, startBattle } from './battle.ts';

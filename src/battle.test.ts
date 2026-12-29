@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import { save, load } from './save.ts';
 import assert from 'node:assert/strict';
+import { DOCTRINE_TEST } from './doctrine.ts';
+DOCTRINE_TEST.off = true; // 교리는 기본으로 켜진다: 다른 수치를 재는 이 파일에서는 끈다 (교리는 doctrine.test.ts)
 import { linked, makeIsland, propAt, steps } from './island.ts';
-import { drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
+import { drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, squadsOpen, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
@@ -1372,25 +1374,30 @@ test('부대: a new soldier joins 1부대, moves on 1→2→3→대기→1, and 
   army.gold = 1000;
   while (army.soldiers.length < 6 && hire(army, village('coast')));
   const [a, c] = army.soldiers;
+  assert.equal(squadsOpen(army), 2, '부대 칸: two to begin with');
+  c.squad = 3; assert.equal(startBattle(makeIsland(4), army, 4).units.find((u) => u.armyId === c.id && !u.hero)!.squad, 2, 'a closed squad fights in the last open one');
+  fitSquads(army); assert.equal(c.squad, 2); delete c.squad;
+  army.route.chapter = 2; assert.equal(squadsOpen(army), 3, 'a bigger muster opens a third');
+  const open = squadsOpen(army); assert.ok(open <= SQUADS);
   assert.equal(squadOf(a), 1);
-  nextSquad(a); assert.equal(squadOf(a), 2);
-  nextSquad(c); nextSquad(c); assert.equal(squadOf(c), 3);
-  nextSquad(c); assert.equal(squadOf(c), 0, `대기 after ${SQUADS}`);
+  nextSquad(a, open); assert.equal(squadOf(a), 2);
+  nextSquad(c, open); nextSquad(c, open); assert.equal(squadOf(c), 3);
+  nextSquad(c, open); assert.equal(squadOf(c), 0, `대기 after ${open}`);
   const w = startBattle(makeIsland(4), army, 4);
   assert.ok(!w.units.some((u) => u.armyId === c.id && !u.hero), '대기 stays at camp');
-  nextSquad(c); assert.equal(squadOf(c), 1, 'and back round');
-  nextSquad(c); nextSquad(c);
+  nextSquad(c, open); assert.equal(squadOf(c), 1, 'and back round');
+  nextSquad(c, open); nextSquad(c, open);
   const b = startBattle(makeIsland(4), army, 4);
   const sq = (id: number) => b.units.find((u) => u.armyId === id && !u.hero)!.squad;
   assert.equal(sq(a.id), 2); assert.equal(sq(c.id), 3); assert.equal(sq(army.soldiers[2].id), 1);
   assert.ok(b.units.filter((u) => u.hero).every((u) => u.squad === 1), 'a hero starts in 1부대');
   // a hero is formed as a soldier: 1→2→3→대기→1, and 대기 stays at camp
   const h = army.heroes[0];
-  nextHeroSquad(h); assert.equal(h.squad, 2);
-  nextHeroSquad(h); assert.equal(h.squad, 3);
-  nextHeroSquad(h); assert.equal(h.squad, 0);
+  nextHeroSquad(h, open); assert.equal(h.squad, 2);
+  nextHeroSquad(h, open); assert.equal(h.squad, 3);
+  nextHeroSquad(h, open); assert.equal(h.squad, 0);
   assert.ok(!startBattle(makeIsland(4), army, 4).units.some((u) => u.hero && u.armyId === h.id), 'a hero at camp stays behind');
-  nextHeroSquad(h); nextHeroSquad(h);
+  nextHeroSquad(h, open); nextHeroSquad(h, open);
   const b2 = startBattle(makeIsland(4), army, 4);
   assert.equal(b2.units.find((u) => u.hero && u.armyId === h.id)!.squad, 2);
   // an older save: a hero that stood apart (squad 0 or none) comes back in 1부대, not at camp

@@ -1204,6 +1204,8 @@ export const capsAt = (chapter: number, row: number) => {
 };
 export const foeGrowth = (n: number) => 1 + grown(GROWTH.foes, n);
 /** 출전: how many soldiers a field takes (open ground more, narrow less), on top of where the campaign stands */
+/** 부대 칸: how many squads a muster this big may form (2 at 7–9, 3 at 10–12, 4 from 13). */
+export const squadSlots = (muster: number) => muster >= 13 ? 4 : muster >= 10 ? 3 : 2;
 export const musterFor = (f: Field, chapter = 1, row = -1) => capsAt(chapter, row).muster + (chapter === 4 ? 0 : FIELDS[f].muster ?? 0);
 export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]); // fractional: rounded per field
 

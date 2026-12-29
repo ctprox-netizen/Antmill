@@ -1,6 +1,6 @@
-// 교리: a way of war the army follows, taken from a chapter boss's spoils in place of a relic. It counts the soldiers sent into
-// the fight that fit it (직군: what they do; 부족: whose they are) and grows by three steps at 3·6·9 of them; the ninth is the
-// rule-changing one. One held at a time. The effects are numbers the battle reads at its usual places (see battle.ts).
+// 교리 (부대 교리): a way of war each 부대 follows by what it is made of. Every open doctrine is on by default: in each squad
+// it counts the soldiers that fit it (직군: what they do; 부족: whose they are) and grows by three steps at 2·4·6 of them (부족
+// 3·5·7), on that squad alone. The third step, the rule-changing one, wants the doctrine 각성 (awakened, from a boss's spoils). The effects are numbers the battle reads at its usual places (see battle.ts).
 import { UNITS, PROMOTIONS, isHouse, type UnitKind, type Origin } from './data.ts';
 import { hasSkill } from './skills.ts';
 
@@ -40,8 +40,8 @@ export interface Doctrine {
 }
 
 export const DOCTRINE = {
-  at: [3, 6, 9] as const, // 직군: what they do
-  peopleAt: [4, 7, 10] as const, // 부족: easier to gather (hire one people), so a step further each
+  at: [2, 4, 6] as const, // 직군: what they do, counted in one squad
+  peopleAt: [3, 5, 7] as const, // 부족: easier to gather (hire one people), so a step further each
 };
 /** 도끼 부대: a broken shield. Never a general's; once broken it is gone for the fight, with all it guarded. */
 export const SHATTER = { stun: 1, taken: 0.3 };
@@ -154,9 +154,9 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['맹세의 일격: 적을 쓰러뜨리면 다음 공격 피해 2배', { def: 2, dmg: 0.2, hp: 0.15, oathStrike: 2 }],
   ] },
   // ---- 특수: counted by something other than its own soldiers ----
-  unionBanner: { name: '연합의 깃발', group: 'special', who: '출전 병사의 출신', unit: '종', measure: 'origins', at: [4, 6, 8], counts: anyone, steps: [
-    ['출전 병사 공격 +5%, 받는 피해 −5%', { dmg: 0.05, taken: -0.05 }],
-    ['출전 병사 공격 +7%, 받는 피해 −7%', { dmg: 0.12, taken: -0.12 }],
+  unionBanner: { name: '연합의 깃발', group: 'special', who: '부대원의 출신', unit: '종', measure: 'origins', at: [2, 3, 4], counts: anyone, steps: [
+    ['부대원 공격 +5%, 받는 피해 −5%', { dmg: 0.05, taken: -0.05 }],
+    ['부대원 공격 +7%, 받는 피해 −7%', { dmg: 0.12, taken: -0.12 }],
     ['각 병사가 자기 출신 부족 교리 1단계 효과도 받음', { dmg: 0.12, taken: -0.12, kinFirst: true }],
   ] },
   fallenOath: { name: '전사자의 맹세', group: 'special', who: '이번 원정 전사자', measure: 'lost', counts: anyone, steps: [
@@ -169,13 +169,34 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['장수 공격 +20%, 기술 대기시간 −15%', { hp: 0.2, dmg: 0.2, heroCd: -0.15 }],
     ['기술 대기시간 −15%, 전투마다 한 번 쓰러질 피해를 버팀', { hp: 0.2, dmg: 0.2, heroCd: -0.3, hold: 0.2 }],
   ] },
-  fewElite: { name: '소수 정예', group: 'special', who: '출전 정원의 빈 자리', unit: '자리', measure: 'empty', at: [2, 4, 6], counts: anyone, steps: [
-    ['출전 병사 체력 +20%, 공격 +10%', { hp: 0.2, dmg: 0.1 }],
-    ['출전 병사 체력 +10%, 공격 +15%', { hp: 0.3, dmg: 0.25 }],
+  fewElite: { name: '소수 정예', group: 'special', who: '부대의 빈 자리(5명 기준)', unit: '자리', measure: 'empty', at: [2, 3, 4], counts: anyone, steps: [
+    ['부대원 체력 +20%, 공격 +10%', { hp: 0.2, dmg: 0.1 }],
+    ['부대원 체력 +10%, 공격 +15%', { hp: 0.3, dmg: 0.25 }],
     ['빈 자리 1개당 공격·체력 +5% 추가, 일당백: 붙어 있는 적 1명당 받는 피해 −8% (최대 −40%)', { hp: 0.3, dmg: 0.25, perEmpty: 0.05, crowdCut: 0.08 }],
   ] },
 };
-export const DOCTRINE_LIST = Object.keys(DOCTRINES) as DoctrineId[];
+/** Taken out of the doctrines (2026-12-29): 전사자의 맹세 goes to a relic, 장수의 기치 to the heroes as 부대장. Kept for old saves. */
+export const RETIRED_DOCTRINES: DoctrineId[] = ['fallenOath', 'heroStandard'];
+export const DOCTRINE_LIST = (Object.keys(DOCTRINES) as DoctrineId[]).filter((d) => !RETIRED_DOCTRINES.includes(d));
+/** Tests that weigh other numbers turn the doctrines off (they are on in every fight by default). */
+export const DOCTRINE_TEST = { off: false };
+/** 소수 정예: a squad of this many soldiers or more leaves no empty place. */
+export const SQUAD_FULL = 5;
+/** A squad's doctrine at work: its step, how many it counted, and whether its third step waits on 각성. */
+export interface SquadDoc { id: DoctrineId; tier: number; n: number; capped?: boolean }
+/** 부대 교리: of the open doctrines, those the soldiers of one squad turn on, each at its step; the third only once awakened. */
+export function squadDoctrines(kinds: UnitKind[], open: readonly DoctrineId[], awake: readonly DoctrineId[]): SquadDoc[] {
+  if (!kinds.length) return [];
+  const ctx = { empty: Math.max(0, SQUAD_FULL - kinds.length) }, out: SquadDoc[] = [];
+  for (const id of open) {
+    if (RETIRED_DOCTRINES.includes(id)) continue;
+    const n = doctrineCount(id, kinds, ctx), t = doctrineTier(n, id);
+    if (!t) continue;
+    const tier = awake.includes(id) ? t : Math.min(2, t);
+    out.push({ id, tier, n, ...(t > tier ? { capped: true } : {}) });
+  }
+  return out;
+}
 /** The later catalog: each opened by its deed (deeds.ts), for every run after. */
 export const LOCKED_DOCTRINES: DoctrineId[] = ['maceMarch', 'greatBlades', 'axeBand', 'veteranPath', 'recruitDrill', 'exileNobles', 'unionBanner', 'fallenOath', 'heroStandard', 'fewElite'];
 /** Open from the first run. */
