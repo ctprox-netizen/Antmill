@@ -2,7 +2,7 @@
 import { hasSkill } from './skills.ts';
 import { doctrineNear, openDoctrines, runDoctrines, DOCTRINES, DOCTRINE_LIST, DOCTRINE_BUNDLES, type BundleId, type DoctrineId , roleOf } from './doctrine.ts';
 import { BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
-import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
+import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fixTraits } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, HERO_LOCAL, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
@@ -875,6 +875,7 @@ export function fixEquipment(army: Army) {
   }
   // 장비 정리: a piece no longer found is paid back at its full price; so is a relic no longer found (40 each)
   for (const id of RETIRED_EQUIPMENT) { const n = stock[id] ?? 0; if (n) { army.gold += EQUIPMENT[id].price * n; delete stock[id]; } }
+  for (const s of army.soldiers) fixTraits(s); // 기질 축소
   const gone = army.relics.filter((r) => RETIRED_RELICS.includes(r));
   if (gone.length) { army.relics = army.relics.filter((r) => !RETIRED_RELICS.includes(r)); army.gold += 40 * gone.length; }
   army.equipmentInventory = stock;

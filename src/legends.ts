@@ -1,4 +1,5 @@
 // 전설의 용사: a named soldier who lived through a whole campaign, kept on this device past the run.
+import { fixTraits } from './traits.ts';
 // In later runs one now and then stays at a village's inn and can be hired again: the same name, 기질 and scars,
 // back at the first rung of his people's line. Killed in a won fight he is gone for good (a lost fight is fought again,
 // so it takes no one). Pure: the store is passed in.
@@ -33,7 +34,7 @@ export interface Legend {
 const KEY = 'isles.legends';
 
 export function readLegends(store: Store): Legend[] {
-  try { const x = JSON.parse(store.getItem(KEY) ?? '[]'); return Array.isArray(x) ? x.filter((l) => l && l.key && l.name && l.origin in ORIGINS && l.was in UNITS) : []; } catch { return []; }
+  try { const x = JSON.parse(store.getItem(KEY) ?? '[]'); return Array.isArray(x) ? x.filter((l) => l && l.key && l.name && l.origin in ORIGINS && l.was in UNITS).map((l: Legend) => { fixTraits(l); return l; }) : []; } catch { return []; }
 }
 function write(store: Store, list: Legend[]) { try { store.setItem(KEY, JSON.stringify(list.slice(-LEGEND.max))); } catch { /* full or private: this one is not kept */ } }
 

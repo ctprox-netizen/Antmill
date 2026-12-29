@@ -2,7 +2,7 @@
 // its own, each healed wound maybe a scar. All drawn from their own seeded streams (the army's seed and the soldier's id or
 // the hiring cell), so they never move the campaign's own dice: the same run plays the same with or without them.
 import { rng } from './hex.ts';
-import { TRAIT, TRAITS, WOUNDS, type TraitId, type TraitMods, type WoundId } from './data.ts';
+import { TRAIT, TRAITS, TRAIT_ALIAS, WOUNDS, type TraitId, type TraitMods, type WoundId } from './data.ts';
 
 export interface Born { traits: TraitId[]; hidden?: TraitId }
 /** Anything that carries 기질: a soldier (or a hiring cell's would-be soldier). */
@@ -32,6 +32,14 @@ export function bornTraits(key: number): Born {
     if (ok.length) born.traits.push(ok[Math.floor(r() * ok.length)]);
   }
   return born;
+}
+/** 기질 축소: an old save's or legend's 기질 put on the nearest kept (or dropped), so none stays a name with no effect. */
+export function fixTraits(s: { traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[] }) {
+  const one = (t: string): TraitId | null => (t in TRAITS ? (t as TraitId) : TRAIT_ALIAS[t] ?? null);
+  const list = (l?: TraitId[]) => l && [...new Set(l.map(one).filter((t): t is TraitId => !!t))];
+  if (s.traits) s.traits = list(s.traits);
+  if (s.scars) s.scars = list(s.scars);
+  if (s.hidden !== undefined) { const h = one(s.hidden); if (h && !s.traits?.includes(h)) s.hidden = h; else delete s.hidden; }
 }
 /** The key of a soldier already in the army (start, events, rescues): the run and its id. */
 export const soldierKey = (seed: number, id: number) => seed * 7919 + id * 104729 + 17;
