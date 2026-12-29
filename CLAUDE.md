@@ -5,6 +5,8 @@ UI text is Korean.
 
 게임 설계 작업은 [게임 디자인 헌장](docs/GAME_DESIGN_PILLARS.md)부터 읽는다. 헌장에 연결된 계통별 설계 규칙과 밸런스 기준을 따르고, [기존 설계 기록](docs/design.md)은 구현 배경을 확인할 때 참고한다.
 
+장르별 재미와 개발 우선순위는 [Claude 인수인계 자료](docs/GENRE_DESIGN_HANDOFF.txt)의 1~10번과 결론을 참고한다.
+
 ## Workflow (mandatory)
 
 - Read and follow [AGENTS.md](AGENTS.md) before starting. It is the shared policy for all AI tools.
