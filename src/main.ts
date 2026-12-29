@@ -1129,24 +1129,19 @@ async function appUpdate(manual = false) {
   try {
     if (manual) updateStatus.textContent = '최신 버전을 확인하고 있습니다…';
     type Release = { tag_name: string; assets: { name: string; browser_download_url: string }[] };
-    let rel: Release;
-    const r = await fetch('https://api.github.com/repos/ctprox-netizen/Antmill/releases/latest', { cache: 'no-store' }).catch(() => null);
-    if (r?.ok) rel = await r.json() as Release;
-    else { // GitHub's API turned us away (403: too many looks from this address within the hour): ask the game's own site
-      // which version is out, and fetch that version's file straight from its release (no API needed)
-      const site = await fetch(`https://ctprox-netizen.github.io/Antmill/version.json?t=${Date.now()}`, { cache: 'no-store' }).catch(() => null);
-      if (!site?.ok) throw new Error(r?.status === 403 ? 'GitHub 확인 횟수 초과. 잠시 후 다시 시도하세요.' : `GitHub 응답 오류 (${r?.status ?? '연결 실패'})`);
-      const out = (await site.json() as { version: string }).version, base = `https://github.com/ctprox-netizen/Antmill/releases/download/app-v${out}/`;
-      rel = { tag_name: `app-v${out}`, assets: [{ name: 'Isles_portable.exe', browser_download_url: base + 'Isles_portable.exe' }] };
-    }
-    const v = rel.tag_name.replace(/^app-v/, '');
+    // 개편 시험판: only its own releases (next-v…, published as pre-releases, so the 기존판's 'latest' never sees them)
+    const r = await fetch('https://api.github.com/repos/ctprox-netizen/Antmill/releases?per_page=30', { cache: 'no-store' }).catch(() => null);
+    if (!r?.ok) throw new Error(r?.status === 403 ? 'GitHub 확인 횟수 초과. 잠시 후 다시 시도하세요.' : `GitHub 응답 오류 (${r?.status ?? '연결 실패'})`);
+    const rel = (await r.json() as Release[]).find((x) => x.tag_name.startsWith('next-v'));
+    if (!rel) { if (manual) updateStatusText(`현재 최신 버전입니다. (v${__VERSION__})`); return; }
+    const v = rel.tag_name.replace(/^next-v/, '');
     if (!newer(v, __VERSION__)) {
       if (manual) updateStatusText(`현재 최신 버전입니다. (v${__VERSION__})`);
       return;
     }
     const { invoke } = await import('@tauri-apps/api/core');
     const portable = await invoke<boolean>('is_portable'); // the single exe replaces itself, the installed game reinstalls
-    const setup = rel.assets.find(a => (portable ? (a.name === 'Isles_portable.exe' || a.name === 'isles.exe') : a.name.endsWith('-setup.exe')));
+    const setup = rel.assets.find(a => (portable ? a.name === 'Isles_next_portable.exe' : a.name.endsWith('-setup.exe')));
     if (!setup) throw new Error('새 버전 실행 파일을 찾지 못했습니다.');
     updateStatus.textContent = `새 버전 v${v} 다운로드 중… 완료되면 게임이 다시 열립니다.`;
     await invoke('install_update', { url: setup.browser_download_url });

@@ -9,7 +9,7 @@ const RELEASES: &str = "https://github.com/ctprox-netizen/Antmill/releases/downl
 fn install_update(app: tauri::AppHandle, url: String) -> Result<(), String> {
     let portable = is_portable();
     let valid_asset = if portable {
-        url.ends_with("/Isles_portable.exe") || url.ends_with("/isles.exe")
+        url.ends_with("/Isles_next_portable.exe")
     } else {
         url.ends_with("-setup.exe")
     };
@@ -81,7 +81,7 @@ fn save_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
         .document_dir()
         .or_else(|_| app.path().app_data_dir())
         .map_err(|e| e.to_string())?;
-    let dir = base.join("ISLES");
+    let dir = base.join("ISLES_next"); // 개편 시험판: its own folder, never the 기존판's saves
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
 }

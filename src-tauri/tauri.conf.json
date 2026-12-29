@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ISLES 왕좌 없는 바다",
+  "productName": "ISLES 개편 시험판",
   "mainBinaryName": "isles",
   "version": "../package.json",
-  "identifier": "io.github.ctprox-netizen.isles",
+  "identifier": "io.github.ctprox-netizen.isles-next",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
@@ -12,7 +12,7 @@
   },
   "app": {
     "windows": [
-      { "label": "main", "title": "ISLES: 왕좌 없는 바다", "width": 1280, "height": 800, "minWidth": 800, "minHeight": 500, "visible": false, "dragDropEnabled": false }
+      { "label": "main", "title": "ISLES: 개편 시험판", "width": 1280, "height": 800, "minWidth": 800, "minHeight": 500, "visible": false, "dragDropEnabled": false }
     ],
     "security": { "csp": null }
   },

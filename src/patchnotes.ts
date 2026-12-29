@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.300.0', d: '2026-12-29', items: [
+    '개편 시험판을 시작합니다. 기존판과 따로 설치·저장·업데이트되어 서로 영향을 주지 않습니다 (저장 폴더: 문서\\ISLES_next)',
+    '앞으로 이 시험판에서 부대 칸 확장(2칸에서 최대 4칸), 섞인 부대의 자동 대열, 부대장 장수 등 게임 디자인 헌장에 따른 개편을 먼저 시험합니다',
+  ] },
   { v: '0.246.9', d: '2026-12-28', items: [
     '망루: 사다리를 오르내리던 병사가 중간에서 옆 땅으로 뛰어내리거나, 옆에서 다가와 사다리 중간부터 타던 문제를 고쳤습니다. 이제 발치에서 타고 발치에서 내립니다',
     '망루: 꼭대기가 가득 차면 못 올라간 병사가 사다리 위에서 기다리지 않고 망루 밑으로 물러납니다 (장수 포함)',
