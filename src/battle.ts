@@ -964,7 +964,8 @@ export function goalState(b: Battle): { done: boolean; lost: boolean; text: stri
   }
   if (b.goal === 'hold') {
     const sh = b.shrine!;
-    return { done: !foes.length && b.wave >= b.waves.length, lost: sh.hp <= 0, text: `♜ ${REALMS[b.realm].goals?.hold?.count ?? '성당'} ${Math.ceil((100 * sh.hp) / sh.max)}%` };
+    // only heralds left once every wave is in (a drummer that lost its band at the waterline): the chapel holds, and they flee
+    return { done: b.wave >= b.waves.length && foes.every((u) => UNITS[u.kind].herald), lost: sh.hp <= 0, text: `♜ ${REALMS[b.realm].goals?.hold?.count ?? '성당'} ${Math.ceil((100 * sh.hp) / sh.max)}%` };
   }
   return { done: false, lost: false, text: '' };
 }

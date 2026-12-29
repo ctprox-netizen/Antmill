@@ -65,16 +65,16 @@ test('전투 난도는 승리 횟수가 아니라 노드 진행도에 맞춰 오
   const army = start('coast', 1, 41);
   army.island = 30; // 전투를 많이 이겼더라도 현재 노드가 기준
   army.route.chapter = 1;
-  army.route.row = 4;
+  army.route.row = 2;
   const atFive = startBattle(makeIsland(41), army, 41);
-  assert.equal(atFive.n, 1 + 3 * 7 / 9); // the fourth node is a fixed recruiting village: the fourth fight, on the chapter's climb of ROUTE.pace
-  army.route.row = 9;
+  assert.equal(atFive.n, 1 + 2 * 7 / 6); // the third of seven fighting steps, on the chapter's climb of ROUTE.pace
+  army.route.row = 4;
   const atTen = startBattle(makeIsland(42), army, 42);
   assert.ok(atTen.n > atFive.n);
-  army.route.row = 11;
+  army.route.row = 7;
   assert.equal(startBattle(makeIsland(44), army, 44).n, ROUTE.pace, 'the general as hard as before, however long the route');
   army.route.chapter = 2; army.route.row = 0;
-  assert.equal(startBattle(makeIsland(43), army, 43).n, ROUTE.pace + 1, 'difficulty continues across chapters after the two fixed rest villages');
+  assert.equal(startBattle(makeIsland(43), army, 43).n, ROUTE.pace + 1, 'difficulty continues across chapters after the fixed camp');
 
   const early = hostFor('coast', 4, 1234);
   const late = hostFor('coast', 7, 1234);
@@ -1852,7 +1852,7 @@ const modeFight = (mode: BattleMode, seed: number, field: 'coast' | 'plain' = 'c
 
 test('전투 유형: 지도의 일반 전투 일부에만 붙고, 네 유형이 모두 나온다', () => {
   const seen = new Set<BattleMode>();
-  for (let seed = 1; seed <= 12; seed++) {
+  for (let seed = 1; seed <= 40; seed++) {
     const r = makeRoute(seed, 1);
     r.rows.forEach((row, i) => row.forEach((p) => {
       if (!p.mode) return;

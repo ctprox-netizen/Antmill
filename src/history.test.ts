@@ -43,7 +43,7 @@ test('a failed attempt leaves no lasting record and the highest island is retain
 test('honor titles progress by battlefield service', () => {
   assert.equal(honorTitle(), '신병');
   assert.equal(honorTitle({ battles: 5, kills: 0, survived: 4, falls: 1, bestIsland: 2 }), '숙련병');
-  assert.equal(honorTitle({ battles: 10, kills: 0, survived: 9, falls: 1, bestIsland: 4 }), '고참병');
+  assert.equal(honorTitle({ battles: 8, kills: 0, survived: 7, falls: 1, bestIsland: 4 }), '고참병');
   assert.equal(honorTitle({ battles: 20, kills: 4, survived: 10, falls: 10, bestIsland: 8 }), '백전노장');
 });
 
@@ -59,19 +59,20 @@ test('heroes accrue combat records including zero kills and falls, but not while
 
 
 test('both name thresholds stay unchanged, and a successful 25% roll awards the name', () => {
-  const a = newArmy(1, ['conscript', 'highlander', 'woodsman'], 7);
+  assert.deepEqual([VETERAN.nameBattles, VETERAN.exceptionalBattles, VETERAN.exceptionalKills], [6, 5, 16]); // 0.315: the shorter run
+  const a = newArmy(1, ['conscript', 'highlander', 'woodsman'], 1);
   const [front, reserve, ace] = a.soldiers;
   reserve.squad = 0;
   for (let i = 1; i <= VETERAN.nameBattles; i++) {
     const report = settle(a, result(true, [front.id, ace.id], [[ace.id, 4]], []), false);
-    assert.equal(!!front.name, i === 7);
-    assert.equal(!!ace.name, i >= 6);
-    assert.equal(report.named.includes(front), i === 7);
-    assert.equal(report.named.includes(ace), i === 6);
+    assert.equal(!!front.name, i === 6);
+    assert.equal(!!ace.name, i >= 5);
+    assert.equal(report.named.includes(front), i === 6);
+    assert.equal(report.named.includes(ace), i === 5);
   }
   assert.equal(reserve.name, undefined);
   assert.equal(reserve.history, undefined);
-  assert.equal(front.namedAt, 7);
+  assert.equal(front.namedAt, 6);
   assert.notEqual(front.name, ace.name);
   const name = front.name;
   front.xp = 999;
@@ -127,13 +128,13 @@ test('a wounded soldier who dies on the qualifying battle is not given a new nam
 });
 
 test('a qualifying soldier retries on later won battles if the 25% name roll fails', () => {
-  const a = newArmy(1, ['conscript'], 1), s = a.soldiers[0];
-  for (let i = 1; i <= 10; i++) {
+  const a = newArmy(1, ['conscript'], 4), s = a.soldiers[0];
+  for (let i = 1; i <= 9; i++) {
     const r = settle(a, result(true, [s.id], [], []), false);
-    assert.equal(!!s.name, i === 10);
-    assert.equal(r.named.length, i === 10 ? 1 : 0);
+    assert.equal(!!s.name, i === 9);
+    assert.equal(r.named.length, i === 9 ? 1 : 0);
   }
-  assert.equal(s.namedAt, 10);
+  assert.equal(s.namedAt, 9);
 });
 
 test('first-fall wounded survivors qualify for both awards, and a permanent casualty does not', () => {

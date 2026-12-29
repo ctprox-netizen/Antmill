@@ -1211,19 +1211,21 @@ export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WA
 
 /** The route map of a chapter: steps of places to pick from, left to right, then the general alone. */
 export const ROUTE = {
-  rows: 12, // 11 selectable steps and the general
+  rows: 8, // 7 selectable steps and the general (원정 길이 0.315: four fights and the general a chapter)
   pace: 8, // the fighting steps a chapter's foes climb over: a longer route stretches the same climb over more steps, never past it
   lanes: 6,
   walkers: 5, // paths drawn across the grid; where they meet, the map joins, where they part, it branches
-  restRows: [3, 10], // fourth step: early recruiting village; eleventh: a camp before the general (campRow)
-  campRow: 10, // the rest step before the general is a camp, not a village: the last chance to mend and drill, no hiring
-  shopRow: 6, // seventh step: one of its places is sure to be a village or a peddler
-  eliteFrom: 3, // elites can appear from the fourth step
-  eliteShare: 0.16, // of the places from eliteFrom on; about one in seven there is an elite
+  restRows: [6], // seventh step: a camp before the general (campRow); villages come from the draw and the two-per-road guarantee
+  campRow: 6,
+  fightRows: [2], // the third step is always a fight (now and then an elite): every road holds four fights before the general // the rest step before the general is a camp, not a village: the last chance to mend and drill, no hiring
+  shopRow: 5, // sixth step: one of its places is sure to be a village or a peddler
+  eliteFrom: 2, // elites can appear from the third step
+  eliteShare: 0.24, // of the places from eliteFrom on (0.315: fewer open places on the shorter road; a road meets an elite about every two or three chapters)
   villageShare: 0.11, // a little more often: the last fixed village became a camp
   villageWares: 2, // gear a village's stall sells
-  villageStock: 4, // recruits a village can spare; a village is a meaningful recovery stop
-  campShare: 0.1, eventShare: 0.27, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
+  villageStock: 6, // recruits a village can spare; a village is a meaningful recovery stop (0.315: one sure village a road, so it holds more)
+  villagesPerRoad: 1, // every road to the general passes at least this many villages
+  campShare: 0.06, eventShare: 0.25, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 0.8, bossCrowdLater: 0.8, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
   bossCrowdRealm: { north: 0.35, south: 0.8, west: 0.4, white: 0.45, lion: 0.5, wolf: 0.6 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
@@ -1317,7 +1319,7 @@ export const FEATURE = {
  *  of the army must come to the tower to be met, and how far from its place a man of it goes to meet him. */
 export const TOWER_WATCH = { front: 1.8, gap: 0.95, reach: 6, leash: 5 };
 export const GOAL = {
-  row: 7, // the eighth step: the chapter's special objective after the early village
+  row: 4, // the fifth step: the chapter's special objective after the early village
   chestGold: 10, // 보물 약탈 (해적단의 봉인 임무): each chest taken
   sealTime: 6, // seconds an ally must stand on a grave with no foe close to seal it
   sealReach: 1.8, sealGuard: 2.5, // a little more forgiving to occupy; nearby enemies still contest it
@@ -1373,7 +1375,7 @@ export const MODE_LIST = Object.keys(MODES) as BattleMode[];
 export type SigKind = 'purge' | 'loot' | 'cannon';
 export const SIG_OF: Partial<Record<Realm, SigKind>> = { dead: 'purge', bandits: 'loot', pirates: 'cannon' };
 export const MODE = {
-  from: 2, // ordinary fights from this step on may be one of the kinds above
+  from: 1, // ordinary fights from this step on may be one of the kinds above
   share: 0.5, // ...this often
   flagTime: 6, flagReach: 1.6, flagGuard: 2.6, // 진지 돌파: seconds an ally stands at the banner with no defender close to take it
   sortieReach: 15, sortieFar: 6, sortieTime: 9, screenReach: 3,
@@ -1860,16 +1862,16 @@ export const CAMPAIGN = {
   startSoldiers: 3,
   startGold: 30, // a little in hand: the purse is filled by the first fights before the first village
   // soldiers learn most from a kill, a little from any foe that falls near them, and survivors of a win learn some more
-  xpPerKill: 6,
-  participationXp: 3, // any soldier sent into the fight learns a little, even without a kill
-  xpNear: 0.5,
+  xpPerKill: 8, // 0.315: fewer fights a chapter (6.5 → 5), so each teaches about 1.3 times as much
+  participationXp: 4, // any soldier sent into the fight learns a little, even without a kill
+  xpNear: 0.65,
   nearRadius: 5,
-  survivorXp: 10,
-  benchXp: 7, // each soldier left out of the fight, on an island won
-  goldWin: 40, // for clearing an island (each hut still standing pays HUTS.gold on top)
-  goldPerKill: 4,
+  survivorXp: 13,
+  benchXp: 9, // each soldier left out of the fight, on an island won
+  goldWin: 52, // for clearing an island (each hut still standing pays HUTS.gold on top)
+  goldPerKill: 5,
   hireCost: 40, // a recruit before the march begins; each step of the route adds hirePerRow
-  hirePerRow: 4, // so the first village asks 52, the sixth step 60, the last village 72
+  hirePerRow: 6, // the shorter road climbs the same: a village on the second step asks 46, on the sixth 70
   hirePerChapter: 15, // each chapter after the first adds this to every hire, as the purse grows with the host
   fixedRewardMul: [1, 1.5, 2], // by chapter: camp forage, road meetings, huts and objective bounties keep pace with the bigger fights
 };
@@ -1878,8 +1880,8 @@ export const rewardMul = (chapter: number) => CAMPAIGN.fixedRewardMul[Math.min(C
 
 /** Heroes level up from their own kills and from every island won. */
 export const HERO_LEVEL = {
-  xpPerKill: 8,
-  winXp: 20,
+  xpPerKill: 10,
+  winXp: 26,
   xpToNext: (level: number) => 40 * level, // about level 3 to 5 by the end of chapter 1
   start: 0.78, // a fresh hero's health and damage, as a share of its kind's
   perLevel: 0.055, // +5.5% health and damage per level above 1
@@ -2001,7 +2003,7 @@ export const MEETING = {
 };
 export const RELIC_DROP = {
   battle: 0.4, battleTiers: [0.9, 0.1, 0], // a plain island won: now and then one, nearly always common
-  eliteOffer: 3, eliteTiers: [0.5, 0.42, 0.08], eliteTiersLate: [0.3, 0.5, 0.2], lateRow: 10, // an elite: choose one of three, richer late in the chapter
+  eliteOffer: 3, eliteTiers: [0.5, 0.42, 0.08], eliteTiersLate: [0.3, 0.5, 0.2], lateRow: 5, // an elite: choose one of three, richer late in the chapter
   merchantWares: 2, merchantTiers: [0.6, 0.35, 0.05], price: [0, 50, 90, 160],
   ruinsTiers: [0.7, 0.3, 0], ruinsGold: 50,
   ledgerGold: 30, ledgerNoRoom: 60, levyOff: 10,

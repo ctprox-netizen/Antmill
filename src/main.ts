@@ -38,7 +38,7 @@ import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, SQUAD_FULL, doctrineCount as countO
 import { DEED_NOTE, judgeDeeds, loadDeeds, saveDeeds } from './deeds.ts';
 for (const d of loadDeeds(localStorage).open) openDoctrine(d); // 해금 기록: the later doctrines opened in earlier runs
 import { SWORD_BOWS, HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
-import { hardenRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
+import { hardenRoute, makeRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KEY_ACTIONS, type KeyAction, type KeyMap } from './keymap.ts';
 import { meleeClass, defOf, setAuto as setAuto0, silentWave, hireMercs as hireMercs0, addFoeHero as addFoeHero0, attack as attack0, terrainAt, forceWin as forceWin0, selfSteered, clearQueue as clearQueue0, queueOrder as queueOrder0, lineOrder as lineOrder0, goalState, modeState, cartProgress, escortWaveAt, holdGround as holdGround0, matchPace as matchPace0, stop as stop0, hostFor, hasSwordSwap, type Host, order as order0, readyStats, result, setFormation as setFormation0, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
@@ -2361,7 +2361,13 @@ function startNewMap(level = 1, peoples: Origin[] = PEOPLES) {
   holdRibbon = true; // the ribbon waits for the voyage and the story
   const sailing = voyageInto(realmOf(army.route)); // the chart covers the screen first, the map is set up under it
   showMap();
-  void sailing.then(async () => { await revealPeoples(1, null, routePeoples(army.route)); holdRibbon = false; announceChapter(); }); // 1장: all three peoples drawn by the reels; 개발자 모드도 항해·스토리를 보고 리본을 본다
+  void sailing.then(async () => { // 1장: the 주력 민족 chosen from the run's peoples, the other two drawn by the reels
+    const lead = await chooseAlly(1, peoplesOf(army));
+    army.ally = lead;
+    army.route = hardenRoute(makeRoute(army.seed, 1, army.route.realm, lead, undefined, [], peoplesOf(army)), level);
+    showMap();
+    await revealPeoples(1, lead, routePeoples(army.route).filter((o) => o !== lead)); holdRibbon = false; announceChapter();
+  }); // 1장: all three peoples drawn by the reels; 개발자 모드도 항해·스토리를 보고 리본을 본다
 }
 /** 원정 준비: the leader (one of three, no redraw), the three soldiers (picked from the run's peoples' recruits) and the doctrine
  *  bundle (one of three), all on the one screen. Offers are seeded by the run, so going back to the map and in again shows the same. */
@@ -2536,14 +2542,16 @@ function pickPeoples(): Promise<Origin[] | null> {
     showDetail(PEOPLES[0]); sync();
   });
 }
-function chooseAlly(chapter: number): Promise<Origin> {
+/** A people to march with: at the start of the voyage one of the run's peoples (the 주력 민족), from 2장 one of the last chapter's three. */
+function chooseAlly(chapter: number, list: Origin[] = routePeoples(army.route)): Promise<Origin> {
+  const first = chapter === 1;
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick ally-pick' });
     const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog ally-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '우호 부족 선택' });
     let chosen: Origin | null = null;
-    const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { if (!chosen) return; overlay.remove(); sfx.ui('ok'); toast(`${ORIGINS[chosen].name} · ${chapter}장 우호 부족`); resolve(chosen); } }, '함께 가기');
+    const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { if (!chosen) return; overlay.remove(); sfx.ui('ok'); toast(first ? `${ORIGINS[chosen].name} · 주력 민족` : `${ORIGINS[chosen].name} · ${chapter}장 우호 부족`); resolve(chosen); } }, '함께 가기');
     const line = (o: Origin) => { const k = ORIGINS[o].recruit; return [k, ...(PROMOTIONS[k] ?? [])].map((x) => UNITS[x].name).join(' · '); };
-    const cards = routePeoples(army.route).map((o) => {
+    const cards = list.map((o) => {
       const k = ORIGINS[o].recruit;
       const c = el('button', { type: 'button', className: `run-perk-card ally-card ${o}`, 'aria-pressed': 'false', onclick: () => {
         chosen = o; go.disabled = false; sfx.ui('tab');
@@ -2551,14 +2559,14 @@ function chooseAlly(chapter: number): Promise<Origin> {
       } },
         el('img', { className: 'run-perk-art ally-fig', src: portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0, 0, 256), alt: '' }),
         el('strong', {}, ORIGINS[o].name),
-        el('small', { className: 'ally-rep' }, `평판 ${REP.names[rankOf(army, o)]}`),
+        el('small', { className: 'ally-rep' }, first ? '주력 후보' : `평판 ${REP.names[rankOf(army, o)]}`),
         el('small', {}, ORIGINS[o].blurb),
         el('small', { className: 'ally-line' }, line(o)));
       return c;
     });
-    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, `${chapter - 1}장 돌파`),
-      el('h2', {}, '앞으로 함께할 부족'), el('p', {}, `고른 부족은 ${chapter}장에도 병사를 내줍니다. 나머지 두 민족은 무작위로 정해집니다.`),
-      el('div', { className: 'run-perk-cards ally-cards' }, ...cards),
+    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, first ? '원정 시작' : `${chapter - 1}장 돌파`),
+      el('h2', {}, first ? '주력 민족' : '앞으로 함께할 부족'), el('p', {}, first ? '고른 민족은 1장 마을에서 늘 병사를 내줍니다. 나머지 두 민족은 무작위로 정해집니다.' : `고른 부족은 ${chapter}장에도 병사를 내줍니다. 나머지 두 민족은 무작위로 정해집니다.`),
+      el('div', { className: `run-perk-cards ally-cards${list.length > 3 ? ' many' : ''}` }, ...cards),
       el('div', { className: 'game-confirm-actions' }, go));
     overlay.append(dialog); document.body.append(overlay);
   });
@@ -2569,10 +2577,10 @@ function revealPeoples(chapter: number, ally: Origin | null, drawn: Origin[]): P
     const face = (o: Origin) => { const k = ORIGINS[o].recruit; return portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0, 0, 256); };
     const pics = Object.fromEntries(peoplesOf(army).map((o) => [o, face(o)])) as Record<Origin, string>;
     const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick ally-pick ally-reveal' });
-    const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { overlay.remove(); sfx.ui('ok'); resolve(); } }, ally ? '출항' : '원정 시작');
+    const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { overlay.remove(); sfx.ui('ok'); resolve(); } }, ally && chapter > 1 ? '출항' : '원정 시작');
     const slot = (o: Origin, fixed: boolean) => {
       const img = el('img', { className: 'run-perk-art ally-fig', src: pics[o], alt: '' }) as HTMLImageElement, name = el('strong', {}, ORIGINS[o].name);
-      const card = el('div', { className: `run-perk-card ally-card ${fixed ? 'locked' : 'spinning'}` }, img, name, el('small', { className: 'ally-rep' }, fixed ? '우호 부족' : '추첨 중…'));
+      const card = el('div', { className: `run-perk-card ally-card ${fixed ? 'locked' : 'spinning'}` }, img, name, el('small', { className: 'ally-rep' }, fixed ? (chapter === 1 ? '주력 민족' : '우호 부족') : '추첨 중…'));
       return { card, set: (x: Origin) => { img.src = pics[x]; name.textContent = ORIGINS[x].name; card.className = `run-perk-card ally-card spinning ${x}`; } };
     };
     const pool = peoplesOf(army).filter((o) => o !== ally), spins = drawn.map(() => slot(pool[0], false));
@@ -2767,7 +2775,7 @@ function drawMap() {
   const boxW = route.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), boxH = route.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   const VW = 40 * 2 + (cols - 1) * W + 52;
   const H = boxH > 0 && boxW > 0 ? Math.max(54, Math.min(150, (VW * boxH / boxW - 128) / (ROUTE.lanes - 1))) : 64;
-  const big = 1;
+  const big = 1.35; // 0.315: the shorter chart has room, so its places read at a glance
   // Larger node artwork and hit targets on touch screens; desktop keeps the original scale.
   const touchScale = matchMedia('(pointer: coarse)').matches ? 1.6 : 1.3;
   const open = new Set(choices(r));

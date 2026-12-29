@@ -53,8 +53,8 @@ test('the map branches, and no path has two villages or two elites in a row', ()
     elites += r.rows.flat().filter((p) => p.type === 'elite').length;
     branches += r.rows.flat().filter((p) => p.next.length > 1).length;
   }
-  assert.ok(elites / 200 >= 0.7, `elites per map ${elites / 200}`); // shorter chapter, fewer elite slots by design
-  assert.ok(branches / 200 >= 4, `forks per map ${branches / 200}`);
+  assert.ok(elites / 200 >= 0.9, `elites per map ${elites / 200}`); // 0.315: seven rows, about one elite a map
+  assert.ok(branches / 200 >= 3, `forks per map ${branches / 200}`);
 });
 
 test('walking the route only allows linked places, and keeps the trail', () => {
@@ -87,14 +87,14 @@ test('where the road forks an elite can be avoided, and elites are a real part o
   for (let seed = 1; seed <= 200; seed++) {
     const r = makeRoute(seed, 1);
     r.rows.forEach((row, ri) => row.forEach((p, i) => {
-      if (ri >= 3 && ri < r.rows.length - 1 && !['village', 'goal'].includes(p.type)) { places++; if (p.type === 'elite') elites++; }
+      if (ri >= ROUTE.eliteFrom && ri < r.rows.length - 1 && !['village', 'goal', 'camp'].includes(p.type)) { places++; if (p.type === 'elite') elites++; }
       if (p.next.length > 1 && ri < r.rows.length - 1)
         assert.ok(p.next.some((j) => r.rows[ri + 1][j].type !== 'elite'), `seed ${seed} forced elite after ${i}`);
       if (p.type === 'elite') for (const j of p.next) assert.notEqual(r.rows[ri + 1][j].type, 'elite', 'never two elites in a row');
     }));
   }
   const share = elites / places;
-  assert.ok(share > 0.1 && share < 0.25, `elite share ${share}`);
+  assert.ok(share > 0.15 && share < 0.4, `elite share ${share}`);
 });
 
 test('maps hold camps and meetings too, now and then', () => {
@@ -122,8 +122,10 @@ test('the opening fight already asks for a real line, and enemy numbers climb st
   assert.deepEqual(WAVES.base, [2, 3, 3]);
   assert.deepEqual(wavesFor(1), [2, 3, 3]);
   assert.deepEqual(wavesFor(7).map((n) => Math.round(n * 10) / 10), [5.6, 6.6, 6.6]);
-  assert.deepEqual(ROUTE.restRows, [3, 10], 'first guaranteed village is the fourth route step, a camp just before the general');
-  assert.equal(ROUTE.campRow, 10);
+  assert.deepEqual(ROUTE.restRows, [6], 'eight rows: the camp just before the general is fixed');
+  assert.equal(ROUTE.campRow, 6);
+  assert.equal(ROUTE.rows, 8);
+  assert.deepEqual(ROUTE.fightRows, [2], 'and the third step is always a fight');
 });
 
 test('the sixth step always holds one shop: a village or a peddler', () => {
@@ -188,14 +190,30 @@ test('the rare noble company is a single campaign-wide draw, not repeated in lat
 });
 
 
-test('every road to the general passes at least two villages', () => {
+test('every road to the general passes at least one village', () => {
   for (let seed = 1; seed <= 60; seed++) for (const ch of [1, 2, 3]) {
     const rows = makeRoute(seed, ch).rows;
     const walk = (r: number, i: number, v: number): void => {
       const p = rows[r][i], n = v + (p.type === 'village' ? 1 : 0);
-      if (!p.next.length || r >= rows.length - 2) { assert.ok(n >= 2, `seed ${seed} chapter ${ch}: a road with ${n} village`); return; }
+      if (!p.next.length || r >= rows.length - 2) { assert.ok(n >= ROUTE.villagesPerRoad, `seed ${seed} chapter ${ch}: a road with ${n} village`); return; }
       for (const j of p.next) walk(r + 1, j, n);
     };
     rows[0].forEach((_, i) => walk(0, i, 0));
+  }
+});
+
+test('원정 길이: a chapter holds four ordinary fights on average, and the general', () => {
+  for (const ch of [1, 2, 3]) {
+    let fights = 0, roads = 0;
+    for (let seed = 1; seed <= 150; seed++) {
+      const rows = makeRoute(seed, ch).rows;
+      const walk = (r: number, i: number, n: number): void => {
+        const p = rows[r][i], m = n + (['battle', 'elite', 'goal'].includes(p.type) ? 1 : 0);
+        if (p.type === 'boss') { fights += n; roads++; return; }
+        for (const j of p.next) walk(r + 1, j, m);
+      };
+      rows[0].forEach((_, i) => walk(0, i, 0));
+    }
+    assert.ok(Math.abs(fights / roads - 4) < 0.25, `chapter ${ch}: ${fights / roads} fights a road`);
   }
 });

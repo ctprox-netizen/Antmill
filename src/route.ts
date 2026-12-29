@@ -195,6 +195,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     else if (ROUTE.restRows.includes(r)) type = 'village';
     else if (r === ROUTE.shopRow && i === shopAt) type = shopType; // a peddler's wares are set below
     else if (r === G) type = 'goal';
+    else if (ROUTE.fightRows.includes(r)) type = canElite && rand() < ROUTE.eliteShare ? 'elite' : 'battle';
     else if (r > 0) {
       // Draw from one weighted pool. The old chained rolls made camps/events much rarer
       // than their settings suggested; these weights keep the shorter chapter varied.
@@ -229,7 +230,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
   // 전투 유형: some ordinary fights are set out another way (its own draw, so the map above stays as it was)
   const modeRand = rng(seed * 6007 + chapter * 31);
   rows.forEach((row, r) => row.forEach((p) => { const roll = modeRand(), pick = MODE_LIST[Math.floor(modeRand() * MODE_LIST.length)]; if (p.type === 'battle' && r >= MODE.from && roll < MODE.share) p.mode = pick; }));
-  // Every road to the general passes at least two villages: where one passes fewer, a plain fight on it (not beside
+  // Every road to the general passes at least ROUTE.villagesPerRoad villages: where one passes fewer, a plain fight on it (not beside
   // another village on that road) becomes one; the road with fewest villages is mended first, until none is short.
   const swappable = (q: Place) => q.type === 'battle' || q.type === 'camp' || (q.type === 'event' && q.event !== 'merchant' && q.event !== 'nobleCompany');
   for (let guard = 0; guard < 40; guard++) {
@@ -241,12 +242,12 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     };
     rows[0].forEach((_, i) => walk(0, i, []));
     const villagesOn = (road: number[][]) => road.filter(([r, i]) => rows[r][i].type === 'village').length;
-    const short = roads.filter((road) => villagesOn(road) < 2).sort((a, b) => villagesOn(a) - villagesOn(b))[0];
+    const short = roads.filter((road) => villagesOn(road) < ROUTE.villagesPerRoad).sort((a, b) => villagesOn(a) - villagesOn(b))[0];
     if (!short) break;
     const isV = (r: number, i: number | undefined) => i !== undefined && rows[r]?.[i]?.type === 'village';
     // never beside a village on any road; a fight, camp or meeting first, an elite only when nothing else will do
-    const firm = (q: Place) => swappable(q) || q.type === 'elite';
-    const pick = (strict: boolean) => short.filter(([r, i], k) => r > 0 && r !== G && r !== ROUTE.campRow && (strict ? swappable(rows[r][i]) : firm(rows[r][i]))
+    const firm = (q: Place) => swappable(q) || q.type === 'elite' || (q.type === 'event' && q.event === 'merchant'); // the peddler too: a village is a shop as well
+    const pick = (strict: boolean) => short.filter(([r, i], k) => r > 0 && r !== G && r !== ROUTE.campRow && !ROUTE.fightRows.includes(r) && (strict ? swappable(rows[r][i]) : firm(rows[r][i]))
       && !isV(r - 1, short[k - 1]?.[1]) && !isV(r + 1, short[k + 1]?.[1])
       && !rows[r - 1].some((q) => q.next.includes(i) && q.type === 'village') && !rows[r][i].next.some((j) => rows[r + 1]?.[j]?.type === 'village'));
     const strictCan = pick(true), can = strictCan.length ? strictCan : pick(false);
@@ -263,9 +264,13 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     if (extra) { counts.set(extra.origin!, counts.get(extra.origin!)! - 1); extra.origin = o; counts.set(o, 1); continue; }
     // too few villages for every people (the step before the general is a camp now): a plain fight becomes one, away from the others
     const villageNear = (r: number, i: number) => rows[r - 1]?.some((q, j) => q.next.includes(i) && q.type === 'village') || rows[r][i].next.some((j) => rows[r + 1]?.[j]?.type === 'village');
-    const can = rows.flatMap((row, r) => row.map((q, i) => ({ q, r, i }))).filter(({ q, r, i }) => r > 0 && r < ROUTE.campRow && q.type === 'battle' && !q.mode && !ROUTE.restRows.some((v) => Math.abs(v - r) <= 1) && !villageNear(r, i));
+    // a plain fight first, away from other villages; on the short road, any fight or meeting (never the goal, the peddler or the camp)
+    const all = rows.flatMap((row, r) => row.map((q, i) => ({ q, r, i }))).filter(({ q, r }) => r > 0 && r < ROUTE.campRow && r !== G && !ROUTE.fightRows.includes(r) && (q.type === 'battle' || q.type === 'camp' || q.type === 'elite' || (q.type === 'event' && q.event !== 'merchant')));
+    const apart = all.filter(({ r, i }) => !villageNear(r, i)), plainApart = apart.filter(({ q }) => q.type === 'battle' && !q.mode && !q.sig);
+    const soft = apart.filter(({ q }) => q.type !== 'elite'); // an elite only when nothing else will do
+    const can = plainApart.length ? plainApart : soft.length ? soft : apart;
     const pick = can[Math.floor(rand() * can.length)];
-    if (pick) { const q = pick.q; q.type = 'village'; q.origin = o; q.field = null; stockVillage(q, pick.r); counts.set(o, 1); }
+    if (pick) { const q = pick.q; q.type = 'village'; q.origin = o; q.field = null; delete q.mode; delete q.event; delete q.elite; q.stock = 0; stockVillage(q, pick.r); counts.set(o, 1); }
   }
   // 세력 고유 전투: one or two plain fights in a single row become the realm's own (a road crosses each row once: never two on it)
   const sigKind = SIG_OF[realm];
@@ -273,6 +278,12 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     const sr = rng(seed * 7919 + chapter * 13 + 5);
     const can = rows.map((row, r) => ({ r, cols: row.map((_, i) => i).filter((i) => row[i].type === 'battle' && !row[i].goal) }))
       .filter(({ r, cols }) => r >= MODE.from && r !== G && r < ROUTE.campRow && cols.length);
+    if (!can.length) { // the short road drew no plain fight to spare: a meeting becomes the realm's own fight instead
+      const meets = rows.flatMap((row, r) => row.map((q, i) => ({ q, r, i }))).filter(({ q, r }) => r >= MODE.from && r !== G && r < ROUTE.campRow && (q.type === 'event' && q.event !== 'merchant' || q.type === 'camp'));
+      const els = rows.flatMap((row, r) => row.map((q, i) => ({ q, r, i }))).filter(({ q, r }) => r >= MODE.from && r !== G && r < ROUTE.campRow && q.type === 'elite');
+      const pool = meets.length ? meets : els, m = pool[Math.floor(sr() * pool.length)];
+      if (m) { m.q.type = 'battle'; delete m.q.event; delete m.q.elite; m.q.stock = 0; m.q.field = fieldFor(realm, sr()); can.push({ r: m.r, cols: [m.i] }); }
+    }
     if (can.length) {
       const { r, cols } = can[Math.floor(sr() * can.length)];
       const n = cols.length >= 2 && sr() < 0.5 ? 2 : 1;
@@ -283,7 +294,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
   if (chapter === 2 || chapter === 3) {
     const rare = rng(seed * 13007 + 8731);
     if (rare() < NOBLE_COMPANY.chance && chapter === (rare() < 0.5 ? 2 : 3)) {
-      const candidates = rows.slice(4, 10).flat().filter(p => p.type === 'event' && p.event !== 'merchant');
+      const candidates = rows.slice(3, 6).flat().filter(p => p.type === 'event' && p.event !== 'merchant');
       if (candidates.length) candidates[Math.floor(rare() * candidates.length)].event = 'nobleCompany';
     }
   }

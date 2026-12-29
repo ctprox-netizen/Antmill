@@ -66,10 +66,10 @@ test("the village's own people always offer the most", () => {
   }
 });
 
-test('hiring costs more the further along the route: 52 at the first village, 72 at the last', () => {
+test('hiring costs more the further along the route: 46 on the second step, 70 on the sixth', () => {
   const army = newArmy(1, ['conscript'], 41);
-  army.route.row = 3; assert.equal(hireCost(army), 52);
-  army.route.row = 8; assert.equal(hireCost(army), 72);
+  army.route.row = 1; assert.equal(hireCost(army), 46);
+  army.route.row = 5; assert.equal(hireCost(army), 70);
 });
 
 test('2장 북방: some villages offer one dear retainer of the fjord lord, in a fourth row; 1장 has the grey tower\'s', async () => {
@@ -153,7 +153,7 @@ test('a full army past the chapter-2 goal still takes the retainer: the room gro
   const { nextChapter, settle, armyCap } = await import('./army.ts');
   const army = newArmy(1, Array(20).fill('conscript'), 12);
   nextChapter(army);
-  army.route.realm = 'north'; army.route.row = 6;
+  army.route.realm = 'north'; army.route.row = 3; // the step before the goal
   assert.equal(army.soldiers.length, armyCap(army), 'full at 20');
   const rep = settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] }, false, false, 'hunt');
   assert.equal(rep.noble, 'retainer');
@@ -197,8 +197,8 @@ test('terminal tier-four soldiers have no next promotion, whereas tier-three mas
 
 test('each later chapter adds a flat surcharge to every hire', () => {
   const army = newArmy(1, ['conscript'], 41);
-  army.route.row = 3; army.route.chapter = 2; assert.equal(hireCost(army), 52 + CAMPAIGN.hirePerChapter);
-  army.route.chapter = 3; assert.equal(hireCost(army), 52 + 2 * CAMPAIGN.hirePerChapter);
+  army.route.row = 1; army.route.chapter = 2; assert.equal(hireCost(army), 46 + CAMPAIGN.hirePerChapter);
+  army.route.chapter = 3; assert.equal(hireCost(army), 46 + 2 * CAMPAIGN.hirePerChapter);
 });
 
 test('fixed gold rewards grow by chapter', () => {

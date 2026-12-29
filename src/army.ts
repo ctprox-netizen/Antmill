@@ -256,7 +256,7 @@ export function guideDue(army: Army, inVillage = false): GuideStep[] {
     hire: inVillage || ch > 1,
     delegate: ch > 1 || row >= GUIDE_DELEGATE_ROW, // two fights done by hand first
     relic: army.relics.length > 0 || !!army.offer?.length || ch > 1, // the first elite's spoils (or any relic found first)
-    gear: inVillage && (ch > 1 || row >= ROUTE.shopRow), // told in the village where the shop and the inn stand, not on the road
+    gear: inVillage && (ch > 1 || row >= GUIDE_DELEGATE_ROW), // told in a village (not the first step's), never on the road
     formation: ch > 1 || row >= GOAL.row,
     doctrine: !!army.docOffer?.length || ch > 1, // the first boss's spoils
     house: ch >= 2,
@@ -984,19 +984,19 @@ export function recordBattleHistory(army: Army, res: BattleResult) {
 /** A single earned title, ordered from the rarest battlefield distinction down. */
 export function honorTitle(h?: SoldierHistory): string {
   if (!h) return '신병';
-  if (h.kills >= 100) return '전장의 학살자';
-  if (h.kills >= 50) return '전장의 사냥꾼';
-  if (h.survived >= 20) return '불굴의 노병';
-  if (h.survived >= 10) return '백전노장';
-  if (h.battles >= 10) return '고참병';
-  if (h.battles >= 5) return '숙련병';
+  if (h.kills >= 80) return '전장의 학살자';
+  if (h.kills >= 40) return '전장의 사냥꾼';
+  if (h.survived >= 16) return '불굴의 노병';
+  if (h.survived >= 8) return '백전노장';
+  if (h.battles >= 8) return '고참병';
+  if (h.battles >= 4) return '숙련병';
   return '신병';
 }
 
 // Chapter one has 12 route rows, including two guaranteed villages. Across sampled routes,
 // most paths contain 6–8 combats. Require seven victories with participation, even for zero-kill tanks.
-export const VETERAN = { nameBattles: 7, exceptionalBattles: 6, exceptionalKills: 20,
-  epithetBattles: 14, exceptionalEpithetBattles: 12, exceptionalEpithetKills: 40, awardChance: 0.25,
+export const VETERAN = { nameBattles: 6, exceptionalBattles: 5, exceptionalKills: 16,
+  epithetBattles: 12, exceptionalEpithetBattles: 10, exceptionalEpithetKills: 33, awardChance: 0.25,
   guideNameBattles: 3 } as const; // 입문: the run's first name comes to the best of those who have fought this many times
 const SOLDIER_NAMES: Record<Exclude<Origin, FoeOrigin>, readonly string[]> = {
   wetland: ['브램','로언','오윈','해럴','에드윈','토빈','코먼','펜릭','웨런','메릭','엘든','리브','헤론','카덴','오든','레빈'],
