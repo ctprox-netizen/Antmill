@@ -1055,12 +1055,21 @@ export function giveName(army: Army, s: Soldier) {
   s.name = name; s.namedAt = army.island;
 }
 /** 계약 용병단: who the company is — men of the road's three peoples, a step above a recruit, a few of them shooters. */
-export function mercCompany(army: Army): UnitKind[] {
-  const pool = routePeoples(army.route).flatMap((o) => PROMOTIONS[ORIGINS[o].recruit] ?? []).filter((k) => UNITS[k]);
+export function mercCompany(army: Army, n: number = MERCS.n): UnitKind[] {
+  const base = routePeoples(army.route).flatMap((o) => PROMOTIONS[ORIGINS[o].recruit] ?? []).filter((k) => UNITS[k]);
+  const up = owns(army, 'captainPurse') ? base.flatMap((k) => PROMOTIONS[k] ?? []).filter((k) => UNITS[k]) : []; // 총대장의 금화 자루: a step higher
+  const pool = up.length ? up : base;
   const shots = pool.filter((k) => UNITS[k].ranged), blades = pool.filter((k) => !UNITS[k].ranged);
   const pick = (list: UnitKind[]) => list[Math.floor(army.rand() * list.length)];
-  const nShot = shots.length ? MERCS.ranged : 0;
-  return [...Array.from({ length: MERCS.n - nShot }, () => pick(blades.length ? blades : pool)), ...Array.from({ length: nShot }, () => pick(shots))];
+  const nShot = shots.length ? Math.round(n * MERCS.ranged / MERCS.n) : 0;
+  return [...Array.from({ length: n - nShot }, () => pick(blades.length ? blades : pool)), ...Array.from({ length: nShot }, () => pick(shots))];
+}
+/** 계약 용병단 for the fight about to start: the company hired on the road, else the standing one of 용병 계약서
+ *  (paid after a fight it came to) or 총대장의 금화 자루 (unpaid). One company, one set of rules. */
+export function battleMercs(army: Army): UnitKind[] {
+  if (army.contract?.length) return army.contract;
+  if (owns(army, 'captainPurse') || (owns(army, 'contract') && army.gold >= MERCS.fee)) return mercCompany(army, MERCS.standing);
+  return [];
 }
 export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldier[]; nicknamed: Soldier[]; first?: Soldier } {
   const named: Soldier[] = [], nicknamed: Soldier[] = [];
@@ -1132,11 +1141,10 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   recordBattleHistory(army, res);
   const fieldedKinds = army.soldiers.filter((s) => res.xp.has(s.id)).map((s) => s.kind); // 교리: those sent in, the fallen too
   const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
-  let gold = (res.won ? CAMPAIGN.goldWin : 0) + kills * (army.perk === 'plunder' ? PERK_FX.plunderGold : CAMPAIGN.goldPerKill); // 전리품 사냥꾼
+  let gold = (res.won ? CAMPAIGN.goldWin : 0) + kills * CAMPAIGN.goldPerKill;
   if (res.won && owns(army, 'varkanSack')) gold += elite || boss ? 80 : 40; // 바르칸의 약탈 자루
   if (owns(army, 'goldCrescent')) gold = Math.round(gold * 1.25); // 황금 초승달 장식: the fight's own pay, a quarter more
   for (const h of army.heroes) if (res.won && heroDef(h.id)?.key === 'bern' && (res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id))) gold += fx(HERO_FX.bern.gold, armyMerit(army, h) >= 1); // 이중 급료
-  if (owns(army, 'contract') && army.gold >= RELIC_DROP.contractGold) gold -= RELIC_DROP.contractGold; // the sellsword is paid after the fight, win or lose: with less in the purse before it, none came
   // a goal island's own reward
   const holdXp = res.won && goal === 'hold' ? Math.round(GOAL.holdXp * (res.shrine ?? 1)) : 0;
   const goalGold = Math.round((!res.won ? 0 : goal === 'hunt' ? GOAL.huntGold : goal === 'hold' ? GOAL.holdGold : goal === 'seal' && realmOf(army.route) === 'pirates' ? GOAL.chestGold * 3 : 0) * rewardMul(army.route.chapter));
@@ -1146,9 +1154,9 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   if (res.won && res.sigGold) gold += Math.round(res.sigGold * rewardMul(army.route.chapter));
   if (res.won && elite && owns(army, 'ledger')) gold += RELIC_DROP.ledgerGold + (hasRoom(army) ? 0 : RELIC_DROP.ledgerNoRoom);
   giveTraits(army);
-  // 손버릇 · 노름꾼 · 낭비벽 · 대식가: those who fought a won battle and stand at the end bring in (or spend) their own gold
-  if (res.won) for (const s of army.soldiers) if (res.xp.has(s.id) && !res.fallen.includes(s.id)) gold += modsOf(army, s).gold ?? 0;
-  if (story) gold = owns(army, 'contract') && army.gold >= RELIC_DROP.contractGold ? -RELIC_DROP.contractGold : 0; // the sellsword is still paid
+  if (story) gold = 0;
+  // 용병 계약서: the standing company is paid after a fight it came to, win or lose (not one hired on the road, nor 금화 자루's)
+  if (res.mercs?.came && !army.contract?.length && !owns(army, 'captainPurse') && owns(army, 'contract')) gold -= MERCS.fee;
   army.gold = Math.max(0, army.gold + gold);
   const survivors = res.won ? [...res.xp.keys()].filter((id) => !res.fallen.includes(id)) : [];
   const drill = army.perk === 'drill' ? PERK_FX.drillXp : 1; // 노련한 교관단

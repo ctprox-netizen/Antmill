@@ -480,10 +480,6 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     if (rel(b, 'cloak') || h.equipment === 'cloak') u.hp = u.maxHp *= 1.15;
   }
   for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, s.star ? MASTERY.power : 1, s.equipment); traitUnit(u, soldierMods(army.seed, s)); { const ts = [...(s.traits ?? []), ...(s.hidden ? [s.hidden] : [])]; if (ts.includes('bloodthirsty')) u.blood = true; if (ts.includes('shirker')) u.shirk = true; } if (s.hurt) { u.wounded = true; u.woundAt = s.wound; } if (s.star) u.star = true; } // 기질 · 흉터 · 부상의 종류 (a soldier's wound is its own kind)
-  // 용병 계약서: a sellsword of the second tier for this fight only (no army id: it earns nothing and is not kept)
-  // 총대장의 금화 자루: a sellsword of the third tier, every fight, unpaid
-  if (rel(b, 'captainPurse')) { const pool = availablePrisoners(army).flatMap((k) => PROMOTIONS[k] ?? []); const s = addUnit(b, 'ally', pool[Math.floor(b.rand() * pool.length)], home, false, -1); s.sellsword = true; b.events.push({ type: 'relic', relic: 'captainPurse', id: s.id }); }
-  if (rel(b, 'contract') && army.gold >= RELIC_DROP.contractGold) { const s = addUnit(b, 'ally', availablePrisoners(army)[Math.floor(b.rand() * availablePrisoners(army).length)], home, false, -1); s.sellsword = true; b.events.push({ type: 'relic', relic: 'contract', id: s.id }); }
   for (const u of b.units) {
     if (u.side !== 'ally') continue; // heroes too: a relic goes by what a unit does, not by rank
     const st = UNITS[u.kind];

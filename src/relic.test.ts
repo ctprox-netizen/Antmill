@@ -67,26 +67,21 @@ test('relics that change the army: a wagon makes room, the levy roll cheapens hi
   assert.ok(!army.relics.includes('crownHelm') && army.equipmentInventory?.crownHelm === 1);
 });
 
-test('relics at work in battle: a canteen fills the melee, a sellsword joins, shields hold better', () => {
+test('relics at work in battle: a canteen fills the melee, shields hold better, no lone sellsword any more', () => {
   const army: Army = newArmy(2, ['swordsman', 'crossbow'], 6);
   const plain = startBattle(makeIsland(6), army, 6);
-  army.relics = ['canteen', 'contract', 'clanShield'];
+  army.relics = ['canteen', 'contract', 'clanShield']; // 용병 계약서 brings the company at the second wave now, not a man at the start
   const b = startBattle(makeIsland(6), army, 6);
   const sw = (x: typeof b) => x.units.find((u) => u.kind === 'swordsman')!;
   assert.ok(Math.abs(sw(b).maxHp - sw(plain).maxHp * 1.1) < 1e-6);
-  assert.equal(b.units.filter((u) => u.side === 'ally').length, plain.units.filter((u) => u.side === 'ally').length + 1);
-  assert.ok(b.units.some((u) => u.armyId === -1));
+  assert.equal(b.units.filter((u) => u.side === 'ally').length, plain.units.filter((u) => u.side === 'ally').length);
+  assert.ok(!b.units.some((u) => u.armyId === -1));
   const foe = { ...sw(b), side: 'enemy' as const, kind: 'skeleton' as const, hero: false, id: 999 };
   const s1 = sw(plain), s2 = sw(b);
   const h1 = s1.hp, h2 = s2.hp;
   hurt(plain, s1, 10, foe, false, true);
   hurt(b, s2, 10, foe, false, true);
   assert.ok(Math.abs((h2 - s2.hp) - (h1 - s1.hp) * 0.8) < 1e-6);
-  // the sellsword is paid after the fight
-  const g = army.gold;
-  settle(army, { ...won, won: false }, false);
-  assert.equal(army.gold, Math.max(0, g - RELIC_DROP.contractGold));
-  assert.ok(UNITS[b.units.find((u) => u.armyId === -1)!.kind].tier === 2);
 });
 
 test('a merchant sells one of two for gold; the ruins give the one or gold', () => {
@@ -122,12 +117,11 @@ test('relics and a pending choice are saved; an older save without relics loads 
   assert.deepEqual(load(s)!.army.relics, []);
 });
 
-test('relics at work say so: the drum as the dead rise, the sellsword at the start, the blood flag as allies fall', async () => {
+test('relics at work say so: the drum as the dead rise, the blood flag as allies fall', async () => {
   const { step } = await import('./battle.ts');
   const army = newArmy(2, ['conscript', 'conscript'], 11);
   army.relics = ['drum', 'contract', 'bloodFlag'];
   const b = startBattle(makeIsland(11), army, 11);
-  assert.ok(b.events.some((e) => e.type === 'relic' && e.relic === 'contract' && e.id !== undefined));
   let drum = false, flag = false;
   for (let t = 0; t < 400 && b.phase !== 'over'; t += 0.05) {
     b.events.length = 0;

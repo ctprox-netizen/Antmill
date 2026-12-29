@@ -1275,7 +1275,7 @@ export const nobleExtraAt = (chapter: number) => HIRE.nobleExtraBy[Math.max(1, M
 
 
 /** 계약 용병단: a company hired for one fight, in with the second wave, steered by itself; three in ten down, half walk off. */
-export const MERCS = { n: 6, ranged: 2, gold: 120, haggle: 70, haggleOdds: 0.6, breakAt: 0.3, rethink: 1.5, joinChance: 0.25 } as const;
+export const MERCS = { n: 6, ranged: 2, standing: 3, fee: 15, gold: 120, haggle: 70, haggleOdds: 0.6, breakAt: 0.3, rethink: 1.5, joinChance: 0.25 } as const;
 export const NOBLE_COMPANY = { chance: 0.30, bulk: 5, bulkCost: 900, partial: 2, partialCost: 380 };
 
 export const REP = {
@@ -1764,7 +1764,7 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
 /** What a 기질, a wound or a scar does to a soldier, each a fraction added on (hp 0.12: 체력 +12%). cooldown: faster when
  *  positive (공격 간격 줄어듦); def: flat armour; eva: 회피 points (0.06 = 6%p); xp: experience gained; wound: the chance to be
  *  wounded on falling; recover: the chance to recover. */
-export interface TraitMods { hp?: number; dmg?: number; def?: number; speed?: number; cooldown?: number; eva?: number; xp?: number; wound?: number; recover?: number; gold?: number } // gold: 금 brought in (or spent) when it fights in a won battle and stands at the end
+export interface TraitMods { hp?: number; dmg?: number; def?: number; speed?: number; cooldown?: number; eva?: number; xp?: number; wound?: number; recover?: number }
 export type TraitId =
   | 'hardy' | 'mender' | 'unlucky' | 'slowHealer'
   | 'reckless' | 'careful' | 'bloodthirsty' | 'shirker' | 'lateBloomer'
@@ -1932,7 +1932,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   ram: { tier: 2, name: '파성추 쇠머리', note: '아군 셋 이상에게 둘러싸인 적에게 주는 피해 +25%', fit: null },
   horn: { tier: 2, name: '망루 나팔', note: '활·쇠뇌가 높은 곳에서 쏠 때 사거리·피해 보너스 두 배 (투척 제외)', fit: 'ranged' },
   mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 병종이 받는 피해 -20%', cost: '근접 병종 이동 -15%', fit: 'melee' },
-  contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 1명이 따라와 자동 엄호', cost: '전투 후 금 -15 (금이 15 미만이면 안 옴)', fit: null },
+  contract: { tier: 2, name: '용병 계약서', note: '전투마다 계약 용병 3명이 적 2웨이브에 합류', cost: '용병이 온 전투마다 금 -15 (금이 15 미만이면 안 옴)', fit: null },
   seal: { tier: 2, name: '기사단 인장', note: '장수 공훈이 40% 빨리 쌓임', fit: 'hero' },
   ledger: { tier: 2, name: '몸값 장부', note: '정예 승리 금 +30. 포로를 못 데려오면 금 +60', fit: null },
   bloodFlag: { tier: 2, name: '피 묻은 깃발', note: '아군이 쓰러질 때마다 공격 +10% (최대 50%)', fit: null },
@@ -1971,7 +1971,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   goldCrescent: { tier: 4, boss: 'south', name: '황금 초승달 장식', note: '전투에서 얻는 금(승리·처치) +25%', fit: null },
   marshalBaton: { tier: 4, boss: 'west', name: '원수의 지휘봉', note: '제자리에 멈춰 있는 아군이 받는 피해 -25%', fit: null },
   siegeXbow: { tier: 4, boss: 'west', name: '철왕국 공성 쇠뇌', note: '쇠뇌에 맞은 적은 3초간 모든 아군에게 받는 피해 +20%', fit: 'xbow' },
-  captainPurse: { tier: 4, boss: 'white', name: '총대장의 금화 자루', note: '전투마다 3티어 용병 1명이 부대를 따라다니며 자동 엄호', fit: null },
+  captainPurse: { tier: 4, boss: 'white', name: '총대장의 금화 자루', note: '계약 용병이 한 단계 위 병사로 옴. 전투마다 계약 용병 3명이 값없이 2웨이브에 합류', fit: null },
   whitePikes: { tier: 4, boss: 'white', name: '백십자 장창 묶음', note: '돌격을 막아낸 병사 근처(4칸) 아군이 5초간 공격 +20%', fit: 'spear' },
   lionLance: { tier: 4, boss: 'lion', name: '사자 문장 마상창', note: '기병 돌격에 맞은 적은 4초간 아군 보병에게 받는 피해 +30%', fit: 'mounted' },
   royalBow: { tier: 4, boss: 'lion', name: '왕실 장궁', note: '활·석궁 병종이 멈춰서 쏘면 피해 +25% (투척 제외)', fit: 'ranged' },
@@ -2009,7 +2009,7 @@ export const RELIC_DROP = {
   eliteOffer: 3, eliteTiers: [0.5, 0.42, 0.08], eliteTiersLate: [0.3, 0.5, 0.2], lateRow: 10, // an elite: choose one of three, richer late in the chapter
   merchantWares: 2, merchantTiers: [0.6, 0.35, 0.05], price: [0, 50, 90, 160],
   ruinsTiers: [0.7, 0.3, 0], ruinsGold: 50,
-  contractGold: 15, ledgerGold: 30, ledgerNoRoom: 60, levyOff: 10,
+  ledgerGold: 30, ledgerNoRoom: 60, levyOff: 10,
 };
 
 

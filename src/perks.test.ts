@@ -59,7 +59,7 @@ test('숙련된 지휘관: merits come 50% sooner', () => {
   assert.equal(meritOf(h, false, true), 2, '10 battles × 1.5 reach the second');
 });
 
-test('노련한 교관단: more experience; 전리품 사냥꾼: more gold a kill', () => {
+test('노련한 교관단: more experience; 전리품 사냥꾼 (an old save\'s perk) no longer pays a kill more', () => {
   const a = newArmy(2, ['conscript'], 3), b = newArmy(2, ['conscript'], 3);
   b.perk = 'drill';
   const sa = a.soldiers[0], sb = b.soldiers[0];
@@ -69,7 +69,7 @@ test('노련한 교관단: more experience; 전리품 사냥꾼: more gold a kil
   const c = newArmy(2, ['conscript'], 3), d = newArmy(2, ['conscript'], 3);
   d.perk = 'plunder';
   const gc = settle(c, won(12), false).gold, gd = settle(d, won(12), false).gold;
-  assert.equal(gd - gc, 12 * (PERK_FX.plunderGold - CAMPAIGN.goldPerKill));
+  assert.equal(gd, gc, '경제 중복 정리: gold comes from economy relics and boss spoils only');
 });
 
 test('야전 의무대: the camp heals half the wounded on average; a twice-fallen soldier sometimes lives', () => {
@@ -138,17 +138,33 @@ test('항해: this run\u2019s island sits in the middle of its column, every cou
   assert.ok(course(null, 'dead', isles)[0][0] < isles.dead.x - isles.dead.w / 2);
 });
 
-test('용병 계약서: no fee in the purse before the fight, no sellsword and nothing paid', async () => {
-  const { startBattle } = await import('./battle.ts');
-  const { makeIsland } = await import('./island.ts');
-  const { RELIC_DROP } = await import('./data.ts');
-  const poor = newArmy(1, ['conscript'], 5); poor.relics = ['contract']; poor.gold = RELIC_DROP.contractGold - 1;
-  assert.ok(!startBattle(makeIsland(5), poor, 5).units.some((u) => u.sellsword));
+test('계약 용병단 하나로: 용병 계약서 and 총대장의 금화 자루 bring the same company, at the second wave', async () => {
+  const { battleMercs, mercCompany } = await import('./army.ts');
+  const { MERCS, PROMOTIONS, ORIGINS } = await import('./data.ts');
+  const { routePeoples } = await import('./route.ts');
+  const poor = newArmy(1, ['conscript'], 5); poor.relics = ['contract']; poor.gold = MERCS.fee - 1;
+  assert.deepEqual(battleMercs(poor), [], 'no fee in the purse: none come');
   const rich = newArmy(1, ['conscript'], 5); rich.relics = ['contract']; rich.gold = 100;
-  assert.ok(startBattle(makeIsland(5), rich, 5).units.some((u) => u.sellsword));
-  const before = poor.gold;
-  settle(poor, { ...won(), won: false }, false);
-  assert.equal(poor.gold, before, 'not charged when none came');
+  assert.equal(battleMercs(rich).length, MERCS.standing);
+  // paid only after a fight the company came to
+  const g0 = rich.gold;
+  settle(rich, { ...won(), won: false }, false);
+  assert.equal(rich.gold, g0, 'not charged when none came');
+  settle(rich, { ...won(), won: false, mercs: { n: 3, came: true, lost: 0, routed: false, alive: [] } } as never, false);
+  assert.equal(rich.gold, g0 - MERCS.fee);
+  // 총대장의 금화 자루: unpaid, and a step above the road's recruits
+  const lord = newArmy(1, ['conscript'], 5); lord.relics = ['captainPurse']; lord.gold = 0;
+  const base = new Set(routePeoples(lord.route).flatMap((o) => PROMOTIONS[ORIGINS[o].recruit] ?? []));
+  const kinds = battleMercs(lord);
+  assert.equal(kinds.length, MERCS.standing);
+  assert.ok(kinds.every((k) => !base.has(k)), kinds.join());
+  assert.ok(mercCompany(lord).every((k) => !base.has(k)), 'the company hired on the road comes a step higher too');
+  // a company bought on the road goes in its place
+  rich.contract = ['conscript', 'conscript', 'conscript', 'conscript', 'conscript', 'conscript'];
+  assert.equal(battleMercs(rich).length, 6);
+  const g1 = rich.gold;
+  settle(rich, { ...won(), won: false, mercs: { n: 6, came: true, lost: 0, routed: false, alive: [] } } as never, false);
+  assert.equal(rich.gold, g1, 'the road company is paid for already');
 });
 
 test('보스 전리품: two per boss, never drawn as ordinary spoils, each with a picture', async () => {
@@ -164,7 +180,7 @@ test('보스 전리품: two per boss, never drawn as ordinary spoils, each with 
   }
 });
 
-test('보스 전리품 at work: the helm saves a hero once, the purse brings a third-tier sellsword, sail and crescent', async () => {
+test('보스 전리품 at work: the helm saves a hero once, sail and crescent (the purse: see 계약 용병단 하나로)', async () => {
   const { startBattle, hurt } = await import('./battle.ts');
   const { makeIsland } = await import('./island.ts');
   const { UNITS } = await import('./data.ts');
@@ -175,8 +191,7 @@ test('보스 전리품 at work: the helm saves a hero once, the purse brings a t
   assert.ok(!hero.fallen && Math.abs(hero.hp - hero.maxHp * 0.5) < 1e-6);
   hurt(b, hero, hero.maxHp * 5, foe as typeof hero, false, true);
   assert.ok(hero.fallen, 'only once a fight');
-  const s = b.units.find((u) => u.sellsword)!;
-  assert.equal(UNITS[s.kind].tier, 3);
+  assert.ok(!b.units.some((u) => u.sellsword), 'no lone sellsword: the purse sends the company at the second wave');
   const rich = newArmy(2, ['conscript'], 8), plain = newArmy(2, ['conscript'], 8); rich.relics = ['goldCrescent'];
   const res = { ...won(20) };
   assert.equal(settle(rich, res, false).gold, Math.round(settle(plain, res, false).gold * 1.25));

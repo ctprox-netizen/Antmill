@@ -23,6 +23,7 @@ import {
   campMul,
   placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, takeDoctrine, type GuideStep,
   peoplesOf,
+  battleMercs,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
@@ -5948,9 +5949,11 @@ function finish(won: boolean) {
 /** 계약 용병단: a plain fight takes the hired company along (a meeting's fight and 4장's set battles wait for the next). */
 function armMercs() {
   const p = here();
-  if (!army.contract?.length || !battle || p?.storyWin || p?.coastAssault || p?.clash || p?.convoy || p?.street || p?.throne) return;
-  hireMercs(battle, army.contract);
-  toast(`계약 용병 ${army.contract.length}명: 적 2웨이브 때 합류합니다`);
+  if (!battle || p?.storyWin || p?.coastAssault || p?.clash || p?.convoy || p?.street || p?.throne) return;
+  const kinds = battleMercs(army); // 떠돌이에게서 산 용병단, 아니면 용병 계약서·총대장의 금화 자루의 상설 용병단
+  if (!kinds.length) return;
+  hireMercs(battle, kinds);
+  toast(`계약 용병 ${kinds.length}명: 적 2웨이브 때 합류합니다`);
 }
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let endStep = () => false;
