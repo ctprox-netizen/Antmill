@@ -14,10 +14,10 @@ describe('병종 역할', () => {
     }
   });
   it('reads the role from the numbers', () => {
-    assert.equal(roleOf('spearman').tag, '기병을 막음');
-    assert.equal(roleOf('conscript').tag, '화살에 강함');
+    assert.equal(roleOf('spearman').tag, '창병'); assert.equal(roleOf('spearman').doctrine, '창숲');
+    assert.equal(roleOf('conscript').tag, '방패병');
     assert.equal(roleOf('lancer').tag, '돌격 기병');
-    assert.equal(roleOf('woodsman').tag, '빠름 · 회피');
+    assert.equal(roleOf('woodsman').tag, '보병'); assert.equal(roleOf('woodsman').doctrine, undefined);
   });
 });
 

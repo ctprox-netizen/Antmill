@@ -5603,6 +5603,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
       b.events.push({type:'counter',id:o.id,word:arc==='rear'?'후방!':'측면!'});
     }
   }
+  if (!plain && !ranged && o.side !== by.side && arc !== 'front' && by.docFx?.flankDmg) dmg *= 1 + by.docFx.flankDmg; // 습격대
   if (b.realm === 'west' || b.realm === 'white' || b.realm === 'lion') {
     if (o.side !== by.side && ((b.realm !== 'white' && b.realm !== 'lion') || !ranged)) {
       if (o.side === 'enemy' && o.band !== undefined) breakBand(b, o.band);

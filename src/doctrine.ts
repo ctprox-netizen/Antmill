@@ -4,7 +4,7 @@
 import { UNITS, PROMOTIONS, isHouse, type UnitKind, type Origin } from './data.ts';
 import { hasSkill } from './skills.ts';
 
-export type DoctrineId = 'shieldWall' | 'spearForest' | 'arrowRain' | 'boltLine' | 'javelinStorm' | 'cavalryCharge' | 'ringShot' | 'steppeRider'
+export type DoctrineId = 'shieldWall' | 'spearForest' | 'arrowRain' | 'boltLine' | 'javelinStorm' | 'cavalryCharge' | 'ringShot' | 'steppeRider' | 'raidBand'
   | 'coastLine' | 'mountainBlood' | 'forestShade' | 'marshGrip' | 'sandWind'
   | 'maceMarch' | 'greatBlades' | 'axeBand' | 'veteranPath' | 'recruitDrill' | 'exileNobles' | 'unionBanner' | 'fallenOath' | 'heroStandard' | 'fewElite';
 
@@ -23,6 +23,7 @@ export interface DoctrineFx {
   xp?: number; recruitCut?: number; freePromote?: true; // 신병 훈련: what the fight teaches, the cheaper first step, one made ready
   kinFirst?: true; avenge?: number; heroCd?: number; perEmpty?: number; crowdCut?: number; // 연합의 깃발, 전사자의 맹세, 장수의 기치, 소수 정예
   arrows?: number; moveShotDmg?: number; firstDouble?: true; sabreTaken?: number; sabreKillArrow?: number; // 돌며 쏘기, 초원의 기수 (궁기병)
+  flankDmg?: number; // 습격대: a blow landed on a side or the back
   killRush?: { t: number; cd: number; speed: number }; opening?: { t: number; mul: number; rest: number }; // 모래바람: each soldier's first t seconds of a fight, again after rest seconds without striking
 }
 
@@ -48,7 +49,34 @@ export const SHATTER = { stun: 1, taken: 0.3 };
 /** 전사자의 맹세: the most its 복수 adds. 소수 정예: 일당백's most. 철퇴 행진: how near the next foe stands to take the stagger. */
 export const DOC_RULE = { avengeMax: 0.3, crowdMax: 0.4, spreadReach: 1.3 };
 
-const bow = (k: UnitKind) => !!UNITS[k].ranged && !hasSkill(k, 'xbow') && UNITS[k].ammo === undefined;
+/** 병종 역할: every kind does one thing, and one role doctrine counts it. Its first trait in this order decides it
+ *  (a spear behind a shield is a spear, a thrower with a shield a thrower), so no soldier is two roles' and each role reads plainly. */
+export type Role = 'horseArcher' | 'cavalry' | 'xbow' | 'throw' | 'bow' | 'spear' | 'mace' | 'blades' | 'axe' | 'shield' | 'raid';
+export const ROLE_NAME: Record<Role, string> = { horseArcher: '궁기병', cavalry: '돌격 기병', xbow: '쇠뇌병', throw: '투척병', bow: '궁병', spear: '창병', mace: '철퇴병', blades: '양손 무기병', axe: '도끼병', shield: '방패병', raid: '습격병' };
+/** With no other trait: armour this heavy stands in the shield line; a flanker, a runner-in, a rider, the nimble and the quick
+ *  (this evasive, or striking this often) raid. What is left is a plain trunk soldier, the step before a role. */
+export const HEAVY_DEF = 5;
+/** The role doctrine of each role (궁기병 have two: 돌며 쏘기 and 초원의 기수). */
+export const ROLE_DOCTRINE: Record<Role, string> = { horseArcher: '돌며 쏘기 · 초원의 기수', cavalry: '기병 돌격', xbow: '쇠뇌 진지', throw: '투창 세례', bow: '화살비', spear: '창숲', mace: '철퇴 행진', blades: '양손 대열', axe: '도끼 부대', shield: '방패벽', raid: '습격대' };
+export const RAID = { eva: 15, cd: 0.95 };
+const roleMemo = new Map<UnitKind, Role | null>();
+export function roleOf(k: UnitKind): Role | null {
+  if (roleMemo.has(k)) return roleMemo.get(k)!;
+  const s = UNITS[k];
+  const r: Role | null = s.quiver !== undefined ? 'horseArcher'
+    : s.mounted && s.charge ? 'cavalry'
+    : hasSkill(k, 'xbow') ? 'xbow'
+    : s.ammo !== undefined ? 'throw'
+    : s.ranged ? 'bow'
+    : s.antiCharge ? 'spear'
+    : s.stunHit ? 'mace'
+    : s.cleave ? 'blades'
+    : s.shieldBreak ? 'axe'
+    : s.shield !== undefined || (s.def ?? 0) >= HEAVY_DEF ? 'shield'
+    : (s.tier ?? 1) >= 2 && (s.flank || s.charge || s.mounted || (s.eva ?? 0) >= RAID.eva || s.cooldown <= RAID.cd) ? 'raid' : null; // a 징집병 is not a raider for being light on its feet
+  roleMemo.set(k, r); return r;
+}
+const role = (r: Role) => (k: UnitKind) => roleOf(k) === r;
 const of = (o: Origin) => (k: UnitKind) => UNITS[k].origin === o;
 /** 4단계 병종: a soldier of the army at the top of a four-step line (a line that ends at its third step does not count). */
 export const lineEnd = (k: UnitKind) => !!UNITS[k].origin && UNITS[k].tier === 4;
@@ -56,58 +84,63 @@ const anyone = () => true;
 
 export const DOCTRINES: Record<DoctrineId, Doctrine> = {
   // ---- 직군 ----
-  shieldWall: { name: '방패벽', group: 'role', who: '방패 든 병사', counts: (k) => hasSkill(k, 'shield'), steps: [
+  shieldWall: { name: '방패벽', group: 'role', who: '방패·중갑 병사', counts: role('shield'), steps: [
     ['받는 피해 −15%, 받는 화살 피해 −15%', { taken: -0.15, arrowTaken: -0.15 }],
     ['받는 피해 −10%, 받는 화살 피해 −10%, 밀려나지 않음', { taken: -0.25, anchor: true, arrowTaken: -0.25 }],
     ['받는 피해 −10%, 받는 화살 피해 −5%, 체력 +30%, 근접 피해 25% 되돌림', { taken: -0.35, anchor: true, arrowTaken: -0.3, hp: 0.3, thorns: 0.25 }],
   ] },
-  spearForest: { name: '창숲', group: 'role', who: '돌격 저지 병사', counts: (k) => hasSkill(k, 'antiCharge'), steps: [
+  spearForest: { name: '창숲', group: 'role', who: '돌격 저지 병사', counts: role('spear'), steps: [
     ['창병 공격력 +20%', { dmg: 0.2 }],
     ['창병 공격력 +15%, 기병에게 +50%, 돌격을 막으면 1초 더 기절', { dmg: 0.35, vsMounted: 0.5, braceStun: 1 }],
     ['기병에게 +10%, 돌격 저지 기절 +0.5초, 공격 간격 −10%, 찌르기가 바로 뒤 적까지 관통(피해 50%)', { dmg: 0.35, vsMounted: 0.6, braceStun: 1.5, cd: -0.1, spearPierce: 0.5 }],
   ] },
-  arrowRain: { name: '화살비', group: 'role', who: '활 병사', counts: bow, steps: [
+  arrowRain: { name: '화살비', group: 'role', who: '활 병사', counts: role('bow'), steps: [
     ['공격 간격 −15%', { cd: -0.15 }],
     ['공격 간격 −5%, 사거리 +1.5, 피해 +20%', { cd: -0.2, range: 1.5, rangedDmg: 0.2 }],
     ['공격 간격 −5%, 사거리 +0.5, 피해 +10%, 40% 확률로 한 발 더', { cd: -0.25, range: 2, rangedDmg: 0.3, extraShot: 0.4 }],
   ] },
-  boltLine: { name: '쇠뇌 진지', group: 'role', who: '쇠뇌 병사', counts: (k) => hasSkill(k, 'xbow'), steps: [
+  boltLine: { name: '쇠뇌 진지', group: 'role', who: '쇠뇌 병사', counts: role('xbow'), steps: [
     ['장전 −20%', { cd: -0.2 }],
     ['피해 +25%, 사거리 +1', { cd: -0.2, rangedDmg: 0.25, range: 1 }],
     ['사거리 +0.5, 볼트가 바로 뒤 적까지 관통(피해 50%)', { cd: -0.2, rangedDmg: 0.25, range: 1.5, boltPierce: 2, boltCut: 0.5 }],
   ] },
-  javelinStorm: { name: '투창 세례', group: 'role', who: '투척 병사', counts: (k) => hasSkill(k, 'throw'), steps: [
+  javelinStorm: { name: '투창 세례', group: 'role', who: '투척 병사', counts: role('throw'), steps: [
     ['던질 무기 +1, 투척 피해 +15%', { ammo: 1, throwDmg: 0.15 }],
     ['던질 무기 +1, 투척 피해 +20%', { ammo: 2, throwDmg: 0.35 }],
     ['던질 무기 +1, 투척 피해 +15%, 던질 때마다 30% 확률로 무기가 줄지 않음', { ammo: 3, throwDmg: 0.5, saveThrow: 0.3 }],
   ] },
   // 돌격 능력이 있는 기병만: 궁기병·칼 든 기병은 돌격 타격이 없다
-  cavalryCharge: { name: '기병 돌격', group: 'role', who: '돌격 기병', counts: (k) => hasSkill(k, 'mounted') && hasSkill(k, 'charge'), steps: [
+  cavalryCharge: { name: '기병 돌격', group: 'role', who: '돌격 기병', counts: role('cavalry'), steps: [
     ['돌격 피해 +40%, 이동 +10%', { chargeDmg: 0.4, speed: 0.1 }],
     ['돌격 피해 +40%, 이동 +5%, 돌격에 맞은 적 주변 1초 기절', { chargeDmg: 0.8, speed: 0.15, chargeStun: 1 }],
     ['돌격 피해 +10%, 이동 +5%, 돌격 기절 +0.2초, 연달아 재돌격, 체력 +15%', { chargeDmg: 0.9, speed: 0.2, chargeStun: 1.2, runMul: 2, hp: 0.15 }],
   ] },
-  ringShot: { name: '돌며 쏘기', group: 'role', who: '궁기병', at: [2, 4, 6], counts: (k) => UNITS[k].quiver !== undefined, steps: [
+  ringShot: { name: '돌며 쏘기', group: 'role', who: '궁기병', at: [2, 4, 6], counts: role('horseArcher'), steps: [
     ['화살 +3', { arrows: 3 }],
     ['화살 +3, 움직이면서 쏜 화살 피해 +10%', { arrows: 3, moveShotDmg: 0.1 }],
     ['화살 +3, 움직이면서 쏜 화살 피해 +10%, 전투마다 첫 사격은 화살 두 발', { arrows: 3, moveShotDmg: 0.1, firstDouble: true }],
   ] },
-  steppeRider: { name: '초원의 기수', group: 'role', who: '궁기병', at: [2, 4, 6], counts: (k) => UNITS[k].quiver !== undefined, steps: [
+  steppeRider: { name: '초원의 기수', group: 'role', who: '궁기병', at: [2, 4, 6], counts: role('horseArcher'), steps: [
     ['이동 +10%', { speed: 0.1 }],
     ['이동 +10%, 칼을 든 동안 받는 근접 피해 -20%', { speed: 0.1, sabreTaken: 0.2 }],
     ['이동 +10%, 칼을 든 동안 받는 근접 피해 -20%, 칼로 적을 쓰러뜨리면 화살 1발 회복', { speed: 0.1, sabreTaken: 0.2, sabreKillArrow: 1 }],
   ] },
-  maceMarch: { name: '철퇴 행진', group: 'role', who: '기절 공격 병사', at: [2, 4, 6], counts: (k) => hasSkill(k, 'stunHit'), steps: [
+  raidBand: { name: '습격대', group: 'role', who: '습격병', counts: role('raid'), steps: [
+    ['회피 +5, 이동 +10%', { eva: 5, speed: 0.1 }],
+    ['회피 +5, 이동 +10%, 측면·후방 공격 피해 +20%', { eva: 5, speed: 0.1, flankDmg: 0.2 }],
+    ['회피 +10, 이동 +15%, 측면·후방 공격 피해 +35%', { eva: 10, speed: 0.15, flankDmg: 0.35 }],
+  ] },
+  maceMarch: { name: '철퇴 행진', group: 'role', who: '기절 공격 병사', at: [2, 4, 6], counts: role('mace'), steps: [
     ['기절 시간 +30%', { stunMul: 0.3 }],
     ['방패 든 적에게 피해 +30%', { stunMul: 0.3, shieldDmg: 0.3 }],
     ['기절한 적에게 피해 +60%, 기절이 바로 옆 적에게 0.5초 번짐', { stunMul: 0.3, shieldDmg: 0.3, stunnedDmg: 0.6, stunSpread: 0.5 }],
   ] },
-  greatBlades: { name: '양손 대열', group: 'role', who: '양손 무기 병사', counts: (k) => hasSkill(k, 'cleave'), steps: [
+  greatBlades: { name: '양손 대열', group: 'role', who: '양손 무기 병사', counts: role('blades'), steps: [
     ['공격 +15%', { dmg: 0.15 }],
     ['휘두르는 범위 +25%, 방어 관통 +30%', { dmg: 0.15, sweep: 0.25, pierce: 0.3 }],
     ['공격 +5%, 한 번에 적 3명 이상 맞히면 다음 공격이 바로 나감', { dmg: 0.2, sweep: 0.25, pierce: 0.3, cleaveReset: 3 }],
   ] },
-  axeBand: { name: '도끼 부대', group: 'role', who: '방패 깨기 병사', counts: (k) => hasSkill(k, 'shieldBreak'), steps: [
+  axeBand: { name: '도끼 부대', group: 'role', who: '방패 깨기 병사', counts: role('axe'), steps: [
     ['방패 든 적에게 피해 +25%', { shieldDmg: 0.25 }],
     ['방패 든 적에게 피해 +15%, 공격 간격 −10%', { shieldDmg: 0.4, cd: -0.1 }],
     ['같은 적을 3번 맞히면 방패가 깨짐: 1초 경직, 그 뒤 받는 피해 +30%', { shieldDmg: 0.4, cd: -0.1, shatter: 3 }],
@@ -186,7 +219,7 @@ export const DOCTRINE_TEST = { off: false };
 export type BundleId = 'line' | 'strike' | 'volley' | 'crush' | 'veteran' | 'union';
 export const DOCTRINE_BUNDLES: Record<BundleId, { name: string; note: string; docs: DoctrineId[] }> = {
   line: { name: '굳건한 전열', note: '방패와 창으로 버티고 쇠뇌로 친다', docs: ['shieldWall', 'spearForest', 'boltLine'] },
-  strike: { name: '기동 타격', note: '기병이 들이치고 궁기병이 돌며 쏜다', docs: ['cavalryCharge', 'ringShot', 'steppeRider'] },
+  strike: { name: '기동 타격', note: '기병이 들이치고 궁기병과 습격병이 휘젓는다', docs: ['cavalryCharge', 'ringShot', 'raidBand'] },
   volley: { name: '화살비 진지', note: '활과 투창으로 다가오기 전에 줄인다', docs: ['arrowRain', 'javelinStorm', 'boltLine'] },
   // 해금 묶음: offered once every doctrine in it is opened by its deed
   crush: { name: '분쇄 돌격', note: '철퇴와 도끼로 방패째 부순다', docs: ['maceMarch', 'axeBand', 'greatBlades'] },

@@ -3589,7 +3589,7 @@ function doctrineCard(d: DoctrineId, kinds: UnitKind[], _extra: { held?: boolean
 }
 /** A doctrine's picture: its people's crest, or its trade's banner (public/assets/doctrines). */
 const DOCTRINE_ART: Record<DoctrineId, string> = {
-  ...Object.fromEntries((['shieldWall', 'spearForest', 'arrowRain', 'boltLine', 'javelinStorm', 'cavalryCharge', 'ringShot', 'steppeRider', 'maceMarch', 'greatBlades', 'axeBand', 'veteranPath', 'recruitDrill', 'exileNobles', 'unionBanner', 'fallenOath', 'heroStandard', 'fewElite', 'coastLine', 'mountainBlood', 'forestShade', 'marshGrip', 'sandWind'] as DoctrineId[]).map((d) =>
+  ...Object.fromEntries((['shieldWall', 'spearForest', 'arrowRain', 'boltLine', 'javelinStorm', 'cavalryCharge', 'ringShot', 'steppeRider', 'raidBand', 'maceMarch', 'greatBlades', 'axeBand', 'veteranPath', 'recruitDrill', 'exileNobles', 'unionBanner', 'fallenOath', 'heroStandard', 'fewElite', 'coastLine', 'mountainBlood', 'forestShade', 'marshGrip', 'sandWind'] as DoctrineId[]).map((d) =>
     [d, `<svg viewBox="0 0 64 64"><image href="${import.meta.env.BASE_URL}assets/doctrines/${d}.webp" width="64" height="64"/></svg>`])),
 } as Record<DoctrineId, string>;
 /** A doctrine in a boss's spoils, framed as its relics are: the picture, its kind, its name, who it counts and how many now,
@@ -3875,6 +3875,7 @@ function hireCard(k: UnitKind, slot: HireSlot, cost: number, block: string | nul
       el('div', {}, el('strong', {}, u.name), el('span', { className: 'tb-tier' }, `${u.tier ?? 1}티어`), ...(u.origin && u.origin in ORIGINS ? [el('small', {}, ORIGINS[u.origin as Origin].name)] : []), ...(u.note ? [el('p', {}, u.note)] : []))),
     // 누구 → 강함 → 약함 → 기질 → 승급 갈래, always in that order; the numbers fold away below
     el('div', { className: 'tb-lines' },
+      el('div', { className: 'tb-ln' }, el('span', { className: 'tb-k' }, '역할'), el('span', {}, role.doctrine ? `${role.icon} ${role.tag} · 교리 ${role.doctrine}` : `${role.tag} · 승급하면 역할이 정해짐`)),
       el('div', { className: 'tb-ln' }, el('span', { className: 'tb-k good' }, '강함'), el('span', {}, role.strong)),
       el('div', { className: 'tb-ln' }, el('span', { className: 'tb-k bad' }, '약함'), el('span', {}, role.weak)),
       ...(traits.length ? [el('div', { className: 'tb-ln' }, el('span', { className: 'tb-k trait' }, '기질'), el('div', { className: 'traits tb-traits' }, ...traits))] : []),

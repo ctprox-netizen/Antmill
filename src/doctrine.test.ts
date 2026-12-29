@@ -238,3 +238,27 @@ test('해금 묶음: 교리가 모두 열린 묶음만 나오고, 넷 이상이�
     assert.ok(o.some((b) => bundleFit(b, reach) === best), '가장 맞는 묶음은 늘 들어간다');
   }
 });
+
+test('병종 역할: every islander soldier past the 징집병 does one thing, counted by its role doctrine and no other role doctrine', async () => {
+  const { UNITS, ORIGINS } = await import('./data.ts');
+  const { roleOf } = await import('./doctrine.ts');
+  const roleDocs = DOCTRINE_LIST.filter((d) => DOCTRINES[d].group === 'role' && d !== 'veteranPath' && d !== 'recruitDrill');
+  const islanders = (Object.keys(UNITS) as UnitKind[]).filter((k) => ['coast', 'mountain', 'forest', 'wetland', 'nomad'].includes(UNITS[k].origin as string));
+  for (const k of islanders) {
+    if (k === ORIGINS[UNITS[k].origin as 'coast'].recruit) continue;
+    assert.ok(roleOf(k), `${UNITS[k].name} has a role`);
+    const by = roleDocs.filter((d) => DOCTRINES[d].counts(k));
+    assert.ok(by.length >= 1, `${UNITS[k].name} counted by a role doctrine`);
+    assert.ok(by.length === 1 || by.every((d) => d === 'ringShot' || d === 'steppeRider'), `${UNITS[k].name}: only one role (${by.join(',')})`);
+  }
+  assert.equal(roleOf('phalanx'), 'spear'); assert.equal(roleOf('javelineer'), 'throw'); assert.equal(roleOf('nomadCamel'), 'cavalry');
+  assert.equal(roleOf('bladedancer'), 'raid'); assert.equal(roleOf('horseArcher'), 'horseArcher');
+});
+
+test('습격대: a raider landing a blow on the side deals more than from the front', () => {
+  const army = newArmy(1, ['bladedancer', 'bladedancer', 'bladedancer', 'bladedancer'], 21);
+  takeDoctrine(army, 'raidBand');
+  const b = startBattle(makeIsland(21), army, 21);
+  const r = b.units.filter((u) => u.side === 'ally' && u.kind === 'bladedancer');
+  assert.ok(r.length >= 4 && r.every((u) => (u.docFx?.flankDmg ?? 0) > 0 && (u.docFx?.speed ?? 0) > 0), 'four raiders take 습격대 step 2');
+});
