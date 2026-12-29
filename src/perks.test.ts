@@ -191,7 +191,6 @@ test('보스 전리품 at work: the helm saves a hero once, sail and crescent (t
   assert.ok(!hero.fallen && Math.abs(hero.hp - hero.maxHp * 0.5) < 1e-6);
   hurt(b, hero, hero.maxHp * 5, foe as typeof hero, false, true);
   assert.ok(hero.fallen, 'only once a fight');
-  assert.ok(!b.units.some((u) => u.sellsword), 'no lone sellsword: the purse sends the company at the second wave');
   const rich = newArmy(2, ['conscript'], 8), plain = newArmy(2, ['conscript'], 8); rich.relics = ['goldCrescent'];
   const res = { ...won(20) };
   assert.equal(settle(rich, res, false).gold, Math.round(settle(plain, res, false).gold * 1.25));

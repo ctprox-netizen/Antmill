@@ -3701,7 +3701,7 @@ function hudRelics() {
   // 교리 in force this fight: each one's banner first in the row, its step on it; a tap shows its card
   const docs = battle?.docs ?? [];
   $('hud-relics').prepend(...docs.map((d) => {
-    const kinds = battle ? battle.units.filter((u) => u.side === 'ally' && !u.hero && u.armyId > 0 && !u.sellsword && (u.squad ?? 1) === d.q).map((u) => u.kind) : [];
+    const kinds = battle ? battle.units.filter((u) => u.side === 'ally' && !u.hero && u.armyId > 0 && (u.squad ?? 1) === d.q).map((u) => u.kind) : [];
     const b = el('button', { className: `mini doc-mini${d.tier === 3 ? ' whole' : ''}`, title: `${d.q}부대 · ${DOCTRINES[d.id].name} ${d.tier}단계`, ariaLabel: `${d.q}부대 교리 ${DOCTRINES[d.id].name} ${d.tier}단계` });
     b.innerHTML = DOCTRINE_ART[d.id]; b.dataset.n = String(d.tier);
     b.onclick = (e: Event) => {
@@ -5059,7 +5059,7 @@ function updateHud() {
 function select(ids: number[]) {
   view.selected.clear();
   if (marchPlaying) { updateGameCursor(); return; } // 행군 중: no orders yet
-  for (const id of ids) { const u = battle?.units.find((x) => x.id === id); if (!u || !selfSteered(u)) view.selected.add(id); } // 포로 부대 and the sellsword steer themselves
+  for (const id of ids) { const u = battle?.units.find((x) => x.id === id); if (!u || !selfSteered(u)) view.selected.add(id); } // the hired company and the legion steer themselves
   updateGameCursor();
 }
 
@@ -5708,8 +5708,8 @@ function damageTabs(b: Battle, basic: Node[]): Node[] {
   for (const u of b.units) {
     if (u.side !== 'ally' || u.legion) continue;
     const hero = u.hero ? a.heroes.find((h) => h.id === u.armyId) : undefined;
-    const key = u.sellsword ? 'merc' : u.hero ? `h${u.armyId}` : `k${u.kind}`;
-    const name = u.sellsword ? '계약 용병' : hero ? hero.name : UNITS[u.kind].name;
+    const key = u.merc ? 'merc' : u.hero ? `h${u.armyId}` : `k${u.kind}`;
+    const name = u.merc ? '계약 용병' : hero ? hero.name : UNITS[u.kind].name;
     const r = rows.get(key) ?? { name, hero: !!u.hero, dealt: 0, got: 0, n: 0 };
     r.dealt += u.dealt ?? 0; r.got += u.got ?? 0; r.n++; rows.set(key, r);
   }

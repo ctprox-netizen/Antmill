@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, DOCTRINE_LIST, DOCTRINE_TEST, SHATTER, DOC_RULE, SQUAD_FULL, doctrineCount, mergeFx, openDoctrines, squadDoctrines, roleOf, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally, type TacticKind } from './battleWhy.ts';
-import { DRUM, SQUAD_MAKE, TRAIT_FX, squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
+import { DRUM, SQUAD_MAKE, TRAIT_FX, squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
 const BOSS_OWN_SKIP = new Set<UnitKind>(['varkan', 'roque']); // 섬 보스는 능력치를 직접 맞췄다
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
@@ -95,7 +95,6 @@ export interface Unit {
   power: number; // health and damage multiplier (hero level, or the tier of one of the dead)
   tier: number; // the dead: 1 to 3; allies 0
   raised?: boolean; // a fallen body a shaman already called back up
-  sellsword?: boolean; // 용병 계약서: the hired blade of this fight, keeping by the army and covering it by itself
   braced?: boolean; // stops a charge as a spear does, whatever it carries (a hunted shaman's guard)
   roam?: { x: number; z: number; sight: number };
   crew?: number; crewSlot?: number; cover?: boolean; // 4장 공성: one of a ram's crew (the ram's id); under the army's shields (arrows do less) // 4장 대회전: a fighter of the Crown's host heads here, and only turns on a foe within sight
@@ -355,7 +354,6 @@ export interface Battle {
   autoGoal?: () => { x: number; z: number } | null; // 위임: where a special battle's work lies (4장: the square, the gate), read fresh from its own state so a changed map still serves
   lineFoe?: Record<number, number>; autoGroups?: number;
   lineThink?: number; lineDest?: Record<number, { x: number; z: number }>; // 진형 위임: when the squads next look about, where each was last sent
-  sellswordThink?: number; // when the sellsword next looks where the army has gone // when the squad next looks for where to go
   felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the host's foes put down so far (a summoned foe, a general, a captain and a marked shaman never)
   sealLeft?: number; // 무덤 봉인: how many of the scouted host are still to come; those after are summoned
   nextBatch?: number;
@@ -490,7 +488,6 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     u.squad = Math.min(squadSlots(capsAt(army.route.chapter, army.route.row).muster), u.hero ? army.heroes.find((h) => h.id === u.armyId)?.squad ?? 1 : army.soldiers.find((s) => s.id === u.armyId)?.squad ?? 1); // a squad no longer open: the last open one
     if (u.hero) u.look = army.heroes.find((h) => h.id === u.armyId)?.look;
   }
-  for (const u of b.units) if (u.sellsword) u.squad = SELLSWORD_SQUAD; // no card: it keeps by the army by itself
   setDoctrine(b, army); // 부대 교리: once each soldier stands in its squad
   squadMake(b); // 순혈·혼성 군기: what each squad is made of
   musterSquads(b);
@@ -1261,35 +1258,11 @@ function bandMarch(b: Battle, u: Unit, dt: number): boolean {
   return true;
 }
 
-/** 용병 계약서's sellsword: its own squad, with no card. */
-export const SELLSWORD_SQUAD = 11;
-/** Those that steer themselves: the hired company, the sellsword and the legion take no orders from the player. */
 /** Who fights by the AI's own manoeuvres (wheeling riders, skirmishers stepping back, hit and run): the foe,
  *  and in a skirmish (모의 전투 자동, the title screen) our own side too. */
 export const aiSteered = (b: Pick<Battle, 'hunt'>, u: Unit) => u.side === 'enemy' || !!u.merc || !!u.auto || (!!b.hunt && u.side === 'ally');
-export const selfSteered = (u: Unit) => !!u.sellsword || !!u.legion || !!u.merc;
-/** The sellsword keeps close by the army and goes for any foe that comes near it, or near itself; with none, it walks back to the army. */
-function sellswordStep(b: Battle) {
-  const blades = b.units.filter((u) => u.sellsword && alive(u) && u.rising <= 0);
-  if (!blades.length) return;
-  const army = b.units.filter((u) => u.side === 'ally' && alive(u) && !selfSteered(u) && u.rising <= 0);
-  const foes = b.units.filter((o) => o.side === 'enemy' && alive(o) && o.rising <= 0);
-  const c = army.length ? { x: army.reduce((a, u) => a + u.x, 0) / army.length, z: army.reduce((a, u) => a + u.z, 0) / army.length } : null;
-  const rethink = b.t >= (b.sellswordThink ?? 0);
-  if (rethink) b.sellswordThink = b.t + CONTRACT.rethink;
-  for (const s of blades) {
-    const near = (o: Unit) => d2(o, s) <= BATTLE.aggro || (!!c && d2(o, c) <= CONTRACT.cover);
-    if (s.target && alive(s.target) && near(s.target)) continue;
-    let n: Unit | null = null;
-    for (const o of foes) if (near(o) && (!n || d2(s, o) < d2(s, n))) n = o;
-    s.target = n;
-    if (n) { s.march = s.amove = false; continue; }
-    if (rethink && c && d2(s, c) > CONTRACT.follow) { // back to the army's side, a step off its flank
-      const a = (s.id % 6) * Math.PI / 3;
-      order(b, [s.id], { x: c.x + Math.cos(a) * CONTRACT.follow * 0.7, z: c.z + Math.sin(a) * CONTRACT.follow * 0.7 });
-    }
-  }
-}
+/** Those that steer themselves: the hired company and the legion take no orders from the player. */
+export const selfSteered = (u: Unit) => !!u.legion || !!u.merc;
 /** 계약 용병단 (squad MERC_SQUAD): no card, no orders. */
 export const MERC_SQUAD = 12;
 /** 계약 용병단: hire the company for this fight; it marches in with the second wave. */
@@ -2409,7 +2382,7 @@ function dangerStep(b: Battle) {
 /** 부대 교리: in each squad, every open doctrine its soldiers turn on, at its step (the third only once awakened); the step's
  *  numbers set on that squad's own soldiers it counts (all of them, for the special ones). */
 function setDoctrine(b: Battle, army: Army) {
-  const sent = b.units.filter((u) => u.side === 'ally' && !u.hero && u.armyId > 0 && !u.sellsword);
+  const sent = b.units.filter((u) => u.side === 'ally' && !u.hero && u.armyId > 0);
   b.empty = Math.max(0, musterFor(b.island.field, army.route.chapter, army.route.row) - sent.length);
   b.deedKills = { mace: 0, axe: 0 };
   if (DOCTRINE_TEST.off) return;
@@ -2454,7 +2427,7 @@ function setDoctrine(b: Battle, army: Army) {
 /** 편성 규칙 유물: a squad of one role alone (순혈 군기) or of three roles or more (혼성 군기), marked on its soldiers. */
 function squadMake(b: Battle) {
   const by = new Map<number, Unit[]>();
-  for (const u of b.units) if (u.side === 'ally' && !u.hero && !u.sellsword && !u.merc) { const q = u.squad ?? 1; by.set(q, [...(by.get(q) ?? []), u]); }
+  for (const u of b.units) if (u.side === 'ally' && !u.hero && !u.merc) { const q = u.squad ?? 1; by.set(q, [...(by.get(q) ?? []), u]); }
   for (const us of by.values()) {
     const roles = new Set(us.map((u) => roleOf(u.kind) ?? 'none'));
     for (const u of us) { u.pure = us.length >= SQUAD_MAKE.pureMin && roles.size === 1 && !roles.has('none'); u.mixed = roles.size >= SQUAD_MAKE.mixedRoles; }
@@ -2525,7 +2498,6 @@ export function step(b: Battle, dt: number) {
   dangerStep(b);
   autoLineStep(b);
   if (b.mercs?.arrived) mercStep(b);
-  sellswordStep(b);
   mercenaryMorale(b);
   updateEnemyCommands(b);
   updateEnemyOperations(b);
@@ -2740,7 +2712,7 @@ function act(b: Battle, u: Unit, dt: number) {
   if (u.flee) { // a broken raider runs for its boat; there it is gone
     if (u.wheelPhase) endEnemyWheel(b,u,true);
     u.foe = null;
-    const boat = u.merc && b.mercs?.home ? b.mercs.home : toWorld(b.island.graves[u.entryAt ?? u.landAt ?? (u.wave ?? 0) % b.island.graves.length]); // a broken sellsword walks off the way it came
+    const boat = u.merc && b.mercs?.home ? b.mercs.home : toWorld(b.island.graves[u.entryAt ?? u.landAt ?? (u.wave ?? 0) % b.island.graves.length]); // a broken hired man walks off the way it came
     if (d2(u, boat) < 0.7) { u.fallen = true; u.fled = true; b.events.push({ type: 'fled', id: u.id }); return; }
     return moveTo(b, u, boat, dt);
   }
@@ -5802,11 +5774,11 @@ function groupForm(us: Unit[]): Formation {
 }
 
 export function result(b: Battle): BattleResult {
-  // only those the army keeps: a raised body or a sellsword (no army id) earns nothing and is not counted after the fight
+  // only those the army keeps: a raised body or a hired man (no army id) earns nothing and is not counted after the fight
   const allies = b.units.filter((u) => u.side === 'ally' && !u.summoned && u.armyId > 0);
   return {
     won: !!b.won,
-    kills: new Map([...allies.filter((u) => !u.hero).map((u): [number, number] => [u.armyId, u.kills]), ...(b.units.some((u) => u.sellsword) ? [[-1, b.units.filter((u) => u.sellsword).reduce((n, u) => n + u.kills, 0)] as [number, number]] : [])]), // the sellsword's kills pay gold (and nothing else)
+    kills: new Map([...allies.filter((u) => !u.hero).map((u): [number, number] => [u.armyId, u.kills])]),
     xp: new Map(allies.filter((u) => !u.hero).map((u) => [u.armyId,
       Math.round(CAMPAIGN.participationXp + u.kills * CAMPAIGN.xpPerKill + u.near * CAMPAIGN.xpNear)])),
     heroKills: new Map(allies.filter((u) => u.hero).map((u) => [u.armyId, u.kills])),

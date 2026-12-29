@@ -1528,8 +1528,6 @@ export const PERK_FX = {
   offered: 3, // how many 특전 are drawn for the pick
 };
 export const RUN_PERK_LIST = Object.keys(RUN_PERKS) as RunPerk[];
-/** 용병 계약서: how far from the army the sellsword goes after a foe, and how far it lets the army get before it walks back. */
-export const CONTRACT = { cover: 7, follow: 2.5, rethink: 1 };
 /** 포로 징집: the chance a felled foe of the scouted host joins after the fight, and how many may go out / be kept, by chapter. */
 export const PRISONER = { // 포로 징집 (0.312.0): a foe taken after a won fight joins as a soldier
   chance: 0.02, // each foe felled in a won fight: about two fights in five with a full field

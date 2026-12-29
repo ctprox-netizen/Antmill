@@ -67,7 +67,7 @@ test('relics that change the army: a wagon makes room, the levy roll cheapens hi
   assert.ok(!army.relics.includes('crownHelm') && army.equipmentInventory?.crownHelm === 1);
 });
 
-test('relics at work in battle: a canteen fills the melee, shields hold better, no lone sellsword any more', () => {
+test('relics at work in battle: a canteen fills the melee, shields hold better, no hired man at the start', () => {
   const army: Army = newArmy(2, ['swordsman', 'crossbow'], 6);
   const plain = startBattle(makeIsland(6), army, 6);
   army.relics = ['canteen', 'contract', 'clanShield']; // 용병 계약서 brings the company at the second wave now, not a man at the start

@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.314.0', d: '2026-12-29', items: [
+    '용병 정리 마무리: 따로 따라다니던 개별 용병의 남은 동작을 모두 지웠습니다. 용병은 계약 용병단 하나뿐입니다.',
+    '전투 피해 통계에서 계약 용병단이 「계약 용병」 한 줄로 묶여 나옵니다.',
+  ] },
   { v: '0.313.0', d: '2026-12-29', items: [
     '포로 부대 정리 마무리: 전투 중 포로 부대 호출(노예 버튼·T 키)과 편성 화면의 포로 칸이 완전히 없어졌습니다.',
     '조작 도움말과 단축키 설정에서 「포로 부대 호출」이 빠졌습니다.',

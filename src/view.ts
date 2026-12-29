@@ -1961,8 +1961,8 @@ diffuseColor *= texture2D(map, wuv);
       } else v.ring.visible=u.side==='ally'||!!u.marked; // back on once off the rungs (망루 꼭대기에서도 발밑 원)
       if (u.side === 'ally') {
         const sel = this.selected.has(u.id);
-        // gold: a sellsword, or a soldier in line under the king's banner
-        const gold = u.armyId === -1; // a sellsword
+        // gold: a hired man, or a soldier in line under the king's banner
+        const gold = u.armyId === -1; // a hired man (계약 용병단)
         (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SELECTED : u.danger ? DANGER_RING : gold ? GOLD : u.legion ? LEGION : ALLY);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hero ? 0.95 : u.danger ? 0.6 + 0.35 * Math.sin(this.clock * 9) : u.legion ? 0.35 : 0.5; // 위험 병사: an orange ring that throbs
       }
