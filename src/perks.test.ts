@@ -154,7 +154,8 @@ test('용병 계약서: no fee in the purse before the fight, no sellsword and n
 test('보스 전리품: two per boss, never drawn as ordinary spoils, each with a picture', async () => {
   const { RELICS, RELIC_LIST, bossRelics } = await import('./data.ts');
   const { existsSync } = await import('node:fs');
-  for (const r of ['dead', 'north', 'south', 'west', 'white', 'lion', 'wolf']) assert.equal(bossRelics(r).length, 2, r);
+  const { BOSS_DOCTRINE } = await import('./data.ts'); // 유물 재분류: a boss whose relic became an awakening offers its doctrine first instead
+  for (const r of ['dead', 'north', 'south', 'west', 'white', 'lion', 'wolf']) assert.ok(bossRelics(r).length + (BOSS_DOCTRINE[r] ? 1 : 0) >= 1, r);
   for (const r of RELIC_LIST) assert.ok(existsSync(new URL(`../public/assets/relics/${r}.webp`, import.meta.url)), r);
   for (let seed = 1; seed <= 40; seed++) {
     const a = newArmy(2, Array(6).fill('spearman'), seed);

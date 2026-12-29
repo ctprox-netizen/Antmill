@@ -11,9 +11,9 @@ test('원거리 유물: 투척 병종만 있는 부대에는 "지금 부대와 �
   assert.equal(fits(archers, 'goldQuiver'), true);
 });
 
-test('every boss of a live realm drops its own two spoils', async () => {
-  const { bossRelics, CHAPTER_ONE_REALMS, realmsForChapter } = await import('./data.ts');
-  for (const r of [...CHAPTER_ONE_REALMS, ...realmsForChapter(2), ...realmsForChapter(3)]) assert.equal(bossRelics(r).length, 2, r);
+test('every boss of a live realm leaves something its own: a relic, or its doctrine first', async () => {
+  const { bossRelics, BOSS_DOCTRINE, CHAPTER_ONE_REALMS, realmsForChapter } = await import('./data.ts');
+  for (const r of [...CHAPTER_ONE_REALMS, ...realmsForChapter(2), ...realmsForChapter(3)]) assert.ok(bossRelics(r).length + (BOSS_DOCTRINE[r] ? 1 : 0) >= 1, r);
 });
 
 test('a save that lost its five peoples gets the foe people back', async () => {

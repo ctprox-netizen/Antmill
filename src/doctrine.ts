@@ -1,7 +1,7 @@
 // 교리 (부대 교리): a way of war each 부대 follows by what it is made of. Every open doctrine is on by default: in each squad
 // it counts the soldiers that fit it (직군: what they do; 부족: whose they are) and grows by three steps at 2·4·6 of them (부족
 // 3·5·7), on that squad alone. The third step, the rule-changing one, wants the doctrine 각성 (awakened, from a boss's spoils). The effects are numbers the battle reads at its usual places (see battle.ts).
-import { UNITS, PROMOTIONS, isHouse, type UnitKind, type Origin } from './data.ts';
+import { type RelicId, UNITS, PROMOTIONS, isHouse, type UnitKind, type Origin } from './data.ts';
 import { hasSkill } from './skills.ts';
 
 export type DoctrineId = 'shieldWall' | 'spearForest' | 'arrowRain' | 'boltLine' | 'javelinStorm' | 'cavalryCharge' | 'ringShot' | 'steppeRider' | 'raidBand'
@@ -23,6 +23,7 @@ export interface DoctrineFx {
   xp?: number; recruitCut?: number; freePromote?: true; // 신병 훈련: what the fight teaches, the cheaper first step, one made ready
   kinFirst?: true; avenge?: number; heroCd?: number; perEmpty?: number; crowdCut?: number; // 연합의 깃발, 전사자의 맹세, 장수의 기치, 소수 정예
   arrows?: number; moveShotDmg?: number; firstDouble?: true; sabreTaken?: number; sabreKillArrow?: number; // 돌며 쏘기, 초원의 기수 (궁기병)
+  grant?: RelicId[]; // 유물 재분류: the relic effects its awakening (third step) gives its soldiers
   flankDmg?: number; // 습격대: a blow landed on a side or the back
   killRush?: { t: number; cd: number; speed: number }; opening?: { t: number; mul: number; rest: number }; // 모래바람: each soldier's first t seconds of a fight, again after rest seconds without striking
 }
@@ -226,6 +227,24 @@ export const DOCTRINE_BUNDLES: Record<BundleId, { name: string; note: string; do
   veteran: { name: '노병과 신병', note: '적은 수로 키우고 오래 살린다', docs: ['veteranPath', 'recruitDrill', 'fewElite'] },
   union: { name: '연합군', note: '여러 출신을 섞어 한 깃발 아래 싸운다', docs: ['unionBanner', 'exileNobles', 'shieldWall'] },
 };
+/** 유물 재분류 (0.309.0): what were a soldier kind's relics are its doctrine's awakening now: the third step gives them, to its soldiers. */
+export const DOC_GRANTS: Partial<Record<DoctrineId, [RelicId, string][]>> = {
+  cavalryCharge: [['horseshoe', '돌격한 기병 곁 보병 이동 +25%']],
+  arrowRain: [['royalBow', '멈춰 쏘면 피해 +25%'], ['pitch', '10% 불화살']],
+  ringShot: [['steppeBanner', '근접 공격받으면 2초간 이동 +35%'], ['khanBow', '20% 확률로 적 둔화']],
+  steppeRider: [['lastArrows', '마지막 화살 3발 피해 2배']],
+  shieldWall: [['helm', '맞은 화살 피해 30% 되돌림'], ['gateShield', '체력 절반 아래 받는 피해 −35%']],
+  spearForest: [['spearOrder', '돌격을 막으면 5초간 받는 피해 −30%'], ['whitePikes', '곁의 아군 공격 +20%']],
+  javelinStorm: [['throwBelt', '다 던지면 한 번 2개 다시 얻음'], ['sandDrum', '다 던진 뒤 이동·근접 +20%']],
+  boltLine: [['siegeXbow', '맞은 적이 3초간 받는 피해 +20%']],
+  maceMarch: [['hammer', '기절한 적에게 근접 피해 +30%']],
+  greatBlades: [['battleSheath', '근접 처치 후 3초간 공격 간격 −25%']],
+};
+for (const [d, gs] of Object.entries(DOC_GRANTS) as [DoctrineId, [RelicId, string][]][]) {
+  const s = DOCTRINES[d].steps[2];
+  s[1] = { ...s[1], grant: gs.map(([r]) => r) };
+  s[0] = `${s[0]}, ${gs.map(([, line]) => line).join(', ')}`;
+}
 export const BUNDLE_LIST = Object.keys(DOCTRINE_BUNDLES) as BundleId[];
 /** Every bundle a player may be offered: the three first ones, and each whose doctrines are all opened. */
 export const bundlesOpen = () => BUNDLE_LIST.filter((b) => DOCTRINE_BUNDLES[b].docs.every((d) => isOpen(d)));
@@ -313,6 +332,7 @@ export function mergeFx(list: DoctrineFx[]): DoctrineFx {
   const out: Record<string, unknown> = {};
   for (const f of list) for (const [k, v] of Object.entries(f)) {
     const was = out[k];
+    if (Array.isArray(v)) { out[k] = [...((was as unknown[]) ?? []), ...v]; continue; }
     if (typeof v !== 'number') { if (v === true) out[k] = true; else if (!was) out[k] = v; continue; }
     const w = was as number | undefined;
     out[k] = w === undefined ? v : MUL.has(k) ? (1 + w) * (1 + v) - 1 : CHANCE.has(k) ? 1 - (1 - w) * (1 - v) : FLAT.has(k) ? w + v : k === 'runMul' ? w * v : Math.max(w, v);

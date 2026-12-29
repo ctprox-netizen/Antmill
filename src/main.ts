@@ -13,7 +13,7 @@ import { PATCH_NOTES } from './patchnotes';
 import { CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, RELIC_POOL, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
-  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
+  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
   heroFace, settle, capsOf, doctrineCtx, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, armyDoctrines, takeBundle, docIsNew, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, squadsOpen, fitSquads, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
@@ -1391,7 +1391,7 @@ const equipEffects = (s: EquipmentStats) => [
 const atVillage = () => army.route.rows[army.route.row]?.[army.route.col]?.type === 'village';
 /** A piece's lines: who it is made for first, then what it does. */
 /** 도감: who a relic is for, by the ability it works through */
-const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { melee: '근접 아군', ranged: '원거리 아군', shield: '방패 능력 아군', spear: '돌격 저지 능력 아군', xbow: '쇠뇌 능력 아군', mounted: '기마 능력 아군', charge: '돌격 능력 아군', thrown: '투척 능력 아군', forest: '숲 출신 병사', hero: '장수' }; // 대상: heroes count wherever the ability does
+const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { pure: '편성 규칙', mixed: '편성 규칙', melee: '근접 아군', ranged: '원거리 아군', shield: '방패 능력 아군', spear: '돌격 저지 능력 아군', xbow: '쇠뇌 능력 아군', mounted: '기마 능력 아군', charge: '돌격 능력 아군', thrown: '투척 능력 아군', forest: '숲 출신 병사', hero: '장수' }; // 대상: heroes count wherever the ability does
 const gearLines = (id: EquipmentId) => { const f = gearFit(id), fx = equipEffects(EQUIPMENT[id].stats); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...(fx.length ? fx : [EQUIPMENT[id].note])]; };
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'doctrines' | 'equipment' | 'skills' | 'traits' | 'rules' = 'units';
 let crownCodex = false;
@@ -2904,7 +2904,7 @@ function drawMap() {
       : p.type === 'elite' ? '정예' : p.type === 'village' ? '마을' : p.type === 'camp' ? '야영지'
       : p.type === 'event' ? (p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '폐허' : '사건') : '전투';
     // the next places are scouted: their whole host is known (the island number is certain only for them)
-    const scoutAhead = army.perk === 'mapmaker' && isCombatPlace(p) && ri > r.row && ri <= r.row + PERK_FX.scoutRows; // 지도 제작자: two rows ahead
+    const scoutAhead = hasOp(army, 'mapmaker') && isCombatPlace(p) && ri > r.row && ri <= r.row + PERK_FX.scoutRows; // 지도 제작자: two rows ahead
     const originalHost = practiceStage ? (ri === 4 ? escapeHost('harbor') : null) : (!dev && (reachable || scoutAhead)) || (current && isCombatPlace(p) && !p.cleared) ? hostAt(ri, i) : null;
     // The footer is deliberately minimal: place name, enemy unit portraits, and the move action.
     const activate = () => {
@@ -3111,7 +3111,7 @@ function ensureVillageEquipmentStock(v: Place) {
  if (v.equipmentWares) {
   if (v.equipmentWares.length > ROUTE.villageWares && !v.extraWare) { v.equipmentWares = v.equipmentWares.slice(0, ROUTE.villageWares); keep('here'); }
   // 대장장이 동행: one more piece on the stall, once per village (what is bought is not put back)
-  if (army.perk === 'smith' && !v.extraWare) {
+  if (hasOp(army, 'smith') && !v.extraWare) {
    v.extraWare = true;
    const left = pool0.filter((id) => !v.equipmentWares!.includes(id));
    if (left.length) v.equipmentWares.push(left[Math.floor(army.rand() * left.length)]);
@@ -3123,7 +3123,7 @@ function ensureVillageEquipmentStock(v: Place) {
  v.equipmentWares = [];
  while (v.equipmentWares.length < Math.min(ROUTE.villageWares, pool.length)) { const id = pool[Math.floor(army.rand() * pool.length)]; if (!v.equipmentWares.includes(id)) v.equipmentWares.push(id); }
  keep('here');
- if (army.perk === 'smith') ensureVillageEquipmentStock(v); // and the smith's extra piece
+ if (hasOp(army, 'smith')) ensureVillageEquipmentStock(v); // and the smith's extra piece
 }
 function showVillage(v: Place) {
   document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove();

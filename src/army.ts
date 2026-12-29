@@ -1,7 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
-import { doctrineNear, openDoctrines, runDoctrines, DOCTRINES, DOCTRINE_LIST, DOCTRINE_BUNDLES, type BundleId, type DoctrineId } from './doctrine.ts';
-import { squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { doctrineNear, openDoctrines, runDoctrines, DOCTRINES, DOCTRINE_LIST, DOCTRINE_BUNDLES, type BundleId, type DoctrineId , roleOf } from './doctrine.ts';
+import { BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -378,7 +378,7 @@ export function gainRep(army: Army, o: Origin, n: number): boolean {
 /** A camp: drill (every soldier learns some) or forage (gold). Once per camp. Returns what happened, for the screen. */
 /** The camp's rest: each wounded soldier or hero recovers at the camp's chance (times mult); the names of those who did. */
 export function campHeal(army: Army, mult = 1): string[] {
-  const out: string[] = [], heal = (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * mult * campMul(army);
+  const out: string[] = [], heal = (hasOp(army, 'medics') ? PERK_FX.medicsHeal : CAMP.healChance) * mult * campMul(army);
   for (const unit of [...army.soldiers, ...army.heroes]) {
     if (!unit.hurt || army.rand() >= heal * (1 + (modsOf(army, unit).recover ?? 0))) continue;
     recoverUnit(unit, army); out.push('perks' in unit ? unit.name : soldierLabel(unit));
@@ -386,7 +386,7 @@ export function campHeal(army: Army, mult = 1): string[] {
   return out;
 }
 export const campMul = (army: Pick<Army, 'level'>) => (asc(army.level, 7) ? ASC.campMul : 1); // 거친 보급
-export const campHealPct = (army: Army, mult = 1) => Math.round(Math.min(1, (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * mult * campMul(army)) * 100);
+export const campHealPct = (army: Army, mult = 1) => Math.round(Math.min(1, (hasOp(army, 'medics') ? PERK_FX.medicsHeal : CAMP.healChance) * mult * campMul(army)) * 100);
 /** 집중 훈련: the soldier nearest his next promotion (who has one), brought up to it at once; none, and nobody is drilled. */
 export function drillPick(army: Army): Soldier | null {
   let best: Soldier | null = null, bestR = -1;
@@ -420,7 +420,7 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1 | 2, healed?: {
     if (u) { recoverUnit(u, army); const n = 'perks' in u ? u.name : soldierLabel(u); recovered.push(n); lead = `${n} 간호 · 완치`; } else lead = '간호할 부상자가 없음';
   } else { army.gold += gold; lead = `금 +${gold}`; }
   // Rest at camp: each wounded soldier or hero has an independent chance to recover.
-  const heal = (army.perk === 'medics' ? PERK_FX.medicsHeal : CAMP.healChance) * campMul(army); // 야전 의무대
+  const heal = (hasOp(army, 'medics') ? PERK_FX.medicsHeal : CAMP.healChance) * campMul(army); // 야전 의무대
   const rested: string[] = [];
   for (const unit of [...army.soldiers, ...army.heroes]) {
     if (!unit.hurt || army.rand() >= heal * (1 + (modsOf(army, unit).recover ?? 0))) continue; // 빠른 회복
@@ -674,7 +674,7 @@ export function heal(army: Army): number {
 export const owns = (army: Army, r: RelicId) => army.relics.includes(r);
 export const price = (r: RelicId) => RELIC_DROP.price[RELICS[r].tier];
 /** What the merchant asks of this army: 전쟁 상인 연줄 pays less. */
-export const priceFor = (army: Army, r: RelicId) => Math.round(price(r) * (army.perk === 'dealer' ? PERK_FX.dealerPrice : 1));
+export const priceFor = (army: Army, r: RelicId) => Math.round(price(r) * (hasOp(army, 'dealer') ? PERK_FX.dealerPrice : 1));
 
 /** Draw a tier by its odds. */
 function tierOf(army: Army, odds: number[]): RelicTier {
@@ -707,6 +707,8 @@ export function fits(army: Army, r: RelicId): boolean {
     case 'thrown': return n((k) => hasSkill(k, 'throw')) >= 1;
     case 'horseArcher': return n((k) => UNITS[k].quiver !== undefined) >= 1;
     case 'hero': return true;
+    case 'pure': { const c = new Map<string, number>(); for (const s of army.soldiers) { const r = roleOf(s.kind); if (r) c.set(r, (c.get(r) ?? 0) + 1); } return Math.max(0, ...c.values()) >= SQUAD_MAKE.pureMin; }
+    case 'mixed': return new Set(army.soldiers.map((s) => roleOf(s.kind)).filter(Boolean)).size >= SQUAD_MAKE.mixedRoles;
     default: return false;
   }
 }
@@ -729,7 +731,7 @@ export function offer(army: Army, n: number, odds: number[], fit = false): Relic
 
 /** What a merchant or the ruins hold: decided when first looked at, then kept with the place. */
 export function wares(army: Army, place: Place): RelicId[] {
-  if (!place.wares) place.wares = place.event === 'merchant' ? offer(army, RELIC_DROP.merchantWares + (army.perk === 'dealer' ? PERK_FX.dealerWares : 0), RELIC_DROP.merchantTiers) : offer(army, 1, RELIC_DROP.ruinsTiers);
+  if (!place.wares) place.wares = place.event === 'merchant' ? offer(army, RELIC_DROP.merchantWares + (hasOp(army, 'dealer') ? PERK_FX.dealerWares : 0), RELIC_DROP.merchantTiers) : offer(army, 1, RELIC_DROP.ruinsTiers);
   return place.wares;
 }
 
@@ -746,10 +748,13 @@ export function meritUps(army: Army, battles: number) {
 }
 
 /** Take a relic: most just sit in the pack, a few act at once. */
+/** 운영: a run's 특전 of old, or the relic it became (0.309.0). */
+export const hasOp = (army: Army, r: 'medics' | 'smith' | 'dealer' | 'mapmaker') => army.perk === r || owns(army, r);
 export function take(army: Army, r: RelicId) {
   if ((HERO_GEAR as readonly string[]).includes(r)) { const stock = army.equipmentInventory ??= {}; const id = r as EquipmentId; stock[id] = (stock[id] ?? 0) + 1; return; } // 부대장 장비: a boss's hero piece goes to the stores
   if (owns(army, r)) return;
   army.relics.push(r);
+  if (r === 'smith') { const common = EQUIPMENT_ON_SALE.filter((id) => EQUIPMENT[id].tier <= 2); const id = common[Math.floor(army.rand() * common.length)]; if (id) { const stock = army.equipmentInventory ??= {}; stock[id] = (stock[id] ?? 0) + 1; } } // 대장장이 동행: a piece to begin with
   if (r === 'wagon') for (const row of army.route.rows) for (const p of row) if (p.type === 'village' && p.stock > 0) p.stock++;
 }
 
@@ -1103,13 +1108,15 @@ export const armyDoctrines = (army: Army): DoctrineId[] => army.developerMode ? 
 export function takeBundle(army: Army, b: BundleId) { army.bundle = b; army.docSet = [...DOCTRINE_BUNDLES[b].docs]; }
 /** A boss's doctrines: the one a squad already stood capped at (to awaken), the nearest new one (to add), the nearest known
  *  one (to awaken), then by chance; three at most. Without a bundle (old saves) all are known: awakenings only. */
-export function bossDoctrineOffer(army: Army, kinds: UnitKind[], waiting: DoctrineId | undefined, ctx: ReturnType<typeof doctrineCtx>): DoctrineId[] {
+export function bossDoctrineOffer(army: Army, kinds: UnitKind[], waiting: DoctrineId | undefined, ctx: ReturnType<typeof doctrineCtx>, realm?: string): DoctrineId[] {
   const awake = army.doctrines ?? [], known = armyDoctrines(army), open = army.developerMode ? DOCTRINE_LIST : openDoctrines();
   const adds = army.docSet ? open.filter((d) => !known.includes(d)) : [], wakes = known.filter((d) => !awake.includes(d));
   const near = (l: DoctrineId[]) => [...l].sort((a, b) => doctrineNear(b, kinds, ctx) - doctrineNear(a, kinds, ctx) || a.localeCompare(b))[0];
   const out: DoctrineId[] = [];
   const put = (d?: DoctrineId) => { if (d && !out.includes(d) && out.length < 3) out.push(d); };
   if (waiting && wakes.includes(waiting)) put(waiting);
+  const own = realm ? BOSS_DOCTRINE[realm] : undefined; // the boss's own doctrine (its relic of old)
+  if (own && (adds.includes(own) || wakes.includes(own))) put(own);
   put(near(adds.filter((d) => !out.includes(d))));
   put(near(wakes.filter((d) => !out.includes(d))));
   const rest = [...adds, ...wakes].filter((d) => !out.includes(d));
@@ -1160,7 +1167,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const faces: NonNullable<Report['faces']> = { dead: [], injured: [], recovered: [], revealed: [] };
   for (const s of [...army.soldiers, ...(army.prisoners ?? [])]) {
     if (!res.fallen.includes(s.id)) continue;
-    if (s.hurt && !(army.perk === 'medics' && army.soldiers.includes(s) && army.rand() < PERK_FX.medicsSurvive)) { // 야전 의무대: now and then the twice-fallen pulls through, still hurt
+    if (s.hurt && !(hasOp(army, 'medics') && army.soldiers.includes(s) && army.rand() < PERK_FX.medicsSurvive)) { // 야전 의무대: now and then the twice-fallen pulls through, still hurt
       if (s.equipment) { const stock = army.equipmentInventory ??= {}; stock[s.equipment] = (stock[s.equipment] ?? 0) + 1; }
       const list = army.soldiers.includes(s) ? army.soldiers : army.prisoners!;
       list.splice(list.indexOf(s), 1);
@@ -1251,7 +1258,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // stood at the third step of, waiting on it, else the one the muster is nearest; not after the last boss
   if (bossPick.length && army.route.chapter < 4) {
     const waiting = (res.docs ?? []).filter((x) => x.capped && !(army.doctrines ?? []).includes(x.id)).map((x) => x.id)[0];
-    const d = bossDoctrineOffer(army, fieldedKinds, waiting, doctrineCtx(army, res.empty));
+    const d = bossDoctrineOffer(army, fieldedKinds, waiting, doctrineCtx(army, res.empty), realmOf(army.route));
     if (d.length) army.docOffer = d;
   }
   const bossRelic = res.won && boss && !bossPick.length ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;
@@ -1271,7 +1278,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // spoils: an elite's to choose from, now and then one from a plain island
   let found: RelicId | null = null;
   let foundEquipment: EquipmentId | null = null;
-  if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer + (army.perk === 'dealer' ? PERK_FX.dealerSpoils : 0), army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
+  if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer + (hasOp(army, 'dealer') ? PERK_FX.dealerSpoils : 0), army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
   else if (res.won && !boss && !story && guideOpen(army, 'relic') && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
   const equipmentReward = res.won && !story && guideOpen(army, 'gear') ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss, (id) => anyWears(army, id)) : null;
   if (equipmentReward) { foundEquipment = equipmentReward; const stock = army.equipmentInventory ??= {}; stock[foundEquipment] = (stock[foundEquipment] ?? 0) + 1; }

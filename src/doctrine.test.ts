@@ -262,3 +262,13 @@ test('습격대: a raider landing a blow on the side deals more than from the fr
   const r = b.units.filter((u) => u.side === 'ally' && u.kind === 'bladedancer');
   assert.ok(r.length >= 4 && r.every((u) => (u.docFx?.flankDmg ?? 0) > 0 && (u.docFx?.speed ?? 0) > 0), 'four raiders take 습격대 step 2');
 });
+
+test('유물 재분류: an awakened doctrine grants its soldiers what were their kind\'s relics', () => {
+  const army = newArmy(1, ['hunter', 'hunter', 'hunter', 'hunter', 'hunter', 'hunter'], 31);
+  const b0 = startBattle(makeIsland(31), army, 31);
+  assert.ok(b0.units.filter((u) => u.kind === 'hunter').every((u) => !u.docFx?.grant), 'not awakened: no grant');
+  army.doctrines = ['arrowRain']; // awakened (a boss's spoils)
+  const b = startBattle(makeIsland(31), army, 31);
+  const hs = b.units.filter((u) => u.kind === 'hunter');
+  assert.ok(hs.length >= 6 && hs.every((u) => u.docFx?.grant?.includes('royalBow') && u.docFx.grant.includes('pitch')));
+});

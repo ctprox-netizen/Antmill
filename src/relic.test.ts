@@ -11,8 +11,11 @@ import type { Place } from './route.ts';
 const won = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
 const tiers = (t: number) => RELIC_LIST.filter((r) => RELICS[r].tier === t).length;
 
-test('44 relics (the morale ones gone): 21 common, 13 rare, 10 legendary, every one with a picture', () => {
-  assert.deepEqual([tiers(1), tiers(2), tiers(3)], [21, 13, 10]);
+test('유물 재분류: 20 found outside the bosses (7 common, 9 rare, 4 legendary), every relic ever with a picture', async () => {
+  const { RELIC_POOL } = await import('./data.ts');
+  const found = (t: number) => RELIC_POOL.filter((r) => RELICS[r].tier === t).length;
+  assert.deepEqual([found(1), found(2), found(3)], [7, 9, 4]);
+  assert.ok(tiers(1) > 0);
   for (const r of RELIC_LIST) assert.ok(RELIC_ART[r]?.startsWith('<svg'), r);
   assert.ok(EVENTS.merchant && EVENTS.ruins);
 });

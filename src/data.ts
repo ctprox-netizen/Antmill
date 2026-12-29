@@ -1916,9 +1916,10 @@ export type RelicId =
   | 'coastFlag' | 'clanShield' | 'hammer' | 'ram' | 'horn' | 'mail' | 'contract' | 'seal' | 'ledger' | 'bloodFlag'
   | 'royalBanner' | 'goldQuiver' | 'crownHelm' | 'wagon' | 'ballista'
   | 'generalHelm' | 'tombSeal' | 'jarlMace' | 'redSail' | 'sandDrum' | 'goldCrescent' | 'marshalBaton' | 'siegeXbow' | 'captainPurse' | 'whitePikes'
-  | 'lionLance' | 'royalBow' | 'wolfPelt' | 'khanBow' | 'crowCloak' | 'varkanSack' | 'roqueHook' | 'rumKeg' | 'hornRing' | 'steppeBanner' | 'lastArrows' | 'battleSheath' | 'gateShield' | 'spearOrder' | 'throwBelt' | 'warhorse' | 'throwGrip';
+  | 'lionLance' | 'royalBow' | 'wolfPelt' | 'khanBow' | 'crowCloak' | 'varkanSack' | 'roqueHook' | 'rumKeg' | 'hornRing' | 'steppeBanner' | 'lastArrows' | 'battleSheath' | 'gateShield' | 'spearOrder' | 'throwBelt' | 'warhorse' | 'throwGrip'
+  | 'medics' | 'smith' | 'dealer' | 'mapmaker' | 'pureBanner' | 'mixedBanner';
 /** fit: which soldiers it helps, so an elite's spoils can be sure to hold one for the army at hand (army.ts fits). */
-export type RelicFit = 'horseArcher' | 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'charge' | 'thrown' | 'hero' | null;
+export type RelicFit = 'horseArcher' | 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'charge' | 'thrown' | 'hero' | 'pure' | 'mixed' | null; // pure·mixed: 편성 규칙, by the roles of the army's soldiers
 export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit; boss?: Realm | 'lion' | 'wolf' }> = {
   whetstone: { tier: 1, name: '숫돌', note: '근접 공격력 +8%', fit: 'melee' },
   arrows: { tier: 1, name: '화살 다발', note: '활·석궁 병종의 공격 간격 -10% (투척 제외)', fit: 'ranged' },
@@ -1939,7 +1940,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   javQuiver: { tier: 1, name: '가죽 투창 통', note: '투척 능력 아군 던질 무기 +1', fit: 'thrown' },
   helm: { tier: 1, name: '되받는 방패', note: '방패 든 아군이 화살을 맞으면 그 피해의 30%를 쏜 적에게 돌려준다', fit: 'shield' },
   rope: { tier: 1, name: '매듭 밧줄', note: '아군이 진흙·덤불·바위·비탈에서 느려지지 않는다', fit: null },
-  drum: { tier: 1, name: '군악대 북', note: '웨이브가 일어날 때 5초간 아군 이동 +30%', fit: null },
+  drum: { tier: 2, name: '군악대 북', note: '전투 시작과 적 웨이브마다 8초간 아군 이동 +30%, 공격 +15%', fit: null }, // 0.309.0: 붉은 돛·왕릉의 군령패를 합침
   coastFlag: { tier: 2, name: '해안 연대 군기', note: '돌격 저지 능력 아군 공격력 +20%', fit: 'spear' },
   clanShield: { tier: 2, name: '산악 씨족 방패 문장', note: '방패 능력 아군이 받는 피해 -20%', fit: 'shield' },
   hammer: { tier: 2, name: '명장의 망치', note: '기절한 적에게 주는 근접 피해 +30%', fit: null },
@@ -1963,6 +1964,14 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   throwGrip: { tier: 2, name: '무게추 손잡이', note: '투척 능력 아군의 투척 피해 +20%', fit: 'thrown' },
   crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 체력·공격 +20%', fit: 'hero' },
   wagon: { tier: 3, name: '보급 마차', note: '부대 상한 +2명, 앞으로 들를 마을마다 지원자 +1명', fit: null },
+  // 운영 (0.309.0, 특전에서 옮김)
+  medics: { tier: 2, name: '야전 의무대', note: '야영지 부상 회복 확률 30% → 50%, 부상병이 다시 쓰러져도 15% 확률로 살아남음', fit: null },
+  smith: { tier: 2, name: '대장장이 동행', note: '얻을 때 장비 1개, 마을 장비 진열 +1개', fit: null },
+  dealer: { tier: 2, name: '전쟁 상인 연줄', note: '정예 전리품 선택지 +1, 행상인 유물 진열 +1, 유물 값 -15%', fit: null },
+  mapmaker: { tier: 1, name: '지도 제작자', note: '지도에서 사건·야영·마을 칸 내용과 두 줄 앞 전투 칸의 적 구성이 보임', fit: null },
+  // 편성 규칙 (0.309.0): what the squads are made of
+  pureBanner: { tier: 3, name: '순혈 군기', note: '한 역할 병사로만 꾸린 부대(3명 이상)의 공격 +15%', fit: 'pure' },
+  mixedBanner: { tier: 3, name: '혼성 군기', note: '역할이 셋 이상 섞인 부대가 받는 피해 -15%', fit: 'mixed' },
   ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '쇠뇌 볼트가 일직선을 모두 꿰뚫는다', fit: 'xbow' },
   // 보스 전리품: each chapter boss leaves two; one is chosen. Never in an elite's spoils or on a merchant's cloth.
   generalHelm: { tier: 4, boss: 'dead', name: '장군의 검은 투구', note: '부대장 장비 · 장수가 전투마다 한 번, 쓰러질 피해를 받으면 체력 50%로 버팀', fit: 'hero' },
@@ -1991,9 +2000,18 @@ export const RETIRED_RELICS: readonly RelicId[] = ['whetstone', 'arrows', 'strap
 /** The relics still found. */
 /** 부대장 (0.308.0): the heroes' relics are worn as 부대장 장비 now. A save holding one keeps it (on every hero, as before); no new one is drawn. */
 export const HERO_RELICS: readonly RelicId[] = ['cloak', 'crownHelm', 'generalHelm', 'roqueHook', 'jarlMace', 'seal'];
-export const RELIC_POOL = RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r) && !HERO_RELICS.includes(r));
+/** 유물 재분류 (0.309.0): a soldier kind's effect is its doctrine's awakening now (doctrine.ts DOC_GRANTS); the two quickenings are
+ *  one (군악대 북); 황금 초승달 is 바르칸의 약탈 자루's; 노병의 일지 is gone (XP had four sources). A save holding one keeps it. */
+export const MOVED_RELICS: readonly RelicId[] = ['horseshoe', 'pitch', 'helm', 'hammer', 'steppeBanner', 'lastArrows', 'battleSheath', 'gateShield', 'spearOrder', 'throwBelt', 'sandDrum', 'siegeXbow', 'whitePikes', 'royalBow', 'khanBow', 'redSail', 'tombSeal', 'goldCrescent', 'journal'];
+export const RELIC_POOL = RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r) && !HERO_RELICS.includes(r) && !MOVED_RELICS.includes(r));
+/** 군악대 북: how long the start and each wave quicken, and the blow meanwhile. */
+export const DRUM = { start: 8, wave: 8, dmg: 0.15 };
+/** 순혈·혼성 군기: the fewest soldiers of a one-role squad, the roles of a mixed one, and what each gives. */
+export const SQUAD_MAKE = { pureMin: 3, mixedRoles: 3, pureDmg: 0.15, mixedCut: 0.15 };
 /** A chapter boss's two spoils (lion and wolf are ready for their factions). */
-export const bossRelics = (realm: string): RelicId[] => RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r) && RELICS[r].boss === realm); // a hero's piece among them is taken as 부대장 장비
+export const bossRelics = (realm: string): RelicId[] => RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r) && !MOVED_RELICS.includes(r) && RELICS[r].boss === realm); // a hero's piece among them is taken as 부대장 장비
+/** A boss whose relic became a doctrine's awakening offers that doctrine first among its doctrines (to add, or to awaken). */
+export const BOSS_DOCTRINE: Partial<Record<string, import('./doctrine.ts').DoctrineId>> = { south: 'javelinStorm', west: 'boltLine', white: 'spearForest', lion: 'arrowRain', wolf: 'ringShot', north: 'axeBand' }; // a hero's piece among them is taken as 부대장 장비
 /** Where relics come from, and how likely each tier is (1, 2, 3). Tuned so a run finds about three, and a third-tier one about one run in four. */
 /** 길 위의 만남(이벤트 칸): a safe stop pays its way in rest and lessons, not only in coin. */
 export const MEETING = {

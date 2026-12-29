@@ -227,10 +227,10 @@ test('winning a boss island offers its two 보스 전리품, not a hero; with bo
   assert.ok(!settle(army, res, false).bossRelic);
   const rep = settle(army, res, true);
   assert.ok(!rep.newHero);
-  assert.deepEqual(army.offer, ['generalHelm', 'tombSeal']);
+  assert.deepEqual(army.offer, ['generalHelm']); // 왕릉의 군령패 is 군악대 북's now (유물 재분류)
   assert.ok(army.offer!.every((r) => RELICS[r].tier === 4));
   assert.equal(army.island, 3);
-  army.relics.push('generalHelm', 'tombSeal'); army.offer = undefined;
+  army.relics.push('generalHelm'); army.offer = undefined;
   const again = settle(army, res, true);
   assert.ok(again.bossRelic && RELICS[again.bossRelic].tier < 4 && army.relics.includes(again.bossRelic));
 });
