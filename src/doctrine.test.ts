@@ -198,3 +198,26 @@ test('모의 전투: a hero on the other side fights with its own skill', async 
   for (let i = 0; i < 200; i++) step(b, 0.05);
   assert.ok(b.units.includes(u));
 });
+
+test('교리 묶음: 고른 묶음의 병종 교리와 출신 교리만 켜지고, 보스 보상으로 새 교리를 더하거나 각성한다', async () => {
+  const { takeBundle, armyDoctrines, bossDoctrineOffer, doctrineCtx, docIsNew } = await import('./army.ts');
+  const { DOCTRINE_BUNDLES } = await import('./doctrine.ts');
+  const army = newArmy(1, ['conscript'], 7);
+  assert.ok(armyDoctrines(army).includes('cavalryCharge'), '묶음 없는 예전 저장: 모두 열림');
+  takeBundle(army, 'line');
+  const known = armyDoctrines(army);
+  for (const d of DOCTRINE_BUNDLES.line.docs) assert.ok(known.includes(d));
+  assert.ok(!known.includes('cavalryCharge') && !known.includes('arrowRain'), '다른 묶음의 교리는 모른다');
+  assert.ok(known.includes('coastLine') && known.includes('sandWind'), '출신 교리는 늘 켜진다');
+  // 보스 보상: 기병이 많은 군대에는 기병 돌격을 새로 더하라고 권하고, 가진 교리 각성도 함께 낸다
+  const kinds: UnitKind[] = Array(6).fill('lancer');
+  const offer = bossDoctrineOffer(army, kinds, 'shieldWall', doctrineCtx(army));
+  assert.equal(offer[0], 'shieldWall', '3단계에서 막힌 교리를 먼저');
+  assert.ok(offer.some((d) => docIsNew(army, d)) && offer.some((d) => !docIsNew(army, d)));
+  assert.ok(offer.length <= 3);
+  const add = offer.find((d) => docIsNew(army, d))!;
+  army.docOffer = offer; takeDoctrine(army, add);
+  assert.ok(armyDoctrines(army).includes(add) && !(army.doctrines ?? []).includes(add), '추가는 2단계까지(각성 아님)');
+  army.docOffer = ['shieldWall']; takeDoctrine(army, 'shieldWall');
+  assert.deepEqual(army.doctrines, ['shieldWall'], '아는 교리는 각성');
+});

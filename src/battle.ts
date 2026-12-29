@@ -10,7 +10,7 @@ import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProf
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
 import { shipSpot, siegeLadder } from './ground.ts';
 import { makeContinentalBattlefield, linked, propAt, steps, walk, type Island, type Tile } from './island.ts';
-import { heroPower, meritOf, availablePrisoners, type Army, type BattleResult } from './army.ts';
+import { heroPower, meritOf, availablePrisoners, armyDoctrines, type Army, type BattleResult } from './army.ts';
 import { HERO_DEFS, HERO_FX, fx, heroBody, heroDef, type HeroBody, type HeroDef, type HeroKey } from './heroes.ts';
 import { hostStage, realmOf, routeStage } from './route.ts';
 import { EQUIPMENT, EQUIP_CLEAVE, gearFx, gearFit, type EquipmentId, type EquipmentStats } from './equipment.ts';
@@ -2491,7 +2491,7 @@ function setDoctrine(b: Battle, army: Army) {
   b.empty = Math.max(0, musterFor(b.island.field, army.route.chapter, army.route.row) - sent.length);
   b.deedKills = { mace: 0, axe: 0 };
   if (DOCTRINE_TEST.off) return;
-  const awake = (army.doctrines ?? []).filter((d) => DOCTRINES[d]), open = army.developerMode ? DOCTRINE_LIST : [...new Set([...openDoctrines(), ...awake])]; // one awakened is open, whatever its deed
+  const awake = (army.doctrines ?? []).filter((d) => DOCTRINES[d]), open = armyDoctrines(army); // 교리 묶음: the run's own (an awakened one is open, whatever its deed)
   const squads = new Map<number, Unit[]>();
   for (const u of sent) squads.set(u.squad ?? 1, [...(squads.get(u.squad ?? 1) ?? []), u]);
   const on = new Map<Unit, DoctrineFx[]>(), emptyOf = new Map<Unit, number>();

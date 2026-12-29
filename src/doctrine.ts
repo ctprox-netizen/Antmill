@@ -180,6 +180,22 @@ export const RETIRED_DOCTRINES: DoctrineId[] = ['fallenOath', 'heroStandard'];
 export const DOCTRINE_LIST = (Object.keys(DOCTRINES) as DoctrineId[]).filter((d) => !RETIRED_DOCTRINES.includes(d));
 /** Tests that weigh other numbers turn the doctrines off (they are on in every fight by default). */
 export const DOCTRINE_TEST = { off: false };
+
+/** 교리 묶음: chosen at the start of a run, the role doctrines it knows (each boss may add one more). The people's doctrines
+ *  (출신 교리) are not in them: those follow the peoples picked before the voyage and are always known. */
+export type BundleId = 'line' | 'strike' | 'volley';
+export const DOCTRINE_BUNDLES: Record<BundleId, { name: string; note: string; docs: DoctrineId[] }> = {
+  line: { name: '굳건한 전열', note: '방패와 창으로 버티고 쇠뇌로 친다', docs: ['shieldWall', 'spearForest', 'boltLine'] },
+  strike: { name: '기동 타격', note: '기병이 들이치고 궁기병이 돌며 쏜다', docs: ['cavalryCharge', 'ringShot', 'steppeRider'] },
+  volley: { name: '화살비 진지', note: '활과 투창으로 다가오기 전에 줄인다', docs: ['arrowRain', 'javelinStorm', 'boltLine'] },
+};
+export const BUNDLE_LIST = Object.keys(DOCTRINE_BUNDLES) as BundleId[];
+/** 출신 교리: a people's own, known in every run. */
+export const peopleDoctrine = (d: DoctrineId) => DOCTRINES[d].group === 'people' && !!DOCTRINES[d].origin;
+/** The doctrines a run knows: the people's, those of its bundle and those its bosses added (set), the awakened; no set
+ *  (a save from before the bundles): every one open. */
+export const runDoctrines = (set: readonly DoctrineId[] | undefined, open: readonly DoctrineId[], awake: readonly DoctrineId[] = []) =>
+  set ? DOCTRINE_LIST.filter((d) => (peopleDoctrine(d) && open.includes(d)) || set.includes(d) || awake.includes(d)) : DOCTRINE_LIST.filter((d) => open.includes(d) || awake.includes(d));
 /** 소수 정예: a squad of this many soldiers or more leaves no empty place. */
 export const SQUAD_FULL = 5;
 /** A squad's doctrine at work: its step, how many it counted, and whether its third step waits on 각성. */

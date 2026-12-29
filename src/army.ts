@@ -1,6 +1,6 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
-import { doctrineOffer, openDoctrines, DOCTRINES, DOCTRINE_LIST, type DoctrineId } from './doctrine.ts';
+import { doctrineNear, openDoctrines, runDoctrines, DOCTRINES, DOCTRINE_LIST, DOCTRINE_BUNDLES, type BundleId, type DoctrineId } from './doctrine.ts';
 import { squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
@@ -44,7 +44,9 @@ export interface Army {
   perk?: RunPerk; // 특전 chosen at the start of this run
   devDocTier?: Partial<Record<DoctrineId, number>>; // 개발자 패널: a doctrine's step fixed by hand
   doctrines?: DoctrineId[]; // 교리: the ways of war held, one taken from each boss's spoils at most
-  docOffer?: DoctrineId[]; // the boss's two doctrines beside its two relics, until one of the four is taken
+  docOffer?: DoctrineId[]; // the boss's doctrines beside its relics: one new to the run (added) or one known (awakened), until one is taken
+  docSet?: DoctrineId[]; // 교리 묶음: the role doctrines this run knows (its bundle and what its bosses added); none: a save from before, all open
+  bundle?: BundleId;
   contract?: UnitKind[]; // 계약 용병단: the company hired for the next plain fight
   guideNamed?: boolean; guideWounded?: boolean; // 입문: the run's first name and first wound have come (each once, sure to)
   guide?: GuideStep[]; // 입문 해금 (0단계): the systems opened so far this run; absent, every system is open
@@ -755,7 +757,10 @@ export function choose(army: Army, r: RelicId | null) {
 }
 /** 교리 from a boss's spoils in place of its relic: held from the next fight on, beside any taken before. */
 export function takeDoctrine(army: Army, d: DoctrineId) {
-  if (army.docOffer?.includes(d) && !army.doctrines?.includes(d)) (army.doctrines ??= []).push(d);
+  if (army.docOffer?.includes(d)) {
+    if (docIsNew(army, d)) army.docSet!.push(d); // 교리 추가: known from the next fight, its third step still waiting on an awakening
+    else if (!army.doctrines?.includes(d)) (army.doctrines ??= []).push(d);
+  }
   army.offer = undefined; army.docOffer = undefined;
 }
 /** Has the army beaten the last general of the last chapter? */
@@ -1085,6 +1090,27 @@ export const availablePrisoners = (army: Army) => PRISONERS.filter(k => routePeo
 
 /** Settle a battle: xp, gold, a hero for a fallen general, a freed prisoner for an elite island, and the next island. */
 /** 교리: what the special doctrines count, from the army as it stands. */
+/** The doctrines this army can turn on in its squads. */
+export const armyDoctrines = (army: Army): DoctrineId[] => army.developerMode ? DOCTRINE_LIST : runDoctrines(army.docSet, openDoctrines(), army.doctrines ?? []);
+/** 교리 묶음: the run starts knowing these. */
+export function takeBundle(army: Army, b: BundleId) { army.bundle = b; army.docSet = [...DOCTRINE_BUNDLES[b].docs]; }
+/** A boss's doctrines: the one a squad already stood capped at (to awaken), the nearest new one (to add), the nearest known
+ *  one (to awaken), then by chance; three at most. Without a bundle (old saves) all are known: awakenings only. */
+export function bossDoctrineOffer(army: Army, kinds: UnitKind[], waiting: DoctrineId | undefined, ctx: ReturnType<typeof doctrineCtx>): DoctrineId[] {
+  const awake = army.doctrines ?? [], known = armyDoctrines(army), open = army.developerMode ? DOCTRINE_LIST : openDoctrines();
+  const adds = army.docSet ? open.filter((d) => !known.includes(d)) : [], wakes = known.filter((d) => !awake.includes(d));
+  const near = (l: DoctrineId[]) => [...l].sort((a, b) => doctrineNear(b, kinds, ctx) - doctrineNear(a, kinds, ctx) || a.localeCompare(b))[0];
+  const out: DoctrineId[] = [];
+  const put = (d?: DoctrineId) => { if (d && !out.includes(d) && out.length < 3) out.push(d); };
+  if (waiting && wakes.includes(waiting)) put(waiting);
+  put(near(adds.filter((d) => !out.includes(d))));
+  put(near(wakes.filter((d) => !out.includes(d))));
+  const rest = [...adds, ...wakes].filter((d) => !out.includes(d));
+  while (rest.length && out.length < 3) put(rest.splice(Math.floor(army.rand() * rest.length), 1)[0]);
+  return out;
+}
+/** Is this boss doctrine one the run does not know yet (taking it adds it), or one it knows (taking it awakens it)? */
+export const docIsNew = (army: Army, d: DoctrineId) => !!army.docSet && !armyDoctrines(army).includes(d);
 export const doctrineCtx = (army: Army, empty?: number) => ({ lost: army.lostRun ?? 0, merit: army.heroes.filter((h) => heroSquadOf(h) > 0 && !h.hurt).reduce((n, h) => n + armyMerit(army, h), 0), empty });
 export function settle(army: Army, res: BattleResult, boss: boolean, elite = false, goal?: GoalKind, story = false): Report { // story: a fight a road meeting led to — only its promised prize, no spoils of its own
   const meritBefore = new Map(army.heroes.map((h) => [h.id, armyMerit(army, h)] as const));
@@ -1217,9 +1243,8 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // 교리 각성: beside the boss's relics, three doctrines to awaken (their third step); first one a squad of this fight already
   // stood at the third step of, waiting on it, else the one the muster is nearest; not after the last boss
   if (bossPick.length && army.route.chapter < 4) {
-    const d = doctrineOffer(fieldedKinds, army.doctrines ?? [], army.developerMode ? DOCTRINE_LIST : openDoctrines(), () => army.rand(), doctrineCtx(army, res.empty));
     const waiting = (res.docs ?? []).filter((x) => x.capped && !(army.doctrines ?? []).includes(x.id)).map((x) => x.id)[0];
-    if (waiting && d.length && d[0] !== waiting) { const at = d.indexOf(waiting); if (at > 0) d.splice(at, 1); else d.pop(); d.unshift(waiting); }
+    const d = bossDoctrineOffer(army, fieldedKinds, waiting, doctrineCtx(army, res.empty));
     if (d.length) army.docOffer = d;
   }
   const bossRelic = res.won && boss && !bossPick.length ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;

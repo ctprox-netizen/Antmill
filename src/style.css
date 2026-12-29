@@ -9930,3 +9930,17 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 @keyframes dg-pulse { from { box-shadow: 0 0 0 #ff8a2a00; } to { box-shadow: 0 0 8px #ff8a2acc; } }
 .hb.danger i { background: #ff8a2a !important; }
 .hb.danger { outline: 1px solid #ff8a2a; }
+/* 교리 묶음 선택 */
+.bundle-pick .run-perk-dialog { width: min(980px, 96vw); max-width: none; }
+.bundle-pick .run-perk-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.bundle-pick .bundle-card { display: flex; flex-direction: column; align-items: stretch; gap: 6px; text-align: left; min-width: 0; }
+.bundle-pick .bundle-card > small, .bundle-pick .bundle-card > strong { white-space: nowrap; }
+.bundle-pick .bundle-docs { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.bundle-pick .bundle-docs li { display: grid; grid-template-columns: 30px auto 1fr; align-items: center; gap: 6px; white-space: nowrap; }
+.bundle-pick .bundle-docs .art { width: 30px; height: 30px; display: block; }
+.bundle-pick .bundle-docs .art svg { width: 100%; height: 100%; }
+.bundle-pick .bundle-docs span { font-weight: 700; }
+.bundle-pick .bundle-docs em { font-style: normal; font-size: 12px; opacity: .75; overflow: hidden; text-overflow: ellipsis; }
+.bundle-pick .bundle-fit { opacity: .8; }
+.bundle-pick .bundle-fit.good { color: #7fc4ff; opacity: 1; }
+.bundle-pick .run-perk-dialog > p { max-width: 760px; margin-left: auto; margin-right: auto; }
