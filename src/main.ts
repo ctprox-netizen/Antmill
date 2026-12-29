@@ -14,7 +14,7 @@ import { CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind,
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
-  rollStart, settle, capsOf, doctrineCtx, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
+  heroFace, settle, capsOf, doctrineCtx, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, armyDoctrines, takeBundle, docIsNew, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, squadsOpen, fitSquads, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
@@ -43,7 +43,7 @@ import { meleeClass, defOf, setAuto as setAuto0, silentWave, hireMercs as hireMe
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { FIELD_KEY, drawFieldMap, fieldIcon, fieldTex, fieldSteps, openingYaw, GEAR_TAG, Preview, View, setTerrainDetail, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
-import { forget, load, loadReport, PERM_CORE, guardPermanent, snapshotPermanent, noteRelic, save, seenRelics, noteEquipment, seenEquipment, perkEarned, earnPerk, spendPerk, type At } from './save.ts';
+import { forget, load, loadReport, PERM_CORE, guardPermanent, snapshotPermanent, noteRelic, save, seenRelics, noteEquipment, seenEquipment, type At } from './save.ts';
 import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 import { addFeatures } from './features.ts';
@@ -229,7 +229,7 @@ let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
 addEventListener('resize', () => view.resize());
 view.resize();
-if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, bundle: () => chooseBundle(['conscript', 'spearman', 'shieldbearer'] as UnitKind[]), get army() { return army; }, replay: (text: string) => { const r = parseBug(text); if (typeof r !== 'string') startReplay(r); return typeof r === 'string' ? r : 'ok'; }, get player() { return player; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), perkPick: (all = false) => choosePerk(all), deedUnlock: (ids: DoctrineId[]) => showDeedUnlocks(ids), firstName: (s: Soldier) => showFirstName(s), guideCard: (g: GuideStep) => showGuide(g), tutBattle: () => startTutorialBattle(), runSummary: (h: import('./runHistory.ts').RunHistory) => showRunSummary(h), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, begin: (col = 0) => { pendingStartCol = col; pendingStartRow = 0; showBegin(); }, get army() { return army; }, replay: (text: string) => { const r = parseBug(text); if (typeof r !== 'string') startReplay(r); return typeof r === 'string' ? r : 'ok'; }, get player() { return player; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), deedUnlock: (ids: DoctrineId[]) => showDeedUnlocks(ids), firstName: (s: Soldier) => showFirstName(s), guideCard: (g: GuideStep) => showGuide(g), tutBattle: () => startTutorialBattle(), runSummary: (h: import('./runHistory.ts').RunHistory) => showRunSummary(h), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
 
 let briefingTimer = 0;
 const SCREENS = ['title', 'settings', 'notes', 'share', 'test', 'codex', 'run-history', 'begin', 'map', 'village', 'setup', 'tree', 'hud', 'end'] as const;
@@ -381,7 +381,7 @@ const GUIDE_INFO: Record<GuideStep, { title: string; line: string; where: string
   doctrine: { title: '교리', where: '1장 보스', tips: [], line: `교리는 부대마다 저절로 켜진다. 한 부대 안에 그 교리에 맞는 병사가 직군 교리는 ${DOCTRINE.at.join('·')}명, 부족 교리는 ${DOCTRINE.peopleAt.join('·')}명이면 그 부대에 1·2·3단계가 켜진다. 싸움법이 바뀌는 3단계는 보스를 이기고 그 교리를 각성해야 켜진다. 보스 보상에서 보스 유물 둘과 각성할 교리 셋 중 하나를 고른다. 한 병사가 여러 교리에 들면 모두 받되, 수치는 더하지 않고 곱해서 합친다.` },
   house: { title: '귀족 가문', where: '2장', tips: ['noble'], line: '이제 마을에 그 땅을 다스리는 가문의 병사가 나온다. 처음부터 높은 계급이라 강하지만 값이 비싸다.' },
   hidden: { title: '숨은 기질', where: '2장 중간 목표', tips: ['hidden'], line: '이제 고용할 병사 중 일부는 기질 하나를 물음표로 숨기고 있다. 첫 전투를 치르면 드러난다. 좋을 수도, 나쁠 수도 있다.' },
-  perk: { title: '특전', where: '3장', tips: ['perk'], line: '1장 보스까지 가면 다음 원정을 시작할 때 특전 하나를 골라 가지고 간다. 원정마다 다른 출발이 된다.' },
+  perk: { title: '원정 준비', where: '3장', tips: [], line: '다음 원정부터 출발할 때 장수 셋 중 하나, 병사 셋, 교리 묶음을 직접 골라 원정의 방향을 정한다.' },
 };
 const guideQueue: GuideStep[] = [];
 /** 입문 해금 progress kept on this device across runs (none: never begun). */
@@ -573,7 +573,6 @@ async function enterNextChapter() {
     if (!on) return endVoyageAt3();
     army.endAt3 = false;
   }
-  if (army.route.chapter === 1 && !army.developerMode) { earnPerk(localStorage); wantTip('perk'); } // 특전: the next run started may choose one
   const nextCh = army.route.chapter + 1;
   army.ally = nextCh <= 3 ? await chooseAlly(nextCh) : undefined; // 2장·3장 each begin with a people chosen to march with; 4장 goes by the real 평판
   nextChapter(army, army.ally);
@@ -2265,8 +2264,6 @@ function sealedLoot(r: RelicId, opened: () => void = () => {}) {
 }
 
 // ---------- a new run begins on the map; the first chosen landing site opens recruitment ----------
-let draw: ReturnType<typeof rollStart>;
-let drawRand = rng(1);
 let pendingStartCol = -1;
 let pendingStartRow = 0;
 /** 난이도 단계, asked as a run begins (the last choice offered first): 0 for a first run, 1 the standard; 승천 단계 will follow. Null: they went back. */
@@ -2373,79 +2370,63 @@ function startNewMap(level = 1, peoples: Origin[] = PEOPLES) {
   showMap();
   void sailing.then(async () => { await revealPeoples(1, null, routePeoples(army.route)); holdRibbon = false; announceChapter(); }); // 1장: all three peoples drawn by the reels; 개발자 모드도 항해·스토리를 보고 리본을 본다
 }
+/** 원정 준비: the leader (one of three, no redraw), the three soldiers (picked from the run's peoples' recruits) and the doctrine
+ *  bundle (one of three), all on the one screen. Offers are seeded by the run, so going back to the map and in again shows the same. */
+let prep: { heroes: number[]; hero: number; kinds: UnitKind[]; bundles: BundleId[]; bundle: BundleId | null } = { heroes: [], hero: 0, kinds: [], bundles: [], bundle: null };
+const prepRecruits = () => [...new Set(routePeoples(army.route).map((o) => ORIGINS[o].recruit))];
+const prepBundled = () => !army.developerMode && guideOpen(army, 'doctrine');
+const prepReady = () => prep.kinds.length === CAMPAIGN.startSoldiers && (!prepBundled() || !!prep.bundle);
 function showBegin() {
   fighting = false;
-  drawRand = rng(runSeed);
-  roll();
-  $('begin-title').textContent = `${inlandRealm(realmOf(army.route))?'진입':'상륙'} 전 부대 편성 · ${army.route.rows[pendingStartRow][pendingStartCol]?.field ? fieldName(army.route.rows[pendingStartRow][pendingStartCol].field!) : '선택한 거점'} 지역`;
-  $('begin-hint').textContent = `이번 원정: ${routePeoples(army.route).map(o => ORIGINS[o].name).join(" · ")}. 장수 1명과 병사 ${CAMPAIGN.startSoldiers}명으로 출발합니다. 다시 뽑기는 제한 없이 이용할 수 있습니다.`;
+  const r = rng(runSeed * 29 + 11), pool = COMMON_HEROES.map((d) => d.id), heroes: number[] = [];
+  while (heroes.length < 3 && pool.length) heroes.push(...pool.splice(Math.floor(r() * pool.length), 1));
+  const recruits = prepRecruits();
+  prep = { heroes, hero: heroes[0], kinds: [], bundles: bundleOffer(reachOf(recruits), rng(runSeed * 31 + 5)), bundle: null };
+  $('begin-title').textContent = `원정 준비 · ${army.route.rows[pendingStartRow][pendingStartCol]?.field ? fieldName(army.route.rows[pendingStartRow][pendingStartCol].field!) : '선택한 거점'} 지역 ${inlandRealm(realmOf(army.route)) ? '진입' : '상륙'}`;
+  $('begin-hint').textContent = `이번 원정: ${routePeoples(army.route).map(o => ORIGINS[o].name).join(' · ')}`;
   $('go').textContent = army.developerMode ? '부대 확정 · 이동' : '부대 확정 · 전투 시작';
+  $('reroll').hidden = true;
+  renderPrep();
+  stage('begin-stage', { hero: prepHero(prep.hero) });
   show('begin');
 }
-
-function roll() {
-  draw = rollStart(drawRand, routePeoples(army.route));
-  const h: Hero = { ...HERO_POOL.find((x) => x.id === draw.heroId)!, ...draw.face, perks: [] };
-  const cards: { pick: Pick; title: string; sub: string; elite: boolean }[] = [
-    { pick: { hero: h }, title: h.name, sub: `장수 · ${UNITS[h.kind].name}`, elite: true },
-    ...draw.kinds.map((k) => ({ pick: { kind: k }, title: UNITS[k].name, sub: `${UNITS[k].tier}티어`, elite: UNITS[k].tier === 2 })),
-  ];
-  const pickCard = (i: number) => {
-    stage('begin-stage', cards[i].pick);
-    [...$('draw').children].forEach((c, j) => c.setAttribute('aria-pressed', String(i === j)));
-  };
-  // 시안 A: four cards, each filled by its figure, with the few numbers and the trait that tell it apart
-  $('draw').className = 'draw draw-a';
-  $('draw').replaceChildren(...cards.map((c, i) => {
-    const isHero = 'hero' in c.pick;
-    const kind: UnitKind = 'hero' in c.pick ? c.pick.hero.kind : c.pick.kind;
-    const u = UNITS[kind];
-    const role = isHero ? '시작 장수' : `시작 병사 ${i}`;
-    const sub = isHero ? `${heroDef((c.pick as { hero: Hero }).hero.id)?.weapon ?? u.name} · ${heroDef((c.pick as { hero: Hero }).hero.id)?.passive.name ?? ''}` : `${u.tier ?? 1}티어 · ${u.ranged ? '원거리' : u.mounted ? '기병' : '근접'}`;
-    const rs = readyStats([], kind, { hero: isHero, heroId: 'hero' in c.pick ? c.pick.hero.id : undefined, power: 'hero' in c.pick ? heroPower(c.pick.hero) : 1 }); // as the preview counts it
-    const chip = (ic: string, v: number, label: string) => el('span', { className: 'ca-chip', title: label }, `${ic} ${fmt(v)}`);
-    const b = el('button', { className: `card-a${isHero ? ' hero' : ''}${c.elite && !isHero ? ' elite' : ''}`, onclick: () => pickCard(i), 'aria-pressed': 'false' },
-      el('img', { className: 'ca-fig', src: portrait(kind, 0, u.mounted ? 2.4 : 3.3, 'hero' in c.pick ? c.pick.hero.look ?? 0 : 0, 512), alt: '' }),
-      el('span', { className: 'ca-role' }, role),
-      el('div', { className: 'ca-copy' },
-        el('div', { className: 'ca-name' }, el('b', {}, c.title), el('small', {}, sub)),
-        el('div', { className: 'ca-chips' }, chip('♥', Math.round(rs.hp), '체력'), chip('⚔', Math.round(rs.dmg * 10) / 10, '공격력'), chip('➶', u.range, '사거리')),
-        ...(u.note ? [el('small', { className: 'ca-note' }, `✦ ${u.note}`)] : [])));
-    b.style.animationDelay = `${i * 0.1}s`;
-    return b;
+const prepHero = (id: number): Hero => ({ ...HERO_POOL.find((x) => x.id === id)!, ...heroFace(id), perks: [] });
+const pressed = (b: HTMLElement, on: boolean) => { b.setAttribute('aria-pressed', String(on)); return b; };
+function renderPrep() {
+  const sec = (title: string, note: string, ...kids: Node[]) => el('section', { className: 'prep-sec' }, el('h3', {}, el('b', {}, title), el('small', {}, note)), ...kids);
+  // 장수: three, one taken
+  const heroRow = el('div', { className: 'prep-heroes' }, ...prep.heroes.map((id) => {
+    const d = heroDef(id)!, h = prepHero(id);
+    return pressed(el('button', { type: 'button', className: 'prep-hero', title: `${d.passive.name}: ${d.passive.note}`, onclick: () => { prep.hero = id; renderPrep(); stage('begin-stage', { hero: h }); } },
+      el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(id), 256), alt: '' }), el('b', {}, d.name), el('small', {}, d.passive.name)), prep.hero === id);
   }));
-  pickCard(0);
-  $('reroll').textContent = '다시 뽑기';
-  $<HTMLButtonElement>('reroll').disabled = false;
+  // 병사: the run's recruits, three in all
+  const n = (k: UnitKind) => prep.kinds.filter((x) => x === k).length, full = prep.kinds.length >= CAMPAIGN.startSoldiers;
+  const soldierRows = el('div', { className: 'prep-soldiers' }, ...prepRecruits().map((k) => {
+    const u = UNITS[k], origin = u.origin ? ORIGINS[u.origin].name : '';
+    const minus = el('button', { type: 'button', className: 'prep-step', disabled: !n(k), ariaLabel: `${u.name} 빼기`, onclick: (e: MouseEvent) => { e.stopPropagation(); prep.kinds.splice(prep.kinds.indexOf(k), 1); renderPrep(); } }, '−');
+    const plus = el('button', { type: 'button', className: 'prep-step', disabled: full, ariaLabel: `${u.name} 더하기`, onclick: (e: MouseEvent) => { e.stopPropagation(); prep.kinds.push(k); renderPrep(); stage('begin-stage', { kind: k }); } }, '+');
+    return el('div', { className: `prep-soldier${n(k) ? ' on' : ''}`, onclick: () => stage('begin-stage', { kind: k }) },
+      el('img', { src: portrait(k, 0, u.mounted ? 2.4 : 3.3, 0, 256), alt: '' }), el('span', { className: 'who' }, el('b', {}, u.name), el('small', {}, `${origin} · ${u.ranged ? '원거리' : u.mounted ? '기병' : '근접'}`)),
+      minus, el('em', {}, String(n(k))), plus);
+  }));
+  const same = prep.kinds.length === CAMPAIGN.startSoldiers && new Set(prep.kinds).size === 1;
+  const soldierNote = `${prep.kinds.length}/${CAMPAIGN.startSoldiers}명 · ${same ? '같은 출신 셋: 출신 교리 1단계가 켜집니다' : '같은 출신 셋이면 출신 교리 1단계가 켜집니다'}`;
+  // 교리 묶음: one of three (not in 입문 before its doctrine step: picked for the soldiers then)
+  const reach = reachOf(prep.kinds.length ? prep.kinds : prepRecruits()); // the soldiers picked, or (none yet) every recruit of the run
+  const bundleRow = el('div', { className: 'prep-bundles' }, ...prep.bundles.map((id) => {
+    const B = DOCTRINE_BUNDLES[id], fit = bundleFit(id, reach);
+    return pressed(el('button', { type: 'button', className: 'prep-bundle', onclick: () => { prep.bundle = id; renderPrep(); } },
+      el('b', {}, B.name), el('small', {}, B.docs.map((d) => DOCTRINES[d].name).join(' · ')), el('em', { className: fit ? 'good' : '' }, fit ? `${prep.kinds.length ? '고른 병사' : '승급 계통'} ${fit}종 해당` : `${prep.kinds.length ? '고른 병사' : '승급 계통'}에 없음`)), prep.bundle === id);
+  }));
+  $('draw').className = 'draw prep';
+  $('draw').replaceChildren(
+    sec('장수', '1부대를 이끈다', heroRow),
+    sec('병사', soldierNote, soldierRows),
+    ...(prepBundled() ? [sec('교리 묶음', '이번 원정의 병종 교리 · 출신 교리는 늘 켜짐', bundleRow)] : []));
+  $<HTMLButtonElement>('go').disabled = !prepReady();
 }
-$('reroll').onclick = () => roll();
 $('begin-back').onclick = () => { pendingStartCol = -1; showMap(); };
-/** 특전 선택: three of the 특전 drawn at random (fixed by the run's seed). Resolves to the perk chosen (null: none). */
-function choosePerk(all = false): Promise<RunPerk | null> {
-  const pool = RUN_PERK_LIST.filter((id) => RUN_PERKS[id].ready), r = rng(runSeed * 13 + 7), drawn: RunPerk[] = [];
-  if (all) drawn.push(...pool); // 개발자 모드: every 특전, to test any of them
-  else while (drawn.length < Math.min(PERK_FX.offered, pool.length)) drawn.push(...pool.splice(Math.floor(r() * pool.length), 1));
-  return new Promise((resolve) => {
-    const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick' });
-    const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '특전 선택' });
-    let chosen: RunPerk | null = null;
-    const done = (p: RunPerk | null) => { overlay.remove(); resolve(p); };
-    const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => done(chosen) }, '특전 받고 출발');
-    const cards = drawn.map((id) => {
-      const d = RUN_PERKS[id];
-      const c = el('button', { type: 'button', className: `run-perk-card${d.ready ? '' : ' locked'}`, disabled: !d.ready, 'aria-pressed': 'false', onclick: () => {
-        chosen = id; go.disabled = false;
-        for (const x of cards) x.setAttribute('aria-pressed', String(x === c));
-      } }, d.art ? el('img', { className: 'run-perk-art', src: `${import.meta.env.BASE_URL}assets/${d.art}`, alt: '' }) : el('b', { className: 'run-perk-icon', ariaHidden: 'true' }, d.icon), el('strong', {}, d.name), el('small', {}, d.note));
-      return c;
-    });
-    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, all ? '개발자 모드' : '1장 보스 도달 보상'),
-      el('h2', {}, '특전 선택'), el('p', {}, all ? '시험할 특전을 고르세요. 개발자 모드에서는 원정마다 전체 특전 중에서 고릅니다.' : '이번 원정에 한 번 적용됩니다. 다음 원정에서 다시 받으려면 1장 보스까지 다시 도달해야 합니다.'),
-      el('div', { className: `run-perk-cards${all ? ' all' : ''}` }, ...cards),
-      el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => done(null) }, '특전 없이 출발'), go));
-    overlay.append(dialog); document.body.append(overlay);
-  });
-}
 /** 교리 묶음: the bundle that fits the starting soldiers best (for a run that does not ask: 입문 before its doctrine step). */
 const bestBundle = (kinds: UnitKind[]): BundleId => bundleOffer(reachOf(kinds), () => 0).sort((a, b) => bundleFit(b, reachOf(kinds)) - bundleFit(a, reachOf(kinds)))[0];
 /** The kinds a start can grow into: the soldiers and every step of their promotion lines. */
@@ -2453,31 +2434,6 @@ function reachOf(kinds: UnitKind[]): UnitKind[] {
   const out = new Set<UnitKind>(), todo = [...kinds];
   while (todo.length) { const k = todo.pop()!; if (out.has(k)) continue; out.add(k); todo.push(...(PROMOTIONS[k] ?? [])); }
   return [...out];
-}
-/** 교리 묶음 선택: three ways of war, one taken for the whole run; each boss may add one more doctrine to it. */
-function chooseBundle(kinds: UnitKind[]): Promise<BundleId> {
-  return new Promise((resolve) => {
-    const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick bundle-pick' });
-    const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '교리 묶음 선택' });
-    let chosen: BundleId | null = null;
-    const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { overlay.remove(); resolve(chosen!); } }, '이 교리로 출발');
-    const reach = reachOf(kinds), offer = bundleOffer(reach, rng(runSeed * 31 + 5));
-    const cards = offer.map((id) => {
-      const B = DOCTRINE_BUNDLES[id], fit = bundleFit(id, reach);
-      const c = el('button', { type: 'button', className: 'run-perk-card bundle-card', 'aria-pressed': 'false', onclick: () => {
-        chosen = id; go.disabled = false;
-        for (const x of cards) x.setAttribute('aria-pressed', String(x === c));
-      } }, el('strong', {}, B.name), el('small', {}, B.note),
-        el('ul', { className: 'bundle-docs' }, ...B.docs.map((d) => { const art = el('i', { className: 'art', ariaHidden: 'true' }); art.innerHTML = DOCTRINE_ART[d]; return el('li', {}, art, el('span', {}, DOCTRINES[d].name), el('em', {}, DOCTRINES[d].who)); })),
-        el('small', { className: fit ? 'bundle-fit good' : 'bundle-fit' }, fit ? `출발 병사의 승급 계통 ${fit}종이 해당` : '출발 병사의 승급 계통에 없음'));
-      return c;
-    });
-    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, '원정 준비'), el('h2', {}, '교리 묶음 선택'),
-      el('p', {}, '이번 원정에서 쓸 병종 교리를 고릅니다. 출신 교리는 늘 켜지고, 보스를 쓰러뜨릴 때마다 교리를 하나 더하거나 각성할 수 있습니다.'),
-      el('div', { className: 'run-perk-cards' }, ...cards),
-      el('div', { className: 'game-confirm-actions' }, go));
-    overlay.append(dialog); document.body.append(overlay);
-  });
 }
 /** 해금: a doctrine opened by a deed, shown big over the result — its banner unlocking, what was done, what its steps do. One after another. */
 /** 입문: the run's first name, as a moment of its own — the soldier the army now calls by name. */
@@ -2649,38 +2605,16 @@ function revealPeoples(chapter: number, ally: Origin | null, drawn: Origin[]): P
     });
   });
 }
-/** 명성 높은 용병단: the drawn leader and two more of the common heroes; resolves to the one taken. */
-function chooseStartHero(drawn: number): Promise<number> {
-  const r = rng(runSeed * 29 + 11), others = COMMON_HEROES.filter((d) => d.id !== drawn).map((d) => d.id), ids = [drawn];
-  while (ids.length < PERK_FX.renownChoices && others.length) ids.push(...others.splice(Math.floor(r() * others.length), 1));
-  return new Promise((resolve) => {
-    const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick' });
-    const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '시작 장수 선택' });
-    const done = (id: number) => { overlay.remove(); resolve(id); };
-    dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, '명성 높은 용병단'), el('h2', {}, '시작 장수 선택'),
-      el('div', { className: 'hero-gallery start-heroes' }, ...ids.map((id) => {
-        const d = heroDef(id)!;
-        return el('button', { type: 'button', className: 'hero-card-c', title: `${d.name} · ${d.weapon}`, onclick: () => done(id) },
-          el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(id), 256), alt: '' }), el('b', {}, d.name), el('small', {}, d.passive.name));
-      })));
-    overlay.append(dialog); document.body.append(overlay);
-  });
-}
-$('go').onclick = async () => {
-  if (pendingStartCol < 0) return;
+$('go').onclick = () => {
+  if (pendingStartCol < 0 || !prepReady()) return;
   const dev = !!army.developerMode, route = army.route;
-  const perk = dev || (perkEarned(localStorage) && !army.guide) ? await choosePerk() : null; // 개발자 모드: the usual three, every run
-  if (!dev && perkEarned(localStorage) && !army.guide) spendPerk(localStorage); // one run, whether a perk was taken or not
-  const heroId = perk === 'renown' ? await chooseStartHero(draw.heroId) : draw.heroId; // 명성 높은 용병단: pick the leader from three
   const level = army.level ?? 1, guide = army.guide, peoples = army.peoples;
-  army = newArmy(heroId, draw.kinds, runSeed, heroId === draw.heroId ? draw.face : undefined, peoples); // the five peoples picked before the voyage (a foe people among them) stay the run's
+  army = newArmy(prep.hero, prep.kinds, runSeed, heroFace(prep.hero), peoples); // the five peoples picked before the voyage (a foe people among them) stay the run's
   army.level = level; army.route = route; // the level chosen and its route (마지막 관문) carry over to the army made here
   if (guide) army.guide = guide; // 입문 해금
   if (asc(level, 3)) army.gold = ASC.startGold; // 빈 주머니
-  if (perk) startPerk(army, perk);
   if (dev) enableDeveloperArmy(army);
-  else beginHistory(army);
-  if (!dev) takeBundle(army, guideOpen(army, 'doctrine') ? await chooseBundle(draw.kinds) : bestBundle(draw.kinds)); // 교리 묶음
+  else { beginHistory(army); takeBundle(army, prep.bundle ?? bestBundle(prep.kinds)); } // 교리 묶음: picked, or (입문) the one the soldiers suit
   const first = pendingStartCol, row = pendingStartRow;
   pendingStartCol = -1; pendingStartRow = 0;
   enter(first, dev ? row : undefined);
@@ -4847,7 +4781,6 @@ $('start').onclick = () => {
     recStop(); player = null;
     attemptStart = army.runHistory?.elapsedMs ?? 0;
     $('retreat-flag').hidden = false;
-    if (here()?.type === 'boss' && army.route.chapter === 1 && !army.developerMode) { earnPerk(localStorage); wantTip('perk'); } // 특전: reaching the 1장 boss is enough, win or lose
     battle = fieldBattle(army);
     armMercs();
     view.show(battle);

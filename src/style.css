@@ -9944,3 +9944,28 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 .bundle-pick .bundle-fit { opacity: .8; }
 .bundle-pick .bundle-fit.good { color: #7fc4ff; opacity: 1; }
 .bundle-pick .run-perk-dialog > p { max-width: 760px; margin-left: auto; margin-right: auto; }
+/* 원정 준비: leader, soldiers and bundle on the one screen */
+#begin .draw.prep { display: flex; flex-direction: column; gap: 10px; }
+#begin .prep-sec { display: flex; flex-direction: column; gap: 6px; }
+#begin .prep-sec h3 { margin: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; font-size: 16px; color: #f6e7c1; }
+#begin .prep-sec h3 small { font-size: 12px; font-weight: 600; color: #d8c59a; overflow: hidden; text-overflow: ellipsis; }
+#begin .prep-heroes, #begin .prep-bundles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#begin .prep-hero, #begin .prep-bundle { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; border: 2px solid #d5cde6; border-radius: 10px; background: #f6f3fb; color: #292846; cursor: pointer; min-width: 0; }
+#begin .prep-hero img { width: 64px; height: 64px; object-fit: contain; }
+#begin .prep-hero b, #begin .prep-bundle b { font-size: 14px; white-space: nowrap; }
+#begin .prep-hero small, #begin .prep-bundle small, #begin .prep-bundle em { font-size: 11px; color: #6b6882; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-style: normal; }
+#begin .prep-bundle em.good { color: #2f7dc0; font-weight: 700; }
+#begin .prep-hero[aria-pressed="true"], #begin .prep-bundle[aria-pressed="true"] { border-color: #4f8fd0; background: #eaf3fd; box-shadow: 0 0 0 2px rgba(79,143,208,.18); }
+#begin .prep-soldiers { display: flex; flex-direction: column; gap: 6px; }
+#begin .prep-soldier { display: grid; grid-template-columns: 44px minmax(0, 1fr) 30px 22px 30px; align-items: center; gap: 8px; padding: 4px 8px; border: 2px solid #d5cde6; border-radius: 10px; background: #f6f3fb; color: #292846; cursor: pointer; }
+#begin .prep-soldier.on { border-color: #4f8fd0; background: #eaf3fd; }
+#begin .prep-soldier img { width: 44px; height: 44px; object-fit: contain; }
+#begin .prep-soldier .who { display: flex; flex-direction: column; min-width: 0; }
+#begin .prep-soldier .who b { font-size: 14px; white-space: nowrap; }
+#begin .prep-soldier .who small { font-size: 11px; color: #6b6882; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#begin .prep-soldier em { font-style: normal; font-weight: 800; font-size: 16px; text-align: center; }
+#begin .prep-step { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #b7addd; background: #fff; font-size: 18px; font-weight: 800; line-height: 1; padding: 0; color: #37345f; }
+#begin .prep-step:disabled { opacity: .35; }
+#begin #go:disabled { opacity: .5; }
+#begin .draw.prep .prep-hero[aria-pressed="true"], #begin .draw.prep .prep-bundle[aria-pressed="true"] { border-color: #3d86d6; background: #dcebfb; box-shadow: 0 0 0 3px rgba(61,134,214,.35); }
+#begin .draw.prep .prep-hero[aria-pressed="false"], #begin .draw.prep .prep-bundle[aria-pressed="false"] { background: #f1ece2; }
