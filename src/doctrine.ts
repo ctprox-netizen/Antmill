@@ -183,13 +183,33 @@ export const DOCTRINE_TEST = { off: false };
 
 /** 교리 묶음: chosen at the start of a run, the role doctrines it knows (each boss may add one more). The people's doctrines
  *  (출신 교리) are not in them: those follow the peoples picked before the voyage and are always known. */
-export type BundleId = 'line' | 'strike' | 'volley';
+export type BundleId = 'line' | 'strike' | 'volley' | 'crush' | 'veteran' | 'union';
 export const DOCTRINE_BUNDLES: Record<BundleId, { name: string; note: string; docs: DoctrineId[] }> = {
   line: { name: '굳건한 전열', note: '방패와 창으로 버티고 쇠뇌로 친다', docs: ['shieldWall', 'spearForest', 'boltLine'] },
   strike: { name: '기동 타격', note: '기병이 들이치고 궁기병이 돌며 쏜다', docs: ['cavalryCharge', 'ringShot', 'steppeRider'] },
   volley: { name: '화살비 진지', note: '활과 투창으로 다가오기 전에 줄인다', docs: ['arrowRain', 'javelinStorm', 'boltLine'] },
+  // 해금 묶음: offered once every doctrine in it is opened by its deed
+  crush: { name: '분쇄 돌격', note: '철퇴와 도끼로 방패째 부순다', docs: ['maceMarch', 'axeBand', 'greatBlades'] },
+  veteran: { name: '노병과 신병', note: '적은 수로 키우고 오래 살린다', docs: ['veteranPath', 'recruitDrill', 'fewElite'] },
+  union: { name: '연합군', note: '여러 출신을 섞어 한 깃발 아래 싸운다', docs: ['unionBanner', 'exileNobles', 'shieldWall'] },
 };
 export const BUNDLE_LIST = Object.keys(DOCTRINE_BUNDLES) as BundleId[];
+/** Every bundle a player may be offered: the three first ones, and each whose doctrines are all opened. */
+export const bundlesOpen = () => BUNDLE_LIST.filter((b) => DOCTRINE_BUNDLES[b].docs.every((d) => isOpen(d)));
+/** How well a bundle suits a start: its doctrines counted over the kinds the start can reach (the soldiers and what they promote to;
+ *  a starting 징집병 counts for nothing yet, its line does). Each kind counted once. */
+export function bundleFit(b: BundleId, reach: readonly UnitKind[]) {
+  const ks = [...new Set(reach)];
+  return DOCTRINE_BUNDLES[b].docs.reduce((n, d) => n + doctrineCount(d, ks), 0);
+}
+/** The three bundles of a run: all if three or fewer are open; else the best-suited one and two by chance. */
+export function bundleOffer(reach: readonly UnitKind[], roll: () => number, open = bundlesOpen()): BundleId[] {
+  if (open.length <= 3) return [...open];
+  const best = [...open].sort((a, b) => bundleFit(b, reach) - bundleFit(a, reach) || BUNDLE_LIST.indexOf(a) - BUNDLE_LIST.indexOf(b))[0];
+  const rest = open.filter((b) => b !== best), out = [best];
+  while (out.length < 3) out.push(rest.splice(Math.floor(roll() * rest.length), 1)[0]);
+  return out.sort((a, b) => BUNDLE_LIST.indexOf(a) - BUNDLE_LIST.indexOf(b));
+}
 /** 출신 교리: a people's own, known in every run. */
 export const peopleDoctrine = (d: DoctrineId) => DOCTRINES[d].group === 'people' && !!DOCTRINES[d].origin;
 /** The doctrines a run knows: the people's, those of its bundle and those its bosses added (set), the awakened; no set

@@ -221,3 +221,20 @@ test('교리 묶음: 고른 묶음의 병종 교리와 출신 교리만 켜지�
   army.docOffer = ['shieldWall']; takeDoctrine(army, 'shieldWall');
   assert.deepEqual(army.doctrines, ['shieldWall'], '아는 교리는 각성');
 });
+
+test('해금 묶음: 교리가 모두 열린 묶음만 나오고, 넷 이상이면 맞는 것 하나를 넣어 셋만 낸다', async () => {
+  const { bundlesOpen, bundleOffer, bundleFit, openDoctrine, DOCTRINE_BUNDLES } = await import('./doctrine.ts');
+  const before = bundlesOpen();
+  assert.deepEqual(before.slice(0, 3), ['line', 'strike', 'volley']);
+  if (before.length <= 3) assert.deepEqual(bundleOffer(['conscript'], () => 0), before);
+  for (const d of DOCTRINE_BUNDLES.crush.docs) openDoctrine(d);
+  for (const d of DOCTRINE_BUNDLES.veteran.docs) openDoctrine(d);
+  assert.ok(bundlesOpen().includes('crush') && bundlesOpen().includes('veteran'));
+  const reach: UnitKind[] = ['lancer', 'knight'];
+  for (let s = 0; s < 6; s++) {
+    const o = bundleOffer(reach, () => s / 6);
+    assert.equal(o.length, 3); assert.equal(new Set(o).size, 3);
+    const best = Math.max(...bundlesOpen().map((b) => bundleFit(b, reach)));
+    assert.ok(o.some((b) => bundleFit(b, reach) === best), '가장 맞는 묶음은 늘 들어간다');
+  }
+});

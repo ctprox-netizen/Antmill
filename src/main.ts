@@ -33,7 +33,7 @@ import { rng, toWorld } from './hex.ts';
 import { LEGEND, legendWins, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend, type Legend } from './legends.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
-import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, SQUAD_FULL, doctrineCount as countOf, doctrineTier, stepsAt, countUnit, openDoctrine, openDoctrines, isOpen, squadDoctrines, DOCTRINE_BUNDLES, BUNDLE_LIST, type BundleId, type DoctrineId, type Doctrine, type SquadDoc } from './doctrine.ts';
+import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, SQUAD_FULL, doctrineCount as countOf, doctrineTier, stepsAt, countUnit, openDoctrine, openDoctrines, isOpen, squadDoctrines, DOCTRINE_BUNDLES, bundleOffer, bundleFit, type BundleId, type DoctrineId, type Doctrine, type SquadDoc } from './doctrine.ts';
 import { DEED_NOTE, judgeDeeds, loadDeeds, saveDeeds } from './deeds.ts';
 for (const d of loadDeeds(localStorage).open) openDoctrine(d); // 해금 기록: the later doctrines opened in earlier runs
 import { SWORD_BOWS, HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
@@ -2447,8 +2447,13 @@ function choosePerk(all = false): Promise<RunPerk | null> {
   });
 }
 /** 교리 묶음: the bundle that fits the starting soldiers best (for a run that does not ask: 입문 before its doctrine step). */
-const bestBundle = (kinds: UnitKind[]): BundleId => [...BUNDLE_LIST].sort((a, b) => fitOf(b, kinds) - fitOf(a, kinds))[0];
-const fitOf = (b: BundleId, kinds: UnitKind[]) => DOCTRINE_BUNDLES[b].docs.reduce((n, d) => n + countOf(d, kinds), 0);
+const bestBundle = (kinds: UnitKind[]): BundleId => bundleOffer(reachOf(kinds), () => 0).sort((a, b) => bundleFit(b, reachOf(kinds)) - bundleFit(a, reachOf(kinds)))[0];
+/** The kinds a start can grow into: the soldiers and every step of their promotion lines. */
+function reachOf(kinds: UnitKind[]): UnitKind[] {
+  const out = new Set<UnitKind>(), todo = [...kinds];
+  while (todo.length) { const k = todo.pop()!; if (out.has(k)) continue; out.add(k); todo.push(...(PROMOTIONS[k] ?? [])); }
+  return [...out];
+}
 /** 교리 묶음 선택: three ways of war, one taken for the whole run; each boss may add one more doctrine to it. */
 function chooseBundle(kinds: UnitKind[]): Promise<BundleId> {
   return new Promise((resolve) => {
@@ -2456,14 +2461,15 @@ function chooseBundle(kinds: UnitKind[]): Promise<BundleId> {
     const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '교리 묶음 선택' });
     let chosen: BundleId | null = null;
     const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { overlay.remove(); resolve(chosen!); } }, '이 교리로 출발');
-    const cards = BUNDLE_LIST.map((id) => {
-      const B = DOCTRINE_BUNDLES[id], fit = fitOf(id, kinds);
+    const reach = reachOf(kinds), offer = bundleOffer(reach, rng(runSeed * 31 + 5));
+    const cards = offer.map((id) => {
+      const B = DOCTRINE_BUNDLES[id], fit = bundleFit(id, reach);
       const c = el('button', { type: 'button', className: 'run-perk-card bundle-card', 'aria-pressed': 'false', onclick: () => {
         chosen = id; go.disabled = false;
         for (const x of cards) x.setAttribute('aria-pressed', String(x === c));
       } }, el('strong', {}, B.name), el('small', {}, B.note),
         el('ul', { className: 'bundle-docs' }, ...B.docs.map((d) => { const art = el('i', { className: 'art', ariaHidden: 'true' }); art.innerHTML = DOCTRINE_ART[d]; return el('li', {}, art, el('span', {}, DOCTRINES[d].name), el('em', {}, DOCTRINES[d].who)); })),
-        el('small', { className: fit ? 'bundle-fit good' : 'bundle-fit' }, fit ? `출발 병사 중 ${fit}명이 해당` : '출발 병사 중 해당 없음'));
+        el('small', { className: fit ? 'bundle-fit good' : 'bundle-fit' }, fit ? `출발 병사의 승급 계통 ${fit}종이 해당` : '출발 병사의 승급 계통에 없음'));
       return c;
     });
     dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, '원정 준비'), el('h2', {}, '교리 묶음 선택'),
