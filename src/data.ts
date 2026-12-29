@@ -1532,8 +1532,9 @@ export const RUN_PERK_LIST = Object.keys(RUN_PERKS) as RunPerk[];
 export const CONTRACT = { cover: 7, follow: 2.5, rethink: 1 };
 /** 포로 징집: the chance a felled foe of the scouted host joins after the fight, and how many may go out / be kept, by chapter. */
 export const PRISONER = {
-  chance: 0.05,
+  chance: 0.02, // 0.312.0: each foe felled in a won fight (one taken at most): about two fights in five with a full field
   caps: (chapter: number) => ({ muster: 2 + 2 * Math.max(1, chapter), army: 6 + 6 * Math.max(1, chapter) }), // 4·12, 6·18, 8·24, 10·30
+  perBattle: 1, // 0.312.0: one taken a fight at most, as a soldier (the old 포로 부대 is gone)
   callAfter: 30, // seconds into a fight before the 포로 부대 may be called
   rethink: 1.5, // seconds between the squad's fresh advance orders
   battleXp: 5, // every prisoner learns this much at the end of every fight, whatever it did
@@ -1902,7 +1903,7 @@ export type RelicId =
   | 'royalBanner' | 'goldQuiver' | 'crownHelm' | 'wagon' | 'ballista'
   | 'generalHelm' | 'tombSeal' | 'jarlMace' | 'redSail' | 'sandDrum' | 'goldCrescent' | 'marshalBaton' | 'siegeXbow' | 'captainPurse' | 'whitePikes'
   | 'lionLance' | 'royalBow' | 'wolfPelt' | 'khanBow' | 'crowCloak' | 'varkanSack' | 'roqueHook' | 'rumKeg' | 'hornRing' | 'steppeBanner' | 'lastArrows' | 'battleSheath' | 'gateShield' | 'spearOrder' | 'throwBelt' | 'warhorse' | 'throwGrip'
-  | 'medics' | 'smith' | 'dealer' | 'mapmaker' | 'pureBanner' | 'mixedBanner';
+  | 'medics' | 'smith' | 'dealer' | 'mapmaker' | 'prisoners' | 'pureBanner' | 'mixedBanner';
 /** fit: which soldiers it helps, so an elite's spoils can be sure to hold one for the army at hand (army.ts fits). */
 export type RelicFit = 'horseArcher' | 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'charge' | 'thrown' | 'hero' | 'pure' | 'mixed' | null; // pure·mixed: 편성 규칙, by the roles of the army's soldiers
 export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit; boss?: Realm | 'lion' | 'wolf' }> = {
@@ -1954,6 +1955,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   smith: { tier: 2, name: '대장장이 동행', note: '얻을 때 장비 1개, 마을 장비 진열 +1개', fit: null },
   dealer: { tier: 2, name: '전쟁 상인 연줄', note: '정예 전리품 선택지 +1, 행상인 유물 진열 +1, 유물 값 -15%', fit: null },
   mapmaker: { tier: 1, name: '지도 제작자', note: '지도에서 사건·야영·마을 칸 내용과 두 줄 앞 전투 칸의 적 구성이 보임', fit: null },
+  prisoners: { tier: 2, name: '포로 징집', note: '전투에 이기면 쓰러뜨린 적 1명이 낮은 확률로 대기 병사로 합류 (빈자리가 있을 때)', fit: null },
   // 편성 규칙 (0.309.0): what the squads are made of
   pureBanner: { tier: 3, name: '순혈 군기', note: '한 역할 병사로만 꾸린 부대(3명 이상)의 공격 +15%', fit: 'pure' },
   mixedBanner: { tier: 3, name: '혼성 군기', note: '역할이 셋 이상 섞인 부대가 받는 피해 -15%', fit: 'mixed' },
@@ -2077,7 +2079,7 @@ export const STREET = {
   captain: 'crownKnight' as UnitKind, captainPower: 1.8,
   palaceSecond: 18, // seconds after the army comes into the palace square that its second wave (and the captain) comes on at the latest
   freeTime: 3, // seconds at a prison door, its jailers down, to open it
-  prisoners: 4, // who walks out of each: fighters of the coalition's people (they join the 포로 부대 after)
+  prisoners: 4, // who walks out of each: fighters of the coalition's people (they join as soldiers after, waiting at camp)
   foePower: 1.45, // 0.230.5: 1.6 -> 1.45 (fewer of the coalition now, the Crown posts in the yards besides); 0.230.3: 1.25 before the town grew half again (its men further apart, met fewer at a time)
   mistWalk: 6, prune: 25,
 };

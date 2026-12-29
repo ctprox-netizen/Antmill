@@ -26,7 +26,7 @@ test('노장의 경험: two first-tier recruits start a tier up; 대장장이 �
   assert.ok(EQUIPMENT[gear[0][0] as keyof typeof EQUIPMENT].tier <= 2, '장비 정리 뒤 가장 싼 단계 (2티어 이하)');
   const c = newArmy(2, ['conscript'], 5);
   startPerk(c, 'prisoners');
-  assert.deepEqual(c.prisoners, []);
+  assert.equal(c.prisoners, undefined, '포로 부대 is gone: the taken join as soldiers');
 });
 
 test('명성 높은 용병단: heroes stay at the inn more often', () => {

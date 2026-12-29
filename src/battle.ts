@@ -504,11 +504,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   else if (mode && !boss && !elite) setMode(b, mode);
   if (!goal && !boss && b.mode !== 'breach' && b.mode !== 'escort') setHuts(b, mixRand);
   setFeatures(b);
-  if (army.perk === 'prisoners') {
-    b.felled = [];
-    const cap = PRISONER.caps(army.route.chapter).muster;
-    b.prisonerBench = (army.prisoners ?? []).filter((p) => (p.squad ?? 1) > 0).slice(0, cap).map((p) => ({ id: p.id, kind: p.kind, tier: p.tier ?? 1, ...(p.hurt ? { hurt: true } : {}) }));
-  }
+  if (army.perk === 'prisoners' || (army.relics ?? []).includes('prisoners')) b.felled = []; // 포로 징집: who fell, for the few taken after a won fight
   return b;
 }
 

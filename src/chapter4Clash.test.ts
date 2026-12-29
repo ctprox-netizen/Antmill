@@ -98,17 +98,6 @@ test('the coalition is of the people the army stands best with; level at the top
   for(let i=0;i<10*20;i++)stepClashBattle(c,.05);
   assert.ok(b.units.filter(u=>u.legion).every(u=>UNITS[u.kind].origin==='forest'));
 });
-test('the prisoners called on the ridge come up just behind the army, not back at the camp',()=>{
-  const a=army(); a.perk='prisoners'; a.prisoners=Array.from({length:4},(_,i)=>({id:900+i,kind:'crownShield',xp:0,squad:1,tier:1}));
-  const c=startClashBattle(a),b=c.battle,m=c.map;
-  const at=(s:number)=>({x:m.from.x+m.dir.x*s,z:m.from.z+m.dir.z*s});
-  const own=b.units.filter(u=>u.side==='ally'&&!u.legion);
-  own.forEach((u,i)=>{const p=at(38+(i%5)*.6);u.x=p.x+(i%3)*.5;u.z=p.z;u.tile=tileAt(b,u.x,u.z)!;});
-  b.t=40; assert.ok(callPrisoners(b)>0);
-  for(let i=0;i<40;i++)stepClashBattle(c,.05);
-  const along=(u:{x:number;z:number})=>(u.x-m.from.x)*m.dir.x+(u.z-m.from.z)*m.dir.z;
-  for(const u of b.units.filter(u=>u.prisoner)){ assert.ok(along(u)>28&&along(u)<38,`at ${along(u).toFixed(1)}`); assert.ok(!tileAt(b,u.x,u.z)!.wall); }
-});
 test('4장 road: five fights, a rest of two ways between each; older saves laid out anew, keeping what they did',()=>{
   const r=makeRoute(1,4);
   assert.equal(r.rows.length,9);

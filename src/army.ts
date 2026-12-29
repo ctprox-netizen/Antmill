@@ -749,7 +749,7 @@ export function meritUps(army: Army, battles: number) {
 
 /** Take a relic: most just sit in the pack, a few act at once. */
 /** 운영: a run's 특전 of old, or the relic it became (0.309.0). */
-export const hasOp = (army: Army, r: 'medics' | 'smith' | 'dealer' | 'mapmaker') => army.perk === r || owns(army, r);
+export const hasOp = (army: Army, r: 'medics' | 'smith' | 'dealer' | 'mapmaker' | 'prisoners') => army.perk === r || owns(army, r);
 export function take(army: Army, r: RelicId) {
   if ((HERO_GEAR as readonly string[]).includes(r)) { const stock = army.equipmentInventory ??= {}; const id = r as EquipmentId; stock[id] = (stock[id] ?? 0) + 1; return; } // 부대장 장비: a boss's hero piece goes to the stores
   if (owns(army, r)) return;
@@ -876,6 +876,16 @@ export function fixEquipment(army: Army) {
   // 장비 정리: a piece no longer found is paid back at its full price; so is a relic no longer found (40 each)
   for (const id of RETIRED_EQUIPMENT) { const n = stock[id] ?? 0; if (n) { army.gold += EQUIPMENT[id].price * n; delete stock[id]; } }
   for (const s of army.soldiers) fixTraits(s); // 기질 축소
+  // 포로 부대 정리 (0.312.0): the old 포로 부대 joins the army as soldiers, waiting at camp; a foe kind as its played-side version
+  if (army.prisoners) {
+    for (const p of army.prisoners) {
+      const kind = asSoldierKind(p.kind);
+      if (!kind) continue;
+      const { tier: _t, ...rest } = p as Soldier & { tier?: number };
+      army.soldiers.push({ ...rest, kind, squad: 0 });
+    }
+    delete army.prisoners;
+  }
   const gone = army.relics.filter((r) => RETIRED_RELICS.includes(r));
   if (gone.length) { army.relics = army.relics.filter((r) => !RETIRED_RELICS.includes(r)); army.gold += 40 * gone.length; }
   army.equipmentInventory = stock;
@@ -897,7 +907,6 @@ function promoteRecruits(army: Army, n: number) {
 /** What a 특전 gives the army at the very start of a run. */
 export function startPerk(army: Army, perk: RunPerk) {
   army.perk = perk;
-  if (perk === 'prisoners') army.prisoners = [];
   if (perk === 'veterans') { // 노장의 경험: two of the first-tier recruits already a step up
     promoteRecruits(army, PERK_FX.veterans);
   }
@@ -1108,6 +1117,12 @@ export function awardVeteranNames(army: Army, res: BattleResult): { named: Soldi
 
 /** Who an elite island may hold prisoner: a soldier one promotion up from any of the three peoples' recruits. */
 export const PRISONERS: UnitKind[] = PEOPLES.flatMap((o) => PROMOTIONS[ORIGINS[o].recruit] ?? []);
+/** 포로: a captured foe serves as its played-side kind (p_ + the kind); a kind the army can already field serves as it is. */
+export function asSoldierKind(k: UnitKind): UnitKind | undefined {
+  const play = ('p_' + k) as UnitKind;
+  if (UNITS[play]) return play;
+  return UNITS[k]?.origin ? k : undefined; // a foe's own kind has no people: with no played-side version it is not taken
+}
 export const availablePrisoners = (army: Army) => PRISONERS.filter(k => routePeoples(army.route).includes(UNITS[k].origin!));
 
 /** Settle a battle: xp, gold, a hero for a fallen general, a freed prisoner for an elite island, and the next island. */
@@ -1291,16 +1306,15 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   else if (res.won && !boss && !story && guideOpen(army, 'relic') && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
   const equipmentReward = res.won && !story && guideOpen(army, 'gear') ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss, (id) => anyWears(army, id)) : null;
   if (equipmentReward) { foundEquipment = equipmentReward; const stock = army.equipmentInventory ??= {}; stock[foundEquipment] = (stock[foundEquipment] ?? 0) + 1; }
-  // 포로 징집: each of the host felled has a small chance to join the 포로 부대, while there is room
+  // 포로 징집: now and then one of the host felled is taken and joins as a soldier (its played-side kind), waiting at camp, while there is room
   const captured: UnitKind[] = [];
-  if (army.perk === 'prisoners' && res.won && !story && res.felled?.length) {
-    const cap = PRISONER.caps(army.route.chapter), list = army.prisoners ??= [];
+  if (hasOp(army, 'prisoners') && res.won && !story && res.felled?.length) {
     for (const f of res.felled) {
-      if (list.length >= cap.army) break;
-      if (army.rand() >= PRISONER.chance) continue;
-      const going = list.filter((p) => (p.squad ?? 1) > 0).length;
-      list.push({ id: army.nextId++, kind: f.kind, tier: f.tier, xp: 0, squad: going < cap.muster ? 1 : 0, joinedAt: army.island });
-      captured.push(f.kind);
+      if (captured.length >= PRISONER.perBattle || !hasRoom(army)) break;
+      const kind = asSoldierKind(f.kind);
+      if (!kind || army.rand() >= PRISONER.chance) continue;
+      army.soldiers.push({ id: army.nextId++, kind, xp: 0, squad: 0, joinedAt: army.island } as Soldier);
+      captured.push(kind);
     }
   }
   if (res.won) army.island++;

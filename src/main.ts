@@ -23,7 +23,7 @@ import {
   campMul,
   placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, takeDoctrine, type GuideStep,
   peoplesOf,
-  battleMercs,
+  battleMercs, asSoldierKind,
 } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
@@ -4657,11 +4657,7 @@ function renderSetup() {
     unitDrop(b, () => q);
     return b;
   }));
-  if (army.perk === 'prisoners') { // 포로 징집: the prisoners' own 부대, right of 3부대
-    const b = el('button', { role: 'tab', className: 'sq-prison', onclick: () => { squadTab = PRISON_TAB; renderSetup(); } }, `포로 (${(army.prisoners ?? []).filter((p) => squadOf(p) > 0).length})`);
-    b.setAttribute('aria-selected', String(squadTab === PRISON_TAB));
-    tabs.append(b);
-  } else if (squadTab === PRISON_TAB) squadTab = 1;
+  if (squadTab === PRISON_TAB) squadTab = 1; // 포로 부대는 0.312.0에 일반 병사로 합쳐졌다
   const card = (img: string, lv: string, name: string, on: boolean, pick: () => void, back: () => void, ...marks: Node[]) => {
     const c = el('div', { className: `slot${on ? ' on' : ''}`, role: 'button', tabIndex: 0, title: name, onclick: () => twice(on, pick, () => { back(); keep(); renderSetup(); }) },
       el('span', { className: 'face' }, el('img', { src: img, alt: '' }), el('i', {}, lv)), el('b', {}, name), ...marks);
@@ -5818,7 +5814,7 @@ function finish(won: boolean) {
   const cartsHome = won && completedPlace?.convoy ? convoyCarts(battle) : null; // 공성 자재 호위: what the siege gets
   if (cartsHome !== null) army.route.ch4 = { ...army.route.ch4, carts: cartsHome };
   const sb = won && completedPlace?.street ? streetFor(battle) : undefined; // 시가전: the freed who lived join the 포로 부대 (room allowing)
-  const freedJoin = sb ? (() => { const cap = PRISONER.caps(army.route.chapter), list = army.prisoners ??= []; const add = freedSoldiers(sb, () => army.nextId++).slice(0, Math.max(0, cap.army - list.length)); for (const p of add) { p.squad = list.filter((x) => (x.squad ?? 1) > 0).length < cap.muster ? 1 : 0; (p as { joinedAt?: number }).joinedAt = army.island; list.push(p); } return add.length; })() : 0;
+  const freedJoin = sb ? (() => { let n = 0; for (const p of freedSoldiers(sb, () => army.nextId++)) { const kind = asSoldierKind(p.kind); if (!kind || !hasRoom(army)) continue; army.soldiers.push({ id: p.id, kind, xp: 0, squad: 0, joinedAt: army.island }); n++; } return n; })() : 0; // 시가전: the freed who lived join as soldiers, waiting at camp (room allowing)
   const res = result(battle);
   const readyBefore = new Set(army.soldiers.filter((x) => promotions(x).length));
   if (won && battle.boss && !practiceStage) beatBosses(battle.units.filter((u) => u.side === 'enemy' && u.gen).map((u) => u.kind)); // 보스 패턴 안내: this one is known now
@@ -5887,7 +5883,7 @@ function finish(won: boolean) {
       el('div', { className: 'scroll' },
         ...(storyGot ? [el('div', { className: 'end-story' }, resultView({ head: '약속된 보상', line: '싸움에서 이겨 약속된 것을 손에 넣었다. 이 싸움에는 따로 전리품이 없다.', gains: storyGot }, '⚔ 이야기 전투'))] : []),
         ...(completedPlace?.coastAssault ? [el('div',{className:'run-clear-message'},el('b',{},'해안 관문을 돌파했습니다.'),el('p',{},'해안 교두보나 연합 마을에서 숨을 고른 뒤 숲길로 공성 자재를 호송하세요.'))] : []),
-        ...(completedPlace?.street ? [el('div',{className:'run-clear-message'},el('b',{},'왕궁 광장을 장악했습니다.'),el('p',{},(freedJoin ? `해방한 포로 ${freedJoin}명이 포로 부대에 합류했습니다. ` : '') + '마지막 야영에서 정비한 뒤 왕궁 결전에 나서세요.'))] : []),
+        ...(completedPlace?.street ? [el('div',{className:'run-clear-message'},el('b',{},'왕궁 광장을 장악했습니다.'),el('p',{},(freedJoin ? `해방한 포로 ${freedJoin}명이 대기 병사로 합류했습니다. ` : '') + '마지막 야영에서 정비한 뒤 왕궁 결전에 나서세요.'))] : []),
         ...(cartsHome !== null ? [el('div',{className:'run-clear-message'},el('b',{},`수레 ${cartsHome}/${CONVOY.carts}대가 성벽 아래에 도착했습니다.`),el('p',{},cartsHome ? `공성전의 첫 충차 ${cartsHome}대가 더 많은 병력으로 출발하고, 충차가 ${cartsHome * CLASH.cartRamSooner}초 더 자주 옵니다.` : '자재는 모두 잃었지만 길은 열렸습니다.'))] : []),
         ...(completedPlace?.throne ? [el('div',{className:'run-clear-message'},el('b',{},'검은왕관의 왕을 쓰러뜨렸습니다.'),el('p',{},'왕좌 없는 바다의 긴 원정이 끝났습니다.'))] : []),
         ...(completedPlace?.clash ? [el('div',{className:'run-clear-message'},el('b',{},'왕도 성문을 돌파했습니다.'),el('p',{},'성문 안 거점에서 정비한 뒤 왕도 시가전으로 진입하세요.'))] : []),
