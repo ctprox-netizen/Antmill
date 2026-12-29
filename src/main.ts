@@ -3209,7 +3209,7 @@ function legendHireDialog(v: Place, l: Legend) {
       el('div', {}, el('small', { className: 'legend-kicker' }, '전설의 용사'), el('h2', {}, label),
         el('p', {}, `지난 원정: ${UNITS[l.was].name} · ${ORIGINS[l.origin].name}`), el('p', { className: 'sub' }, legendRecord(l)))),
     ...(l.traits?.length || l.scars?.length ? [el('div', { className: 'traits legend-traits' }, ...[...(l.traits ?? []), ...(l.scars ?? [])].filter((t) => TRAITS[t]).map((t) => el('span', { className: `trait ${traitClass(t)}`, title: TRAITS[t].note }, TRAITS[t].name)))] : []),
-    el('p', { className: 'sub' }, `${UNITS[start].name}(${UNITS[start].tier ?? 1}티어)부터 다시 시작한다. 이름과 기질, 흉터는 그대로다.${legendWins(l) ? ` 원정 완주 ${legendWins(l)}회: 체력·공격 +${legendWins(l) * 5}%.` : ''} 이 원정에서 전사하면 다시 돌아오지 않는다.`),
+    el('p', { className: 'sub' }, `${UNITS[start].name}(${UNITS[start].tier ?? 1}티어)부터 다시 시작한다. 이름과 기질, 흉터, 전투 이력은 그대로지만 강함은 처음부터 다시 쌓는다.${legendWins(l) ? ` 원정 완주 ${legendWins(l)}회.` : ''} 이 원정에서 전사하면 다시 돌아오지 않는다.`),
     el('div', { className: 'game-confirm-actions' }, el('button', { onclick: close }, '닫기'),
       poor ? el('button', { disabled: true }, `금 부족 (${cost})`) : full ? el('button', { disabled: true }, '부대 정원이 가득 찼다') : el('button', { className: 'primary', onclick: take }, `고용 · 금 ${cost}`))));
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
@@ -3230,7 +3230,7 @@ function pickLegend(list: Soldier[], level: number) {
       ...(u.note ? [el('p', { className: 'legend-detail-note' }, u.note)] : []),
       ...skillChips(s.kind),
       ...(ts.length ? ts.map((t) => el('div', { className: 'legend-detail-trait' }, el('span', { className: `trait ${traitClass(t)}` }, TRAITS[t].name), el('span', {}, TRAITS[t].note))) : [el('p', { className: 'sub' }, '기질 없음 (평범함)')]),
-      el('small', { className: 'sub' }, `전투 ${s.history?.battles ?? 0} · 처치 ${s.history?.kills ?? 0} · 다음 원정에서는 ${UNITS[legendStart({ origin: UNITS[s.kind].origin!, was: s.kind } as Legend)].name}부터 다시 시작`));
+      el('small', { className: 'sub' }, `전투 ${s.history?.battles ?? 0} · 처치 ${s.history?.kills ?? 0} · 다음 원정에서는 ${UNITS[legendStart({ origin: UNITS[s.kind].origin! })].name}부터 다시 시작`));
   };
   const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => {
     if (!sel) return; const l = keepLegend(localStorage, sel, level);

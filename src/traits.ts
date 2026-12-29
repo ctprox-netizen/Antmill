@@ -65,7 +65,6 @@ export function soldierMods(seed: number, s: Traited & { id: number }, known = f
   const b = s.traits ? { traits: s.traits, hidden: s.hidden } : bornTraits(soldierKey(seed, s.id));
   const list = [...b.traits, ...(b.hidden && !known ? [b.hidden] : []), ...(s.scars ?? [])].map((t) => TRAITS[t].mods);
   if (s.hurt) list.push(WOUNDS[s.wound ?? 'body'].mods);
-  if (s.legendWins) list.push({ hp: 0.05 * s.legendWins, dmg: 0.05 * s.legendWins }); // 전설의 용사: +5% each finished campaign (LEGEND.winBonus)
   const m: TraitMods = {};
   for (const x of list) for (const k of Object.keys(x) as (keyof TraitMods)[]) m[k] = (m[k] ?? 0) + x[k]!;
   return m;

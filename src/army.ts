@@ -1,7 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
 import { doctrineNear, openDoctrines, runDoctrines, DOCTRINES, DOCTRINE_LIST, DOCTRINE_BUNDLES, type BundleId, type DoctrineId , roleOf } from './doctrine.ts';
-import { BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fixTraits } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -984,19 +984,19 @@ export function recordBattleHistory(army: Army, res: BattleResult) {
 /** A single earned title, ordered from the rarest battlefield distinction down. */
 export function honorTitle(h?: SoldierHistory): string {
   if (!h) return '신병';
-  if (h.kills >= 80) return '전장의 학살자';
-  if (h.kills >= 40) return '전장의 사냥꾼';
-  if (h.survived >= 16) return '불굴의 노병';
-  if (h.survived >= 8) return '백전노장';
-  if (h.battles >= 8) return '고참병';
+  if (h.kills >= 75) return '전장의 학살자';
+  if (h.kills >= 38) return '전장의 사냥꾼';
+  if (h.survived >= 15) return '불굴의 노병';
+  if (h.survived >= 7) return '백전노장';
+  if (h.battles >= 7) return '고참병';
   if (h.battles >= 4) return '숙련병';
   return '신병';
 }
 
 // Chapter one has 12 route rows, including two guaranteed villages. Across sampled routes,
 // most paths contain 6–8 combats. Require seven victories with participation, even for zero-kill tanks.
-export const VETERAN = { nameBattles: 6, exceptionalBattles: 5, exceptionalKills: 16,
-  epithetBattles: 12, exceptionalEpithetBattles: 10, exceptionalEpithetKills: 33, awardChance: 0.25,
+export const VETERAN = { nameBattles: 5, exceptionalBattles: 4, exceptionalKills: 15,
+  epithetBattles: 10, exceptionalEpithetBattles: 8, exceptionalEpithetKills: 30, awardChance: 0.25,
   guideNameBattles: 3 } as const; // 입문: the run's first name comes to the best of those who have fought this many times
 const SOLDIER_NAMES: Record<Exclude<Origin, FoeOrigin>, readonly string[]> = {
   wetland: ['브램','로언','오윈','해럴','에드윈','토빈','코먼','펜릭','웨런','메릭','엘든','리브','헤론','카덴','오든','레빈'],
@@ -1139,7 +1139,8 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   recordBattleHistory(army, res);
   const fieldedKinds = army.soldiers.filter((s) => res.xp.has(s.id)).map((s) => s.kind); // 교리: those sent in, the fallen too
   const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
-  let gold = (res.won ? CAMPAIGN.goldWin : 0) + kills * CAMPAIGN.goldPerKill;
+  const pay = fightPay(army.route.chapter);
+  let gold = Math.round(((res.won ? CAMPAIGN.goldWin : 0) + kills * CAMPAIGN.goldPerKill) * pay);
   if (res.won && owns(army, 'varkanSack')) gold += elite || boss ? 80 : 40; // 바르칸의 약탈 자루
   if (owns(army, 'goldCrescent')) gold = Math.round(gold * 1.25); // 황금 초승달 장식: the fight's own pay, a quarter more
   for (const h of army.heroes) if (res.won && heroDef(h.id)?.key === 'bern' && (res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id))) gold += fx(HERO_FX.bern.gold, armyMerit(army, h) >= 1); // 이중 급료
@@ -1160,10 +1161,10 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const drill = army.perk === 'drill' ? PERK_FX.drillXp : 1; // 노련한 교관단
   for (const [id, xp] of res.xp) {
     const s = army.soldiers.find((x) => x.id === id);
-    if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0)) * (res.xpMul?.get(id) ?? 1)); // 눈썰미 · 둔함 · 신병 훈련
+    if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0)) * (res.xpMul?.get(id) ?? 1) * pay); // 눈썰미 · 둔함 · 신병 훈련
   }
   // 대기: those left at camp still learn a little from an island won
-  if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0)));
+  if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0)) * pay);
   // First fall: a 50% chance to be wounded, otherwise no lasting effect; a wounded soldier who falls again dies.
   // A wound incurred in this battle cannot heal immediately; only earlier wounds are eligible.
   const injured: string[] = [], dead: UnitKind[] = [], deadNames: string[] = [], fallenLegends: string[] = [], fallenSoldiers: FallenVeteran[] = [];

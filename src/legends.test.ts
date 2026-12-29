@@ -20,6 +20,12 @@ test('전설의 용사: a named survivor is kept, starts again at his line\'s fi
   const army = newArmy(1, ['conscript'], 3);
   const s = legendSoldier(army, l);
   assert.equal(s.kind, 'greyRetainer'); assert.equal(s.name, '하랄'); assert.equal(s.nickname, '돌벽'); assert.deepEqual(s.scars, ['limpR']); assert.equal(s.legend, l.key);
+  assert.equal(s.legendWins, undefined, '다시 등장하되 강함은 처음부터: no bonus for campaigns finished');
+  assert.equal(s.history?.battles, 20, 'but his record comes with him');
+  // a people's legend, whatever he ended as, starts again as its recruit (tier 1)
+  const pike = keepLegend(memory(), { id: 6, kind: 'pikeman', xp: 0, name: '오드' } as any, 2)!;
+  assert.equal(legendStart(pike), ORIGINS[pike.origin].recruit);
+  assert.equal(UNITS[legendSoldier(army, pike).kind].tier ?? 1, 1);
   // kept again after a second campaign: one record, both wins, his battles summed
   const again = keepLegend(store, { ...vet, legend: l.key, history: { battles: 5, kills: 4, survived: 5, falls: 0, bestIsland: 9 } }, 5)!;
   assert.equal(readLegends(store).length, 1); assert.deepEqual(again.wins, [3, 5]); assert.equal(again.battles, 25);

@@ -1868,20 +1868,23 @@ export const CAMPAIGN = {
   nearRadius: 5,
   survivorXp: 13,
   benchXp: 9, // each soldier left out of the fight, on an island won
-  goldWin: 52, // for clearing an island (each hut still standing pays HUTS.gold on top)
+  goldWin: 56, // for clearing an island (each hut still standing pays HUTS.gold on top)
   goldPerKill: 5,
   hireCost: 40, // a recruit before the march begins; each step of the route adds hirePerRow
-  hirePerRow: 6, // the shorter road climbs the same: a village on the second step asks 46, on the sixth 70
+  hirePerRow: 5, // a village on the second step asks 45, on the sixth 65 (about what a hire cost on the longer road)
   hirePerChapter: 15, // each chapter after the first adds this to every hire, as the purse grows with the host
-  fixedRewardMul: [1, 1.5, 2], // by chapter: camp forage, road meetings, huts and objective bounties keep pace with the bigger fights
+  fixedRewardMul: [1, 1.5, 2],
+  lastChapterPay: 0.75, // 4장 kept its five fights when 1~3장 were cut (0.315): its fights pay as they did before the raise // by chapter: camp forage, road meetings, huts and objective bounties keep pace with the bigger fights
 };
 /** The share fixed gold rewards (camp, meetings, huts, objectives) pay in this chapter. */
+/** What a fight's own pay (gold for the win and kills, soldiers' xp) is worth in this chapter. */
+export const fightPay = (chapter: number) => (chapter >= 4 ? CAMPAIGN.lastChapterPay : 1);
 export const rewardMul = (chapter: number) => CAMPAIGN.fixedRewardMul[Math.min(CAMPAIGN.fixedRewardMul.length, Math.max(1, chapter)) - 1];
 
 /** Heroes level up from their own kills and from every island won. */
 export const HERO_LEVEL = {
-  xpPerKill: 10,
-  winXp: 26,
+  xpPerKill: 8,
+  winXp: 20,
   xpToNext: (level: number) => 40 * level, // about level 3 to 5 by the end of chapter 1
   start: 0.78, // a fresh hero's health and damage, as a share of its kind's
   perLevel: 0.055, // +5.5% health and damage per level above 1

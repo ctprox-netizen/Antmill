@@ -1,7 +1,7 @@
 // 전설의 용사: a named soldier who lived through a whole campaign, kept on this device past the run.
 import { fixTraits } from './traits.ts';
 // In later runs one now and then stays at a village's inn and can be hired again: the same name, 기질 and scars,
-// back at the first rung of his people's line. Killed in a won fight he is gone for good (a lost fight is fought again,
+// back at the first rung of his people's line, his strength to be won again (0.316: 다시 등장하되 강함은 처음부터). Killed in a won fight he is gone for good (a lost fight is fought again,
 // so it takes no one). Pure: the store is passed in.
 import { ORIGINS, PROMOTIONS, UNITS, isHouse, type Origin, type TraitId, type UnitKind } from './data.ts';
 import type { Army, Soldier, SoldierHistory } from './army.ts';
@@ -11,8 +11,7 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 export const LEGEND = {
   max: 6, // kept at once: a seventh pushes out the oldest
   chance: 0.3, // a village's inn has one, if any are left to meet this run
-  extra: 120, // gold on top of what his people's recruit costs here
-  winBonus: 0.05, winBonusMax: 3, // each campaign he finished: health and damage +5%, up to three (+15%)
+  extra: 20, // gold on top of what his people's recruit costs here: a known name and known 기질, nothing stronger
 };
 export interface Legend {
   key: string;
@@ -71,17 +70,10 @@ export const legendHistory = (l: Legend): SoldierHistory => l.history ? { ...l.h
 /** Fallen in a won fight: gone from the device. */
 export function loseLegend(store: Store, key: string) { write(store, readLegends(store).filter((l) => l.key !== key)); }
 
-/** The first rung of his line: a people's recruit, a house's retainer. */
-/** A seasoned man comes back at tier 2: the rung of his own old line (the one that leads to what he ended as), a house's retainer as it is. */
-export const legendStart = (l: Legend): UnitKind => {
-  const first = ORIGINS[l.origin].recruit;
-  if ((UNITS[first].tier ?? 1) >= 2) return first;
-  const leads = (k: UnitKind, to: UnitKind): boolean => k === to || (PROMOTIONS[k] ?? []).some((n) => leads(n, to));
-  const next = (PROMOTIONS[first] ?? []).filter((k) => (UNITS[k].tier ?? 1) === 2);
-  return next.find((k) => leads(k, l.was)) ?? next[0] ?? first;
-};
-/** How many finished campaigns count toward his bonus. */
-export const legendWins = (l: Legend) => Math.min(LEGEND.winBonusMax, l.wins.length);
+/** The first rung of his line: a people's recruit, a house's retainer. Whatever he ended as, he climbs again. */
+export const legendStart = (l: Pick<Legend, 'origin'>): UnitKind => ORIGINS[l.origin].recruit;
+/** Campaigns he finished: his record only, no strength. */
+export const legendWins = (l: Legend) => l.wins.length;
 /** What hiring him costs here. */
 export const legendCost = (army: Army, base: number) => base + LEGEND.extra;
 
@@ -98,11 +90,11 @@ export function legendAt(army: Army, village: Place, store: Store, roll: number)
   return readLegends(store).find((l) => l.key === village.legend) ?? null;
 }
 
-/** The soldier a hired legend becomes: his name, nickname, 기질 and scars, at his line's first rung. */
+/** The soldier a hired legend becomes: his name, nickname, 기질, scars and record, at his line's first rung, with no bonus. */
 export function legendSoldier(army: Army, l: Legend): Soldier {
   return {
     id: army.nextId++, kind: legendStart(l), xp: 0, joinedAt: army.island, legend: l.key, name: l.name, ...(l.nickname ? { nickname: l.nickname } : {}),
-    legendWins: legendWins(l), ...(l.traits?.length ? { traits: [...l.traits] } : {}), ...(l.scars?.length ? { scars: [...l.scars] } : {}),
+    ...(l.traits?.length ? { traits: [...l.traits] } : {}), ...(l.scars?.length ? { scars: [...l.scars] } : {}),
     history: { ...legendHistory(l), carried: true }, // his 전투 이력 goes on from every run before
   };
 }
