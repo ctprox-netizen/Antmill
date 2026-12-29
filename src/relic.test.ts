@@ -136,3 +136,22 @@ test('relics at work say so: the drum as the dead rise, the sellsword at the sta
   assert.ok(drum, 'the drum beat');
   if (b.units.some((u) => u.side === 'ally' && u.fallen)) assert.ok(flag, 'the flag counted a fallen ally');
 });
+
+test('유물 정리: 바뀐 유물은 조건이 맞을 때만 듣고, 지운 유물은 나오지 않는다', async () => {
+  const { addUnitAt, hurt } = await import('./battle.ts');
+  const { RETIRED_RELICS, RELIC_POOL } = await import('./data.ts');
+  assert.ok(RETIRED_RELICS.every((r) => !RELIC_POOL.includes(r)));
+  const a = newArmy(1, ['crossbow'], 21);
+  a.relics = ['siegeXbow', 'hammer'];
+  const { startBattle } = await import('./battle.ts'), { makeIsland } = await import('./island.ts');
+  const b = startBattle(makeIsland(21), a, 21);
+  const bow = b.units.find((u) => u.side === 'ally' && !u.hero)!;
+  const foe = addUnitAt(b, 'enemy', 'thrall', bow.x + 5, bow.z); foe.rising = 0; foe.maxHp = foe.hp = 1e6;
+  const sword = addUnitAt(b, 'ally', 'conscript', foe.x - 0.7, foe.z);
+  const hit = () => { const h = foe.hp; hurt(b, foe, 50, sword, false); return h - foe.hp; };
+  const plain = hit();
+  foe.stun = 1; assert.ok(Math.abs(hit() / plain - 1.3) < 0.02, '명장의 망치: 기절한 적에게만 +30%'); foe.stun = 0;
+  hurt(b, foe, 10, bow, true);
+  assert.ok((foe.boltMarkUntil ?? 0) > b.t, '공성 쇠뇌: 쇠뇌에 맞으면 표식');
+  assert.ok(Math.abs(hit() / plain - 1.2) < 0.02, '표식이 있는 동안 +20%');
+});

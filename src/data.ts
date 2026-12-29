@@ -1926,31 +1926,31 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   spearhead: { tier: 1, name: '새 창날', note: '돌격 저지 능력 아군 공격력 +12%', fit: 'spear' },
   crank: { tier: 1, name: '쇠뇌 감개', note: '쇠뇌 능력 아군 장전 -15%', fit: 'xbow' },
   feather: { tier: 1, name: '사냥꾼의 깃털', note: '숲 출신 병사 이동 +15%', fit: 'forest' },
-  horseshoe: { tier: 1, name: '편자 꾸러미', note: '돌격 피해 +30%', fit: 'charge' },
+  horseshoe: { tier: 1, name: '기병대 나팔', note: '기병 돌격이 적을 치면 그 근처 아군 보병이 4초간 이동 +25%', fit: 'charge' },
   levy: { tier: 1, name: '징집 명부', note: '마을 고용 비용 -10', fit: null },
   bell: { tier: 1, name: '성당 종', note: '전투에서 이기면 부상병 1명이 회복 (이번 전투에서 다친 병사 제외)', fit: null },
   journal: { tier: 1, name: '노병의 일지', note: '병사가 얻는 경험치 +20%', fit: null },
   canteen: { tier: 1, name: '군용 수통', note: '근접 병종 체력 +10%', fit: 'melee' },
-  boots: { tier: 1, name: '가죽 장화', note: '아군 모두 이동 +12%', fit: null },
+  boots: { tier: 1, name: '가죽 장화', note: '체력이 절반 아래인 아군 이동 +25% (위험한 병사를 빼내기 쉽다)', fit: null },
   marchMap: { tier: 1, name: '행군 지도', note: '야영지 효과 +50%', fit: null },
   shell: { tier: 1, name: '순례자의 조가비', note: '갈림길에서 얻는 금·경험치 +30%', fit: null },
   cloak: { tier: 1, name: '장수의 망토', note: '장수 체력 +15%', fit: 'hero' },
   pitch: { tier: 1, name: '송진 항아리', note: '활·쇠뇌 공격이 10% 확률로 불을 붙임 (투척 제외), 모든 불 2초 더', fit: 'ranged' },
   javQuiver: { tier: 1, name: '가죽 투창 통', note: '투척 능력 아군 던질 무기 +1', fit: 'thrown' },
-  helm: { tier: 1, name: '철 투구', note: '아군이 받는 화살 피해 -15%', fit: null },
+  helm: { tier: 1, name: '되받는 방패', note: '방패 든 아군이 화살을 맞으면 그 피해의 30%를 쏜 적에게 돌려준다', fit: 'shield' },
   rope: { tier: 1, name: '매듭 밧줄', note: '아군이 진흙·덤불·바위·비탈에서 느려지지 않는다', fit: null },
   drum: { tier: 1, name: '군악대 북', note: '웨이브가 일어날 때 5초간 아군 이동 +30%', fit: null },
   coastFlag: { tier: 2, name: '해안 연대 군기', note: '돌격 저지 능력 아군 공격력 +20%', fit: 'spear' },
   clanShield: { tier: 2, name: '산악 씨족 방패 문장', note: '방패 능력 아군이 받는 피해 -20%', fit: 'shield' },
-  hammer: { tier: 2, name: '명장의 망치', note: '근접 공격이 방어력 25% 무시', fit: 'melee' },
-  ram: { tier: 2, name: '파성추 쇠머리', note: '방패 든 적에게 주는 피해 +35%', fit: null },
+  hammer: { tier: 2, name: '명장의 망치', note: '기절한 적에게 주는 근접 피해 +30%', fit: null },
+  ram: { tier: 2, name: '파성추 쇠머리', note: '아군 셋 이상에게 둘러싸인 적에게 주는 피해 +25%', fit: null },
   horn: { tier: 2, name: '망루 나팔', note: '활·쇠뇌가 높은 곳에서 쏠 때 사거리·피해 보너스 두 배 (투척 제외)', fit: 'ranged' },
   mail: { tier: 2, name: '무거운 사슬 갑옷', note: '근접 병종이 받는 피해 -20%', cost: '근접 병종 이동 -15%', fit: 'melee' },
   contract: { tier: 2, name: '용병 계약서', note: '전투마다 2티어 용병 1명이 따라와 자동 엄호', cost: '전투 후 금 -15 (금이 15 미만이면 안 옴)', fit: null },
   seal: { tier: 2, name: '기사단 인장', note: '장수 공훈이 40% 빨리 쌓임', fit: 'hero' },
   ledger: { tier: 2, name: '몸값 장부', note: '정예 승리 금 +30. 포로를 못 데려오면 금 +60', fit: null },
   bloodFlag: { tier: 2, name: '피 묻은 깃발', note: '아군이 쓰러질 때마다 공격 +10% (최대 50%)', fit: null },
-  royalBanner: { tier: 3, name: '왕의 군기', note: '병사가 받는 피해 −15%', fit: null },
+  royalBanner: { tier: 3, name: '왕의 군기', note: '장수 곁(4칸 안)에 있는 병사가 받는 피해 −15%', fit: null },
   goldQuiver: { tier: 3, name: '궁수대장의 화살통', note: '활·석궁 병종의 공격이 25% 확률로 한 발 더 (투척 제외)', fit: 'ranged' },
   hornRing: { tier: 2, name: '뿔 깍지', note: '궁기병이 움직이면서 쏜 화살 피해 +25%', fit: 'horseArcher' },
   steppeBanner: { tier: 1, name: '초원의 바람 깃발', note: '궁기병이 근접 공격을 받으면 2초간 이동 +35% (궁기병마다 6초에 한 번)', fit: 'horseArcher' },
@@ -1973,20 +1973,25 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   rumKeg: { tier: 4, boss: 'pirates', name: '붉은돛 럼주통', note: '체력 25% 아래로 떨어진 아군 병사가 체력 25% 회복 (병사마다 한 번, 전투마다 3명까지)', fit: null },
   jarlMace: { tier: 4, boss: 'north', name: '족장의 철퇴', note: '장수의 근접 공격 3번마다 주변 적 0.8초 기절', fit: 'hero' },
   redSail: { tier: 4, boss: 'north', name: '붉은 돛', note: '전투 시작 후 8초간 아군 이동 +40%', fit: null },
-  sandDrum: { tier: 4, boss: 'south', name: '모래 군주의 전고', note: '기마·투척 능력 아군 피해 +30%, 기마 능력 아군 이동 +10%', fit: 'mounted' },
+  sandDrum: { tier: 4, boss: 'south', name: '모래 군주의 전고', note: '던질 무기를 다 쓴 아군은 이동 +20%, 근접 피해 +20%', fit: 'thrown' },
   goldCrescent: { tier: 4, boss: 'south', name: '황금 초승달 장식', note: '전투에서 얻는 금(승리·처치) +25%', fit: null },
   marshalBaton: { tier: 4, boss: 'west', name: '원수의 지휘봉', note: '제자리에 멈춰 있는 아군이 받는 피해 -25%', fit: null },
-  siegeXbow: { tier: 4, boss: 'west', name: '철왕국 공성 쇠뇌', note: '쇠뇌 사거리 +1.5', fit: 'xbow' },
+  siegeXbow: { tier: 4, boss: 'west', name: '철왕국 공성 쇠뇌', note: '쇠뇌에 맞은 적은 3초간 모든 아군에게 받는 피해 +20%', fit: 'xbow' },
   captainPurse: { tier: 4, boss: 'white', name: '총대장의 금화 자루', note: '전투마다 3티어 용병 1명이 부대를 따라다니며 자동 엄호', fit: null },
-  whitePikes: { tier: 4, boss: 'white', name: '백십자 장창 묶음', note: '돌격 저지로 돌격을 막을 때 반격 피해 +50%, 기절 +1초', fit: 'spear' },
-  lionLance: { tier: 4, boss: 'lion', name: '사자 문장 마상창', note: '기마 능력 아군 돌격 피해 +40%, 돌격에 맞은 적 주변 0.5초 기절', fit: 'mounted' },
-  royalBow: { tier: 4, boss: 'lion', name: '왕실 장궁', note: '활·석궁 병종의 사거리 +1, 멈춰서 쏘면 피해 +20% (투척 제외)', fit: 'ranged' },
-  wolfPelt: { tier: 4, boss: 'wolf', name: '칸의 늑대 가죽', note: '기마 능력 아군 이동 +15%, 움직이는 아군이 받는 원거리 피해 -20%', fit: 'mounted' },
+  whitePikes: { tier: 4, boss: 'white', name: '백십자 장창 묶음', note: '돌격을 막아낸 병사 근처(4칸) 아군이 5초간 공격 +20%', fit: 'spear' },
+  lionLance: { tier: 4, boss: 'lion', name: '사자 문장 마상창', note: '기병 돌격에 맞은 적은 4초간 아군 보병에게 받는 피해 +30%', fit: 'mounted' },
+  royalBow: { tier: 4, boss: 'lion', name: '왕실 장궁', note: '활·석궁 병종이 멈춰서 쏘면 피해 +25% (투척 제외)', fit: 'ranged' },
+  wolfPelt: { tier: 4, boss: 'wolf', name: '칸의 늑대 가죽', note: '움직이는 아군이 받는 원거리 피해 -20%', fit: null },
   khanBow: { tier: 4, boss: 'wolf', name: '칸의 뿔활', note: '활·석궁 병종의 공격이 20% 확률로 적 이동을 1초간 절반으로 늦춤 (투척 제외)', fit: 'ranged' },
 };
 export const RELIC_LIST = Object.keys(RELICS) as RelicId[];
+/** 유물 정리 (2026-12-29, docs/BUILD_SYSTEMS_RULES.md): a soldier kind's plain numbers belong to the doctrines, so these are no longer
+ *  found. Kept for the codex of old runs and old saves (an old save's are paid back in gold, retireOld). */
+export const RETIRED_RELICS: readonly RelicId[] = ['whetstone', 'arrows', 'strap', 'spearhead', 'crank', 'feather', 'canteen', 'javQuiver', 'coastFlag', 'clanShield', 'mail', 'goldQuiver', 'hornRing', 'warhorse', 'throwGrip', 'ballista'];
+/** The relics still found. */
+export const RELIC_POOL = RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r));
 /** A chapter boss's two spoils (lion and wolf are ready for their factions). */
-export const bossRelics = (realm: string): RelicId[] => RELIC_LIST.filter((r) => RELICS[r].boss === realm);
+export const bossRelics = (realm: string): RelicId[] => RELIC_POOL.filter((r) => RELICS[r].boss === realm);
 /** Where relics come from, and how likely each tier is (1, 2, 3). Tuned so a run finds about three, and a third-tier one about one run in four. */
 /** 길 위의 만남(이벤트 칸): a safe stop pays its way in rest and lessons, not only in coin. */
 export const MEETING = {

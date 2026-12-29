@@ -2,6 +2,7 @@
 export type EquipmentTier = 1 | 2 | 3 | 4;
 /** What a piece does beyond its numbers (battle.ts reads these off the unit's equipment). */
 export type EquipmentFx = {
+  guardArrows?: number; // 큰 방패 덮개: an arrow at one beside it is taken on this shield this often
   fire?: number; // a shot sets the target alight this often
   bolt?: number; // a bolt goes on into the one behind for this share of its hit
   antiHorse?: number; // more damage on riders
@@ -68,7 +69,7 @@ export const EQUIPMENT = {
  longString:{name:'장궁 시위',tier:3,price:112,fit:'ranged',note:'사거리 +1',stats:{fx:{range:1}}},
  piercingBolt:{name:'꿰뚫는 볼트',tier:3,price:108,fit:'xbow',note:'볼트가 맞은 적 뒤의 적 하나를 더 꿰뚫는다 (피해 70%)',stats:{fx:{bolt:.7}}},
  hookSpear:{name:'갈고리 창',tier:3,price:110,fit:'spear',note:'기병에게 주는 피해 +30%, 맞은 기병은 0.6초 기절',stats:{fx:{antiHorse:.3,horseStun:.6}}},
- towerShield:{name:'큰 방패 덮개',tier:3,price:104,fit:'shield',note:'받는 원거리 피해 -30%, 이동 속도 -0.05',stats:{shield:.7,speedFlat:-.05}},
+ towerShield:{name:'큰 방패 덮개',tier:3,price:104,fit:'shield',note:'받는 원거리 피해 -30%, 곁(1.5칸)의 아군을 노린 화살을 절반 확률로 대신 맞는다',stats:{shield:.7,speedFlat:-.05,fx:{guardArrows:.5}}},
  shortBow:{name:'짧은 합성궁',tier:3,price:104,fit:'horseArcher',note:'사격 간격 -15%, 사거리 -0.5',stats:{fx:{shotCd:.15,range:-.5}}},
  curvedSabre:{name:'휘어진 기병도',tier:3,price:102,fit:'horseArcher',note:'칼을 든 동안 근접 피해 +30%, 칼 뽑는 시간 절반',stats:{fx:{sabreDmg:.3,fastDraw:true}}},
  spurs:{name:'돌격 박차',tier:3,price:106,fit:'mounted',note:'돌격 피해 +35%',stats:{fx:{charge:.35}}},
@@ -93,7 +94,12 @@ export const gearFit = (id: EquipmentId): EquipmentFit | undefined => gearDef(id
 export const gearFx = (id: EquipmentId | undefined): EquipmentFx => (id ? gearDef(id)?.stats.fx : undefined) ?? {};
 /** Pieces whose picture is in (public/assets/equipment): only these reach a shop or a spoils roll. Tests see every piece. */
 const ART: readonly string[] | undefined = typeof __EQ_ART__ !== 'undefined' ? __EQ_ART__ : undefined;
-export const EQUIPMENT_ON_SALE = EQUIPMENT_LIST.filter((id) => !ART || ART.includes(id));
+/** 장비 정리 (2026-12-29, docs/BUILD_SYSTEMS_RULES.md): plain numbers are not gear any more; only a piece that changes what its
+ *  wearer does is still found. These stay defined for old saves (paid back in gold, fixEquipment). */
+export const RETIRED_EQUIPMENT: readonly EquipmentId[] = ['leatherVest', 'paddedCoat', 'swiftBoots', 'gripGloves', 'luckyCharm', 'barbedHead', 'shieldStrap', 'spearGuard', 'throwPouch', 'spareQuiver', 'chainShirt', 'warBoots', 'duelistWraps', 'bloodOath', 'temperedBlade', 'steelPoint', 'crankHandle', 'reinforcedBuckler', 'barding', 'plateCoat', 'windCloak', 'guardianMedal', 'executionerEdge', 'duelistSabre', 'armorPiercer', 'longString', 'shortBow', 'spurs', 'dragonScale', 'masterBow', 'fortShield', 'steelBarding', 'kingslayer', 'phantomBoots'];
+export const EQUIPMENT_ON_SALE = EQUIPMENT_LIST.filter((id) => (!ART || ART.includes(id)) && !RETIRED_EQUIPMENT.includes(id));
+/** 장비 칸: only a seasoned soldier wears a piece (3티어 or up, or 숙련 ★), and every hero. */
+export const GEAR_TIER = 3;
 /** Half back for a piece sold at a village. */
 export const sellPrice = (id: EquipmentId) => Math.floor(EQUIPMENT[id].price / 2);
 export const EQUIPMENT_TIER_NAME: Record<EquipmentTier,string> = {1:'일반',2:'고급',3:'희귀',4:'전설'};
@@ -106,6 +112,6 @@ export function rollEquipmentReward(rand:()=>number,maxTier:EquipmentTier,elite:
 export function drawEquipment(rand:()=>number,maxTier:EquipmentTier=4,ok?:(id:EquipmentId)=>boolean):EquipmentId {
  const weights=maxTier===1?[1,0,0,0]:maxTier===2?[.72,.28,0,0]:maxTier===3?[.52,.34,.14,0]:[.43,.32,.19,.06];
  const roll=rand(); const tier=(roll<weights[0]?1:roll<weights[0]+weights[1]?2:roll<weights[0]+weights[1]+weights[2]?3:4) as EquipmentTier;
- const all=EQUIPMENT_ON_SALE.filter(id=>EQUIPMENT[id].tier===tier), fit=ok?all.filter(ok):all, pool=fit.length?fit:all;
+ const at=EQUIPMENT_ON_SALE.filter(id=>EQUIPMENT[id].tier===tier), all=at.length?at:EQUIPMENT_ON_SALE.filter(id=>EQUIPMENT[id].tier<=Math.max(2,maxTier)), fit=ok?all.filter(ok):all, pool=fit.length?fit:all; // a tier with nothing left on sale: any up to the cap
  return pool[Math.floor(rand()*pool.length)];
 }

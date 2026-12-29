@@ -1,12 +1,12 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
 import { doctrineOffer, openDoctrines, DOCTRINES, DOCTRINE_LIST, type DoctrineId } from './doctrine.ts';
-import { squadSlots, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, HERO_LOCAL, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT, GEAR_TIER, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
 import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number; carried?: boolean } // carried: a legend's, begun from his record of every run before
@@ -681,7 +681,7 @@ function tierOf(army: Army, odds: number[]): RelicTier {
 /** A relic of that tier the army has not got (and is not in `not`); a nearby tier if that one has run out; null if none are left. */
 function draw(army: Army, tier: RelicTier, not: RelicId[] = []): RelicId | null {
   for (const t of [tier, tier - 1, tier + 1, tier - 2, tier + 2]) {
-    const pool = RELIC_LIST.filter((r) => RELICS[r].tier === t && !owns(army, r) && !not.includes(r));
+    const pool = RELIC_POOL.filter((r) => RELICS[r].tier === t && !owns(army, r) && !not.includes(r));
     if (pool.length) return pool[Math.floor(army.rand() * pool.length)];
   }
   return null;
@@ -715,9 +715,9 @@ export function offer(army: Army, n: number, odds: number[], fit = false): Relic
     // swap the commonest card for one that suits the soldiers, of the same tier if there is one
     const i = out.reduce((lo, r, j) => (RELICS[r].tier < RELICS[out[lo]].tier ? j : lo), 0);
     const ok = (r: RelicId) => !owns(army, r) && !out.includes(r) && fits(army, r) && RELICS[r].fit !== 'hero';
-    const same = RELIC_LIST.filter((r) => ok(r) && RELICS[r].tier === RELICS[out[i]].tier);
-    const any = RELIC_LIST.filter((r) => ok(r) && RELICS[r].tier <= RELICS[out[i]].tier);
-    const pool = same.length ? same : any;
+    const same = RELIC_POOL.filter((r) => ok(r) && RELICS[r].tier === RELICS[out[i]].tier);
+    const any = RELIC_POOL.filter((r) => ok(r) && RELICS[r].tier <= RELICS[out[i]].tier);
+    const pool = same.length ? same : any.length ? any : RELIC_POOL.filter((r) => ok(r) && !RELICS[r].boss); // 유물 정리 left some kinds no common relic: one of a higher tier then
     if (pool.length) out[i] = pool[Math.floor(army.rand() * pool.length)];
   }
   return out;
@@ -818,7 +818,9 @@ export function buyEquipment(army: Army, id: EquipmentId): boolean {
  place.equipmentWares = place.equipmentWares.filter((ware) => ware !== id);
  return true;
 }
-export function equipEquipment(army: Army, soldierId: number, id: EquipmentId): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier||equipmentCount(army,id)<1||!canWear(soldier.kind,id))return false; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)-1; if(stock[id]<=0)delete stock[id]; if(soldier.equipment)stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; soldier.equipment=id; return true; }
+/** 장비 칸: a hero, or a soldier of 3티어 and up, or one 숙련 (★). */
+export const gearSlot = (x: Soldier | Hero) => 'perks' in x || (UNITS[x.kind].tier ?? 1) >= GEAR_TIER || !!(x as Soldier).star;
+export function equipEquipment(army: Army, soldierId: number, id: EquipmentId): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier||equipmentCount(army,id)<1||!canWear(soldier.kind,id)||!gearSlot(soldier))return false; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)-1; if(stock[id]<=0)delete stock[id]; if(soldier.equipment)stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; soldier.equipment=id; return true; }
 /** Whether a soldier or hero of this kind can wear a piece: a piece made for one kind of soldier fits only that kind. */
 export function canWear(kind: UnitKind, id: EquipmentId): boolean { return fitsKind(kind, gearFit(id)); }
 /** Whether a kind is of a gear class (방패병, 창병, ...): what 전용 장비 it may wear. */
@@ -854,9 +856,13 @@ export function fixEquipment(army: Army) {
   for (const s of [...army.soldiers, ...army.heroes]) {
     if (!s.equipment) continue;
     const to = now(s.equipment);
-    if (to && canWear(s.kind, to)) s.equipment = to;
+    if (to && canWear(s.kind, to) && gearSlot(s) && !RETIRED_EQUIPMENT.includes(to)) s.equipment = to;
     else { if (to) stock[to] = (stock[to] ?? 0) + 1; delete s.equipment; }
   }
+  // 장비 정리: a piece no longer found is paid back at its full price; so is a relic no longer found (40 each)
+  for (const id of RETIRED_EQUIPMENT) { const n = stock[id] ?? 0; if (n) { army.gold += EQUIPMENT[id].price * n; delete stock[id]; } }
+  const gone = army.relics.filter((r) => RETIRED_RELICS.includes(r));
+  if (gone.length) { army.relics = army.relics.filter((r) => !RETIRED_RELICS.includes(r)); army.gold += 40 * gone.length; }
   army.equipmentInventory = stock;
   return army;
 }
@@ -881,7 +887,7 @@ export function startPerk(army: Army, perk: RunPerk) {
     promoteRecruits(army, PERK_FX.veterans);
   }
   if (perk === 'smith') { // 대장장이 동행: a piece of common gear to begin with
-    const common = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier === 1 && !gearFit(id));
+    const common = EQUIPMENT_ON_SALE.filter((id) => EQUIPMENT[id].tier <= 2); // 장비 정리: the cheapest still found
     const id = common[Math.floor(army.rand() * common.length)];
     if (id) { const stock = army.equipmentInventory ??= {}; stock[id] = (stock[id] ?? 0) + 1; }
   }

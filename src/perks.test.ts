@@ -23,7 +23,7 @@ test('노장의 경험: two first-tier recruits start a tier up; 대장장이 �
   startPerk(b, 'smith');
   const gear = Object.entries(b.equipmentInventory ?? {});
   assert.equal(gear.length, 1);
-  assert.equal(EQUIPMENT[gear[0][0] as keyof typeof EQUIPMENT].tier, 1);
+  assert.ok(EQUIPMENT[gear[0][0] as keyof typeof EQUIPMENT].tier <= 2, '장비 정리 뒤 가장 싼 단계 (2티어 이하)');
   const c = newArmy(2, ['conscript'], 5);
   startPerk(c, 'prisoners');
   assert.deepEqual(c.prisoners, []);

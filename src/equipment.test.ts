@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { DOCTRINE_TEST } from './doctrine.ts';
 DOCTRINE_TEST.off = true; // 교리는 기본으로 켜진다: 다른 수치를 재는 이 파일에서는 끈다 (교리는 doctrine.test.ts)
 import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice } from './equipment.ts';
-import { buyEquipment, canWear, dismissSoldier, promote, equipEquipment, equipmentCount, fixEquipment, newArmy, sellEquipment, unequipEquipment } from './army.ts';
+import { buyEquipment, canWear, dismissSoldier, promote, equipEquipment, equipmentCount, fixEquipment, newArmy as makeArmy, sellEquipment, unequipEquipment } from './army.ts';
+/** 장비 칸은 3티어 이상·숙련(★)·장수만: 이 파일은 장비 자체를 재므로 병사를 모두 숙련으로 둔다. */
+const newArmy = (...a: Parameters<typeof makeArmy>) => { const x = makeArmy(...a); x.soldiers.forEach((s) => { s.star = true; }); return x; };
 import { hurt, startBattle } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { makeRoute } from './route.ts';
@@ -145,9 +147,22 @@ test('a save from before the rework: cut pieces turn into their replacement, mis
  const army=newArmy(1,['woodsman','conscript'],903), [w,c]=army.soldiers;
  army.equipmentInventory={whetstone:2,ironCap:1,chainShirt:1} as never;
  (w as {equipment?:string}).equipment='reinforcedBuckler'; (c as {equipment?:string}).equipment='fieldRations';
+ const gold=army.gold;
+ army.equipmentInventory.fireHead=1;
  fixEquipment(army);
- assert.deepEqual(army.equipmentInventory,{gripGloves:2,paddedCoat:1,chainShirt:1,reinforcedBuckler:1});
- assert.equal(w.equipment,undefined); assert.equal(c.equipment,'leatherVest');
+ // 장비 정리: every piece here (renamed or not) is one no longer found, paid back at its full price; a piece still found stays
+ assert.deepEqual(army.equipmentInventory,{fireHead:1});
+ assert.equal(w.equipment,undefined); assert.equal(c.equipment,undefined);
+ const P=(id:keyof typeof EQUIPMENT)=>EQUIPMENT[id].price;
+ assert.equal(army.gold-gold,P('gripGloves')*2+P('paddedCoat')+P('chainShirt')+P('reinforcedBuckler')+P('leatherVest'));
+});
+test('장비 정리: 수치만 올리는 장비는 팔지 않고, 남은 장비는 3티어 이상·숙련·장수만 단다', async () => {
+ const { EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT } = await import('./equipment.ts');
+ assert.equal(EQUIPMENT_ON_SALE.length, 11);
+ assert.ok(EQUIPMENT_ON_SALE.every((id) => !RETIRED_EQUIPMENT.includes(id)));
+ const army=makeArmy(1,['crossbow'],905), [s]=army.soldiers; army.equipmentInventory={piercingBolt:1};
+ assert.ok(!equipEquipment(army,s.id,'piercingBolt'),'2티어 병사는 못 단다');
+ s.star=true; assert.ok(equipEquipment(army,s.id,'piercingBolt'),'숙련이면 단다');
 });
 test('pieces that do something: the sweep, the extra javelin, the longer reach and the bounce back', () => {
  const army=newArmy(1,['swordsman','javelineer','hunter','conscript'],904), [sw,jv,hu,cs]=army.soldiers;
