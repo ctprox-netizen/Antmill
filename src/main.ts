@@ -3590,8 +3590,23 @@ function squadDocRow(q: number) {
     chip.append(art, el('b', {}, DOCTRINES[d.id].name), el('em', {}, d.capped ? '2단계 · 각성 필요' : `${d.tier}단계`));
     row.append(chip);
   }
-  return row;
+  // 꺼진 교리: those open but not on in this squad, behind one chip; a press shows them, each with how many more it wants
+  const off = (army.developerMode ? DOCTRINE_LIST : [...new Set([...openDoctrines(), ...(army.doctrines ?? [])])]).filter((d) => !list.some((x) => x.id === d))
+    .sort((a, b) => doctrineCount(b, kinds) / stepsAt(b)[0] - doctrineCount(a, kinds) / stepsAt(a)[0]); // the nearest to its first step first
+  if (!off.length) return row;
+  const toggle = el('button', { type: 'button', className: `sq-doc-off-btn${squadDocsOffOpen ? ' on' : ''}`, onclick: () => { squadDocsOffOpen = !squadDocsOffOpen; renderSetup(); } }, `꺼진 교리 ${off.length} ${squadDocsOffOpen ? '▲' : '▼'}`);
+  row.append(toggle);
+  if (!squadDocsOffOpen) return row;
+  const want = (d: DoctrineId) => { const n = doctrineCount(d, kinds), need = stepsAt(d)[0]; return `${n}/${need}${countUnit(d)}`; };
+  const panel = el('div', { className: 'sq-docs-off' }, ...off.map((d) => {
+    const chip = tipped(el('span', { className: 'sq-doc idle' }), () => [doctrineCard(d, kinds)]);
+    const art = el('i', {}); art.innerHTML = DOCTRINE_ART[d];
+    chip.append(art, el('b', {}, DOCTRINES[d].name), el('em', {}, want(d)));
+    return chip;
+  }));
+  return el('div', { className: 'sq-docs-wrap' }, row, panel);
 }
+let squadDocsOffOpen = false; // 편성 화면: the 꺼진 교리 shown
 /** One plain rule for every relic and doctrine: 원거리 is any blow shot or thrown, 근접 any struck hand to hand, whoever deals it. */
 const termNote = (_text: string): Node[] => []; // 원거리·근접 기준 문구는 뺌 (병종 칩이 말해 줌)
 /** A doctrine as a banner card: who it counts, how many of them now, its three steps with the reached ones lit. */

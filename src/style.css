@@ -883,6 +883,12 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 .sortie .sq-doc.whole em { color: #ffd45c; }
 .sortie .sq-doc.capped em { color: #f0a050; }
 .doctrine-card .doc-steps li.sealed { opacity: 0.6; }
+.sortie .sq-doc-off-btn { height: 24px; padding: 0 9px; border: 1px solid var(--rim); border-radius: 12px; background: var(--well); color: var(--dim); font-size: 12px; white-space: nowrap; cursor: pointer; }
+.sortie .sq-doc-off-btn.on { color: var(--ink); border-color: #7fc4ff; }
+.sortie .sq-docs-off { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: -2px 0 6px; padding: 6px; border: 1px dashed var(--line); border-radius: 8px; }
+.sortie .sq-doc.idle { border-color: #5a4a3a; background: #1e1712; opacity: 0.8; }
+.sortie .sq-doc.idle b { color: var(--dim); }
+.sortie .sq-doc.idle em { color: var(--dim); }
 .doctrine-card .doc-steps li.sealed em { color: #f0a050; }
 .sortie h4 small.over { color: var(--danger); font-weight: 700; }
 .slots { display: flex; gap: 8px; overflow-x: auto; min-height: 98px; }
