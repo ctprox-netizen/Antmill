@@ -468,14 +468,14 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   // the army starts together at its camp: the heroes and the soldiers mustered (대기 stays behind); the hurt at CAMPAIGN.injury
   const home = island.camp;
   for (const h of army.heroes.filter((x) => (x.squad ?? 1) > 0)) { // a hero at camp (대기) stays behind, as a soldier
-    const u = addUnit(b, 'ally', h.kind, home, true, h.id, heroPower(h, army.route.chapter) * (rel(b, 'crownHelm') ? 1.2 : 1) * (h.hurt ? CAMPAIGN.injury : 1), h.equipment);
+    const u = addUnit(b, 'ally', h.kind, home, true, h.id, heroPower(h, army.route.chapter) * (rel(b, 'crownHelm') || h.equipment === 'crownHelm' ? 1.2 : 1) * (h.hurt ? CAMPAIGN.injury : 1), h.equipment);
     if (h.hurt) u.wounded = true;
     u.perks = new Set(h.perks);
     const def = heroDef(h.id);
     if (def) { u.hk = def.key; u.merit = meritOf(h, rel(b, 'seal'), army.perk === 'command'); u.hReady = def.skill.cooldown * 0.35; }
     const body = heroBody(h.id);
     if (body) { u.hb = body; u.hp = u.maxHp *= body.hp; }
-    if (rel(b, 'cloak')) u.hp = u.maxHp *= 1.15;
+    if (rel(b, 'cloak') || h.equipment === 'cloak') u.hp = u.maxHp *= 1.15;
   }
   for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, s.star ? MASTERY.power : 1, s.equipment); traitUnit(u, soldierMods(army.seed, s)); if (s.hurt) { u.wounded = true; u.woundAt = s.wound; } if (s.star) u.star = true; } // 기질 · 흉터 · 부상의 종류 (a soldier's wound is its own kind)
   // 용병 계약서: a sellsword of the second tier for this fight only (no army id: it earns nothing and is not kept)
@@ -1932,16 +1932,23 @@ function fire(b: Battle, u: Unit, p: Perk) {
   return true;
 }
 
-/** Does a hero on u's side with this skill stand within r of u (u itself counts)? */
-function aura(b: Battle, u: Unit, p: Perk, r: number) {
-  for (const h of b.units) if (h.hero && alive(h) && h.side === u.side && has(h, p) && d2(h, u) <= r) return true;
-  return false;
+/** 부대장: an ally hero leads the squad it is formed in, and what it gives others reaches that squad alone, wherever its soldiers stand
+ *  (a hero formed apart, squad 0, leads no one but itself). A foe's hero still reaches whoever stands near it. */
+const ledBy = (h: Unit, x: Unit) => x === h || (h.side === 'ally' ? (h.squad ?? 1) > 0 && (x.squad ?? 1) === (h.squad ?? 1) : true);
+/** Those a hero's standing effect reaches: its squad (an ally), or (a foe) its side within r. */
+const led = (b: Battle, h: Unit, r: number) => h.side === 'ally' ? b.units.filter((x) => alive(x) && x.side === h.side && x.rising <= 0 && ledBy(h, x)) : alliesNear(b, h, r);
+/** Those a hero's call reaches: within r, and (an ally) of its own squad. */
+const calledBy = (b: Battle, h: Unit, r: number) => alliesNear(b, h, r).filter((x) => ledBy(h, x));
+/** The hero with this skill who leads u (an ally: u's own squad leader; a foe: one within r), or null. */
+function aura(b: Battle, u: Unit, p: Perk, r: number): Unit | null {
+  for (const h of b.units) if (h.hero && alive(h) && h.side === u.side && has(h, p) && (h.side === 'ally' ? ledBy(h, u) : d2(h, u) <= r)) return h;
+  return null;
 }
 
 
-/** A commanding skill grows with the soldiers of its kind on the field: +10% a head, at most +60%. */
-const perHead = (b: Battle, side: Unit['side'], kind: (k: UnitKind) => boolean, each = 0.1) =>
-  Math.min(0.6, each * b.units.filter((x) => !x.hero && alive(x) && x.side === side && kind(x.kind)).length);
+/** A commanding skill grows with the soldiers of its kind it leads (its squad; a foe's hero, its side): +10% a head, at most +60%. */
+const perHead = (b: Battle, h: Unit | null, kind: (k: UnitKind) => boolean, each = 0.1) =>
+  !h ? 0 : Math.min(0.6, each * b.units.filter((x) => !x.hero && alive(x) && x.side === h.side && ledBy(h, x) && kind(x.kind)).length);
 const SHIELDED = (k: UnitKind) => hasSkill(k, 'shield');
 const SPEARS = (k: UnitKind) => hasSkill(k, 'antiCharge');
 
@@ -2036,10 +2043,10 @@ function heroField(b: Battle) {
     switch (h.hk) {
       case 'elin':
         if (stillFor(b, h, HF.elin.stillFor)) on(h).hTake! *= 1 - pv(h, HF.elin.stillCut);
-        for (const x of alliesNear(b, h, HF.elin.auraR)) on(x).hDef! += HF.elin.auraDef;
+        for (const x of led(b, h, HF.elin.auraR)) on(x).hDef! += HF.elin.auraDef;
         break;
       case 'gunter': on(h).hDef! += pv(h, HF.gunter.def); break;
-      case 'oswin': for (const x of alliesNear(b, h, HF.oswin.auraR)) if (SPEARS(x.kind)) on(x).hDef! += pv(h, HF.oswin.spearDef); break;
+      case 'oswin': for (const x of led(b, h, HF.oswin.auraR)) if (SPEARS(x.kind)) on(x).hDef! += pv(h, HF.oswin.spearDef); break;
       case 'ulric': if (foesNear(b, h, HF.ulric.aloneR).length === 1) on(h).hPace! /= 1 + pv(h, HF.ulric.alonePace); break;
       case 'kai': if (nearTree(b, h.x, h.z)) on(h).hEva! += pv(h, HF.kai.treeEva); break;
       case 'barak': if (foesNear(b, h, HF.barak.rageR).length >= 3) on(h).hTake! *= 1 + HF.barak.crowdTake; break;
@@ -2085,7 +2092,7 @@ function heroBlow(b: Battle, u: Unit, o: Unit, shoot: boolean, dmg: number) {
 /** 수호의 맹세: a blow that would fell someone beside 헤드윅 leaves them standing at 1, now and then. */
 function pledge(b: Battle, o: Unit, dmg: number) {
   if (o.side !== 'ally' || o.hp - dmg > 0) return dmg;
-  const h = b.units.find((x) => x.hk === 'hedwig' && alive(x) && x.side === o.side && d2(x, o) <= HF.hedwig.pledgeR && b.t >= (x.pledgeAt ?? 0));
+  const h = b.units.find((x) => x.hk === 'hedwig' && alive(x) && x.side === o.side && (x.side === 'ally' ? ledBy(x, o) : d2(x, o) <= HF.hedwig.pledgeR) && b.t >= (x.pledgeAt ?? 0));
   if (!h) return dmg;
   h.pledgeAt = b.t + pv(h, HF.hedwig.pledgeEvery);
   b.events.push({ type: 'heroSkill', id: o.id, name: '수호의 맹세', passive: true });
@@ -2096,7 +2103,7 @@ function pledge(b: Battle, o: Unit, dmg: number) {
 const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boolean> = {
   elin: (b, u) => {
     if (foesNear(b, u, 3.5).length < 2) return false;
-    for (const x of alliesNear(b, u, HF.elin.shoutR)) guardFor(b, x, b.t + sv(u, HF.elin.shoutFor), HF.elin.shoutCut);
+    for (const x of calledBy(b, u, HF.elin.shoutR)) guardFor(b, x, b.t + sv(u, HF.elin.shoutFor), HF.elin.shoutCut);
     return true;
   },
   gunter: (b, u, foe) => {
@@ -2125,7 +2132,7 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
   oswin: (b, u) => {
     const riders = b.units.some((o) => alive(o) && o.side !== u.side && o.rising <= 0 && (UNITS[o.kind].mounted || UNITS[o.kind].charge) && d2(u, o) <= 6);
     if (!riders && foesNear(b, u, 4).length < 3) return false;
-    for (const x of alliesNear(b, u, HF.oswin.braceR)) if (!UNITS[x.kind].ranged) x.hBraceUntil = b.t + sv(u, HF.oswin.braceFor);
+    for (const x of calledBy(b, u, HF.oswin.braceR)) if (!UNITS[x.kind].ranged) x.hBraceUntil = b.t + sv(u, HF.oswin.braceFor);
     return true;
   },
   bran: (b, u) => {
@@ -2159,14 +2166,14 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
     return true;
   },
   hedwig: (b, u) => {
-    const near = alliesNear(b, u, HF.hedwig.healR);
+    const near = calledBy(b, u, HF.hedwig.healR);
     if (!near.some((x) => x.hp < x.maxHp * HF.hedwig.healBelow)) return false;
     for (const x of near) x.hp = Math.min(x.maxHp, x.hp + x.maxHp * sv(u, HF.hedwig.heal));
     return true;
   },
   barak: (b, u) => {
     if (!foesNear(b, u, 2).length) return false;
-    for (const x of alliesNear(b, u, HF.barak.shoutR)) if (!UNITS[x.kind].ranged) { x.hHasteUntil = b.t + sv(u, HF.barak.shoutFor); x.hHaste = HF.barak.shoutPace; }
+    for (const x of calledBy(b, u, HF.barak.shoutR)) if (!UNITS[x.kind].ranged) { x.hHasteUntil = b.t + sv(u, HF.barak.shoutFor); x.hHaste = HF.barak.shoutPace; }
     return true;
   },
   rena: (b, u, foe) => { // 목 사냥: 원거리 기술
@@ -2251,7 +2258,7 @@ const HERO_SKILLS: Record<HeroKey, (b: Battle, u: Unit, foe: Unit | null) => boo
   },
   odo: (b, u, foe) => {
     if (!foe || !shooting(u, foe) || d2(u, foe) > bowReach(u, foe)) return false;
-    for (const x of alliesNear(b, u, HF.odo.volleyR)) if (XBOWS.has(x.kind)) x.hShot = { ...x.hShot, mul: sv(u, HF.odo.volleyMul) };
+    for (const x of calledBy(b, u, HF.odo.volleyR)) if (XBOWS.has(x.kind)) x.hShot = { ...x.hShot, mul: sv(u, HF.odo.volleyMul) };
     return true;
   },
   urs: (b, u, foe) => {
@@ -4609,7 +4616,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     if (u.side === 'ally' && st.mounted && rel(b, 'horseshoe')) for (const x of b.units) if (x.side === 'ally' && alive(x) && !UNITS[x.kind].mounted && d2(x, o) <= 16) x.hornUntil = b.t + 4; // 기병대 나팔: the foot run in behind
     if (u.side === 'ally') b.events.push({ type: 'counter', id: o.id, word: '돌격!' });
     if (o.side === 'ally' && b.units.some((h) => h.hk === 'oswin' && alive(h) && h.side === o.side && d2(h, o) <= HF.oswin.auraR)) dmg *= 1 - HF.oswin.chargeCut; // 방진 교관
-    if (b.units.some((h) => h.hk === 'matilda' && alive(h) && h.side === o.side && d2(h, o) <= HF.matilda.chargeR)) dmg *= 1 - HF.matilda.chargeCut; // 말뚝 사수
+    if (b.units.some((h) => h.hk === 'matilda' && alive(h) && h.side === o.side && (h.side === 'ally' ? ledBy(h, o) : d2(h, o) <= HF.matilda.chargeR))) dmg *= 1 - HF.matilda.chargeCut; // 말뚝 사수
   }
   // the rest is the blow landing: a shot is loosed at a living foe now and only lands when it gets there (the arrow's flight);
   // whatever is done to the target or the shooter meanwhile, a target already down by then is simply missed
@@ -4693,7 +4700,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     // 일제 사격 지휘: the shooters around loose one more each at the same mark
     if (shoot && alive(o) && fire(b, u, 'volley'))
       for (const x of b.units) {
-        if (x === u || !alive(x) || x.side !== u.side || !shooting(x, o) || d2(x, u) > 6 || d2(x, o) > bowReach(x, o) || !sight(b, x, o)) continue;
+        if (x === u || !alive(x) || x.side !== u.side || !ledBy(u, x) || !shooting(x, o) || d2(x, u) > 6 || d2(x, o) > bowReach(x, o) || !sight(b, x, o)) continue;
         b.events.push({ type: 'shoot', id: x.id, target: o.id });
         hurt(b, o, UNITS[x.kind].dmg * x.power, x, true);
       }
@@ -4763,8 +4770,8 @@ function might(b: Battle, u: Unit, shoot: boolean) {
   if (rel(b, 'bloodFlag')) m *= 1 + 0.1 * Math.min(5, b.fury);
   if (u.side === 'ally' && !shoot && rel(b, 'whetstone')) m *= 1.08; // 숫돌: every blow struck hand to hand, a shooter's in close too
   if (u.side === 'ally' && UNITS[u.kind].antiCharge) m *= (rel(b, 'spearhead') ? 1.12 : 1) * (rel(b, 'coastFlag') ? 1.2 : 1);
-  if (UNITS[u.kind].antiCharge && aura(b, u, 'spearWall', 4)) m *= 1 + perHead(b, u.side, SPEARS, 0.15);
-  if (XBOWS.has(u.kind) && aura(b, u, 'xbowDrill', 6)) m *= 1 + perHead(b, u.side, (k) => XBOWS.has(k), 0.08);
+  if (UNITS[u.kind].antiCharge) m *= 1 + perHead(b, aura(b, u, 'spearWall', 4), SPEARS, 0.15);
+  if (XBOWS.has(u.kind)) m *= 1 + perHead(b, aura(b, u, 'xbowDrill', 6), (k) => XBOWS.has(k), 0.08);
   return m;
 }
 
@@ -5647,7 +5654,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (k > 1 && by.side === 'ally') b.events.push({ type: 'counter', id: o.id, word: '방패 깨기' });
   }
   if (ranged && has(o, 'pavise')) dmg *= directionalGuard(arc,.4);
-  if (ranged && o.side === 'ally' && aura(b, o, 'shieldDrill', 4)) dmg *= 1 - perHead(b, o.side, SHIELDED, 0.15);
+  if (ranged && o.side === 'ally') dmg *= 1 - perHead(b, aura(b, o, 'shieldDrill', 4), SHIELDED, 0.15);
   if (!ranged && has(o, 'spearWall')) dmg *= 0.8;
   if (!ranged && ot.guard) dmg *= directionalGuard(arc,ot.guard); // 방패 막기: the shield takes melee blows too
   if ((o.standUntil ?? 0) > b.t) dmg = 0; // 최후의 저항: nothing gets through
@@ -5660,7 +5667,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (ot.shield !== undefined) dmg *= (rel(b, 'strap') ? 0.9 : 1) * (rel(b, 'clanShield') ? 0.8 : 1);
     if (meleeClass(o.kind) && rel(b, 'mail')) dmg *= 0.8;
   }
-  if (soldier(o) && rel(b, 'royalBanner') && b.units.some((h) => h.hero && h.side === o.side && alive(h) && d2(h, o) <= 16)) dmg *= 0.85; // 왕의 군기: beside a hero
+  if (soldier(o) && rel(b, 'royalBanner') && b.units.some((h) => h.hero && h.side === o.side && alive(h) && ledBy(h, o))) dmg *= 0.85; // 왕의 군기: in a squad its hero leads
   if (o.docFx) { // 교리: what it guards, on its own soldiers alone
     const f = o.docFx;
     if (f.taken) dmg *= 1 + f.taken;
@@ -5694,7 +5701,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (by.side === 'ally' && o.side === 'enemy') { // the boss spoils that sharpen the blow
     if ((b.tombUntil ?? 0) > b.t) dmg *= 1.2; // 왕릉의 군령패
     if (rel(b, 'crowCloak') && o.hp >= o.maxHp) dmg *= 1.6; // 까마귀 두목의 망토: the first blow on an untouched foe
-    if (by.hero && !ranged && rel(b, 'roqueHook')) dmg *= 1.25; // 해적왕의 갈고리칼: a hero's own close blows
+    if (by.hero && !ranged && (rel(b, 'roqueHook') || by.equipment === 'roqueHook')) dmg *= 1.25; // 해적왕의 갈고리칼: a hero's own close blows
     if (!ranged && by.ammo !== undefined && by.ammo <= 0 && rel(b, 'sandDrum')) dmg *= 1.2; // 모래 군주의 전고: the throwers, thrown dry, close in
     if (ranged && by.ammo === undefined && rel(b, 'royalBow') && stillFor(b, by, 0.6)) dmg *= 1.25; // 왕실 장궁: a steady loose
     if (!ranged && o.stun > 0 && rel(b, 'hammer')) dmg *= 1.3; // 명장의 망치: on the reeling
@@ -5726,7 +5733,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (!plain && !ranged && has(o, 'block') && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0 && b.rand() < 0.3) dmg = 0;
   // 수호자: a hero close by takes near a third of a soldier's blow
   if (!plain && o.side === 'ally' && !o.hero) {
-    const g = b.units.find((h) => h.hero && alive(h) && h.side === o.side && has(h, 'guardian') && d2(h, o) <= 3 && h.hp >= h.maxHp * 0.4);
+    const g = b.units.find((h) => h.hero && alive(h) && h.side === o.side && has(h, 'guardian') && ledBy(h, o) && d2(h, o) <= 3 && h.hp >= h.maxHp * 0.4);
     if (g) { hurt(b, g, dmg * 0.25, by, ranged, true); dmg *= 0.75; }
     // 근위병 호위: one standing at its shoulder takes a share of the blow
     const k = o.kind === 'guardsman' ? null : b.units.find((w) => w.kind === 'guardsman' && alive(w) && w.side === 'ally' && d2(w, o) <= 1.6 && w.hp >= w.maxHp * 0.3);
@@ -5736,7 +5743,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     o.docHeld = true; dmg = 0; o.hp = Math.max(o.hp, o.maxHp * o.docFx.hold);
     b.events.push({ type: 'counter', id: o.id, word: '버팀!' });
   }
-  if (o.hp - dmg <= 0 && o.hero && o.side === 'ally' && rel(b, 'generalHelm') && !o.helmSaved) { // 장군의 검은 투구: once a fight, a hero holds on
+  if (o.hp - dmg <= 0 && o.hero && o.side === 'ally' && (rel(b, 'generalHelm') || o.equipment === 'generalHelm') && !o.helmSaved) { // 장군의 검은 투구: once a fight, a hero holds on
     o.helmSaved = true;
     dmg = Math.max(0, o.hp - o.maxHp * 0.5);
     if (o.hp < o.maxHp * 0.5) { o.hp = o.maxHp * 0.5; dmg = 0; }
@@ -5773,7 +5780,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     b.events.push({ type: 'relic', relic: 'rumKeg', id: o.id });
   }
   if (!plain && dmg > 0 && by.side === 'ally' && o.side === 'enemy') {
-    if (!ranged && by.hero && rel(b, 'jarlMace') && (by.maceHits = (by.maceHits ?? 0) + 1) % 3 === 0) { // 족장의 철퇴: every third blow
+    if (!ranged && by.hero && (rel(b, 'jarlMace') || by.equipment === 'jarlMace') && (by.maceHits = (by.maceHits ?? 0) + 1) % 3 === 0) { // 족장의 철퇴: every third blow
       for (const x of b.units) if (x.side === 'enemy' && alive(x) && d2(x, o) <= 2.6) x.stun = Math.max(x.stun, 0.8 * (x.gen ? 0.5 : 1));
       b.events.push({ type: 'relic', relic: 'jarlMace', id: by.id });
     }
@@ -5811,7 +5818,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     }
     if (b.felled && o.side === 'enemy' && by.side === 'ally' && !o.summoned && !by.summoned && !o.gen && !o.captain && !o.marked) b.felled.push({ kind: o.kind, tier: o.tier });
     if (has(by, 'momentum')) // 함성: the hero's kill fires up the blades around it
-      for (const a of b.units) if (!a.hero && alive(a) && a.side === by.side && !UNITS[a.kind].ranged && d2(a, by) <= 4) a.rallyUntil = b.t + 5;
+      for (const a of b.units) if (!a.hero && alive(a) && a.side === by.side && ledBy(by, a) && !UNITS[a.kind].ranged && d2(a, by) <= 4) a.rallyUntil = b.t + 5;
     if (!o.summoned) for (const a of b.units) if (a !== by && alive(a) && a.side === by.side && d2(a, o) <= CAMPAIGN.nearRadius) a.near++;
     // the killing blow throws the body: further for a heavy blow and a light body, a little for an arrow
     const dx = o.x - by.x, dz = o.z - by.z, l = Math.hypot(dx, dz) || 1;

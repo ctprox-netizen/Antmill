@@ -28,12 +28,12 @@ export type EquipmentStats = {
   fx?: EquipmentFx;
 };
 /** Who may wear a piece: none for anyone. */
-export type EquipmentFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'mounted' | 'thrown' | 'horseArcher';
+export type EquipmentFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'mounted' | 'thrown' | 'horseArcher' | 'hero';
 /** What a 전용 piece asks of its wearer: an ability (the 「」 names are the 특성 chips) or, for the plainest pieces, how it fights. */
-export const EQUIPMENT_FIT_NAME: Record<EquipmentFit, string> = { melee: '근접 공격', ranged: '활·쇠뇌 사격', shield: '방패', spear: '돌격 저지', xbow: '쇠뇌', mounted: '기마', thrown: '투척', horseArcher: '궁기병' };
+export const EQUIPMENT_FIT_NAME: Record<EquipmentFit, string> = { melee: '근접 공격', ranged: '활·쇠뇌 사격', shield: '방패', spear: '돌격 저지', xbow: '쇠뇌', mounted: '기마', thrown: '투척', horseArcher: '궁기병', hero: '장수' };
 /** 외날 대도끼's sweep: at most this many beside the target, each for this share of the blow (a 휩쓸기 wave sweeps 3 at 60%). */
 export const EQUIP_CLEAVE = { max: 2, dmg: 0.35 };
-export interface EquipmentDef { name: string; tier: EquipmentTier; price: number; note: string; stats: EquipmentStats; fit?: EquipmentFit }
+export interface EquipmentDef { name: string; tier: EquipmentTier; price: number; note: string; stats: EquipmentStats; fit?: EquipmentFit; boss?: true /* a boss's spoils alone, never sold */ }
 export const EQUIPMENT = {
  // 1 일반
  leatherVest:{name:'질긴 가죽 조끼',tier:1,price:30,note:'최대 체력 +8',stats:{hpFlat:8}},
@@ -83,6 +83,12 @@ export const EQUIPMENT = {
  twinAxe:{name:'쌍날 투척도끼',tier:4,price:186,fit:'thrown',note:'던질 때 20% 확률로 하나 더 던진다 (무기는 하나만 줄어듦)',stats:{fx:{doubleThrow:.2}}},
  steelBarding:{name:'강철 마갑',tier:4,price:190,fit:'mounted',note:'최대 체력 +25%, 받는 근접 피해 -15%',stats:{hp:.25,fx:{meleeTaken:.15}}},
  kingslayer:{name:'왕살해자의 검',tier:4,price:195,fit:'melee',note:'공격력 +20%, 방어력 관통 +10%',stats:{dmg:.20,pierce:.10}},
+ // 부대장 장비 (0.308.0): what were the heroes' relics, now worn by one hero; battle.ts reads them by id (heroGear)
+ cloak:{name:'장수의 망토',tier:2,price:64,fit:'hero',note:'체력 +15%',stats:{}},
+ crownHelm:{name:'정복자의 투구',tier:3,price:110,fit:'hero',note:'체력·공격 +20%',stats:{}},
+ generalHelm:{name:'장군의 검은 투구',tier:4,price:190,fit:'hero',boss:true,note:'전투마다 한 번, 쓰러질 피해를 받으면 체력 50%로 버팀',stats:{}},
+ roqueHook:{name:'해적왕의 갈고리칼',tier:4,price:190,fit:'hero',boss:true,note:'근접 피해 +25%',stats:{}},
+ jarlMace:{name:'족장의 철퇴',tier:4,price:190,fit:'hero',boss:true,note:'근접 공격 3번마다 주변 적 0.8초 기절',stats:{}},
  phantomBoots:{name:'유령 기병화',tier:4,price:190,note:'이동 속도 +15%, 회피 +5%, 최대 체력 -7%',stats:{speed:.15,eva:5,hp:-.07}},
 } satisfies Record<string, EquipmentDef>;
 export type EquipmentId = keyof typeof EQUIPMENT;
@@ -97,7 +103,9 @@ const ART: readonly string[] | undefined = typeof __EQ_ART__ !== 'undefined' ? _
 /** 장비 정리 (2026-12-29, docs/BUILD_SYSTEMS_RULES.md): plain numbers are not gear any more; only a piece that changes what its
  *  wearer does is still found. These stay defined for old saves (paid back in gold, fixEquipment). */
 export const RETIRED_EQUIPMENT: readonly EquipmentId[] = ['leatherVest', 'paddedCoat', 'swiftBoots', 'gripGloves', 'luckyCharm', 'barbedHead', 'shieldStrap', 'spearGuard', 'throwPouch', 'spareQuiver', 'chainShirt', 'warBoots', 'duelistWraps', 'bloodOath', 'temperedBlade', 'steelPoint', 'crankHandle', 'reinforcedBuckler', 'barding', 'plateCoat', 'windCloak', 'guardianMedal', 'executionerEdge', 'duelistSabre', 'armorPiercer', 'longString', 'shortBow', 'spurs', 'dragonScale', 'masterBow', 'fortShield', 'steelBarding', 'kingslayer', 'phantomBoots'];
-export const EQUIPMENT_ON_SALE = EQUIPMENT_LIST.filter((id) => (!ART || ART.includes(id)) && !RETIRED_EQUIPMENT.includes(id));
+export const EQUIPMENT_ON_SALE = EQUIPMENT_LIST.filter((id) => (!ART || ART.includes(id)) && !RETIRED_EQUIPMENT.includes(id) && !(EQUIPMENT[id] as EquipmentDef).boss);
+/** 부대장 장비 that were relics: the relic id each came from is its own id. */
+export const HERO_GEAR = ['cloak', 'crownHelm', 'generalHelm', 'roqueHook', 'jarlMace'] as const satisfies readonly EquipmentId[];
 /** 장비 칸: only a seasoned soldier wears a piece (3티어 or up, or 숙련 ★), and every hero. */
 export const GEAR_TIER = 3;
 /** Half back for a piece sold at a village. */

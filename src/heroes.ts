@@ -27,8 +27,8 @@ export const HERO_DEFS: HeroDef[] = [
   { id: 2, key: 'elin', name: '엘린', kind: 'heroSword', weapon: '검방패', origin: '해안 도시', region: null, look: 1,
     short: '함락된 항구의 마지막 성문 수비대장',
     bio: '망자가 바다에서 올라온 밤, 엘린은 항구 도시의 마지막 성문을 사흘 동안 지켰다. 성문 뒤에서는 피난민들이 배에 오르고 있었고, 마지막 배가 떠날 때까지 그녀는 한 걸음도 물러서지 않았다. 성문이 무너진 뒤 살아남은 병사는 일곱 명뿐이었다. 그날 이후 엘린은 누구도 뒤에 두고 가지 않는다. 방패 뒤에 선 사람은 끝까지 지키고, 앞에서 쓰러진 사람은 반드시 데려온다.',
-    passive: { name: '성문지기', note: '2초 동안 움직이지 않으면 받는 피해 -15%, 반경 2.5 아군 방어력 +1' },
-    skill: { name: '방패 함성', note: '반경 3 아군이 받는 피해 -15% (3초)', cooldown: 18 },
+    passive: { name: '성문지기', note: '2초 동안 움직이지 않으면 받는 피해 -15%, 자기 부대 방어력 +1' },
+    skill: { name: '방패 함성', note: '반경 3 자기 부대원이 받는 피해 -15% (3초)', cooldown: 18 },
     merit: ['성문지기 받는 피해 -25%', '방패 함성 5초'] },
   { id: 6, key: 'gunter', name: '군터', kind: 'heroSword', weapon: '검방패 (전투 망치)', origin: '산악 부족', region: null, look: 4,
     short: '무너진 산성의 고집 센 문지기',
@@ -45,8 +45,8 @@ export const HERO_DEFS: HeroDef[] = [
   { id: 7, key: 'oswin', name: '오스윈', kind: 'heroSpear', weapon: '날개창', origin: '해안 도시', region: null, look: 1,
     short: '방진 서는 법부터 가르치는 노병 교관',
     bio: '항구 수비대의 창병 교관이었다. 삼십 년 동안 신병들에게 방진 서는 법을 가르쳤고, 그가 가르친 병사들은 아무리 겁에 질려도 창끝을 내리지 않았다. 도시가 무너지던 날 오스윈의 제자들은 마지막까지 대열을 지켰고, 그는 그 대열의 맨 앞에 서 있었다. 지금도 새로 들어온 병사를 보면 습관처럼 창 잡는 손을 고쳐 준다. 엄하지만, 그 밑에서 오래 버틴 병사는 쉽게 죽지 않는다.',
-    passive: { name: '방진 교관', note: '반경 3 돌격 저지 병사 방어력 +1, 돌격으로 받는 피해 -30%' },
-    skill: { name: '창벽 호령', note: '반경 3 근접병이 5초 동안 돌격을 막는다', cooldown: 14 },
+    passive: { name: '방진 교관', note: '자기 부대 돌격 저지 병사 방어력 +1, 돌격으로 받는 피해 -30%' },
+    skill: { name: '창벽 호령', note: '반경 3 자기 부대 근접병이 5초 동안 돌격을 막는다', cooldown: 14 },
     merit: ['돌격 저지 병사 방어력 +2', '창벽 호령 8초'] },
   { id: 8, key: 'bran', name: '브란', kind: 'heroGreat', weapon: '양손검 (넓은 날)', origin: '숲 민족', region: null, look: 2,
     short: '나무 대신 방패를 베는 벌목꾼',
@@ -113,8 +113,8 @@ export const HERO_DEFS: HeroDef[] = [
   { id: 11, key: 'hedwig', name: '헤드윅', kind: 'heroSword', weapon: '검방패 (십자 장검)', origin: '안개섬 수도원', region: 'dead', look: 1,
     short: '수도원의 동료들을 다시 잠들게 하려는 퇴마 기사',
     bio: '안개섬 수도원의 퇴마 기사. 수도원은 섬의 무덤을 지키는 곳이었고, 헤드윅은 그 수도원을 지키는 기사였다. 어느 안개 낀 밤 무덤이 열리고 수도사들이 모두 망자가 되어 일어났을 때, 살아남은 것은 그 혼자였다. 그는 그날 지키지 못한 사람들을 다시 잠들게 하겠다고 맹세했다. 이제는 곁에 선 사람만큼은 절대 쓰러지게 두지 않겠다는 맹세도 함께 지고 다닌다.',
-    passive: { name: '수호의 맹세', note: '반경 3 아군이 쓰러질 피해를 받으면 20초에 한 번 체력 1로 버티게 함' },
-    skill: { name: '축성', note: '반경 3 아군 체력 10% 회복', cooldown: 20 },
+    passive: { name: '수호의 맹세', note: '자기 부대원이 쓰러질 피해를 받으면 20초에 한 번 체력 1로 버티게 함' },
+    skill: { name: '축성', note: '반경 3 자기 부대원 체력 10% 회복', cooldown: 20 },
     merit: ['수호의 맹세 14초마다', '축성 회복 15%'] },
 
   // ---------- 지역 장수: 검은까마귀 도적단 (1장) ----------
@@ -137,7 +137,7 @@ export const HERO_DEFS: HeroDef[] = [
     short: '주군을 잃고 바다를 건넌 피오르의 선봉장',
     bio: '피오르 영주의 선봉장이었다. 붉은 돛의 침략자들이 영지를 삼킨 날, 바르크는 영주의 깃발 아래서 마지막까지 싸웠지만 주군은 쓰러졌고 그는 살아남았다. 그는 그날 뒤로 물러서지 않은 자신을 미워하고, 동시에 더 앞으로 나아가지 못한 자신을 더 미워한다. 이제 그는 적이 가장 많이 몰린 곳으로 뛰어든다. 둘러싸일수록 웃음소리가 커지는 사내다.',
     passive: { name: '광전', note: '반경 1.5 안의 적 한 명당 공격 +8% (최대 32%), 적 셋 이상에게 둘러싸이면 받는 피해 +10%' },
-    skill: { name: '전투 함성', note: '반경 4 근접 아군 공격 속도 +25% (5초)', cooldown: 16 },
+    skill: { name: '전투 함성', note: '반경 4 자기 부대 근접병 공격 속도 +25% (5초)', cooldown: 16 },
     merit: ['적 한 명당 +10% (최대 40%)', '전투 함성 8초'] },
   { id: 12, key: 'sigrid', name: '시그리드', kind: 'heroSpear', weapon: '작살', origin: '피오르 고래잡이 마을', region: 'north', look: 4,
     short: '작살을 사람에게 던지게 된 고래잡이',
@@ -177,7 +177,7 @@ export const HERO_DEFS: HeroDef[] = [
     short: '자기가 만든 쇠뇌가 마을을 향하자 떠난 장인',
     bio: '철왕국 무기고의 쇠뇌 장인. 오도가 만든 쇠뇌는 왕국에서 가장 정확했고, 그는 그것을 자랑으로 여겼다. 어느 날 자기가 만든 쇠뇌들이 굶주린 마을을 향해 줄지어 선 것을 보고, 그는 연장을 챙겨 무기고를 떠났다. 지금은 용병단의 쇠뇌를 손본다. 그가 손댄 쇠뇌는 더 빨리 장전되고 더 세게 쏜다. 큰 파비스를 등에 지고 다니며, 한 자리에 버티고 서서 쏠 때 가장 무섭다.',
     passive: { name: '파비스', note: '등에 진 큰 방패: 장전 -20%, 받는 화살 피해 -40%' },
-    skill: { name: '일제 장전', note: '반경 5 쇠뇌 병사의 다음 사격 피해 +50%', cooldown: 20 },
+    skill: { name: '일제 장전', note: '반경 5 자기 부대 쇠뇌 병사의 다음 사격 피해 +50%', cooldown: 20 },
     merit: ['장전 -35%', '일제 장전 +100%'] },
 
   // ---------- 지역 장수: 백십자 (3장) ----------
@@ -204,7 +204,7 @@ export const HERO_DEFS: HeroDef[] = [
   { id: 20, key: 'matilda', name: '마틸다', kind: 'heroBow', weapon: '장궁', origin: '왕령 자유민', region: 'lion', look: 2,
     short: '마을 장정을 끌고 가던 기사들에게 처음 활을 겨눈 사냥꾼',
     bio: '왕령의 숲가 마을에서 사냥으로 먹고살던 자유민. 왕가의 징발관이 마을 장정을 모조리 끌고 가려던 날, 마틸다는 이웃들과 함께 숲길에 말뚝을 박고 기다렸다. 그날 돌격해 온 기사들의 말은 말뚝 앞에서 멈췄고, 그 뒤로 그녀는 왕령 어디에도 돌아갈 수 없게 되었다. 중기병이 땅을 울리며 달려와도 그녀는 물러서지 않는다. 가장 앞에서 달려오는 기사부터, 투구의 틈을 노려 쏜다.',
-    passive: { name: '말뚝 사수', note: '기병에게 화살 피해 +30%, 마틸다와 주변 아군이 받는 돌격 피해 -40%' },
+    passive: { name: '말뚝 사수', note: '기병에게 화살 피해 +30%, 마틸다와 자기 부대가 받는 돌격 피해 -40%' },
     skill: { name: '기병 저격', note: '사거리 안 가장 강한 기병(없으면 가장 강한 적)에게 강한 한 발, 1초 둔화', cooldown: 12 },
     merit: ['기병 화살 피해 +50%', '기병 저격 피해 +40%'] },
   { id: 25, key: 'leopold', name: '레오폴트', kind: 'heroLance', weapon: '기창과 사자 방패', origin: '황금사자 기사단', region: 'lion', look: 0,
@@ -247,7 +247,7 @@ export const heroCap = (chapter: number) => Math.max(1, Math.min(3, chapter));
 /** 장별 기본 강화: 장이 바뀔 때마다 모든 장수의 체력·공격이 오른다. */
 export const HERO_CHAPTER_UP = 0.1;
 /** 공훈: 출전 전투 수나 처치 수가 기준을 넘으면 단계가 오른다. 1단계 패시브 강화, 2단계 자동 기술 강화. 내보내면 사라진다. */
-export const MERIT = { battles: [4, 15], kills: [25, 120], sealMul: 1.4 }; // 0.229.20: was 8/24 battles, 60/200 kills — hardly anyone got there
+export const MERIT = { battles: [4, 15], kills: [25, 120], sealMul: 1.4, ledShare: 0.5 }; // ledShare (0.307.1 부대장): of its squad's kills; sealMul only for 기사단 인장 kept in an old save // 0.229.20: was 8/24 battles, 60/200 kills — hardly anyone got there
 
 /** 장수 효과의 수치: [기본, 공훈 강화]. 패시브는 공훈 1단계, 자동 기술은 공훈 2단계에서 두 번째 값을 쓴다. */
 export const HERO_FX = {

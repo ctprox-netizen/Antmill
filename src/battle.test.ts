@@ -1502,7 +1502,9 @@ test('부상: first fall has a 50% wound chance, a second fall while hurt is fat
   r = win([a.id], [h.id]);
   assert.ok(!army.soldiers.includes(a), 'a wounded soldier who falls again dies'); assert.deepEqual(r.dead, [a.kind]);
   assert.ok(army.heroes.includes(h) && h.hurt, 'a hero never dies');
+  army.relics = army.relics.filter((r) => r !== 'bell'); const keep = army.relics.length;
   win([]);
+  army.relics.splice(keep).includes('bell') && (h.hurt = true); // a 성당 종 found in this very fight would mend one: not what is asked here
   assert.ok(h.hurt, 'wounds persist after a battle until camp');
   const camp: Place = { type: 'camp', origin: null, field: null, stock: 1, lane: 0, next: [] };
   makeCamp(army, camp, 1);

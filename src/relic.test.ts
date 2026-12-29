@@ -60,8 +60,8 @@ test('relics that change the army: a wagon makes room, the levy roll cheapens hi
   assert.ok(army.route.rows.flat().filter((p) => p.type === 'village').reduce((n, p) => n + p.stock, 0) > before);
   take(army, 'levy');
   assert.equal(hireCost(army), CAMPAIGN.hireCost - RELIC_DROP.levyOff);
-  take(army, 'crownHelm');
-  assert.ok(army.relics.includes('crownHelm'));
+  take(army, 'crownHelm'); // 부대장 장비 now: to the stores, not the relics
+  assert.ok(!army.relics.includes('crownHelm') && army.equipmentInventory?.crownHelm === 1);
 });
 
 test('relics at work in battle: a canteen fills the melee, a sellsword joins, shields hold better', () => {

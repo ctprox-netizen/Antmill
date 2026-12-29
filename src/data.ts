@@ -1714,34 +1714,34 @@ export type Perk =
 export const PERKS: Record<Perk, { name: string; auto?: number; note: string }> = {
   block: { name: '막기', note: '앞쪽 근접 공격 30% 막기. 이동 -20%' },
   bash: { name: '방패 치기', auto: 5, note: '5초마다 방패 치기: 1.5초 기절' },
-  shieldDrill: { name: '방패 교관', note: '주변 화살 피해 -15% × 방패 병사 수 (최대 60%)' },
+  shieldDrill: { name: '방패 교관', note: '자기 부대 화살 피해 -15% × 부대 방패 병사 수 (최대 60%)' },
   taunt: { name: '도발 태세', auto: 15, note: '15초마다 도발 4초, 받는 피해 -50%' },
   lastStand: { name: '최후의 저항', note: '전투마다 한 번, 죽을 일격을 버티고 3초 무적' },
-  guardian: { name: '수호자', note: '주변 아군 피해 25%를 대신 받는다' },
+  guardian: { name: '수호자', note: '곁의 자기 부대원 피해 25%를 대신 받는다' },
   longHaft: { name: '긴 자루', note: '사거리 +0.4, 새로 붙은 적에게 첫 타격 두 배' },
   skewer: { name: '꿰뚫기', note: '찌르면 바로 뒤의 적도 60% 피해를 입는다' },
-  spearLine: { name: '창 대열', note: '주변 근접병도 돌격을 막는다' },
+  spearLine: { name: '창 대열', note: '자기 부대 근접병도 돌격을 막는다' },
   riposte: { name: '찌르고 빠지기', auto: 4, note: '4초마다 물러나며 2배 찌르기' },
-  spearWall: { name: '창벽', note: '주변 돌격 저지 병사 공격 +15% × 그 수 (최대 60%)' },
+  spearWall: { name: '창벽', note: '자기 부대 돌격 저지 병사 공격 +15% × 그 수 (최대 60%)' },
   thrust: { name: '돌파 찌르기', auto: 12, note: '12초마다 일직선 5명 2배 찌르기' },
   wideSweep: { name: '넓게 베기', note: '셋까지 벤다. 공격 간격 +15%' },
   armorSplit: { name: '갑옷 쪼개기', note: '방어력 40% 무시, 방패에 1.5배' },
   whirl: { name: '휘돌려 베기', auto: 7, note: '적이 셋 이상이면 7초마다 회전 베기' },
-  momentum: { name: '함성', note: '처치 시 주변 근접병 공격 속도 +30% (5초)' },
-  execute: { name: '마무리 일격', note: '주변 아군: 체력 30% 아래 적에게 1.5배' },
+  momentum: { name: '함성', note: '처치 시 곁의 자기 부대 근접병 공격 속도 +30% (5초)' },
+  execute: { name: '마무리 일격', note: '자기 부대: 체력 30% 아래 적에게 1.5배' },
   unyielding: { name: '물러서지 않음', note: '체력이 낮을수록 공격 +최대 120%. 받는 피해 +15%' },
-  farShot: { name: '멀리 쏘기', note: '사거리 +1.5, 주변 사수 사거리 +1' },
+  farShot: { name: '멀리 쏘기', note: '사거리 +1.5, 자기 부대 사수 사거리 +1' },
   rapid: { name: '속사', note: '공격 간격 -33%, 화살 피해 -10%' },
-  volley: { name: '일제 사격 지휘', auto: 15, note: '15초마다 주변 사수 일제 사격' },
+  volley: { name: '일제 사격 지휘', auto: 15, note: '15초마다 곁의 자기 부대 사수 일제 사격' },
   fireArrow: { name: '불화살', auto: 12, note: '12초마다 불화살, 옆으로 번진다' },
   burst: { name: '속사', auto: 20, note: '20초마다 5초 동안 쉬지 않고 쏜다 (간격 1/3)' },
-  marksman: { name: '명사수', note: '주변 사수: 주술사·궁수 우선 사격' },
+  marksman: { name: '명사수', note: '자기 부대 사수: 주술사·궁수 우선 사격' },
   bodkin: { name: '철촉 볼트', note: '방어력·방패 완전 관통' },
-  quickLoad: { name: '빠른 장전', note: '장수와 반경 6 안의 아군 쇠뇌 병사 장전 -20%' },
-  pierceBolt: { name: '꿰뚫는 볼트', auto: 10, note: '볼트 관통. 주변 쇠뇌 병사도 60%로 관통' },
+  quickLoad: { name: '빠른 장전', note: '장수와 자기 부대 쇠뇌 병사 장전 -20%' },
+  pierceBolt: { name: '꿰뚫는 볼트', auto: 10, note: '볼트 관통. 자기 부대 쇠뇌 병사도 60%로 관통' },
   pavise: { name: '큰 방패', note: '화살 피해 -60%. 제자리 연사 +50%' },
   sniper: { name: '장군 저격', auto: 10, note: '강적 우선, 10초마다 5배 한 발' },
-  xbowDrill: { name: '쇠뇌 교관', note: '주변 쇠뇌 병사 공격 +8% × 수, 장전 -15%' },
+  xbowDrill: { name: '쇠뇌 교관', note: '자기 부대 쇠뇌 병사 공격 +8% × 수, 장전 -15%' },
 };
 /** The two skills a hero of each weapon chooses between at levels 3, 5 and 7. */
 export const PERK_LEVELS = [3, 5, 7]; // a hero ends chapter 1 at about level 3 to 5: one or two skills there, the third later
@@ -1950,7 +1950,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   seal: { tier: 2, name: '기사단 인장', note: '장수 공훈이 40% 빨리 쌓임', fit: 'hero' },
   ledger: { tier: 2, name: '몸값 장부', note: '정예 승리 금 +30. 포로를 못 데려오면 금 +60', fit: null },
   bloodFlag: { tier: 2, name: '피 묻은 깃발', note: '아군이 쓰러질 때마다 공격 +10% (최대 50%)', fit: null },
-  royalBanner: { tier: 3, name: '왕의 군기', note: '장수 곁(4칸 안)에 있는 병사가 받는 피해 −15%', fit: null },
+  royalBanner: { tier: 3, name: '왕의 군기', note: '장수가 이끄는 부대의 병사가 받는 피해 −15%', fit: null },
   goldQuiver: { tier: 3, name: '궁수대장의 화살통', note: '활·석궁 병종의 공격이 25% 확률로 한 발 더 (투척 제외)', fit: 'ranged' },
   hornRing: { tier: 2, name: '뿔 깍지', note: '궁기병이 움직이면서 쏜 화살 피해 +25%', fit: 'horseArcher' },
   steppeBanner: { tier: 1, name: '초원의 바람 깃발', note: '궁기병이 근접 공격을 받으면 2초간 이동 +35% (궁기병마다 6초에 한 번)', fit: 'horseArcher' },
@@ -1965,13 +1965,13 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   wagon: { tier: 3, name: '보급 마차', note: '부대 상한 +2명, 앞으로 들를 마을마다 지원자 +1명', fit: null },
   ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '쇠뇌 볼트가 일직선을 모두 꿰뚫는다', fit: 'xbow' },
   // 보스 전리품: each chapter boss leaves two; one is chosen. Never in an elite's spoils or on a merchant's cloth.
-  generalHelm: { tier: 4, boss: 'dead', name: '장군의 검은 투구', note: '장수가 전투마다 한 번, 쓰러질 피해를 받으면 체력 50%로 버팀', fit: 'hero' },
+  generalHelm: { tier: 4, boss: 'dead', name: '장군의 검은 투구', note: '부대장 장비 · 장수가 전투마다 한 번, 쓰러질 피해를 받으면 체력 50%로 버팀', fit: 'hero' },
   tombSeal: { tier: 4, boss: 'dead', name: '왕릉의 군령패', note: '적 웨이브가 나타날 때마다 12초간 아군 공격 +20%', fit: null },
   crowCloak: { tier: 4, boss: 'bandits', name: '까마귀 두목의 망토', note: '체력이 가득 찬 적에게 주는 아군 피해 +60% (기습)', fit: null },
   varkanSack: { tier: 4, boss: 'bandits', name: '바르칸의 약탈 자루', note: '전투에서 이기면 금 +40 (정예·보스 전투는 +80)', fit: null },
-  roqueHook: { tier: 4, boss: 'pirates', name: '해적왕의 갈고리칼', note: '장수의 근접 피해 +25%', fit: 'hero' },
+  roqueHook: { tier: 4, boss: 'pirates', name: '해적왕의 갈고리칼', note: '부대장 장비 · 장수의 근접 피해 +25%', fit: 'hero' },
   rumKeg: { tier: 4, boss: 'pirates', name: '붉은돛 럼주통', note: '체력 25% 아래로 떨어진 아군 병사가 체력 25% 회복 (병사마다 한 번, 전투마다 3명까지)', fit: null },
-  jarlMace: { tier: 4, boss: 'north', name: '족장의 철퇴', note: '장수의 근접 공격 3번마다 주변 적 0.8초 기절', fit: 'hero' },
+  jarlMace: { tier: 4, boss: 'north', name: '족장의 철퇴', note: '부대장 장비 · 장수의 근접 공격 3번마다 주변 적 0.8초 기절', fit: 'hero' },
   redSail: { tier: 4, boss: 'north', name: '붉은 돛', note: '전투 시작 후 8초간 아군 이동 +40%', fit: null },
   sandDrum: { tier: 4, boss: 'south', name: '모래 군주의 전고', note: '던질 무기를 다 쓴 아군은 이동 +20%, 근접 피해 +20%', fit: 'thrown' },
   goldCrescent: { tier: 4, boss: 'south', name: '황금 초승달 장식', note: '전투에서 얻는 금(승리·처치) +25%', fit: null },
@@ -1989,9 +1989,11 @@ export const RELIC_LIST = Object.keys(RELICS) as RelicId[];
  *  found. Kept for the codex of old runs and old saves (an old save's are paid back in gold, retireOld). */
 export const RETIRED_RELICS: readonly RelicId[] = ['whetstone', 'arrows', 'strap', 'spearhead', 'crank', 'feather', 'canteen', 'javQuiver', 'coastFlag', 'clanShield', 'mail', 'goldQuiver', 'hornRing', 'warhorse', 'throwGrip', 'ballista'];
 /** The relics still found. */
-export const RELIC_POOL = RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r));
+/** 부대장 (0.308.0): the heroes' relics are worn as 부대장 장비 now. A save holding one keeps it (on every hero, as before); no new one is drawn. */
+export const HERO_RELICS: readonly RelicId[] = ['cloak', 'crownHelm', 'generalHelm', 'roqueHook', 'jarlMace', 'seal'];
+export const RELIC_POOL = RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r) && !HERO_RELICS.includes(r));
 /** A chapter boss's two spoils (lion and wolf are ready for their factions). */
-export const bossRelics = (realm: string): RelicId[] => RELIC_POOL.filter((r) => RELICS[r].boss === realm);
+export const bossRelics = (realm: string): RelicId[] => RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r) && RELICS[r].boss === realm); // a hero's piece among them is taken as 부대장 장비
 /** Where relics come from, and how likely each tier is (1, 2, 3). Tuned so a run finds about three, and a third-tier one about one run in four. */
 /** 길 위의 만남(이벤트 칸): a safe stop pays its way in rest and lessons, not only in coin. */
 export const MEETING = {

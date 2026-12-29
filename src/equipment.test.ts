@@ -11,9 +11,9 @@ import { hurt, startBattle } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { makeRoute } from './route.ts';
 
-test('45 equipment pieces across four tiers', () => {
- assert.equal(EQUIPMENT_LIST.length,45);
- assert.deepEqual([1,2,3,4].map(t=>EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier===t).length),[9,12,15,9]);
+test('50 equipment pieces across four tiers (5 of them 부대장 장비)', () => {
+ assert.equal(EQUIPMENT_LIST.length,50);
+ assert.deepEqual([1,2,3,4].map(t=>EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier===t).length),[9,13,16,12]);
  assert.deepEqual([-1,0,5,6,9,10,20].map(equipmentTierForRow),[2,2,2,3,3,4,4]);
  for(const id of EQUIPMENT_LIST) assert.ok(EQUIPMENT[id].price>0&&EQUIPMENT[id].note.length>0);
 });
@@ -158,7 +158,7 @@ test('a save from before the rework: cut pieces turn into their replacement, mis
 });
 test('장비 정리: 수치만 올리는 장비는 팔지 않고, 남은 장비는 3티어 이상·숙련·장수만 단다', async () => {
  const { EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT } = await import('./equipment.ts');
- assert.equal(EQUIPMENT_ON_SALE.length, 11);
+ assert.equal(EQUIPMENT_ON_SALE.length, 13); // + 장수의 망토, 정복자의 투구 (부대장 장비; the boss pieces are never sold)
  assert.ok(EQUIPMENT_ON_SALE.every((id) => !RETIRED_EQUIPMENT.includes(id)));
  const army=makeArmy(1,['crossbow'],905), [s]=army.soldiers; army.equipmentInventory={piercingBolt:1};
  assert.ok(!equipEquipment(army,s.id,'piercingBolt'),'2티어 병사는 못 단다');
@@ -184,4 +184,16 @@ test('promoted out of a gear class: the piece goes back to the stores, a piece t
  a.xp=b.xp=9999;
  assert.equal(promote(a,'spearman',army),true); assert.equal(a.equipment,undefined); assert.equal(equipmentCount(army,'shieldStrap'),1);
  assert.equal(promote(b,'spearman',army),false); assert.equal(b.equipment,'chainShirt');
+});
+
+test('부대장 장비: a hero alone wears the heroes\' pieces, and they work in battle', async () => {
+ const { startBattle } = await import('./battle.ts');
+ const { makeIsland } = await import('./island.ts');
+ const army=makeArmy(1,['conscript'],907), h=army.heroes[0], [s]=army.soldiers; s.star=true;
+ army.equipmentInventory={cloak:2};
+ assert.ok(!equipEquipment(army,s.id,'cloak'),'a soldier cannot');
+ const plain=startBattle(makeIsland(907),army,907).units.find((u)=>u.hero)!.maxHp;
+ assert.ok(equipEquipment(army,h.id,'cloak'),'a hero can');
+ const worn=startBattle(makeIsland(907),army,907).units.find((u)=>u.hero)!.maxHp;
+ assert.ok(Math.abs(worn-plain*1.15)<1e-6);
 });

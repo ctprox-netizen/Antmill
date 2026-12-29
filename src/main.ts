@@ -13,7 +13,7 @@ import { PATCH_NOTES } from './patchnotes';
 import { CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, RELIC_POOL, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
-  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
+  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
   heroFace, settle, capsOf, doctrineCtx, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, armyDoctrines, takeBundle, docIsNew, squadOf, heroSquadOf, prisonerPromotions, prisonerSteps, promotePrisoner, nextSquad, nextHeroSquad, squadsOpen, fitSquads, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
@@ -1392,7 +1392,7 @@ const atVillage = () => army.route.rows[army.route.row]?.[army.route.col]?.type 
 /** A piece's lines: who it is made for first, then what it does. */
 /** 도감: who a relic is for, by the ability it works through */
 const RELIC_FIT_TAG: Partial<Record<NonNullable<RelicFit>, string>> = { melee: '근접 아군', ranged: '원거리 아군', shield: '방패 능력 아군', spear: '돌격 저지 능력 아군', xbow: '쇠뇌 능력 아군', mounted: '기마 능력 아군', charge: '돌격 능력 아군', thrown: '투척 능력 아군', forest: '숲 출신 병사', hero: '장수' }; // 대상: heroes count wherever the ability does
-const gearLines = (id: EquipmentId) => { const f = gearFit(id); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...equipEffects(EQUIPMENT[id].stats)]; };
+const gearLines = (id: EquipmentId) => { const f = gearFit(id), fx = equipEffects(EQUIPMENT[id].stats); return [...(f ? [`${EQUIPMENT_FIT_NAME[f]} 전용`] : []), ...(fx.length ? fx : [EQUIPMENT[id].note])]; };
 let codexTab: 'units' | 'foes' | 'heroes' | 'relics' | 'doctrines' | 'equipment' | 'skills' | 'traits' | 'rules' = 'units';
 let crownCodex = false;
 let foeRealm: Realm = 'dead'; // 적군 병종: whose tree is shown
@@ -2069,8 +2069,8 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   }
   if (h) {
     const m = army ? armyMerit(army, h) : meritOf(h), hi = h.history;
-    const goal = m < 2 ? `다음 단계: 출전 ${hi?.battles ?? 0}/${MERIT.battles[m]} 또는 처치 ${hi?.kills ?? 0}/${MERIT.kills[m]}` : '공훈 최고 단계';
-    const share = m < 2 ? Math.max((hi?.battles ?? 0) / MERIT.battles[m], (hi?.kills ?? 0) / MERIT.kills[m]) : 1;
+    const goal = m < 2 ? `다음 단계: 출전 ${hi?.battles ?? 0}/${MERIT.battles[m]} 또는 처치 ${meritKills(h)}/${MERIT.kills[m]}` : '공훈 최고 단계';
+    const share = m < 2 ? Math.max((hi?.battles ?? 0) / MERIT.battles[m], meritKills(h) / MERIT.kills[m]) : 1;
     model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' }, el('span', {}, `공훈 ${m}단계`), el('span', {}, goal)),
       el('div', { className: 'xp' }, el('i', { style: `width:${Math.min(100, share * 100)}%` }))));
   } else if (one && captive) { // 포로: how far to its next step up (승급 in the 포로 tab)
@@ -4692,7 +4692,7 @@ function renderSetup() {
     row?.classList.remove('flash'); void (row as HTMLElement | null)?.offsetWidth; row?.classList.add('flash');
   } }, el('span', { innerHTML: icon('plus') }), el('small', {}, room > 0 && bench.length ? '병사 추가' : '장수 추가')));
   const n = heroIn + soldierCards.length;
-  const sortie = el('div', { className: 'sortie' }, el('h4', {}, el('span', {}, `${squadTab}부대 출전 (${n})`), el('small', { className: 'sortie-count' }, `장수 ${army.heroes.filter((h) => heroSquadOf(h) > 0).length}/${heroCapOf(army)} · `, el('span', { className: going > cap ? 'over' : '' }, `병사 ${going}/${cap}`))),
+  const sortie = el('div', { className: 'sortie' }, el('h4', {}, el('span', {}, `${squadTab}부대 출전 (${n})`), el('small', { className: `sortie-lead${heroIn ? '' : ' none'}`, title: '부대장: 이 부대에 넣은 장수. 장수의 패시브·기술은 자기 부대원에게만 닿는다' }, heroIn ? `부대장 ${army.heroes.filter((h) => heroSquadOf(h) === squadTab).map((h) => h.name).join('·')}` : '부대장 없음'), el('small', { className: 'sortie-count' }, `장수 ${army.heroes.filter((h) => heroSquadOf(h) > 0).length}/${heroCapOf(army)} · `, el('span', { className: going > cap ? 'over' : '' }, `병사 ${going}/${cap}`))),
     squadDocRow(squadTab),
     el('div', { className: 'slots' }, ...heroCards, ...soldierCards, ...adds, ...(n || adds.length ? [] : [el('p', { className: 'empty' }, bench.length ? '' : '대기 병력이 없다')])));
   // camp: every one waiting as a card, the same as in the 부대: the ready to promote first, then by tier, the hurt last

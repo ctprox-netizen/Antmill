@@ -6,10 +6,10 @@ import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods } f
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, HERO_LOCAL, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT, GEAR_TIER, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, HERO_GEAR, EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT, GEAR_TIER, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
 import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
-export interface SoldierHistory { battles: number; kills: number; survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number; carried?: boolean } // carried: a legend's, begun from his record of every run before
+export interface SoldierHistory { battles: number; kills: number; led?: number; /* 부대장: kills by the soldiers of the squad this hero led */ survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number; carried?: boolean } // carried: a legend's, begun from his record of every run before
 export interface Soldier { id: number; kind: UnitKind; xp: number; cut?: number; /* 신병 훈련: its first promotion this much cheaper, till the next fight */  star?: boolean; form?: Formation; squad?: number; hurt?: boolean; wound?: WoundId; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[]; tier?: number; legend?: string; legendWins?: number } // legend: 전설의 용사, the key he is kept under on this device // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level?: number; xp?: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
@@ -98,8 +98,10 @@ export function rollStart(rand: () => number, peoples: Origin[] = PEOPLES): { he
 
 /** Health and damage multiplier from a hero's level. */
 /** 공훈 단계 0..2: 출전 전투 수나 처치 수가 기준에 닿으면 오른다 (기사단 인장이 있으면 40% 빨리). */
+/** 공훈's kills: the hero's own, and a share of those of the squad it led (부대장). */
+export const meritKills = (h: Hero) => (h.history?.kills ?? 0) + Math.floor((h.history?.led ?? 0) * MERIT.ledShare);
 export function meritOf(h: Hero, seal = false, command = false): 0 | 1 | 2 {
-  const m = (seal ? MERIT.sealMul : 1) * (command ? PERK_FX.commandMerit : 1), b = (h.history?.battles ?? 0) * m, k = (h.history?.kills ?? 0) * m;
+  const m = (seal ? MERIT.sealMul : 1) * (command ? PERK_FX.commandMerit : 1), b = (h.history?.battles ?? 0) * m, k = meritKills(h) * m;
   return b >= MERIT.battles[1] || k >= MERIT.kills[1] ? 2 : b >= MERIT.battles[0] || k >= MERIT.kills[0] ? 1 : 0;
 }
 export const armyMerit = (army: Army, h: Hero) => meritOf(h, owns(army, 'seal'), army.perk === 'command');
@@ -745,6 +747,7 @@ export function meritUps(army: Army, battles: number) {
 
 /** Take a relic: most just sit in the pack, a few act at once. */
 export function take(army: Army, r: RelicId) {
+  if ((HERO_GEAR as readonly string[]).includes(r)) { const stock = army.equipmentInventory ??= {}; const id = r as EquipmentId; stock[id] = (stock[id] ?? 0) + 1; return; } // 부대장 장비: a boss's hero piece goes to the stores
   if (owns(army, r)) return;
   army.relics.push(r);
   if (r === 'wagon') for (const row of army.route.rows) for (const p of row) if (p.type === 'village' && p.stock > 0) p.stock++;
@@ -840,6 +843,7 @@ export function fitsKind(kind: UnitKind, fit: EquipmentFit | undefined): boolean
     case 'mounted': return hasSkill(kind, 'mounted');
     case 'thrown': return hasSkill(kind, 'throw');
     case 'horseArcher': return st.quiver !== undefined;
+    case 'hero': return HERO_POOL.some((h) => h.kind === kind); // 부대장 장비
     default: return true;
   }
 }
@@ -962,6 +966,9 @@ export function recordBattleHistory(army: Army, res: BattleResult) {
     const h = hero.history ??= { battles: 0, kills: 0, survived: 0, falls: 0, bestIsland: 0 };
     h.battles++;
     h.kills += res.heroKills.get(hero.id) ?? 0;
+    const q = heroSquadOf(hero); // 부대장: its squad's kills count toward its 공훈 (none for a hero formed apart)
+    const led = q > 0 ? army.soldiers.filter((s) => squadOf(s) === q).reduce((n, s) => n + (res.kills.get(s.id) ?? 0), 0) : 0;
+    if (led) h.led = (h.led ?? 0) + led;
     if (res.fallenHeroes.includes(hero.id)) h.falls++; else h.survived++;
     h.bestIsland = Math.max(h.bestIsland, army.island);
   }
