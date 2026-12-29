@@ -60,7 +60,7 @@ import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction
 import { showRunHistory } from './runHistoryView.ts';
 import { runSummaryCard } from './runSummary.ts';
 import { roleOf } from './roles.ts';
-import { whyLine, newTally } from './battleWhy.ts';
+import { whyLine, newTally, tacticLine, TACTIC_NAME, type TacticKind } from './battleWhy.ts';
 import { TIPS, tipsSeen, markTip, resetTips, tipsOff, setTipsOff, type TipId } from './firstTips.ts';
 import { openUnitHistory } from './unitHistory.ts';
 import { RosterDrag } from './rosterDrag.ts';
@@ -3936,6 +3936,15 @@ const gearTipBody = (id: EquipmentId): (Node | string)[] => {
 /** A relic at work: its picture in the row lights up; the ones that act on the whole army say so (not too often). */
 const RELIC_SAYS: Partial<Record<RelicId, string>> = { drum: '5초간 이동 +30%', bloodFlag: '남은 아군 공격력 +10%', contract: '용병 참전' };
 const relicSaid = new Map<RelicId, number>();
+/** 전술 성공: a combined-arms call that worked, told across the top for a moment (one at a time, the newest). */
+function tacticBanner(kind: TacticKind) {
+  document.querySelector('.tactic-banner')?.remove();
+  const T = TACTIC_NAME[kind];
+  const box = el('div', { className: 'tactic-banner', ariaHidden: 'true' }, el('small', {}, '전술 성공'), el('b', {}, T.name), el('span', {}, T.note));
+  document.body.append(box);
+  sfx.ui('ok');
+  setTimeout(() => box.remove(), 2600);
+}
 function relicAtWork(r: RelicId) {
   const b = $('hud-relics').querySelector<HTMLElement>(`[data-r="${r}"]`);
   if (!b) return;
@@ -4911,6 +4920,11 @@ function renderCards() {
     const c = el('button', { className: 'uc', onclick: () => select(cardUnits(g).filter((u) => !u.fallen).map((u) => u.id)) },
       el('img', { src: portrait(kind, 0, 2.4, look), alt: '' }), el('span', { className: name.length > 4 ? 'nm long' : 'nm' }, name), el('span', { className: 'hp' }, el('i')));
     c.append(el('span', { className: 'ai-tag', hidden: true }, '진형'));
+    if (g.startsWith('q')) { // 위험 병사: how many of this squad are hurt and caught; a press picks just them, to pull them out
+      const dg = el('span', { className: 'dg', hidden: true, role: 'button', title: '위험한 병사만 고르기 (고른 뒤 뒤로 빼내세요)' });
+      dg.addEventListener('click', (e) => { e.stopPropagation(); select(cardUnits(g).filter((u) => u.danger && !u.fallen).map((u) => u.id)); });
+      c.append(dg);
+    }
     if (lv) c.append(el('span', { className: 'lv' }, String(lv)));
     else c.append(el('span', { className: 'n' }), el('span', { className: 'fm' }), el('span', { className: 'tr' }));
     c.dataset.g = g;
@@ -5101,6 +5115,8 @@ function updateHud() {
     c.querySelector<HTMLElement>('.hp i')!.style.width = `${(us.reduce((n, u) => n + (u.fallen ? 0 : u.hp), 0) / us.reduce((n, u) => n + u.maxHp, 0)) * 100}%`;
     const n = c.querySelector('.n');
     if (n) n.textContent = String(up.length);
+    const dg = c.querySelector<HTMLElement>('.dg');
+    if (dg) { const k = up.filter((u) => u.danger).length; dg.hidden = !k; if (k && dg.dataset.k !== String(k)) { dg.dataset.k = String(k); dg.textContent = `위험 ${k}`; } }
     const tr = c.querySelector<HTMLElement>('.tr');
     if (tr) { // 지형 표시: the ground half the squad or more stands on
       const ts = up.map((u) => terrainAt(b, u.x, u.z)), half = (f: (t: ReturnType<typeof terrainAt>) => boolean) => ts.length > 0 && ts.filter(f).length * 2 >= ts.length;
@@ -5880,7 +5896,9 @@ function finish(won: boolean) {
   // 전투 후 한 줄: the largest cause of our losses (or what won it), from where the damage came
   const fieldAllies = battle.units.filter((u) => u.side === 'ally');
   const why = whyLine(battle.tally ?? newTally(), won, fieldAllies.length ? fieldAllies.filter((u) => u.fallen).length / fieldAllies.length : 0, !!(battle.shrine && battle.shrine.hp <= 0));
-  const whyEl: HTMLElement[] = why ? [el('p', { className: `why ${why.tone}` }, el('b', {}, won ? '승리 요인' : '패배 원인'), el('span', {}, why.text))] : [];
+  const tacticsDone = tacticLine(battle.tally ?? newTally()); // 전술 성공: what the player's calls won, counted
+  const whyEl: HTMLElement[] = [...(why ? [el('p', { className: `why ${why.tone}` }, el('b', {}, won ? '승리 요인' : '패배 원인'), el('span', {}, why.text))] : []),
+    ...(tacticsDone ? [el('p', { className: 'why good tactic-line' }, el('b', {}, '전술 성공'), el('span', {}, tacticsDone))] : [])];
   const tabbed = (head: string, ...kids: Node[]) => page(head, ...damageTabs(battle, kids)); // 결과 · 가한 피해 · 받은 피해
   steps.push(() => {
     if (!won) return tabbed(battle.shrine && battle.shrine.hp <= 0 ? (battle.mode === 'escort' ? '수레 파괴' : '성당 함락') : '패배',
@@ -6269,7 +6287,7 @@ document.body.append(ghost);
 const cardGroup = (c: HTMLElement) => (c.classList.contains('all') ? allies() : cardUnits(c.dataset.g!).filter((u) => !u.fallen)).map((u) => u.id);
 $('cards').addEventListener('pointerdown', (e) => {
   const c = (e.target as HTMLElement).closest<HTMLElement>('.uc');
-  if (!c || !fighting || c.id === 'form-btn' || (e.pointerType === 'mouse' && !primaryPress(e.button))) return;
+  if (!c || !fighting || c.id === 'form-btn' || (e.target as HTMLElement).closest('.dg') || (e.pointerType === 'mouse' && !primaryPress(e.button))) return; // 위험 N: its own press
   capture(c, e.pointerId);
   const sx = e.clientX, sy = e.clientY, lift = e.pointerType === 'mouse' ? 0 : 48;
   const aim = (ev: PointerEvent) => ({ x: ev.clientX, y: ev.clientY - lift });
@@ -6899,6 +6917,7 @@ function frame(now: number) {
       if (e.type === 'fog' && battle.boss && e.last) toast(`${bossName()} 출현`); // a plain wave is told by the countdown bar; the boss's coming still gets its line
       sfx.event(e, battle);
       if (e.type === 'relic') relicAtWork(e.relic);
+      if (e.type === 'tactic') tacticBanner(e.kind);
       if (e.type === 'mercsCome') toast(`용병단 도착! ${e.n}명이 대열을 갖춰 진격합니다`);
       if (e.type === 'mercsBreak') toast('용병들이 겁을 먹었다: 절반이 계약을 깨고 전장을 떠납니다');
       if (e.type === 'end') {

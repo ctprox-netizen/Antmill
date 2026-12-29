@@ -4,8 +4,19 @@ import { MACE_KINDS, UNITS, type UnitKind } from './data.ts';
 import { HERO_DEFS } from './heroes.ts';
 
 export type HitKind = 'arrow' | 'throw' | 'cavalry' | 'heavy' | 'flank' | 'boss' | 'melee';
-export interface Tally { taken: Partial<Record<HitKind, number>>; dealt: Record<string, number>; /* a soldier kind, or h:<hero key> */ braced: number }
-export const newTally = (): Tally => ({ taken: {}, dealt: {}, braced: 0 });
+/** 전술 성공: a combined-arms call that worked (docs/TACTICS_DESIGN_RULES.md). */
+export type TacticKind = 'brace' | 'anvil' | 'flank' | 'volley' | 'arrowWall';
+export const TACTIC_NAME: Record<TacticKind, { name: string; note: string }> = {
+  brace: { name: '돌격 저지', note: '창병이 적 기병의 돌격을 막았다' },
+  anvil: { name: '망치와 모루', note: '보병이 붙잡은 적을 기병이 들이쳤다' },
+  flank: { name: '측면 공격', note: '아군과 맞선 적의 옆구리를 쳤다' },
+  volley: { name: '일제 사격', note: '사수 여럿이 한 적에게 한꺼번에 쏘았다' },
+  arrowWall: { name: '화살 막기', note: '방패병이 앞에서 화살을 받아냈다' },
+};
+export interface Tally { taken: Partial<Record<HitKind, number>>; dealt: Record<string, number>; /* a soldier kind, or h:<hero key> */ braced: number; tactics?: Partial<Record<TacticKind, number>> }
+export const newTally = (): Tally => ({ taken: {}, dealt: {}, braced: 0, tactics: {} });
+/** 전술 성공 집계 한 줄: "돌격 저지 3 · 측면 공격 5", the most first; empty when none. */
+export const tacticLine = (t: Tally) => Object.entries(t.tactics ?? {}).filter(([, n]) => (n ?? 0) > 0).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0)).map(([k, n]) => `${TACTIC_NAME[k as TacticKind].name} ${n}`).join(' · ');
 
 /** The kind of a blow our side took: told by who struck it and from where. */
 export function hitKind(by: { kind: UnitKind; gen?: unknown }, ranged: boolean, arc: string): HitKind {

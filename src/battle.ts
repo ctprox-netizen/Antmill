@@ -2,7 +2,7 @@
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, DOCTRINE_LIST, DOCTRINE_TEST, SHATTER, DOC_RULE, SQUAD_FULL, doctrineCount, mergeFx, openDoctrines, squadDoctrines, type DoctrineFx, type DoctrineId } from './doctrine.ts';
-import { newTally, hitKind, type Tally } from './battleWhy.ts';
+import { newTally, hitKind, type Tally, type TacticKind } from './battleWhy.ts';
 import { squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, PRISONER, CONTRACT, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
 const BOSS_OWN_SKIP = new Set<UnitKind>(['varkan', 'roque']); // 섬 보스는 능력치를 직접 맞췄다
 import { soldierMods } from './traits.ts';
@@ -193,6 +193,7 @@ export interface Unit {
   rumDrunk?: boolean; // 붉은돛 럼주통: spent this fight
   quiverMax?: number; // 궁기병: the quiver as gear and doctrine fill it (none: the kind's own)
   windUntil?: number; windReady?: number; // 초원의 바람 깃발: faster till then; ready again then
+  danger?: boolean; volleyBy?: { id: number; t: number }[]; // 위험 병사 (hurt and caught); 일제 사격: who shot it, lately
   hornUntil?: number; pikeUntil?: number; boltMarkUntil?: number; lanceMarkUntil?: number; // 기병대 나팔 (빠르게), 백십자 장창 묶음 (세게), 공성 쇠뇌·마상창 표식 (더 맞는다)
   shotOnce?: boolean; // 돌며 쏘기: the fight's first shot loosed
   sheathUntil?: number; braceGuardUntil?: number; beltUsed?: boolean; // 백전의 칼집, 창벽 군령, 투척병의 허리띠
@@ -260,6 +261,7 @@ export type BattleEvent =
   | { type: 'fogLift' }
   | { type: 'land'; grave: number; sail: number } // 북방: a boat sails in to this landing (sail: seconds; 0: it is already there)
   | { type: 'warcry'; id: number } // 북방: a band's square breaks into a charge
+  | { type: 'tactic'; kind: TacticKind; id: number } // 전술 성공: a combined-arms call that worked, told big (each kind at most every few seconds)
   | { type: 'sealed'; grave: number } // 무덤 봉인: a grave is shut
   | { type: 'shrine'; by: number; ranged?: boolean } // 거점 사수: the dead strike the chapel (ranged: an arrow or bolt loosed at it)
   | { type: 'hut'; by: number; hut: number; burnt: boolean } // a blow on a hut; burnt when it falls
@@ -310,6 +312,7 @@ export interface Battle {
   perchSent?: number; // 망루: how many of the foe's shooters have been sent up it
   nextWave: number; // when it rises
   arcNoticeAt?: number; // the last 측면!/후방! called anywhere on the field
+  tacticAt?: Partial<Record<TacticKind, number>>; dangerAt?: number; // 전술 성공: when each was last told; 위험 병사: when they were last looked over
   t: number;
   units: Unit[];
   phase: 'fight' | 'over';
@@ -2459,6 +2462,28 @@ export function readyStats(relics: readonly RelicId[], kind: UnitKind, o: { hero
 export { WOLF_BANNER, HOUNDS, LASSO } from './data.ts';
 const wolfBannerPace = (b: Battle, u: Unit) => UNITS[u.kind].mounted && u.kind !== 'wolfBanner'
   && b.units.some((h) => h.kind === 'wolfBanner' && h.side === u.side && alive(h) && !h.flee && h.rising <= 0 && d2(h, u) <= WOLF_BANNER.reach) ? WOLF_BANNER.pace : 1;
+/** 전술 성공: counted every time; told big at most every 8 seconds a kind (the first of each at once). */
+function tactic(b: Battle, kind: TacticKind, id: number) {
+  if (b.tally) { const t = b.tally.tactics ??= {}; t[kind] = (t[kind] ?? 0) + 1; }
+  const at = b.tacticAt ??= {};
+  if (b.t - (at[kind] ?? -99) < 8) return;
+  at[kind] = b.t; b.events.push({ type: 'tactic', kind, id });
+}
+/** 위험 병사: a soldier of ours low on health and caught (a foe at it), or half down and hemmed in by three: marked to be pulled out. */
+export const DANGER = { low: 0.35, half: 0.6, reach: 2.2, crowd: 3, every: 0.25 };
+function dangerStep(b: Battle) {
+  if (b.t < (b.dangerAt ?? 0)) return;
+  b.dangerAt = b.t + DANGER.every;
+  const foes = b.units.filter((x) => x.side === 'enemy' && alive(x) && x.rising <= 0 && !x.flee);
+  for (const u of b.units) {
+    if (u.side !== 'ally' || u.hero || u.armyId <= 0 || !alive(u)) { u.danger = false; continue; }
+    const r = u.hp / u.maxHp;
+    if (r >= DANGER.half) { u.danger = false; continue; }
+    let n = 0;
+    for (const f of foes) if (d2(f, u) <= DANGER.reach * DANGER.reach) n++;
+    u.danger = (r < DANGER.low && n >= 1) || n >= DANGER.crowd;
+  }
+}
 /** 부대 교리: in each squad, every open doctrine its soldiers turn on, at its step (the third only once awakened); the step's
  *  numbers set on that squad's own soldiers it counts (all of them, for the special ones). */
 function setDoctrine(b: Battle, army: Army) {
@@ -2564,6 +2589,7 @@ export function step(b: Battle, dt: number) {
     if (due.length) { b.flying = b.flying.filter((f) => f.at > b.t); for (const f of due) f.run(); }
   }
   waves(b);
+  dangerStep(b);
   if (b.prisonersCalled) prisonerStep(b);
   autoLineStep(b);
   if (b.mercs?.arrived) mercStep(b);
@@ -4567,6 +4593,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
       u.stun = BATTLE.chargeStun + (o.side === 'ally' && aura(b, o, 'spearLine', 6) ? 1 : 0) + (o.docFx?.braceStun ?? 0) + (gearFx(o.equipment).braceStun ?? 0); if (o.side === 'ally' && rel(b, 'spearOrder')) o.braceGuardUntil = b.t + 5; // 기사 사냥 장창, 창벽 군령 // 창 대열, 창숲: held a moment longer
       b.events.push({ type: 'counter', id: u.id, word: '저지!' });
       if (o.side === 'ally' && b.tally) b.tally.braced++;
+      if (o.side === 'ally') tactic(b, 'brace', o.id);
       b.events.push({ type: 'attack', id: o.id, target: u.id, brace: true }); // the spear thrusts into the horse's chest...
       o.facing = Math.atan2(u.x - o.x, u.z - o.z);
       shove(u, u.x - o.x, u.z - o.z, BATTLE.braceShove, o); // ...and the rider is thrown back off it
@@ -4577,6 +4604,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     if (u.docFx?.chargeDmg) dmg *= 1 + u.docFx.chargeDmg; // 기병 돌격
     if (u.hk === 'leopold') { dmg *= 1 + pv(u, HF.leopold.chargeDmg); u.rushUntil = b.t + HF.leopold.rushFor; } // 기사의 돌격
     if (u.docFx?.chargeStun) for (const x of b.units) if (x.side !== u.side && alive(x) && !x.gen && d2(x, o) <= 2.25) x.stun = Math.max(x.stun, u.docFx.chargeStun);
+    if (u.side === 'ally' && st.mounted && b.units.some((x) => x.side === 'ally' && alive(x) && !UNITS[x.kind].mounted && !UNITS[x.kind].ranged && d2(x, o) <= 3.2)) tactic(b, 'anvil', o.id); // 망치와 모루: the foot hold it, the horse strike
     if (u.side === 'ally' && st.mounted && rel(b, 'lionLance')) o.lanceMarkUntil = b.t + 4; // 사자 문장 마상창: the foot finish what the lance began
     if (u.side === 'ally' && st.mounted && rel(b, 'horseshoe')) for (const x of b.units) if (x.side === 'ally' && alive(x) && !UNITS[x.kind].mounted && d2(x, o) <= 16) x.hornUntil = b.t + 4; // 기병대 나팔: the foot run in behind
     if (u.side === 'ally') b.events.push({ type: 'counter', id: o.id, word: '돌격!' });
@@ -5557,10 +5585,18 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     for (const u of b.units) if (alive(u) && u.side === 'enemy' && !u.marked && u.rising <= 0 && !u.flee) { u.home = undefined; u.braced = false; u.target = by; u.foe = by; u.march = false; u.amove = false; u.hold = false; u.homing = false; u.halt = 0; }
   }
   const arc = plain || o.side===by.side ? 'front' : attackArc(o,by);
+  if (ranged && !plain && o.side !== by.side) {
+    if (o.side === 'ally' && ot.shield !== undefined && arc === 'front' && alive(o)) tactic(b, 'arrowWall', o.id); // 화살 막기: the shield faced it
+    if (by.side === 'ally') { // 일제 사격: three of ours on one foe within a breath
+      const v = (o.volleyBy ?? []).filter((x) => b.t - x.t < 1.2 && x.id !== by.id); v.push({ id: by.id, t: b.t }); o.volleyBy = v;
+      if (v.length >= 3) { o.volleyBy = []; tactic(b, 'volley', o.id); }
+    }
+  }
   // Keep specialised flank bonuses as the strongest effect, not a second multiplier.
   // Ranged weapons gain directional shield bypass, not extra base damage.
   if (!plain && !ranged && o.side!==by.side && !by.gen && !bt.flank && by.hk!=='kasim' && arc!=='front') {
     dmg *= arc==='rear'?1.2:1.1;
+    if (by.side==='ally' && o.target && o.target!==by && o.target.side==='ally' && alive(o.target)) tactic(b, 'flank', o.id); // 측면 공격: it faced another of ours
     // told only when our side lands it, once per foe in a while and at most one call at a time across the field: a cue, not a shower
     if (by.side==='ally' && (o.lastArcNotice ?? -Infinity)+BATTLE.arcNoticeEach <= b.t && (b.arcNoticeAt ?? -Infinity)+BATTLE.arcNoticeGap <= b.t) {
       o.lastArcNotice=b.t; b.arcNoticeAt=b.t;

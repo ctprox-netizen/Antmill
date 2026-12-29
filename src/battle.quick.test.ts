@@ -1250,3 +1250,25 @@ test('나무 곁: 엄폐는 나무 칸이 아니라 실제 나무 줄기 가까�
   assert.equal(tileAt(b,far.x,far.z),t);
   assert.ok(!nearTree(b,far.x,far.z), '같은 칸이라도 나무에서 멀면 엄폐 없음');
 });
+
+test('전술 성공·위험 병사: 일제 사격·화살 막기를 세고, 다친 채 붙잡힌 병사를 위험으로 표시한다', async () => {
+  const { addUnitAt, hurt } = await import('./battle.ts');
+  const b = startBattle(makeIsland(21), newArmy(1, ['conscript'], 21), 21);
+  const me = b.units.find((u) => u.side === 'ally' && !u.hero)!;
+  const foe = addUnitAt(b, 'enemy', 'thrall', me.x + 1, me.z); foe.rising = 0; foe.maxHp = foe.hp = 1e6;
+  // 일제 사격: three different shooters on one foe within a breath
+  const bows = [0, 1, 2].map((i) => addUnitAt(b, 'ally', 'crossbow', me.x - 4, me.z + i));
+  b.events = [];
+  for (const w of bows) hurt(b, foe, 5, w, true);
+  assert.equal(b.tally?.tactics?.volley, 1);
+  assert.ok(b.events.some((e) => e.type === 'tactic' && e.kind === 'volley'), '처음은 바로 알린다');
+  for (const w of bows) hurt(b, foe, 5, w, true);
+  assert.equal(b.tally?.tactics?.volley, 2, '계속 센다');
+  assert.equal(b.events.filter((e) => e.type === 'tactic').length, 1, '알림은 몇 초에 한 번');
+  // 위험 병사: hurt and caught, then whole again
+  me.hp = me.maxHp * 0.2;
+  step(b, 0.3);
+  assert.ok(me.danger, '체력 20%에 적이 붙어 있다');
+  me.hp = me.maxHp; b.dangerAt = 0; step(b, 0.01);
+  assert.ok(!me.danger);
+});

@@ -100,6 +100,7 @@ const HAZE = new THREE.Color('#b7c4c0');
 const DESERT_HAZE=new THREE.Color('#c5b499'); // sky, distance and the sea's far reaches
 const FIG = 1.4; // figures drawn larger than life, so they read with the whole island in view
 const SELECTED = new THREE.Color('#ffd45c');
+const DANGER_RING = new THREE.Color('#ff8a2a'); // 위험 병사
 /** 히트스톱 (seconds): a crushing blow, a body sent flying this far; and the least gap between two holds. */
 /** A thrown body: gravity, how much of a bounce comes back, how fast rolling dies away on the ground; when it falls apart, sinks and goes (seconds at rest). */
 const BODY = { g: 14, bounce: 0.35, roll: 3.2, crumbleAt: 1.2, sinkAt: 3.5, goneAt: 5, sinkDepth: 0.45 };
@@ -1962,8 +1963,8 @@ diffuseColor *= texture2D(map, wuv);
         const sel = this.selected.has(u.id);
         // gold: a sellsword, or a soldier in line under the king's banner
         const gold = u.armyId === -1; // a sellsword
-        (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SELECTED : gold ? GOLD : u.legion ? LEGION : ALLY);
-        (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hero ? 0.95 : u.legion ? 0.35 : 0.5;
+        (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SELECTED : u.danger ? DANGER_RING : gold ? GOLD : u.legion ? LEGION : ALLY);
+        (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hero ? 0.95 : u.danger ? 0.6 + 0.35 * Math.sin(this.clock * 9) : u.legion ? 0.35 : 0.5; // 위험 병사: an orange ring that throbs
       }
     }
 
@@ -2262,7 +2263,7 @@ diffuseColor *= texture2D(map, wuv);
       if ((u.fallen && !air) || u.rising > 0 || hp >= u.maxHp) continue; // a full bar says nothing: hide it
       if (u.side === 'enemy') tag(`u${u.id}`, 'foe', u.x, v.y + (u.kind === 'general' || isIsleBoss(u.kind) ? 1.35 : 0.9), u.z, hp, Math.round(u.maxHp));
       else if (u.legion) tag(`u${u.id}`, 'legion', u.x, v.y + 0.9, u.z, hp, Math.round(u.maxHp));
-      else tag(`u${u.id}`, u.hero ? 'hero' : this.selected.has(u.id) ? 'sel' : '', u.x, v.y + (u.hero ? 1.15 : 0.95) + (UNITS[u.kind].mounted ? 0.6 : 0), u.z, hp, Math.round(u.maxHp));
+      else tag(`u${u.id}`, u.hero ? 'hero' : `${this.selected.has(u.id) ? 'sel' : ''}${u.danger ? ' danger' : ''}`.trim(), u.x, v.y + (u.hero ? 1.15 : 0.95) + (UNITS[u.kind].mounted ? 0.6 : 0), u.z, hp, Math.round(u.maxHp));
     }
     // Equipment identities stay visible even before a soldier takes damage.
     for (const v of this.units.values()) {
