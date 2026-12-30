@@ -9326,6 +9326,8 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #end .why.good { background: #1d3354; border: 1px solid #5d93d6; box-shadow: 0 2px 4px #0004; }
 #end .why.good b { background: #1b3b66; color: #d8ebff; }
 #end .why.bad { background: #4a2a12; border: 1px solid #d08a3c; box-shadow: 0 2px 4px #0004; }
+#end .why.next { background: #2a2418; border: 1px solid #b59a62; box-shadow: 0 2px 4px #0004; }
+#end .why.next b { background: #4a3d22; color: #f3e2bd; }
 #end .why.bad b { background: #6e3a10; color: #ffd9b0; }
 @media (max-height: 500px) { #end .why { font-size: 12px; padding: 5px 9px; margin: 6px auto 2px; } #end .why b { font-size: 10.5px; } }
 #settings .reset-setting { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }

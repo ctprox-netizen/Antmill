@@ -5675,7 +5675,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (dmg > 0 && b.tally && o.side !== by.side) { // a pledge or a last stand already taken off: what truly got through
     const got = Math.min(dmg, Math.max(0, o.hp));
     by.dealt = (by.dealt ?? 0) + got; o.got = (o.got ?? 0) + got;
-    if (o.side === 'ally') { const k = hitKind(by, ranged, arc); b.tally.taken[k] = (b.tally.taken[k] ?? 0) + got; }
+    if (o.side === 'ally') { const k = hitKind(by, ranged, arc); b.tally.taken[k] = (b.tally.taken[k] ?? 0) + got; const tb = b.tally.takenBy ??= {}; tb[by.kind] = (tb[by.kind] ?? 0) + got; }
     else if (by.side === 'ally') { const k = by.hero && by.hk ? `h:${by.hk}` : by.kind; b.tally.dealt[k] = (b.tally.dealt[k] ?? 0) + got; }
   }
   if (o.side === 'ally' && !o.hero && dmg > 0 && !ranged && o.side !== by.side) o.meleeTaken = (o.meleeTaken ?? 0) + Math.min(dmg, Math.max(0, o.hp)); // 활약: 전열 유지

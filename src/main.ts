@@ -60,7 +60,7 @@ import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction
 import { showRunHistory } from './runHistoryView.ts';
 import { runSummaryCard } from './runSummary.ts';
 import { roleOf } from './roles.ts';
-import { whyLine, newTally, tacticLine, TACTIC_NAME, type TacticKind } from './battleWhy.ts';
+import { whyLine, nextMove, newTally, tacticLine, TACTIC_NAME, type TacticKind, type LossContext } from './battleWhy.ts';
 import { TIPS, tipsSeen, markTip, resetTips, tipsOff, setTipsOff, type TipId } from './firstTips.ts';
 import { openUnitHistory } from './unitHistory.ts';
 import { RosterDrag } from './rosterDrag.ts';
@@ -5812,9 +5812,16 @@ function finish(won: boolean) {
   };
   // 전투 후 한 줄: the largest cause of our losses (or what won it), from where the damage came
   const fieldAllies = battle.units.filter((u) => u.side === 'ally');
-  const why = whyLine(battle.tally ?? newTally(), won, fieldAllies.length ? fieldAllies.filter((u) => u.fallen).length / fieldAllies.length : 0, !!(battle.shrine && battle.shrine.hp <= 0));
+  // 원칙 8: a loss told against this army — who fought, who waited at camp, how many came at them
+  const ownField = fieldAllies.filter((u) => !u.hero && !u.legion && !u.merc), outIds = new Set(ownField.map((u) => u.armyId));
+  const lossCtx: LossContext | undefined = won || !army ? undefined : { field: ownField.map((u) => u.kind), bench: army.soldiers.filter((s) => !outIds.has(s.id)).map((s) => s.kind),
+    ours: fieldAllies.filter((u) => !u.legion).length, foes: battle.units.filter((u) => u.side === 'enemy').length };
+  const goalLost = !!(battle.shrine && battle.shrine.hp <= 0), lostShare = fieldAllies.length ? fieldAllies.filter((u) => u.fallen).length / fieldAllies.length : 0;
+  const why = whyLine(battle.tally ?? newTally(), won, lostShare, goalLost, lossCtx);
+  const nextLine = lossCtx && !(goalLost && lostShare < 0.5) ? nextMove(battle.tally ?? newTally(), lossCtx) : null;
   const tacticsDone = tacticLine(battle.tally ?? newTally()); // 전술 성공: what the player's calls won, counted
   const whyEl: HTMLElement[] = [...(why ? [el('p', { className: `why ${why.tone}` }, el('b', {}, won ? '승리 요인' : '패배 원인'), el('span', {}, why.text))] : []),
+    ...(nextLine ? [el('p', { className: 'why next' }, el('b', {}, '다음 대응'), el('span', {}, nextLine))] : []),
     ...(tacticsDone ? [el('p', { className: 'why good tactic-line' }, el('b', {}, '전술 성공'), el('span', {}, tacticsDone))] : [])];
   const tabbed = (head: string, ...kids: Node[]) => page(head, ...damageTabs(battle, kids)); // 결과 · 가한 피해 · 받은 피해
   steps.push(() => {
