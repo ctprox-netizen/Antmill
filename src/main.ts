@@ -227,6 +227,13 @@ view.onRopeSwing = () => sfx.ropeSwing();
 const preview = new Preview($<HTMLCanvasElement>('preview'));
 let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
+// 개편 안내 (0.246.11): once on opening, till 다시 보지 않기
+if (!localStorage.getItem('isles-dev-notice-1')) {
+  const box = $('dev-notice'); box.hidden = false; document.body.classList.add('notice-open'); // 처음 오셨나요 waits behind it, unseen
+  const shut = (forever: boolean) => { box.hidden = true; document.body.classList.remove('notice-open'); if (forever) localStorage.setItem('isles-dev-notice-1', '1'); };
+  $('dev-notice-ok').onclick = () => shut(false);
+  $('dev-notice-hide').onclick = () => shut(true);
+}
 addEventListener('resize', () => view.resize());
 view.resize();
 if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, get army() { return army; }, replay: (text: string) => { const r = parseBug(text); if (typeof r !== 'string') startReplay(r); return typeof r === 'string' ? r : 'ok'; }, get player() { return player; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), perkPick: (all = false) => choosePerk(all), deedUnlock: (ids: DoctrineId[]) => showDeedUnlocks(ids), firstName: (s: Soldier) => showFirstName(s), guideCard: (g: GuideStep) => showGuide(g), tutBattle: () => startTutorialBattle(), runSummary: (h: import('./runHistory.ts').RunHistory) => showRunSummary(h), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
