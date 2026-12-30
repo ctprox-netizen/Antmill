@@ -13,7 +13,8 @@ export const TACTIC_NAME: Record<TacticKind, { name: string; note: string }> = {
   volley: { name: '일제 사격', note: '사수 여럿이 한 적에게 한꺼번에 쏘았다' },
   arrowWall: { name: '화살 막기', note: '방패병이 앞에서 화살을 받아냈다' },
 };
-export interface Tally { taken: Partial<Record<HitKind, number>>; takenBy?: Record<string, number> /* our losses by the enemy kind that dealt them */; dealt: Record<string, number>; /* a soldier kind, or h:<hero key> */ braced: number; tactics?: Partial<Record<TacticKind, number>> }
+interface Exposure { kind: HitKind; amount: number; first: number; victim: UnitKind; attacker: UnitKind }
+export interface Tally { exposure?: Exposure; taken: Partial<Record<HitKind, number>>; takenBy?: Record<string, number> /* our losses by the enemy kind that dealt them */; dealt: Record<string, number>; /* a soldier kind, or h:<hero key> */ braced: number; tactics?: Partial<Record<TacticKind, number>> }
 export const newTally = (): Tally => ({ taken: {}, takenBy: {}, dealt: {}, braced: 0, tactics: {} });
 /** 전술 성공 집계 한 줄: "돌격 저지 3 · 측면 공격 5", the most first; empty when none. */
 export const tacticLine = (t: Tally) => Object.entries(t.tactics ?? {}).filter(([, n]) => (n ?? 0) > 0).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0)).map(([k, n]) => `${TACTIC_NAME[k as TacticKind].name} ${n}`).join(' · ');
@@ -29,14 +30,33 @@ export function hitKind(by: { kind: UnitKind; gen?: unknown }, ranged: boolean, 
   return 'melee';
 }
 
+/** Direction is independent of the weapon. Unlocated damage never implies a flank. */
+export function recordDamage(t: Tally, by: { kind: UnitKind; gen?: unknown }, victim: UnitKind, ranged: boolean,
+    arc: 'front' | 'side' | 'rear' | undefined, amount: number, time: number) {
+  if (amount <= 0) return;
+  const k = hitKind(by, ranged, arc ?? 'front');
+  t.taken[k] = (t.taken[k] ?? 0) + amount;
+  const sources = t.takenBy ??= {};
+  sources[by.kind] = (sources[by.kind] ?? 0) + amount;
+  if (arc === 'side' || arc === 'rear') {
+    const e = t.exposure ??= { kind: k, first: time, amount: 0, victim, attacker: by.kind };
+    e.amount += amount;
+  }
+}
+
+function exposureShare(t: Tally) {
+  const total = Object.values(t.taken).reduce((sum, n) => sum + n, 0);
+  return total && t.exposure ? Math.round(100 * t.exposure.amount / total) : 0;
+}
+
 const ADVICE: Record<HitKind, (p: number) => string> = {
   arrow: (p) => `적 화살에 받은 피해가 ${p}%였습니다. 방패병을 앞에 세우거나, 기병으로 궁수를 먼저 치세요.`,
   throw: (p) => `적 투창·투석에 받은 피해가 ${p}%였습니다. 방패병으로 받아내거나, 던지기 전에 거리를 좁히세요.`,
   cavalry: (p) => `적 기병에게 받은 피해가 ${p}%였습니다. 창병을 앞에 세워 돌격을 막으세요.`,
   heavy: (p) => `철퇴·도끼 같은 무거운 무기에 받은 피해가 ${p}%였습니다. 다가오기 전에 활로 줄이세요.`,
-  flank: (p) => `옆이나 뒤에서 받은 피해가 ${p}%였습니다. 대열이 흩어져 둘러싸였습니다. 병력을 모아 싸우세요.`,
+  flank: (p) => `옆이나 뒤에서 받은 피해가 ${p}%였습니다. 병력을 모아 싸우세요.`,
   boss: (p) => `적 장수에게 받은 피해가 ${p}%였습니다. 장수는 여럿이 함께 둘러싸서 치세요.`,
-  melee: (p) => `맞붙은 싸움에서 밀렸습니다 (피해 ${p}%). 병사를 승급시키거나 수를 늘리세요.`,
+  melee: (p) => `일반 근접 공격으로 받은 피해가 ${p}%였습니다. 병사를 승급시키거나 수를 늘리세요.`,
 };
 
 const share = (m: Partial<Record<string, number>>) => {
@@ -51,9 +71,9 @@ const CAUSE: Record<HitKind, (p: number) => string> = {
   throw: (p) => `적 투창·투석에 받은 피해가 ${p}%였습니다.`,
   cavalry: (p) => `적 기병에게 받은 피해가 ${p}%였습니다.`,
   heavy: (p) => `철퇴·도끼 같은 무거운 무기에 받은 피해가 ${p}%였습니다.`,
-  flank: (p) => `옆이나 뒤에서 받은 피해가 ${p}%였습니다. 대열이 흩어져 둘러싸였습니다.`,
+  flank: (p) => `옆이나 뒤에서 받은 피해가 ${p}%였습니다.`,
   boss: (p) => `적 장수에게 받은 피해가 ${p}%였습니다.`,
-  melee: (p) => `맞붙은 싸움에서 밀렸습니다 (피해 ${p}%).`,
+  melee: (p) => `일반 근접 공격으로 받은 피해가 ${p}%였습니다.`,
 };
 /** A real shield-bearer: arrows do no more than 60% (a conscript's buckler does not count). */
 const shielded = (k: UnitKind) => !UNITS[k].ranged && (UNITS[k].shield ?? 1) <= 0.6;
@@ -79,6 +99,13 @@ export function nextMove(t: Tally, ctx: LossContext): string | null {
   const hurt = share(t.taken);
   if (!hurt) return null;
   const k = hurt.key as HitKind, c = COUNTER[k];
+  if (t.exposure && exposureShare(t) >= 30) {
+    const hit = t.exposure, guard = COUNTER[hit.kind];
+    const victim = UNITS[hit.victim].name;
+    if (guard && ctx.field.some(guard.has)) return `${guard.role}을 ${victim} 옆에 두고 측후방을 지키세요.`;
+    if (guard && ctx.bench.some(guard.has)) return `대기 중인 ${guard.role}을 출전시켜 ${victim}의 측후방을 지키세요.`;
+    if (!guard) return `${victim}의 측후방을 다른 부대로 엄호하세요.`;
+  }
   if (c) {
     const out = ctx.field.filter(c.has), wait = ctx.bench.filter(c.has);
     if (wait.length > out.length) return `대기 중인 ${counted(wait)}을 출전시켜 ${c.tip}.`;
@@ -99,7 +126,9 @@ export function whyLine(t: Tally, won: boolean, lostShare: number, goalLost = fa
     if (!ctx) return { tone: 'bad', text: ADVICE[hurt.key as HitKind](hurt.p) };
     const foe = share(t.takenBy ?? {}), odds = ctx.ours > 0 ? ctx.foes / ctx.ours : 0;
     const foeName = foe && UNITS[foe.key as UnitKind]?.name;
-    return { tone: 'bad', text: [CAUSE[hurt.key as HitKind](hurt.p),
+    const e = t.exposure, side = exposureShare(t);
+    const detail = e && side >= 20 ? [`측후방 피해 ${side}%. 첫 측후방 피격 ${Math.floor(e.first)}초 · ${UNITS[e.attacker].name} → ${UNITS[e.victim].name}.`] : [];
+    return { tone: 'bad', text: [...(hurt.key === 'flank' && detail.length ? [] : [CAUSE[hurt.key as HitKind](hurt.p)]), ...detail,
       ...(foeName && foe!.p >= 80 ? [`피해 대부분이 ${foeName}에게서 왔습니다.`] : foeName && foe!.p >= 20 ? [`가장 아팠던 적은 ${foeName}(${foe!.p}%)입니다.`] : []),
       ...(odds >= 1.4 ? [`적이 아군의 ${odds.toFixed(1)}배였습니다.`] : [])].join(' ') };
   }

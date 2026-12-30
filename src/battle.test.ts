@@ -221,7 +221,7 @@ test('the army has room for armySize soldiers; villages mix origins', () => {
   assert.ok(!hire(army, v), 'village ran out');
 });
 
-test('winning a boss island offers its two 보스 전리품, not a hero; with both taken, a relic as before', () => {
+test('보스 유물이 소진되면 대체 유물과 교리 중 하나를 고른다', () => {
   const army = start('coast', 1, 6);
   const res = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
   assert.ok(!settle(army, res, false).bossRelic);
@@ -232,7 +232,8 @@ test('winning a boss island offers its two 보스 전리품, not a hero; with bo
   assert.equal(army.island, 3);
   army.relics.push('generalHelm'); army.offer = undefined;
   const again = settle(army, res, true);
-  assert.ok(again.bossRelic && RELICS[again.bossRelic].tier < 4 && army.relics.includes(again.bossRelic));
+  assert.ok(!again.bossRelic && army.docOffer?.length);
+  assert.ok(army.offer?.length === 1 && RELICS[army.offer[0]].tier < 4 && !army.relics.includes(army.offer[0]));
 });
 
 test('selected units go to the point tapped, not the tile centre, without attacking during a direct move', () => {

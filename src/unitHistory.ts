@@ -1,4 +1,4 @@
-import { honorTitle, VETERAN, type Hero, type Soldier } from './army.ts';
+import { deedRecord, honorTitle, VETERAN, type Hero, type Soldier } from './army.ts';
 import { UNITS } from './data.ts';
 
 type HistoryEntry = { label: string; value: string } | { note: string };
@@ -15,6 +15,15 @@ export function historyEntries(hero?: Hero | null, soldier?: Soldier): HistoryEn
     { label:'명예', value: honorTitle(history) },
   ];
   if (soldier) {
+    const prior = soldier.priorHistory;
+    if (prior && history) {
+      const gained = (k: 'battles' | 'kills' | 'stops' | 'saves' | 'held' | 'clutch') => (history[k] ?? 0) - (prior[k] ?? 0);
+      const deeds = deedRecord({ stops: gained('stops'), saves: gained('saves'), held: gained('held'), clutch: gained('clutch') });
+      rows.unshift(
+        { note: `이전 원정 합계 · 참전 ${prior.battles}회 · 처치 ${prior.kills}명 · ${deedRecord(prior) || '활약 기록 없음'}` },
+        { note: `이번 원정 · 참전 ${gained('battles')}회 · 처치 ${gained('kills')}명 · ${deeds || '아직 활약 없음'}` },
+        { note: '전체 원정 누적 기록' });
+    }
     // 활약: what it did beyond its kills, fight by fight
     rows.splice(rows.length - 1, 0, { label:'돌격 저지', value:`${history?.stops ?? 0}회` }, { label:'아군 보호', value:`${history?.saves ?? 0}회` }, { label:'전열 유지', value:`${history?.held ?? 0}회` }, { label:'위기 생환', value:`${history?.clutch ?? 0}회` });
     rows.push({ label:'이름',value:soldier.name ?? `참전 ${Math.min(VETERAN.nameBattles,history?.battles ?? 0)}/${VETERAN.nameBattles}회` });

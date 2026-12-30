@@ -56,8 +56,9 @@ export function keepLegend(store: Store, s: Soldier, level: number): Legend | nu
   const was = h?.carried ? undefined : old && legendHistory(old);
   const all: SoldierHistory = { battles: 0, kills: 0, survived: 0, falls: 0, bestIsland: 0, ...was };
   if (h) {
-    const add = (k: 'battles' | 'kills' | 'survived' | 'falls' | 'wounds' | 'recoveries') => { all[k] = (was?.[k] ?? 0) + (h[k] ?? 0); };
+    const add = (k: 'battles' | 'kills' | 'survived' | 'falls' | 'wounds' | 'recoveries' | 'stops' | 'saves' | 'held' | 'clutch') => { all[k] = (was?.[k] ?? 0) + (h[k] ?? 0); };
     add('battles'); add('kills'); add('survived'); add('falls'); add('wounds'); add('recoveries');
+    for (const k of ['stops', 'saves', 'held', 'clutch'] as const) if (h[k] || was?.[k]) add(k);
     all.bestIsland = Math.max(was?.bestIsland ?? 0, h.bestIsland ?? 0);
   }
   delete all.carried;
@@ -95,6 +96,7 @@ export function legendSoldier(army: Army, l: Legend): Soldier {
   return {
     id: army.nextId++, kind: legendStart(l), xp: 0, joinedAt: army.island, legend: l.key, name: l.name, ...(l.nickname ? { nickname: l.nickname } : {}),
     ...(l.traits?.length ? { traits: [...l.traits] } : {}), ...(l.scars?.length ? { scars: [...l.scars] } : {}),
+    priorHistory: legendHistory(l),
     history: { ...legendHistory(l), carried: true }, // his 전투 이력 goes on from every run before
   };
 }

@@ -1,3 +1,4 @@
+import { historyEntries } from './unitHistory.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy, hireLegend, settle } from './army.ts';
@@ -75,4 +76,21 @@ test('전설의 용사: his 전투 이력 goes on run after run, never counted t
   const l2 = keepLegend(store, again, 2)!;
   assert.equal(l2.battles, 15); assert.equal(l2.kills, 32); assert.equal(l2.history!.bestIsland, 15); assert.equal(l2.history!.survived, 9);
   assert.equal(l2.history!.carried, undefined);
+});
+
+test('활약 네 항목은 전설 등록과 재고용을 거쳐 한 번씩만 누적된다', () => {
+  const store = memory(), army = newArmy(1, ['conscript'], 7);
+  const s = army.soldiers[0]; s.name = '하랄';
+  s.history = { battles: 20, kills: 31, survived: 20, falls: 0, bestIsland: 30, stops: 6, saves: 8, held: 6, clutch: 3 };
+  const first = keepLegend(store, s, 1)!;
+  const back = legendSoldier(army, first);
+  assert.deepEqual(back.history, { ...first.history, carried: true });
+  assert.equal(back.history!.stops, 6);
+  back.history!.stops = 7;
+  const rows = historyEntries(null, back);
+  assert.match(JSON.stringify(rows[0]), /이전 원정.*돌격 저지 6/);
+  assert.match(JSON.stringify(rows[1]), /이번 원정.*돌격 저지 1/);
+  keepLegend(store, back, 2);
+  const h = readLegends(store)[0].history!;
+  assert.deepEqual([h.stops,h.saves,h.held,h.clutch],[7,8,6,3]);
 });

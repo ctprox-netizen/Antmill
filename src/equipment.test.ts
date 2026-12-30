@@ -195,5 +195,5 @@ test('부대장 장비: a hero alone wears the heroes\' pieces, and they work in
  const plain=startBattle(makeIsland(907),army,907).units.find((u)=>u.hero)!.maxHp;
  assert.ok(equipEquipment(army,h.id,'cloak'),'a hero can');
  const worn=startBattle(makeIsland(907),army,907).units.find((u)=>u.hero)!.maxHp;
- assert.ok(Math.abs(worn-plain*1.15)<1e-6);
+ assert.equal(worn,plain,'망토는 후퇴를 돕고 최대 체력을 바꾸지 않는다');
 });

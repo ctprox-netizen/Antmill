@@ -270,6 +270,12 @@ export const runDoctrines = (set: readonly DoctrineId[] | undefined, open: reado
   set ? DOCTRINE_LIST.filter((d) => (peopleDoctrine(d) && open.includes(d)) || set.includes(d) || awake.includes(d)) : DOCTRINE_LIST.filter((d) => open.includes(d) || awake.includes(d));
 /** 소수 정예: a squad of this many soldiers or more leaves no empty place. */
 export const SQUAD_FULL = 5;
+/** Two active front-line / bow formations can cover one another while kept together. */
+export const COVER = { reach: 3, cut: 0.35 } as const;
+export function coverPairs(ids: DoctrineId[]) {
+  const roles = (['shieldWall','spearForest','arrowRain','boltLine'] as const).filter(id => ids.includes(id));
+  return roles.length >= 2 && (roles.includes('spearForest') || roles.includes('shieldWall')) ? roles : [];
+}
 /** A squad's doctrine at work: its step, how many it counted, and whether its third step waits on 각성. */
 export interface SquadDoc { id: DoctrineId; tier: number; n: number; capped?: boolean }
 /** 부대 교리: of the open doctrines, those the soldiers of one squad turn on, each at its step; the third only once awakened. */
