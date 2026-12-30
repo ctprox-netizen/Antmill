@@ -4569,7 +4569,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
       const hit = b.units.filter((x) => x !== o && alive(x) && x.side === o.side && d2(x, o) <= TACTICS.cleaveReach && Math.cos(Math.atan2(x.x - u.x, x.z - u.z) - u.facing) > 0.2).slice(0, u.gearCleave ? EQUIP_CLEAVE.max : TACTICS.cleaveMax);
       if (hit.length) { b.events.push({ type: 'counter', id: u.id, word: '휩쓸기!' }); for (const x of hit) hurt(b, x, dmg * (u.gearCleave ? EQUIP_CLEAVE.dmg : TACTICS.cleaveDmg), u, false); }
     }
-    if (shoot && st.ammo !== undefined && alive(o) && !o.gen) o.stun = Math.max(o.stun, (st.throwStun ?? BATTLE.throwStun) * (gearFx(u.equipment).throwStun ?? 1)); // 미늘 투창촉
+    if (shoot && (st.ammo !== undefined || st.throwStun !== undefined) && alive(o) && !o.gen) o.stun = Math.max(o.stun, (st.throwStun ?? BATTLE.throwStun) * (gearFx(u.equipment).throwStun ?? 1)); // 미늘 투창촉
     if (!shoot && alive(o) && !o.gen && UNITS[o.kind].mounted && gearFx(u.equipment).horseStun) o.stun = Math.max(o.stun, gearFx(u.equipment).horseStun!); // 갈고리 창
     u.bare = false;
     if (shoot && gearFx(u.equipment).bolt) { const x = behind(b, u, o, 3); if (x) hurt(b, x, dmg * gearFx(u.equipment).bolt!, u, true); } // 꿰뚫는 볼트

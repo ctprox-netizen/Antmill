@@ -37,3 +37,29 @@ t('시험판 2: villages offer no hero', () => {
   const a = army();
   for (const p of a.route.rows.flat()) if (p.type === 'village') assert.deepEqual(heroOffer(a, p), []);
 });
+
+test('시험판 2: every people has ten kinds, three lines each to the fourth step, one arm per kind', async () => {
+  if (!CORE) return;
+  const { UNITS, PROMOTIONS, ORIGINS, DIRECT_FIRE, MASS, CORE_KINDS, armOf } = await import('./data.ts');
+  const { Figure } = await import('./figure.ts');
+  for (const o of ['coast', 'mountain', 'forest', 'wetland', 'nomad'] as const) {
+    const root = ORIGINS[o].recruit, lines = PROMOTIONS[root]!;
+    assert.equal(lines.length, 3, o);
+    const all = [root];
+    for (const l of lines) {
+      let k = l; const chain = [k];
+      while (PROMOTIONS[k]?.length) { assert.equal(PROMOTIONS[k]!.length, 1, k); k = PROMOTIONS[k]![0]; chain.push(k); }
+      assert.deepEqual(chain.map((x) => UNITS[x].tier), [2, 3, 4], chain.join());
+      for (const x of chain) assert.equal(UNITS[x].origin, o, x);
+      all.push(...chain);
+    }
+    assert.equal(all.length, 10, o);
+    for (const k of all) assert.ok(['보병', '궁병', '기병'].includes(armOf(k)));
+  }
+  for (const k of CORE_KINDS) {
+    assert.ok(MASS[k]! > 0, k);
+    const f = new Figure(k); f.update(.016, true); f.attack(); for (let i = 0; i < 30; i++) f.update(.016, false); f.dispose();
+  }
+  for (const k of ['marshSlingMaster', 'nomadJavRider', 'nomadJavRiderVet', 'nomadJavRiderElite'] as const) assert.ok(DIRECT_FIRE.has(k), k);
+  assert.equal(armOf('nomadJavRider'), '기병'); assert.equal(armOf('coastBallista'), '궁병'); assert.equal(armOf('mountainCrusher'), '보병');
+});

@@ -136,6 +136,16 @@ Object.assign(SPECS, {
   skirmisher: { body: '#6d55a0', trim: '#45356a', helm: 'hood', weapon: 'dagger', cape: '#7d4fc0', size: 0.72 },
   horseArcher: { horseMelee: 'sword', body: '#5d7a3a', trim: '#3a4c22', helm: 'hood', weapon: 'bow', cape: '#8ab040', gold: true, size: 0.72, horse: '#a0703a' },
   bladedancer: { body: '#a04a90', trim: '#62285a', helm: 'cap', weapon: 'daggers', cape: '#d04fb8', gold: true, size: 0.8 },
+  // 시험판 2: the new steps, dressed after their line
+  coastBallista: { body: '#2f6f6a', trim: '#1b4542', helm: 'great', weapon: 'crossbow', cape: '#0b5249', gold: true, size: 0.9, xbow: 'heavy' },
+  mountainCrusher: { body: '#45464c', trim: '#1f2026', helm: 'great', weapon: 'bigaxe', cape: '#6e2219', gold: true, size: 1.02, helmMetal: '#9a928a' },
+  windBlade: { body: '#8a3a7c', trim: '#4e1f48', helm: 'cap', weapon: 'daggers', cape: '#e86ad0', gold: true, size: 0.84 },
+  forestRider: { horseMelee: 'sword', body: '#6b8646', trim: '#3a4c22', helm: 'hood', weapon: 'bow', size: 0.68, horse: '#8a6440' },
+  eliteHorseArcher: { horseMelee: 'sword', body: '#4c6a2c', trim: '#2a3a16', helm: 'hood', weapon: 'bow', cape: '#a6cc4c', gold: true, size: 0.76, horse: '#6e4a2a' },
+  marshSlingMaster: { body:'#5c6447',trim:'#433d2b',helm:'kettle',weapon:'javelins',throwKind:'stone',tabard:'#8a935f',size:0.9,gold:true,metal:'#8a9080' },
+  nomadJavRider: { body:'#8e7550',trim:'#41666a',helm:'turban',weapon:'javelins',throwKind:'javelin',horse:'#9b7956',horseMelee:'scimitar',light:true,sash:'#426a68',veil:'#d6c29b',size:0.8,gold:false,metal:'#9d947e' },
+  nomadJavRiderVet: { body:'#856c48',trim:'#3a5e62',helm:'turban',weapon:'javelins',throwKind:'javelin',horse:'#8a6a48',horseMelee:'scimitar',light:true,sash:'#3e6462',veil:'#d6c29b',size:0.84,gold:false,metal:'#9d947e' },
+  nomadJavRiderElite: { body:'#7a6040',trim:'#33585c',helm:'turban',weapon:'javelins',throwKind:'javelin',horse:'#7a5a3a',horseMelee:'scimitar',cape:'#3e6462',sash:'#c9a24a',veil:'#d6c29b',size:0.88,gold:true,metal:'#b0a68e' },
   forestWarrior: { body: '#527b3e', trim: '#304c27', helm: 'hood', weapon: 'sword', cape: '#739b4c', size: 0.78 },
   greatsword: { body: '#456d36', trim: '#263f20', helm: 'hood', weapon: 'greatsword', cape: '#729d45', gold: true, size: 0.9 },
   forestGuardian: { body: '#294f2b', trim: '#172e19', helm: 'crest', weapon: 'greatsword', cape: '#8cae4e', gold: true, size: 0.98 },
@@ -294,6 +304,7 @@ Object.assign(SPECS, {
   ironMarshal: { body: '#2a2c32', trim: '#b8902e', helm: 'crown', weapon: 'mace', shield: 'rect', cape: '#7a1414', gold: true, size: 1.08, metal: '#2a2c32', tabard: '#7a1e1a', plate: true },
 } satisfies Record<BaseKind, Spec>);
 for (const k of PLAY_BASES) SPECS[playKind(k)] = SPECS[k]; // a played foe kind is drawn as its foe
+for (const k of Object.keys(SPECS) as (keyof typeof SPECS)[]) if (!UNITS[k as UnitKind]) delete SPECS[k]; // 시험판 2's own kinds, where the edition has none
 for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefined) SPECS[k].throwKind ??= k==='axethrower'?'axe':k==='slinger'||k==='stoneSlinger'?'stone':'javelin';
 /** 설정 · 타격 표시: whether a struck figure glows red for a moment. */
 
