@@ -475,7 +475,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
     if (body) { u.hb = body; u.hp = u.maxHp *= body.hp; }
     if (rel(b, 'cloak') || h.equipment === 'cloak') u.hp = u.maxHp *= 1.15;
   }
-  for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, s.star ? MASTERY.power : 1, s.equipment); traitUnit(u, soldierMods(army.seed, s)); { const ts = [...(s.traits ?? []), ...(s.hidden ? [s.hidden] : [])]; if (ts.includes('bloodthirsty')) u.blood = true; if (ts.includes('shirker')) u.shirk = true; } if (s.hurt) { u.wounded = true; u.woundAt = s.wound; } if (s.star) u.star = true; } // 기질 · 흉터 · 부상의 종류 (a soldier's wound is its own kind)
+  for (const s of army.soldiers.filter((x) => (x.squad ?? 1) > 0)) { const u = addUnit(b, 'ally', s.kind, home, false, s.id, s.star ? MASTERY.power : 1, s.equipment); traitUnit(u, soldierMods(army.seed, s)); { const ts = CORE ? [] : [...(s.traits ?? []), ...(s.hidden ? [s.hidden] : [])]; if (ts.includes('bloodthirsty')) u.blood = true; if (ts.includes('shirker')) u.shirk = true; } if (s.hurt) { u.wounded = true; u.woundAt = s.wound; } if (s.star) u.star = true; } // 기질 · 흉터 · 부상의 종류 (a soldier's wound is its own kind)
   for (const u of b.units) {
     if (u.side !== 'ally') continue; // heroes too: a relic goes by what a unit does, not by rank
     const st = UNITS[u.kind];

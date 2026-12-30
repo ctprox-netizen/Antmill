@@ -470,6 +470,25 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
 };
 /** 시험판 2: every kind shown as one of three arms — on horse 기병, shooting or throwing 궁병, else 보병. */
 export const armOf = (k: UnitKind) => (UNITS[k].mounted ? '기병' : UNITS[k].ranged ? '궁병' : '보병');
+/** 시험판 2: the small chip under the arm — what the kind fights with. Kinds not listed are read from how they fight. */
+const WEAPON_CLASS: Partial<Record<UnitKind, string>> = {
+  conscript: '징집병', highlander: '징집병', woodsman: '징집병', marshRecruit: '징집병', nomadRecruit: '징집병',
+  spearman: '창병', pikeman: '창병', phalanx: '창병', swordsman: '검방패병',
+  axeman: '도끼병', warlord: '도끼병', berserker: '도끼병', shieldbearer: '방패병', ironclad: '방패병', ironwall: '방패병', hammerer: '망치병', armorBreaker: '망치병', mountainCrusher: '망치병',
+  skirmisher: '쌍검병', bladedancer: '쌍검병', windBlade: '쌍검병',
+  marshBill: '장병기병', marshGlaive: '장병기병', marshReaper: '장병기병', marshMace: '철퇴병', marshVeteranMace: '철퇴병', marshGuard: '철퇴병',
+  nomadSaber: '곡도병', nomadTwin: '곡도병',
+  crossbow: '석궁병', arbalest: '석궁병', coastBallista: '석궁병', hunter: '활병', longbow: '활병', marksman: '활병',
+  marshSling: '투석병', marshVeteranSling: '투석병', marshSlingMaster: '투석병', nomadJavelin: '투창병', nomadVeteranJav: '투창병', nomadEliteJav: '투창병',
+  lancer: '창기병', knight: '창기병', forestRider: '기마궁병', horseArcher: '기마궁병', eliteHorseArcher: '기마궁병',
+  nomadJavRider: '투척기병', nomadJavRiderVet: '투척기병', nomadJavRiderElite: '투척기병', nomadCamel: '낙타기병',
+};
+export const weaponOf = (k: UnitKind) => {
+  const st = UNITS[k], w = WEAPON_CLASS[k]; if (w) return w;
+  if (st.mounted) return st.ranged ? (st.ammo !== undefined ? '투척기병' : '기마궁병') : '창기병';
+  if (!st.ranged) return '';
+  return st.ammo !== undefined ? '투척병' : CROSSBOW_SHOTS.has(k) ? '석궁병' : '활병';
+};
 export const CORE_KINDS: readonly UnitKind[] = ['coastBallista', 'mountainCrusher', 'windBlade', 'forestRider', 'eliteHorseArcher', 'marshSlingMaster', 'nomadJavRider', 'nomadJavRiderVet', 'nomadJavRiderElite'];
 // 시험판 2 (최소 구성판): every people three lines, each to the fourth step, no two peoples sharing a function
 if (CORE) {

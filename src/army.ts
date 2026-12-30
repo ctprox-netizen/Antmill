@@ -6,7 +6,7 @@ import { BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REAL
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fixTraits } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
-import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, HERO_LOCAL, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
+import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_ROSTER, HERO_OFFER, HERO_LOCAL, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, HERO_GEAR, EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT, GEAR_TIER, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, drawEquipment, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
 import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
@@ -129,7 +129,7 @@ export function heroOffer(army: Army, village: Place): number[] {
   // a hero stays at one inn of a row: the villages beside this one (already looked at, or before it in the row) keep theirs
   const row = army.route.rows[at.row] ?? [];
   const elsewhere = new Set(row.flatMap((pl, c) => (pl === village || pl.type !== 'village' ? [] : pl.heroes ?? (c < at.col ? heroOffer(army, pl) : []))));
-  const free = HERO_DEFS.filter((d) => !army.heroes.some((h) => h.id === d.id) && !elsewhere.has(d.id));
+  const free = HERO_ROSTER.filter((d) => !army.heroes.some((h) => h.id === d.id) && !elsewhere.has(d.id));
   const common = free.filter((d) => d.region === null).map((d) => d.id), local = free.filter((d) => d.region === realm).map((d) => d.id);
   const picked: number[] = [];
   // each one staying: the realm's own at HERO_LOCAL odds, else a common hero (whichever side has none left, the other)
@@ -1256,7 +1256,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const recoveryAttempts: Report['recoveryAttempts'] = { fought: 0, reserve: 0 };
   const scarred: string[] = [], revealed: string[] = [];
   // 숨은 기질: a soldier's first fight shows what it is made of
-  for (const s of army.soldiers) if (s.hidden && res.xp.has(s.id)) { (s.traits ??= []).push(s.hidden); revealed.push(`${soldierLabel(s)}: ${TRAITS[s.hidden].name}`); faces.revealed!.push({ kind: s.kind, name: soldierLabel(s), trait: s.hidden }); delete s.hidden; }
+  for (const s of army.soldiers) if (!CORE && s.hidden && res.xp.has(s.id)) { (s.traits ??= []).push(s.hidden); revealed.push(`${soldierLabel(s)}: ${TRAITS[s.hidden].name}`); faces.revealed!.push({ kind: s.kind, name: soldierLabel(s), trait: s.hidden }); delete s.hidden; }
   const { named, nicknamed, first: firstName } = awardVeteranNames(army, res);
   // 계약 용병단: the contract is spent; now and then, a company that kept its nerve leaves one man behind, by name
   let mercs: Report['mercs'];

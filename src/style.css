@@ -9663,6 +9663,11 @@ body.letterbox::after { bottom: 0; transform-origin: bottom; }
 .class-chip.throw { color: #e8e1c8; background: #3b3726; border-color: #8e8559; }
 .class-chip.swap { color: #e2d4ff; background: #2f2547; border-color: #7a62b5; }
 .class-chips { margin-top: 2px; }
+/* 시험판 2: 보병 · 궁병 · 기병, and the weapon beneath */
+.class-chip.arm-foot { color: #f0dcb8; background: #43361f; border-color: #a08550; }
+.class-chip.arm-shot { color: #cdeab0; background: #24391b; border-color: #6c9a4a; }
+.class-chip.arm-horse { color: #e6d2f5; background: #35244a; border-color: #8a66b0; }
+.class-chip.weapon-chip { color: #d8d8d8; background: #2a2a2c; border-color: #6a6a70; }
 
 /* 호의가 있어야 고용되는 칸: 한눈에 잠긴 칸으로 (흐리게 + 가운데 자물쇠 + 문구) */
 #village .hire-cell.locked img { filter: grayscale(1) brightness(.45); }
@@ -9982,3 +9987,5 @@ body.core-ed #map-relics, body.core-ed #hud-relics, body.core-ed #hud-relic-togg
 body.core-ed #gear-shelf, body.core-ed #gear-tag, body.core-ed .shelf-relics, body.core-ed .sq-docs, body.core-ed .sq-docs-wrap,
 body.core-ed .doc-mini, body.core-ed .doc-burst, body.core-ed .doc-mark, body.core-ed .equipment-mark, body.core-ed .model-gear,
 body.core-ed .model-gear-off, body.core-ed .up-gear, body.core-ed .up-gear-ic, body.core-ed .inn-legend-tag, body.core-ed .legend-mark { display: none !important; }
+/* 시험판 2: the arm and weapon chips stand as tall as the skill chips beside them */
+.unit-card .traits .class-chip.arm-foot, .unit-card .traits .class-chip.arm-shot, .unit-card .traits .class-chip.arm-horse, .unit-card .traits .class-chip.weapon-chip { font-size: 16.5px; padding: 3px 11px; line-height: 20px; }

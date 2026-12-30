@@ -1,11 +1,11 @@
 {
   "name": "isles",
-  "version": "0.321.9",
+  "version": "0.321.10",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "ISLES_CORE=0 node --test src/*.test.ts && node --test src/core.test.ts",
+    "test": "ISLES_CORE=0 node --test src/battle.quick.test.ts src/battle.test.ts src/battleInput.test.ts src/battleWhy.test.ts src/boltQueue.test.ts src/campaign.test.ts src/chapter1Bosses.test.ts src/chapter1Campaign.test.ts src/chapter1Enemies.test.ts src/chapter1Story.test.ts src/chapter3Story.test.ts src/chapter4Clash.test.ts src/chapter4Coast.test.ts src/chapter4Convoy.test.ts src/chapter4Enemies.test.ts src/chapter4Integration.test.ts src/chapter4Street.test.ts src/chapter4Throne.test.ts src/counters.test.ts src/cursorState.test.ts src/escapeTutorial.test.ts src/factions.test.ts src/features.test.ts src/figure.test.ts src/heroSkills.test.ts src/hire.test.ts src/history.test.ts src/horsearcher.test.ts src/island.test.ts src/keymap.test.ts src/landingDeck.test.ts src/lane.test.ts src/lion.test.ts src/mapLayout.test.ts src/neckRig.test.ts src/patchnotes.test.ts src/prisoner.test.ts src/replay.test.ts src/reportedBugs.test.ts src/roles.test.ts src/route.test.ts src/runHistory.test.ts src/save.test.ts src/signature.test.ts src/skills.test.ts src/tacticCards.test.ts src/tower.test.ts src/unitRules.test.ts src/white.test.ts src/wolf.test.ts && node --test src/core.test.ts",
     "tauri": "tauri",
     "predev": "node tools/copy-title-assets.mjs",
     "prebuild": "node tools/copy-title-assets.mjs",

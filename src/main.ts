@@ -11,7 +11,7 @@ import { throneFor, throneHost, startThroneBattle, stepThroneBattle, throneStatu
 import { convoyFor, convoyHost, convoyCarts, convoyProgress, startConvoyBattle, stepConvoyBattle } from './chapter4Convoy.ts';
 import { clashFor, clashHost, startClashBattle, stepClashBattle, armyAlong, legionPeople, COMMANDER_NAME } from './chapter4Clash.ts';
 import { PATCH_NOTES } from './patchnotes';
-import { armOf, CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, RELIC_POOL, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
+import { armOf, weaponOf, CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, RELIC_POOL, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
@@ -27,7 +27,7 @@ import {
   battleMercs, asSoldierKind, deedRecord, } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
-import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
+import { COMMON_HEROES, HERO_ARM, HERO_ROSTER, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
 import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng, toWorld } from './hex.ts';
@@ -1313,7 +1313,7 @@ function codexQueue() {
     for (const k of T.specials) for (const t of [1, 2, 3]) at(k, t);
     codexJobs.set(`r:${r}`, jobs);
   }
-  codexJobs.set('heroes', HERO_DEFS.map((d) => () => portrait(d.kind, 0, heroZoom(d.kind), heroLook(d.id), 256)));
+  codexJobs.set('heroes', HERO_ROSTER.map((d) => () => portrait(d.kind, 0, heroZoom(d.kind), heroLook(d.id), 256)));
 }
 const idleCall = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 250 }) : setTimeout(f, 16));
 function warmCodex(first?: string) {
@@ -1504,7 +1504,7 @@ let codexFold = true;
 function renderCodex() {
   document.querySelector('.holder-pop')?.remove(); $('codex-body').onscroll = null;
   const fold = el('div', { className: 'codex-fold' });
-  $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['skills', '특수 기술'], ['traits', '기질'], ['relics', '유물'], ['doctrines', '교리'], ['equipment', '장비'], ['rules', '공격 규칙']] as const).filter(([t]) => !CORE || !['relics', 'doctrines', 'equipment'].includes(t)).flatMap(([t, name]) => {
+  $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['skills', '특수 기술'], ['traits', '기질'], ['relics', '유물'], ['doctrines', '교리'], ['equipment', '장비'], ['rules', '공격 규칙']] as const).filter(([t]) => !CORE || !['relics', 'doctrines', 'equipment', 'traits'].includes(t)).flatMap(([t, name]) => {
     const tab = el('button', { onpointerenter: () => warmCodex(t === 'foes' ? `r:${foeRealm}` : t === 'heroes' ? 'heroes' : t === 'units' ? `o:${treeOrigin}` : undefined), className: `${t === codexTab ? 'on' : ''}${(t === 'units' || t === 'foes') ? ` has-fold${t === codexTab && codexFold ? ' open' : ''}` : ''}`, onclick: () => { codexFold = t === codexTab ? !codexFold : true; codexTab = t; renderCodex(); } }, name);
     return t === codexTab && codexFold && (t === 'units' || t === 'foes') ? [tab, fold] : [tab];
   }));
@@ -1644,7 +1644,10 @@ function renderCodex() {
     const group = (title: string, ds: HeroDef[]) => [el('h3', { className: 'hero-gallery-h' }, title), el('div', { className: 'hero-gallery' }, ...ds.map((d) =>
       el('button', { type: 'button', className: 'hero-card-c', title: `${d.name} · ${d.weapon}`, onclick: () => { sfx.ui('open'); heroPage(d); } },
         el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(d.id), 256), alt: '' }), el('b', {}, d.name))))];
-    $('codex-body').replaceChildren(
+    if (CORE) { // 시험판 2: one hero for each weapon, by arm
+      $('codex-hint').textContent = `장수마다 무기가 하나씩, 겹치지 않음 · 공훈: 출전 ${MERIT.battles.join('/')}회 또는 처치 ${MERIT.kills.join('/')}`;
+      $('codex-body').replaceChildren(...(['보병', '궁병', '기병'] as const).flatMap((a) => group(`${a} 장수`, HERO_ROSTER.filter((d) => HERO_ARM.get(d.id) === a))));
+    } else $('codex-body').replaceChildren(
       ...group('공용 장수', HERO_DEFS.filter((d) => !d.region)),
       ...(['dead', 'bandits', 'pirates', 'north', 'south', 'west', 'white', 'lion', 'wolf'] as const).filter((r) => HERO_DEFS.some((d) => d.region === r)).flatMap((r) => group(`지역 장수 · ${REALMS[r].name}`, HERO_DEFS.filter((d) => d.region === r))));
   } else {
@@ -2094,7 +2097,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   box.replaceChildren(
     identity,
     // every card keeps the chips' row, so the numbers below start at the same height for a hero or a soldier
-    ...(one && army ? traitChips(one) : [el('div', { className: 'traits' }, h?.hurt ? tipChip('wound', '부상', '다음 전투에서 약해짐: 야영지·전투 후 회복') : tipChip('plain', '평범함', h ? '장수는 기질 대신 패시브·자동 기술을 가짐' : '타고난 기질 없음'))]),
+    ...(one && army ? traitChips(one) : [el('div', { className: 'traits' }, h?.hurt ? tipChip('wound', '부상', '다음 전투에서 약해짐: 야영지·전투 후 회복') : CORE ? '' : tipChip('plain', '평범함', h ? '장수는 기질 대신 패시브·자동 기술을 가짐' : '타고난 기질 없음'))]),
     ...extra, // promotions and 숙련 first: on a phone the stats below may run off the card
     // a group with 숙련 ★ among them (none picked out): their stronger numbers after a ★
     row('체력', shown('hp', 0, '', false, one || !stars ? '' : ` · ★${Math.round(now.hp * sp)}`), 'heart'),
@@ -2147,7 +2150,7 @@ function traitChips(s: Soldier): Node[] {
   const t = shownTraits(army.seed, s);
   const chip = tipChip;
   const named = (id: TraitId) => chip(traitClass(id), TRAITS[id].name, TRAITS[id].note);
-  const chips = [...(t.traits.length ? t.traits.map(named) : [chip('plain', '평범함', '타고난 기질 없음')]),
+  const chips = [...(t.traits.length ? t.traits.map(named) : CORE ? [] : [chip('plain', '평범함', '타고난 기질 없음')]),
     ...(t.hidden ? [chip('hidden', '?', '숨은 기질: 첫 출전 후 드러남')] : []), ...t.scars.map(named),
     ...(s.hurt ? [chip('wound', WOUNDS[s.wound ?? 'body'].name, WOUNDS[s.wound ?? 'body'].note)] : [])];
   return [el('div', { className: 'traits' }, ...chips)];
@@ -2409,7 +2412,7 @@ function renderPrep() {
     const minus = el('button', { type: 'button', className: 'prep-step', disabled: !n(k), ariaLabel: `${u.name} 빼기`, onclick: (e: MouseEvent) => { e.stopPropagation(); prep.kinds.splice(prep.kinds.indexOf(k), 1); renderPrep(); } }, '−');
     const plus = el('button', { type: 'button', className: 'prep-step', disabled: full, ariaLabel: `${u.name} 더하기`, onclick: (e: MouseEvent) => { e.stopPropagation(); prep.kinds.push(k); renderPrep(); stage('begin-stage', { kind: k }); } }, '+');
     return el('div', { className: `prep-soldier${n(k) ? ' on' : ''}`, onclick: () => stage('begin-stage', { kind: k }) },
-      el('img', { src: portrait(k, 0, u.mounted ? 2.4 : 3.3, 0, 256), alt: '' }), el('span', { className: 'who' }, el('b', {}, u.name), el('small', {}, `${origin} · ${u.ranged ? '원거리' : u.mounted ? '기병' : '근접'}`)),
+      el('img', { src: portrait(k, 0, u.mounted ? 2.4 : 3.3, 0, 256), alt: '' }), el('span', { className: 'who' }, el('b', {}, u.name), el('small', {}, CORE ? `${origin} · ${armOf(k)}${weaponOf(k) ? ` · ${weaponOf(k)}` : ''}` : `${origin} · ${u.ranged ? '원거리' : u.mounted ? '기병' : '근접'}`)),
       minus, el('em', {}, String(n(k))), plus);
   }));
   const same = prep.kinds.length === CAMPAIGN.startSoldiers && new Set(prep.kinds).size === 1;
@@ -3865,6 +3868,10 @@ addEventListener('blur', () => document.body.classList.remove('stats-open'));
 /** How a soldier fights, as relics and doctrines read it: 근접 or 원거리 병종, 투척 (its throws are 원거리 공격), 근접 전환 (a bow or
  *  crossbow that draws a blade close in: those blows are 근접 공격). One chip each, the same everywhere a soldier is shown. */
 function classChips(k: UnitKind) {
+  if (CORE) { // 시험판 2: the arm, then what it fights with
+    const arm = armOf(k), w = weaponOf(k), cls = arm === '기병' ? 'horse' : arm === '궁병' ? 'shot' : 'foot';
+    return [el('span', { className: `trait class-chip arm-${cls}`, title: `${arm}` }, arm), ...(w ? [el('span', { className: 'trait class-chip weapon-chip', title: w }, w)] : [])];
+  }
   // 투척 and 근접 전환 are 특수 기술 of their own (in the same row, after this): the one chip says only which 병종 it is
   const melee = meleeClass(k);
   return [el('span', { className: `trait class-chip ${melee ? 'melee' : 'ranged'}`, title: melee ? '근접 병종: 근접 병종 효과를 받음 (투척 병종 포함)' : '원거리 병종: 원거리 병종 효과를 받음 (활·석궁)' }, melee ? '근접 병종' : '원거리 병종')];
@@ -3874,7 +3881,7 @@ function hireCard(k: UnitKind, slot: HireSlot, cost: number, block: string | nul
   // 기질 as the status card has them: names only (a mouse on a cell's chip shows the note)
   const traits = slot.sold ? [] : [
     ...(slot.traits ?? []).map((t) => el('span', { className: `trait ${traitClass(t)}` }, TRAITS[t].name)),
-    ...(slot.traits && !slot.traits.length ? [el('span', { className: 'trait plain' }, '평범함')] : []),
+    ...(!CORE && slot.traits && !slot.traits.length ? [el('span', { className: 'trait plain' }, '평범함')] : []),
     ...(slot.hidden ? [el('span', { className: 'trait hidden' }, '?')] : []),
   ];
   const poor = !army.developerMode && !slot.sold && army.gold < cost;
@@ -4958,7 +4965,7 @@ function updateUnitPanel() {
     if (sold && army) {
       const t = shownTraits(army.seed, sold);
       for (const id of [...t.traits, ...t.scars]) chips.push(tipOf(el('span', { className: `up-chip ${traitClass(id)}` }, TRAITS[id].name), TRAITS[id].name, TRAITS[id].note));
-      if (!t.traits.length && !t.scars.length) chips.push(tipOf(el('span', { className: 'up-chip' }, '평범함'), '평범함', '타고난 기질 없음'));
+      if (!CORE && !t.traits.length && !t.scars.length) chips.push(tipOf(el('span', { className: 'up-chip' }, '평범함'), '평범함', '타고난 기질 없음'));
       if (t.hidden) chips.push(tipOf(el('span', { className: 'up-chip hidden-t' }, '숨은 기질 ?'), '숨은 기질', '첫 전투를 치르면 드러납니다'));
     }
     if (u.wounded) { const w = sold?.wound ? WOUNDS[sold.wound] : null; hurts.push(tipOf(el('span', { className: 'up-chip wound' }, w ? w.name : '부상'), w ? w.name : '부상', w ? w.note : '다친 채 출전: 약해짐')); }

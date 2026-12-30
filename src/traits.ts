@@ -2,6 +2,7 @@
 // its own, each healed wound maybe a scar. All drawn from their own seeded streams (the army's seed and the soldier's id or
 // the hiring cell), so they never move the campaign's own dice: the same run plays the same with or without them.
 import { rng } from './hex.ts';
+import { CORE } from './core.ts'; // 시험판 2: no 기질 at all (wounds stay)
 import { TRAIT, TRAITS, TRAIT_ALIAS, WOUNDS, type TraitId, type TraitMods, type WoundId } from './data.ts';
 
 export interface Born { traits: TraitId[]; hidden?: TraitId }
@@ -17,6 +18,7 @@ const clash = (a: TraitId, b: TraitId) => a === b || !!TRAITS[a].not?.includes(b
 
 /** A recruit's 기질 from a key (fixed: the same key always gives the same soldier). Now and then none at all (평범함). */
 export function bornTraits(key: number): Born {
+  if (CORE) return { traits: [] };
   const r = rng(Math.abs(Math.floor(key)) % 2147483646 + 1);
   for (let i = 0; i < 3; i++) r(); // the first draws of a fresh stream are close for close keys
   const from = (list: TraitId[], not?: TraitId) => { const ok = list.filter((t) => !not || !clash(t, not)); return ok[Math.floor(r() * ok.length)]; };
@@ -56,6 +58,7 @@ export function ensureTraits(seed: number, s: Traited & { id: number }) {
 }
 /** What the player can see of a soldier's 기질 (the hidden one stays a question mark). */
 export function shownTraits(seed: number, s: Traited & { id: number }): { traits: TraitId[]; hidden: boolean; scars: TraitId[] } {
+  if (CORE) return { traits: [], hidden: false, scars: [] };
   const b = s.traits ? { traits: s.traits, hidden: s.hidden } : bornTraits(soldierKey(seed, s.id));
   return { traits: b.traits, hidden: !!b.hidden, scars: s.scars ?? [] };
 }
@@ -63,7 +66,7 @@ export function shownTraits(seed: number, s: Traited & { id: number }): { traits
  *  and the wound it carries. known: only what the player knows of (the cards: a hidden 기질 must not show in the numbers). */
 export function soldierMods(seed: number, s: Traited & { id: number }, known = false): TraitMods {
   const b = s.traits ? { traits: s.traits, hidden: s.hidden } : bornTraits(soldierKey(seed, s.id));
-  const list = [...b.traits, ...(b.hidden && !known ? [b.hidden] : []), ...(s.scars ?? [])].map((t) => TRAITS[t].mods);
+  const list = CORE ? [] : [...b.traits, ...(b.hidden && !known ? [b.hidden] : []), ...(s.scars ?? [])].map((t) => TRAITS[t].mods);
   if (s.hurt) list.push(WOUNDS[s.wound ?? 'body'].mods);
   const m: TraitMods = {};
   for (const x of list) for (const k of Object.keys(x) as (keyof TraitMods)[]) m[k] = (m[k] ?? 0) + x[k]!;
@@ -78,6 +81,7 @@ export function rollWound(seed: number, id: number, island: number, n = 0): Woun
 }
 /** A wound heals: maybe a scar of its kind (not one already carried: each part and side scars once; no cap on how many). */
 export function rollScar(seed: number, s: Traited & { id: number }, island: number): TraitId | null {
+  if (CORE) return null;
   const scar = WOUNDS[s.wound ?? 'body'].scar;
   if ((s.scars ?? []).includes(scar)) return null;
   const r = rng((seed * 9001 + s.id * 7703 + island * 389) % 2147483646 + 1); r(); r();

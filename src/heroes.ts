@@ -2,6 +2,7 @@
 // 공용 장수는 어느 마을에서든, 지역 장수는 그 지역 마을에서만 고용할 수 있다. 시작 장수는 공용 장수 중에서 뽑는다.
 // 번호 1~5는 예전 장수(바르크·엘린·카이·미라·로탄)와 같아서, 예전 저장의 장수가 그대로 이어진다.
 import type { HeroKind, Realm } from './data.ts';
+import { CORE } from './core.ts';
 
 export interface HeroTrait { name: string; note: string }
 export interface HeroSkill extends HeroTrait { cooldown: number }
@@ -234,7 +235,17 @@ export const heroDef = (id: number) => HERO_DEFS.find((h) => h.id === id);
 export const heroLook = (id: number) => 100 + id;
 export const lookColor = (look: number | undefined) => look !== undefined && look >= 100 ? heroDef(look - 100)?.look ?? 0 : look ?? 0;
 /** 시작 장수와 어느 마을에서든 나오는 공용 장수. */
-export const COMMON_HEROES = HERO_DEFS.filter((h) => h.region === null);
+/** 시험판 2: no regional heroes; one hero for each weapon, none sharing one (the old faces and skills kept). */
+const CORE_HEROES: [number, string, '보병' | '궁병' | '기병'][] = [
+  [4, '창병', '보병'], [2, '검방패병', '보병'], [26, '도끼병', '보병'], [15, '방패병', '보병'], [6, '망치병', '보병'], [27, '쌍검병', '보병'], [17, '장병기병', '보병'], [13, '곡도병', '보병'],
+  [3, '활병', '궁병'], [5, '석궁병', '궁병'], [24, '투석병', '궁병'], [23, '투창병', '궁병'],
+  [25, '창기병', '기병'],
+];
+export const HERO_ARM = new Map<number, string>(CORE ? CORE_HEROES.map(([id, , a]) => [id, a]) : []);
+if (CORE) for (const [id, w] of CORE_HEROES) { const d = HERO_DEFS.find((h) => h.id === id)!; d.region = null; d.weapon = `${w} · ${d.weapon}`; }
+/** The heroes this edition offers and shows (the rest stay in the list only so an old save's hero still reads). */
+export const HERO_ROSTER = CORE ? CORE_HEROES.map(([id]) => HERO_DEFS.find((h) => h.id === id)!) : HERO_DEFS;
+export const COMMON_HEROES = HERO_ROSTER.filter((h) => h.region === null);
 /** 고용 비용: 장마다 오른다 (지역 장수도 같다). */
 export const HERO_HIRE = { base: 120, perChapter: 60 };
 export const heroHireCost = (chapter: number) => HERO_HIRE.base + Math.max(0, chapter - 1) * HERO_HIRE.perChapter;

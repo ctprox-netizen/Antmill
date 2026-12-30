@@ -63,3 +63,16 @@ test('시험판 2: every people has ten kinds, three lines each to the fourth st
   for (const k of ['marshSlingMaster', 'nomadJavRider', 'nomadJavRiderVet', 'nomadJavRiderElite'] as const) assert.ok(DIRECT_FIRE.has(k), k);
   assert.equal(armOf('nomadJavRider'), '기병'); assert.equal(armOf('coastBallista'), '궁병'); assert.equal(armOf('mountainCrusher'), '보병');
 });
+
+test('시험판 2: no 기질 born, shown or felt (wounds stay); one hero for each weapon, none regional', async () => {
+  if (!CORE) return;
+  const { bornTraits, shownTraits, soldierMods } = await import('./traits.ts');
+  const { HERO_ROSTER, COMMON_HEROES } = await import('./heroes.ts');
+  for (let k = 1; k < 200; k++) assert.deepEqual(bornTraits(k * 7919).traits, []);
+  const s = { id: 3, traits: ['brave'] as never[], scars: ['scarArm'] as never[], hurt: true, wound: 'body' as const };
+  assert.deepEqual(shownTraits(1, s).traits, []);
+  const m = soldierMods(1, s); assert.ok(Object.keys(m).length > 0, 'the wound still bites');
+  assert.equal(HERO_ROSTER.length, 13); assert.ok(HERO_ROSTER.every((d) => d.region === null));
+  assert.equal(COMMON_HEROES.length, 13);
+  const w = HERO_ROSTER.map((d) => d.weapon.split(' · ')[0]); assert.equal(new Set(w).size, w.length);
+});
