@@ -1,4 +1,5 @@
 // Screens, input and the game loop.
+import { CORE, CORE_OPEN } from './core.ts';
 import qrcode from 'qrcode-generator';
 import { registerSW } from 'virtual:pwa-register';
 import { LORE } from './lore.ts';
@@ -1127,19 +1128,19 @@ async function appUpdate(manual = false) {
   try {
     if (manual) updateStatus.textContent = '최신 버전을 확인하고 있습니다…';
     type Release = { tag_name: string; assets: { name: string; browser_download_url: string }[] };
-    // 개편 시험판: only its own releases (next-v…, published as pre-releases, so the 기존판's 'latest' never sees them)
+    // 시험판 2: only its own releases (core-v…, published as pre-releases, so the 기존판's 'latest' never sees them)
     const r = await fetch('https://api.github.com/repos/ctprox-netizen/Antmill/releases?per_page=30', { cache: 'no-store' }).catch(() => null);
     if (!r?.ok) throw new Error(r?.status === 403 ? 'GitHub 확인 횟수 초과. 잠시 후 다시 시도하세요.' : `GitHub 응답 오류 (${r?.status ?? '연결 실패'})`);
-    const rel = (await r.json() as Release[]).find((x) => x.tag_name.startsWith('next-v'));
+    const rel = (await r.json() as Release[]).find((x) => x.tag_name.startsWith('core-v')) // 시험판 2: only its own releases;
     if (!rel) { if (manual) updateStatusText(`현재 최신 버전입니다. (v${__VERSION__})`); return; }
-    const v = rel.tag_name.replace(/^next-v/, '');
+    const v = rel.tag_name.replace(/^core-v/, '');
     if (!newer(v, __VERSION__)) {
       if (manual) updateStatusText(`현재 최신 버전입니다. (v${__VERSION__})`);
       return;
     }
     const { invoke } = await import('@tauri-apps/api/core');
     const portable = await invoke<boolean>('is_portable'); // the single exe replaces itself, the installed game reinstalls
-    const setup = rel.assets.find(a => (portable ? a.name === 'Isles_next_portable.exe' : a.name.endsWith('-setup.exe')));
+    const setup = rel.assets.find(a => (portable ? a.name === 'Isles_core_portable.exe' : a.name.endsWith('-setup.exe')));
     if (!setup) throw new Error('새 버전 실행 파일을 찾지 못했습니다.');
     updateStatus.textContent = `새 버전 v${v} 다운로드 중… 완료되면 게임이 다시 열립니다.`;
     await invoke('install_update', { url: setup.browser_download_url });
@@ -2350,7 +2351,8 @@ function startNewMap(level = 1, peoples: Origin[] = PEOPLES) {
   army = newArmy(1, [], runSeed, undefined, peoples);
   army.level = level;
   // 입문 해금: a first run, or one asked to again; a run that ended before every system was open goes on from there next time
-  if (level === 0 && !developerUnlocked) { const seen = guideSeen(); if (guideReplay()) army.guide = []; else if (!hasPlayed() || (seen && seen.length < GUIDE_STEPS.length)) army.guide = seen ?? []; }
+  if (CORE) army.guide = [...CORE_OPEN]; // 시험판 2: the core systems only, for good
+  else if (level === 0 && !developerUnlocked) { const seen = guideSeen(); if (guideReplay()) army.guide = []; else if (!hasPlayed() || (seen && seen.length < GUIDE_STEPS.length)) army.guide = seen ?? []; }
   if (asc(level, 3)) army.gold = ASC.startGold; // 빈 주머니
   hardenRoute(army.route, level); // 마지막 관문
   if (developerUnlocked) enableDeveloperArmy(army);
@@ -2410,7 +2412,7 @@ function renderPrep() {
       minus, el('em', {}, String(n(k))), plus);
   }));
   const same = prep.kinds.length === CAMPAIGN.startSoldiers && new Set(prep.kinds).size === 1;
-  const soldierNote = `${prep.kinds.length}/${CAMPAIGN.startSoldiers}명 · ${same ? '같은 출신 셋: 출신 교리 1단계가 켜집니다' : '같은 출신 셋이면 출신 교리 1단계가 켜집니다'}`;
+  const soldierNote = CORE ? `${prep.kinds.length}/${CAMPAIGN.startSoldiers}명` : `${prep.kinds.length}/${CAMPAIGN.startSoldiers}명 · ${same ? '같은 출신 셋: 출신 교리 1단계가 켜집니다' : '같은 출신 셋이면 출신 교리 1단계가 켜집니다'}`;
   // 교리 묶음: one of three (not in 입문 before its doctrine step: picked for the soldiers then)
   const reach = reachOf(prep.kinds.length ? prep.kinds : prepRecruits()); // the soldiers picked, or (none yet) every recruit of the run
   const bundleRow = el('div', { className: 'prep-bundles' }, ...prep.bundles.map((id) => {
@@ -2613,9 +2615,10 @@ $('go').onclick = () => {
   army = newArmy(prep.hero, prep.kinds, runSeed, heroFace(prep.hero), peoples); // the five peoples picked before the voyage (a foe people among them) stay the run's
   army.level = level; army.route = route; // the level chosen and its route (마지막 관문) carry over to the army made here
   if (guide) army.guide = guide; // 입문 해금
+  if (CORE) army.guide = [...CORE_OPEN];
   if (asc(level, 3)) army.gold = ASC.startGold; // 빈 주머니
   if (dev) enableDeveloperArmy(army);
-  else { beginHistory(army); takeBundle(army, prep.bundle ?? bestBundle(prep.kinds)); } // 교리 묶음: picked, or (입문) the one the soldiers suit
+  else { beginHistory(army); if (!CORE) takeBundle(army, prep.bundle ?? bestBundle(prep.kinds)); } // 시험판 2: no doctrine bundle // 교리 묶음: picked, or (입문) the one the soldiers suit
   const first = pendingStartCol, row = pendingStartRow;
   pendingStartCol = -1; pendingStartRow = 0;
   enter(first, dev ? row : undefined);
@@ -3192,7 +3195,7 @@ function showVillage(v: Place) {
 /** 전설의 용사: what hiring one costs here (his people's recruit, a house's retainer, and the legend's own surcharge). */
 const legendPrice = (l: Legend) => hireCost(army, l.origin) + (isHouse(l.origin) ? HIRE.veteranExtra + nobleExtraAt(army.route.chapter) : 0) + LEGEND.extra;
 /** The legend at this inn, if one stays here (settled once per village, from the run's seed and the place). */
-const innLegend = (v: Place) => { const at = placeAt(army, v); return legendAt(army, v, localStorage, rng(army.seed * 7919 + army.route.chapter * 131 + at.row * 17 + at.col * 3)()); };
+const innLegend = (v: Place) => { if (CORE) return null; /* 시험판 2: no legends */ const at = placeAt(army, v); return legendAt(army, v, localStorage, rng(army.seed * 7919 + army.route.chapter * 131 + at.row * 17 + at.col * 3)()); };
 const legendRecord = (l: Legend) => `원정 ${l.wins.length}회 완수 (${l.wins.map((w) => `${w}단계`).join(' · ')}) · 전투 ${l.battles} · 처치 ${l.kills}`;
 /** 전설의 용사 on a 편성 card: a gold mark, so he is not lost among plain recruits of his kind. */
 const legendMark = (x: Soldier): Node[] => (x.legend ? [el('em', { className: 'legend-mark', title: '전설의 용사' }, '전설')] : []);

@@ -1,0 +1,39 @@
+// 시험판 2 — 최소 구성판: 꺼 둔 시스템이 원정 어디에서도 다시 나오지 않는다.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { newArmy, settle, guideDue, lootOffer, heroOffer } from './army.ts';
+import { makeRoute } from './route.ts';
+import { CORE, CORE_OPEN } from './core.ts';
+
+const army = () => { const a = newArmy(1, ['conscript', 'conscript', 'highlander', 'woodsman'], 7); a.guide = [...CORE_OPEN]; a.soldiers.forEach((s) => { s.squad = 1; }); return a; };
+const won = (a: ReturnType<typeof army>) => { const ids = a.soldiers.map((s) => s.id); return { won: true, kills: new Map(ids.map((i) => [i, 1])), xp: new Map(ids.map((i) => [i, 5])), heroKills: new Map(), fallen: [], fallenHeroes: [] }; };
+
+const t = CORE ? test : test.skip; // run as the full game (ISLES_CORE=0), these are skipped
+t('시험판 2: no road events on any chapter map', () => {
+  assert.ok(CORE);
+  for (let seed = 1; seed < 60; seed++) for (const ch of [1, 2, 3]) {
+    const r = makeRoute(seed, ch);
+    assert.ok(r.rows.flat().every((p) => p.type !== 'event'), `seed ${seed} 장 ${ch}`);
+  }
+});
+
+t('시험판 2: an elite and a boss pay no relic, gear or doctrine; plain spoils are recruits and gold', () => {
+  for (let seed = 1; seed < 30; seed++) {
+    const a = army(); a.seed = seed;
+    a.route.row = 4; a.route.rows[4][0] = { ...a.route.rows[4][0], type: 'elite', elite: a.route.rows[4][0].elite ?? 'raiders' as never };
+    a.route.col = 0;
+    settle(a, won(a) as never, false, false);
+    assert.equal(a.offer, undefined); assert.equal(a.relics.length, 0);
+    assert.ok(!Object.values(a.equipmentInventory ?? {}).some((n) => n), 'no gear');
+    for (const l of lootOffer(a)) assert.ok('recruit' in l || 'gold' in l, JSON.stringify(l));
+    assert.deepEqual(guideDue(a, true), []);
+  }
+  const b = army(); b.route.row = b.route.rows.length - 1;
+  settle(b, won(b) as never, true, false);
+  assert.equal(b.offer, undefined); assert.equal(b.docOffer, undefined); assert.equal(b.relics.length, 0);
+});
+
+t('시험판 2: villages offer no hero', () => {
+  const a = army();
+  for (const p of a.route.rows.flat()) if (p.type === 'village') assert.deepEqual(heroOffer(a, p), []);
+});

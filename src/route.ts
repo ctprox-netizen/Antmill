@@ -1,5 +1,6 @@
 // The route map of a chapter: paths that branch and meet across a grid of steps, left to right, ending at the general.
 // Pick one of the linked places in the next step. Pure.
+import { CORE } from './core.ts';
 import { PEOPLES, ORIGINS, NOBLE_COMPANY, REALM_ELITES, REALM_EVENTS, FIELD_LIST, fieldFor, FOES, GOAL, GOAL_LIST, realmsForChapter, MODE, MODE_LIST, ROUTE, SIG_OF, type BattleMode, type Realm, type EliteKind, type EventId, type Field, type GoalKind, type Origin, type RelicId, type UnitKind , type TraitId , CHAPTER_ONE_ALL } from './data.ts';
 import { rng } from './hex.ts';
 import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, equipmentTierForRow, type EquipmentId } from './equipment.ts';
@@ -209,6 +210,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
       if (type === 'village' && ROUTE.restRows.some((v) => v !== ROUTE.campRow && Math.abs(v - r) === 1)) type = 'battle';
       if (type === 'camp' && Math.abs(ROUTE.campRow - r) === 1) type = 'battle'; // no camp right before the sure one
     }
+    if (CORE && type === 'event') type = before.includes('village') ? 'battle' : 'village'; // 시험판 2: no road events; a village (or a fight) stands there
     p.type = type;
     if (type === 'village') { p.origin = peoples[Math.floor(rand() * peoples.length)]; stockVillage(p, r); }
     else if (type === 'camp') p.stock = 1;
@@ -366,6 +368,8 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
   rows.forEach((row, r) => row.forEach((p) => {
     if (amb() < ROUTE.ambushShare && p.type === 'battle' && !p.sig && r > 0 && r !== G && r < ROUTE.campRow && !ROUTE.fightRows.includes(r)) p.ambush = true;
   }));
+  // 시험판 2: whatever meeting the passes above left becomes a plain fight (road events are off)
+  if (CORE) { const fr = rng(seed * 6007 + chapter * 29); for (const row of rows) for (const q of row) if (q.type === 'event') { q.type = 'battle'; delete q.event; q.origin = null; q.stock = 0; q.field = fieldFor(realm, fr()); } }
   return { chapter, peoples, rows, row: -1, col: 0, trail: [], realm };
 }
 

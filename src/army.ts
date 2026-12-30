@@ -1,4 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
+import { CORE } from './core.ts';
 import { hasSkill } from './skills.ts';
 import { doctrineNear, openDoctrines, runDoctrines, DOCTRINES, DOCTRINE_LIST, DOCTRINE_BUNDLES, type BundleId, type DoctrineId , roleOf } from './doctrine.ts';
 import { BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
@@ -116,6 +117,7 @@ export const heroesLeft = (army: Army) => HERO_POOL.filter((h) => !army.heroes.s
 // ---------- hiring heroes in villages ----------
 /** The heroes a village offers: drawn once from the common heroes and those of the village's realm, none already with the army. */
 export function heroOffer(army: Army, village: Place): number[] {
+  if (CORE) return []; // 시험판 2: no hero beyond the first
   if (village.heroes) return village.heroes.filter((id) => !army.heroes.some((h) => h.id === id));
   // seeded by where the village stands, so 지도 제작자 can show who is staying there before the army arrives
   const at = placeAt(army, village);
@@ -251,7 +253,7 @@ export const GUIDE_DELEGATE_ROW = 2;
 export const guideOpen = (army: Pick<Army, 'guide'>, step: GuideStep) => !army.guide || army.guide.includes(step);
 /** The steps now due (in order, not yet opened): where the army stands, and whether it has just walked into a village. */
 export function guideDue(army: Army, inVillage = false): GuideStep[] {
-  if (!army.guide) return [];
+  if (!army.guide || CORE) return []; // 시험판 2: what is shut stays shut
   const ch = army.route.chapter, row = army.route.row;
   const due: Record<GuideStep, boolean> = {
     hire: inVillage || ch > 1,
@@ -1305,7 +1307,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const levelUps: Hero[] = army.heroes.filter((h) => meritBefore.has(h.id) && armyMerit(army, h) > meritBefore.get(h.id)!);
   const newHero = false; // heroes are hired in villages now; a boss pays a relic instead
   // 보스 전리품: the boss's own two spoils, one to choose (shown like an elite's spoils); none left, a relic as before
-  const bossPick = res.won && boss ? bossRelics(realmOf(army.route)).filter((r) => !owns(army, r)) : [];
+  const bossPick = res.won && boss && !CORE ? bossRelics(realmOf(army.route)).filter((r) => !owns(army, r)) : [];
   if (bossPick.length) army.offer = bossPick;
   // 교리 각성: beside the boss's relics, three doctrines to awaken (their third step); first one a squad of this fight already
   // stood at the third step of, waiting on it, else the one the muster is nearest; not after the last boss
@@ -1314,7 +1316,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
     const d = bossDoctrineOffer(army, fieldedKinds, waiting, doctrineCtx(army, res.empty), realmOf(army.route));
     if (d.length) army.docOffer = d;
   }
-  const bossRelic = res.won && boss && !bossPick.length ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;
+  const bossRelic = res.won && boss && !bossPick.length && !CORE ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;
   if (bossRelic) take(army, bossRelic);
   // the prisoner joins if there is room (with none, it is set free and goes home)
   const recruitPool = availablePrisoners(army);
@@ -1331,7 +1333,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   // spoils: an elite's to choose from, now and then one from a plain island
   let found: RelicId | null = null;
   let foundEquipment: EquipmentId | null = null;
-  if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer + (hasOp(army, 'dealer') ? PERK_FX.dealerSpoils : 0), army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
+  if (res.won && elite && !CORE) army.offer = offer(army, RELIC_DROP.eliteOffer + (hasOp(army, 'dealer') ? PERK_FX.dealerSpoils : 0), army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
   else if (res.won && !boss && !story) army.loot = lootOffer(army, goal); // 일반 전투 전리품: one of three, chosen after the report
   const equipmentReward = res.won && !story && elite && guideOpen(army, 'gear') ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss, (id) => anyWears(army, id)) : null;
   if (equipmentReward) { foundEquipment = equipmentReward; const stock = army.equipmentInventory ??= {}; stock[foundEquipment] = (stock[foundEquipment] ?? 0) + 1; }

@@ -1,5 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
+import { CORE } from './core.ts';
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, DOCTRINE_LIST, DOCTRINE_TEST, SHATTER, DOC_RULE, SQUAD_FULL, doctrineCount, mergeFx, openDoctrines, squadDoctrines, roleOf, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, hitKind, type Tally, type TacticKind } from './battleWhy.ts';
@@ -2387,7 +2388,7 @@ function setDoctrine(b: Battle, army: Army) {
   const sent = b.units.filter((u) => u.side === 'ally' && !u.hero && u.armyId > 0);
   b.empty = Math.max(0, musterFor(b.island.field, army.route.chapter, army.route.row) - sent.length);
   b.deedKills = { mace: 0, axe: 0 };
-  if (DOCTRINE_TEST.off) return;
+  if (DOCTRINE_TEST.off || CORE) return; // 시험판 2: no doctrine
   const awake = (army.doctrines ?? []).filter((d) => DOCTRINES[d]), open = armyDoctrines(army); // 교리 묶음: the run's own (an awakened one is open, whatever its deed)
   const squads = new Map<number, Unit[]>();
   for (const u of sent) squads.set(u.squad ?? 1, [...(squads.get(u.squad ?? 1) ?? []), u]);
