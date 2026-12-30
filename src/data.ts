@@ -860,7 +860,7 @@ export const SHORT: Partial<Record<UnitKind, string>> = {
 /** What a field's dead mostly are on the nth island, by the field's own table: its two biggest shares already risen. */
 export const lineup = (field: Field, n: number, realm: Realm = 'dead') =>
   (Object.entries(fieldMix(realm, field)) as [UnitKind, number][])
-    .filter(([k]) => n >= (WAVES.from[k] ?? 1)).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => `${SHORT[k]}(${BANE[k]})`);
+    .filter(([k]) => n >= (WAVES.from[k] ?? 1)).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => (BANE[k] ? `${SHORT[k]}(${BANE[k]})` : SHORT[k])); // one with no bane set shows its name alone (it once read '(undefined)')
 
 // 상성 groups of the army (heroes included)
 const isSpear = (k: UnitKind) => !!UNITS[k].antiCharge;
@@ -881,6 +881,29 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   crownHeavy: { bane:'도끼', hits:isAxe, mul:1.8 },
   crownKnight: { bane:'창', hits:isSpear, mul:2, prey:'원거리', preys:isShooter, preyMul:1.6 },
   crownGuard: { bane:'도끼', hits:isAxe, mul:1.8, prey:'기병', preys:isRider, preyMul:1.6 },
+  // 1장 도적단·해적단 (0.246.11): their banes, by each one's own note and the 정예 전술's advice, as the dead's are set
+  banditThug: { bane: '기병', hits: isRider, mul: 1.5 },
+  banditRaider: { bane: '활', hits: isBow, mul: 1.5 },
+  banditKnife: { bane: '창', hits: isSpear, mul: 1.8 },
+  banditArcher: { bane: '기병·방패', hits: isRider, mul: 1.8 },
+  banditShield: { bane: '도끼', hits: isAxe, mul: 2 },
+  banditAssassin: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.4 },
+  banditAxe: { bane: '활', hits: isBow, mul: 1.8 },
+  banditHunter: { bane: '기병·방패', hits: isRider, mul: 1.6 },
+  banditDeserter: { bane: '석궁·투척', hits: isBolt, mul: 2 },
+  banditBlade: { bane: '창', hits: isSpear, mul: 1.6, prey: '원거리', preys: isShooter, preyMul: 1.4 },
+  banditRavenXbow: { bane: '기병·방패', hits: isRider, mul: 1.6 },
+  pirateSwab: { bane: '기병', hits: isRider, mul: 1.5 },
+  pirateDeckhand: { bane: '활', hits: isBow, mul: 1.5 },
+  pirateCutlass: { bane: '창', hits: isSpear, mul: 2 },
+  pirateShield: { bane: '도끼', hits: isAxe, mul: 2 },
+  pirateHarpoon: { bane: '기병·방패', hits: isRider, mul: 1.8 },
+  pirateCrossbow: { bane: '기병·방패', hits: isRider, mul: 1.8 },
+  pirateTwins: { bane: '창', hits: isSpear, mul: 1.8 },
+  pirateBoarder: { bane: '창', hits: isSpear, mul: 1.8 },
+  pirateDuelist: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
+  pirateMarksman: { bane: '기병·방패', hits: isRider, mul: 1.6 },
+  pirateBoatswain: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
   charger: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
   shieldSkel: { bane: '도끼·기병', hits: (k) => isAxe(k) || isRider(k), mul: 1.6 },
   archerSkel: { bane: '기병·방패', hits: isRider, mul: 1.8 },
