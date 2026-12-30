@@ -14,7 +14,7 @@ import { CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind,
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
   HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
-  heroFace, settle, capsOf, doctrineCtx, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
+  heroFace, settle, takeLoot, type Loot, capsOf, doctrineCtx, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, armyDoctrines, takeBundle, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, squadsOpen, fitSquads, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment,
   hireBoard, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
@@ -717,7 +717,7 @@ $('continue').onclick = () => {
   if (!army.developerMode) for (const id of EQUIPMENT_LIST) if ((army.equipmentInventory?.[id] ?? 0) > 0 || [...army.soldiers,...army.heroes].some((x) => x.equipment === id)) noteEquipment(localStorage, id);
   runSeed = army.seed;
   const p = here();
-  if (army.offer?.length) showSpoils();
+  if (spoilsDue()) showSpoils();
   else if (saved.at === 'here' && p) p.type === 'village' ? showVillage(p) : p.type === 'camp' || p.type === 'event' ? showStop(p) : showSetup(true);
   else if (nextChapterDue()) void enterNextChapter();
   else showMap();
@@ -3516,7 +3516,7 @@ $('leave').onclick = () => {
     return practiceMap();
   }
   if (practiceStage === 'camp' || practiceStage === 'roster') return;
-  if (spoils) { choose(army, null); spoils = false; $('leave').textContent = '떠나기'; }
+  if (spoils) { if (army.loot?.length) takeLoot(army, null); else choose(army, null); spoils = false; $('leave').textContent = '떠나기'; keep('map'); }
   if (nextChapterDue()) return enterNextChapter();
   showMap();
 };
@@ -3934,11 +3934,34 @@ function relicAtWork(r: RelicId) {
   window.setTimeout(() => pop.remove(), 2200);
 }
 
-/** An elite's spoils: one of three, or none. */
+/** An elite's spoils (or a plain fight's), still to choose. */
+const spoilsDue = () => !!army.offer?.length || !!army.loot?.length;
+/** 일반 전투 전리품: three cards in the road's picture-book frame — a relic, a piece of gear, a recruit or gold — one to take, or none. */
+function showLoot() {
+  const loot = army.loot ?? [];
+  $('village-title').textContent = '승리 · 전리품';
+  stopPurse();
+  const card = (l: Loot): BookCard => {
+    if ('relic' in l) { const d = RELICS[l.relic]; return { art: RELIC_ART[l.relic], title: d.name, chips: [{ t: `유물 · ${tierName(d.tier)}`, c: 'b' }, { t: d.note, c: 'g' }, ...(d.cost ? [{ t: `대신 ${d.cost}`, c: 'r' as const }] : [])] }; }
+    if ('gear' in l) { const e = EQUIPMENT[l.gear]; return { art: `<span class="equipment-icon loot-gear" style="background-image:${equipArt(l.gear).replace(/"/g, "'")}, radial-gradient(circle at 50% 40%, #5d4a32, #1d140b)"></span>`, title: e.name, chips: [{ t: `장비 · ${EQUIPMENT_TIER_NAME[e.tier]}`, c: 'b' }, { t: e.note, c: 'g' }] }; }
+    if ('recruit' in l) { const u = UNITS[l.recruit]; return { art: `<img class="loot-face" src="${portrait(l.recruit, u.tier ?? 1, u.mounted ? 2.4 : 3.0)}" alt="">`, title: `신병 · ${u.name}`, chips: [{ t: '병사 1명 합류', c: 'b' }, { t: `합류 후 ${army.soldiers.length + 1}/${armyCap(army)}명`, c: 'n' }] }; }
+    return { ic: 'sack', title: '금화 자루', chips: [{ t: `금 +${l.gold}`, c: 'g' }] };
+  };
+  const said = (l: Loot) => 'relic' in l ? `${RELICS[l.relic].name} 획득` : 'gear' in l ? `${EQUIPMENT[l.gear].name} 획득 · 부대 관리에서 입힐 수 있다` : 'recruit' in l ? `${UNITS[l.recruit].name} 합류` : `금 +${l.gold}`;
+  bookStop({ art: 'assets/ui/scene-spoils.webp', kicker: `${REALMS[realmOf(army.route)].name} · 전리품`, line: '싸움이 끝난 들판에 쓸 만한 것이 남았다', text: '다 챙길 수는 없다. 지금 부대에 가장 필요한 것 하나를 고른다.',
+    tag: '전리품', lead: '셋 중 하나를 고르세요. 건너뛸 수도 있습니다.', go: '챙기기', cards: loot.map(card),
+    onGo: (i) => { const l = loot[i]; takeLoot(army, i); if (!army.developerMode && 'relic' in l) noteRelic(localStorage, l.relic); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(said(l)); if (nextChapterDue()) { void enterNextChapter(); return; } showMap(); },
+    resultHead: '', result: '' });
+  $('leave').textContent = '건너뛰기';
+}
 let spoils = false;
 function showSpoils() {
   document.getElementById('village-shop-btn')?.remove();
   show('village');
+  if (!army.offer?.length && army.loot?.length) {
+    $('village').classList.remove('ev-book', 'ev-open', 'village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'doc-spoils');
+    spoils = true; showLoot(); return;
+  }
   $('village').classList.remove('ev-book', 'ev-open', 'village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event');
   $('village').classList.add('elite-spoils', 'road-event');
   spoils = true;
@@ -4186,7 +4209,7 @@ $('back').onclick = () => {
     return;
   }
   const from = setupFrom; setupFrom = null;
-  if (!beforeBattle && from === 'spoils' && army.offer?.length) return showSpoils();
+  if (!beforeBattle && from === 'spoils' && spoilsDue()) return showSpoils();
   if (!beforeBattle && from && from !== 'spoils') return from.type === 'village' ? showVillage(from) : showStop(from);
   if (unchoose(army.route)) keep('map'); showMap();
 };
@@ -5770,6 +5793,7 @@ function finish(won: boolean) {
   const readyBefore = new Set(army.soldiers.filter((x) => promotions(x).length));
   if (won && battle.boss && !practiceStage) beatBosses(battle.units.filter((u) => u.side === 'enemy' && u.gen).map((u) => u.kind)); // 보스 패턴 안내: this one is known now
   const rep = settle(army, res, battle.boss, battle.elite, battle.goal, storyFight);
+  if (practiceStage || tutorial) army.loot = undefined; // the lessons teach the spoils on their own path
   let opened: DoctrineId[] = [];
   if (rep.deed && !army.developerMode) { // 해금 기록: a deed done opens its doctrine for good
     const book = loadDeeds(localStorage); opened = judgeDeeds(book, rep.deed);
@@ -5862,7 +5886,7 @@ function finish(won: boolean) {
         ...(!rep.rescued && battle.elite ? [line('', '포로 구출 · 자리 없어 귀환')] : []),
         ...(rep.grown ? [line('up', `부대 성장: 정원 ${capsAt(army.route.chapter, GOAL.row + 1).army}명 · 출전 ${capsAt(army.route.chapter, GOAL.row + 1).muster}명`)] : []),
         ...(rep.noble === 'full' ? [line('', `${UNITS[ORIGINS[houseOf(realmOf(army.route))].recruit].name} · 자리 없어 합류 못 함`)] : []),
-        ...(army.offer?.length ? [line('up', '정예 전리품: 다음에 선택')] : [])));
+        ...(army.offer?.length ? [line('up', '정예 전리품: 다음에 선택')] : army.loot?.length ? [line('up', '전리품: 다음에 셋 중 하나 선택')] : [])));
   });
   if (won && rep.found) steps.push(() => {
     page('전리품', sealedLoot(rep.found!, () => { next.disabled = false; }));
@@ -5873,7 +5897,7 @@ function finish(won: boolean) {
     next.disabled = true;
   });
   let at = 0;
-  const finalLabel = army.offer?.length ? '전리품 고르기' : '지도로 돌아가기';
+  const finalLabel = spoilsDue() ? '전리품 고르기' : '지도로 돌아가기';
   const label = (t: string) => { next.innerHTML = t === '지도로 돌아가기' ? `${icon('map')}${t}` : t; };
   const crest = (on: boolean) => { $('end').classList.toggle('won', on); $('end-crest').hidden = !on; };
   endStep = () => {
@@ -5911,7 +5935,7 @@ function armMercs() {
 }
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let endStep = () => false;
-$('next').onclick = () => { if (endStep()) return; if (army.offer?.length) return showSpoils(); if (nextChapterDue()) return enterNextChapter(); showMap(); };
+$('next').onclick = () => { if (endStep()) return; if (spoilsDue()) return showSpoils(); if (nextChapterDue()) return enterNextChapter(); showMap(); };
 /** 전역 기록의 적 구성: every foe that came on (those raised mid-fight, a hunt's marked ones, the boss) and those still to come, never fewer of a kind than the planned host. */
 function enemiesMet(b: Battle, planned: UnitKind[]): UnitKind[] {
   const n = new Map<UnitKind, number>(), add = (k: UnitKind, m: Map<UnitKind, number>) => m.set(k, (m.get(k) ?? 0) + 1);

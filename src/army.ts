@@ -1,12 +1,12 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
 import { doctrineNear, openDoctrines, runDoctrines, DOCTRINES, DOCTRINE_LIST, DOCTRINE_BUNDLES, type BundleId, type DoctrineId , roleOf } from './doctrine.ts';
-import { BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fixTraits } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, HERO_LOCAL, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, HERO_GEAR, EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT, GEAR_TIER, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, HERO_GEAR, EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT, GEAR_TIER, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, drawEquipment, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
 import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; led?: number; /* 부대장: kills by the soldiers of the squad this hero led */ survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number; carried?: boolean; stops?: number; saves?: number; held?: number; clutch?: number } // 활약: charges stopped, comrades saved, battles it held the line, battles it came back from near death // carried: a legend's, begun from his record of every run before
@@ -37,6 +37,7 @@ export interface Army {
   relics: RelicId[];
   equipmentInventory?: Partial<Record<EquipmentId, number>>;
   offer?: RelicId[]; // an elite's spoils, still to choose from (kept in the save, so a reload does not lose them)
+  loot?: Loot[]; // 일반 전투 전리품: a plain fight's three cards, one to take or none (kept in the save like the elite's)
   formation?: Partial<Record<UnitKind, Formation>>; // 진형 by kind: only in 0.70–0.71 saves (each soldier and hero now holds its own)
   rep?: Partial<Record<Origin, number>>; // 출신 평판
   peoples?: Origin[]; // 이번 원정의 다섯 세력 (적 세력 플레이어블 포함); none: the five islanders
@@ -714,6 +715,32 @@ export function fits(army: Army, r: RelicId): boolean {
 }
 
 /** n relics to choose among, by the given tier odds, all different; with `fit`, one of them suits the army if any can. */
+/** 일반 전투 전리품 (0.320.0): a card of a plain fight's spoils. */
+export type Loot = { relic: RelicId } | { gear: EquipmentId } | { recruit: UnitKind } | { gold: number };
+/** The three cards a plain win offers: a relic now and then (else a second piece of gear), a piece of gear someone can wear,
+ *  and a recruit of the road's peoples while there is room (else gold). Before the guide opens relics and gear, recruit and gold alone. */
+export function lootOffer(army: Army, goal?: GoalKind): Loot[] {
+  const out: Loot[] = [], wear = (id: EquipmentId) => anyWears(army, id);
+  const gearOpen = guideOpen(army, 'gear'), relicOpen = guideOpen(army, 'relic');
+  const gear = () => { for (let k = 0; k < 6; k++) { const id = drawEquipment(army.rand, equipmentTierForRow(army.route.row), wear); if (!out.some((l) => 'gear' in l && l.gear === id)) return id; } return null; };
+  if (relicOpen && army.rand() < LOOT.relic + (goal === 'seal' ? GOAL.sealRelic : 0)) { const r = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (r) out.push({ relic: r }); }
+  if (gearOpen) { const g = gear(); if (g) out.push({ gear: g }); }
+  if (gearOpen && out.length < 2) { const g = gear(); if (g) out.push({ gear: g }); }
+  const peoples = routePeoples(army.route);
+  if (hasRoom(army) && peoples.length) out.push({ recruit: ORIGINS[peoples[Math.floor(army.rand() * peoples.length)]].recruit });
+  if (out.length < 3) out.push({ gold: Math.round(LOOT.gold * rewardMul(army.route.chapter) * fightPay(army.route.chapter)) });
+  return out;
+}
+/** Take one card of a plain fight's spoils (or none, with null). */
+export function takeLoot(army: Army, i: number | null) {
+  const l = i === null ? undefined : army.loot?.[i];
+  army.loot = undefined;
+  if (!l) return;
+  if ('relic' in l) take(army, l.relic);
+  else if ('gear' in l) { const stock = army.equipmentInventory ??= {}; stock[l.gear] = (stock[l.gear] ?? 0) + 1; }
+  else if ('recruit' in l) { if (hasRoom(army)) addRecruit(army, l.recruit); }
+  else army.gold += l.gold;
+}
 export function offer(army: Army, n: number, odds: number[], fit = false): RelicId[] {
   const out: RelicId[] = [];
   for (let i = 0; i < n; i++) { const r = draw(army, tierOf(army, odds), out); if (r) out.push(r); }
@@ -1305,8 +1332,8 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   let found: RelicId | null = null;
   let foundEquipment: EquipmentId | null = null;
   if (res.won && elite) army.offer = offer(army, RELIC_DROP.eliteOffer + (hasOp(army, 'dealer') ? PERK_FX.dealerSpoils : 0), army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
-  else if (res.won && !boss && !story && guideOpen(army, 'relic') && army.rand() < RELIC_DROP.battle + (goal === 'seal' ? GOAL.sealRelic : 0)) { found = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (found) take(army, found); }
-  const equipmentReward = res.won && !story && guideOpen(army, 'gear') ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss, (id) => anyWears(army, id)) : null;
+  else if (res.won && !boss && !story) army.loot = lootOffer(army, goal); // 일반 전투 전리품: one of three, chosen after the report
+  const equipmentReward = res.won && !story && elite && guideOpen(army, 'gear') ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss, (id) => anyWears(army, id)) : null;
   if (equipmentReward) { foundEquipment = equipmentReward; const stock = army.equipmentInventory ??= {}; stock[foundEquipment] = (stock[foundEquipment] ?? 0) + 1; }
   // 포로 징집: now and then one of the host felled is taken and joins as a soldier (its played-side kind), waiting at camp, while there is room
   const captured: UnitKind[] = [];

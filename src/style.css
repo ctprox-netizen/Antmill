@@ -8560,6 +8560,8 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 #setup .setup-tactic i { font-style: normal; color: #ffd36a; text-align: center; } #setup .setup-tactic small { color: #c9b48a; }
 /* 그림책 틀의 유물 아이콘: the relic's own picture inside the round frame */
 #village.ev-book .evb-ic.evb-relic { display: grid; place-items: center; overflow: hidden; }
+#village.ev-book .evb-ic.evb-relic img.loot-face { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; border-radius: 50%; display: block; }
+#village.ev-book .evb-ic.evb-relic .loot-gear { width: 100%; height: 100%; border-radius: 50%; background-size: 78% auto, cover; background-position: center; background-repeat: no-repeat; display: block; }
 #village.ev-book .evb-ic.evb-relic svg { width: 70%; height: 70%; }
 #unit-panel .up-row .up-chips { flex-wrap: nowrap; overflow: hidden; min-height: 17px; }
 #unit-panel .up-chip { white-space: nowrap; flex-shrink: 0; }

@@ -2006,6 +2006,9 @@ export const MEETING = {
   heal: 2, // and up to this many of the hurt are well again once the meeting is done
   goldPerRow: 0.06, // a meeting's gold grows with the road, as a fight's does (more foes, more coin): +6% each step of the chapter
 };
+/** 일반 전투 전리품 (0.320.0): a plain win offers three cards, one to take. relic: the share of offers with a relic card
+ *  (the 40% relic and 30% gear that once came on their own are gone); gold: the purse card's pay at 1장, when no recruit fits. */
+export const LOOT = { relic: 0.5, gold: 30 };
 export const RELIC_DROP = {
   battle: 0.4, battleTiers: [0.9, 0.1, 0], // a plain island won: now and then one, nearly always common
   eliteOffer: 3, eliteTiers: [0.5, 0.42, 0.08], eliteTiersLate: [0.3, 0.5, 0.2], lateRow: 5, // an elite: choose one of three, richer late in the chapter

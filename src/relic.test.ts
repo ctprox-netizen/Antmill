@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeIsland } from './island.ts';
-import { armyCap, canChoose, choose, fits, hireCost, meet, newArmy, offer, price, settle, take, wares, type Army } from './army.ts';
+import { armyCap, canChoose, choose, fits, hasRoom, hireCost, takeLoot, meet, newArmy, offer, price, settle, take, wares, type Army } from './army.ts';
 import { hurt, startBattle } from './battle.ts';
-import { CAMPAIGN, EVENTS, RELICS, RELIC_DROP, RELIC_LIST, UNITS } from './data.ts';
+import { CAMPAIGN, EVENTS, RELICS, RELIC_DROP, RELIC_LIST, LOOT, UNITS } from './data.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { load, save } from './save.ts';
 import type { Place } from './route.ts';
@@ -49,10 +49,29 @@ test('how often each tier turns up: about three relics a run, a legendary one no
   let t3 = 0;
   for (let seed = 1; seed <= 400; seed++) t3 += offer(newArmy(1, ['conscript'], seed), 3, RELIC_DROP.eliteTiersLate).some((r) => RELICS[r].tier === 3) ? 1 : 0;
   assert.ok(t3 > 120 && t3 < 280, `${t3}`);
-  // a plain win drops a common one some of the time
-  let found = 0;
-  for (let seed = 1; seed <= 400; seed++) { const a = newArmy(1, ['conscript'], seed); if (settle(a, won, false).found) found++; }
-  assert.ok(Math.abs(found / 400 - RELIC_DROP.battle) < 0.08, `${found}`);
+  // 일반 전투 전리품: a plain win drops nothing on its own; it offers three cards, a relic among them about half the time
+  let withRelic = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const a = newArmy(1, ['conscript'], seed), r = settle(a, won, false);
+    assert.equal(r.found, null); assert.equal(r.foundEquipment, null); assert.equal(a.relics.length, 0);
+    assert.equal(a.loot?.length, 3, 'three cards');
+    assert.equal(new Set(a.loot!.map((l) => Object.keys(l)[0] + JSON.stringify(l))).size, 3, 'no card twice');
+    if (a.loot!.some((l) => 'relic' in l)) withRelic++;
+  }
+  assert.ok(Math.abs(withRelic / 400 - LOOT.relic) < 0.08, `${withRelic}`);
+});
+
+test('일반 전투 전리품: one card taken, or none; a recruit only while there is room', () => {
+  const a = newArmy(1, ['conscript'], 3); settle(a, won, false);
+  const i = a.loot!.findIndex((l) => 'recruit' in l), n = a.soldiers.length;
+  assert.ok(i >= 0, 'room in a fresh army: a recruit card');
+  takeLoot(a, i); assert.equal(a.soldiers.length, n + 1); assert.equal(a.loot, undefined);
+  const b = newArmy(1, ['conscript'], 3); settle(b, won, false); const gold = b.gold, relics = b.relics.length;
+  takeLoot(b, null); assert.equal(b.loot, undefined); assert.equal(b.gold, gold); assert.equal(b.relics.length, relics);
+  const c = newArmy(1, ['conscript'], 3); while (hasRoom(c)) c.soldiers.push({ ...c.soldiers[0], id: 500 + c.soldiers.length });
+  settle(c, won, false);
+  assert.ok(!c.loot!.some((l) => 'recruit' in l) && c.loot!.some((l) => 'gold' in l), 'a full army: gold in the recruit\'s place');
+  const g = c.loot!.findIndex((l) => 'gold' in l), before = c.gold; takeLoot(c, g); assert.ok(c.gold > before);
 });
 
 test('relics that change the army: a wagon makes room, the levy roll cheapens hiring, the crown helm acts in battle', () => {
