@@ -362,7 +362,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   lionBanner: { name: '사자기 기수', herald: true, hp: 60, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.8, def: 3, note: '황금사자 군기. 근처 왕가군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
   lionHoundmaster: { name: '사냥개 조련사', charge: true, recharge: true, stunHit: 0.2, hp: 70, dmg: 11, cooldown: 0.95, range: MELEE, speed: 3.2, def: 1, eva: 15, note: '싸움이 붙으면 사냥개 2마리를 풀어 궁수를 몰아침. 빠름, 첫 타 2배, 물리면 잠깐 경직' },
   lionHound: { name: '사냥개', stunHit: 0.25, hp: 30, dmg: 6, cooldown: 0.7, range: MELEE, speed: 4.6, def: 0, eva: 20, note: '조련사가 풀어 놓는 사냥개. 아주 빠르고 궁수부터 물어뜯음, 물리면 잠깐 경직. 처치해도 보상 없음' },
-  lionCommander: { name: '사자 기사단장', mounted: true, shield: 0.55, hp: 760, dmg: 19, cooldown: 1.6, range: MELEE + 0.45, speed: 2.1, def: 6, note: '장 보스. 기사 횡대 돌격·결투 지목·사자 군기 함성, 육상 증원' },
+  lionCommander: { name: '사자 기사단장', mounted: true, shield: 0.55, hp: 700, dmg: 19, cooldown: 1.6, range: MELEE + 0.45, speed: 2.1, def: 6, note: '장 보스. 기사 횡대 돌격·결투 지목·사자 군기 함성, 육상 증원' },
   // 잿빛 장원 가문: knights who lost their land and horses to the lion, on foot with the poleaxe; it splits plate and staggers
   ashenRetainer: { name: '잿빛 장원 종사', tier: 2, origin: 'ashen', antiCharge: true, hp: 91, dmg: 16.5, cooldown: 1.6, range: MELEE + 0.35, speed: 1.8, def: 3, pierce: 0.3, note: '폴액스. 방어력 30% 무시, 돌격 저지' },
   ashenKnight: { name: '잿빛 장원 기사', tier: 3, origin: 'ashen', antiCharge: true, hp: 131, dmg: 23, cooldown: 1.7, range: MELEE + 0.4, speed: 1.75, def: 3, pierce: 0.4, cleave: 1, note: '판금 하마 기사. 관통 40%, 휩쓸기, 돌격 저지' },
@@ -381,7 +381,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   wolfCataphract: { name: '중장 기병', tier: 4, mounted: true, charge: true, shield: 0.6, hp: 140, dmg: 17, cooldown: 1.4, range: MELEE + 0.3, speed: 3.5, def: 7, note: '비늘 갑옷과 마갑. 무거운 돌격, 화살 피해 60%' },
   wolfBanner: { name: '늑대기 기수', herald: true, mounted: true, hp: 66, dmg: 5, cooldown: 1.6, range: MELEE, speed: 4.0, def: 2, eva: 10, note: '푸른늑대 군기. 근처 칸국군 공격 빨라지고 기병은 더 빨리 달림. 쓰러지면 무리가 흔들림' },
   wolfLasso: { name: '올가미 기수', mounted: true, hp: 70, dmg: 8, cooldown: 1.2, range: MELEE + 0.2, speed: 4.3, def: 1, eva: 15, note: '올가미를 던져 병사 하나를 끌어당겨 넘어뜨림. 혼자 떨어진 병사를 노림' },
-  wolfKhan: { name: '푸른늑대 칸', mounted: true, shield: 0.6, hp: 670, dmg: 18, cooldown: 1.5, range: MELEE + 0.45, speed: 2.4, def: 5, eva: 10, note: '장 보스. 뒤돌아 쏘기·위장 후퇴와 매복·올가미·화살비, 반피 이하 직접 돌격' },
+  wolfKhan: { name: '푸른늑대 칸', mounted: true, shield: 0.6, hp: 720, dmg: 18, cooldown: 1.5, range: MELEE + 0.45, speed: 2.4, def: 5, eva: 10, note: '장 보스. 뒤돌아 쏘기·위장 후퇴와 매복·올가미·화살비, 반피 이하 직접 돌격' },
   // 흰매 부족: a steppe clan that turned from the khan; horse archers who ride with us
   hawkRider: { name: '흰매 종사', tier: 2, origin: 'hawk', mounted: true, ranged: true, quiver: 12, closeIn: 1.6, melee: { dmg: 10.5, cooldown: 1.3 }, pierce: 0.2, hp: 78, dmg: 10, cooldown: 1.6, range: 6.5, speed: 4.1, def: 2, acc: 82, eva: 18, note: '흰매 부족 궁기병. 달리며 쏨, 가장 빠른 원거리. 화살 12발, 다 쏘면 손도끼를 뽑아 치고 빠짐' },
   hawkArcher: { name: '흰매 궁기병', tier: 3, origin: 'hawk', mounted: true, ranged: true, quiver: 14, closeIn: 1.6, melee: { dmg: 12.5, cooldown: 1.25 }, pierce: 0.35, hp: 88, dmg: 11.5, cooldown: 1.55, range: 7, speed: 4.1, def: 3, acc: 85, eva: 20, note: '숙련 궁기병. 사거리 7, 관통 20%. 화살 14발, 다 쏘면 손도끼를 뽑아 치고 빠짐' },
@@ -1230,7 +1230,7 @@ export const ROUTE = {
   campShare: 0.06, eventShare: 0.25, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 0.8, bossCrowdLater: 0.8, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
-  bossCrowdRealm: { bandits: 0.7, pirates: 0.6, north: 0.35, south: 0.8, west: 0.4, white: 0.45, lion: 0.5, wolf: 0.6 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
+  bossCrowdRealm: { bandits: 0.7, pirates: 0.6, north: 0.35, south: 0.9, west: 0.4, white: 0.4, lion: 0.55, wolf: 0.55 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */
