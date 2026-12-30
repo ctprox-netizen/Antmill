@@ -136,3 +136,32 @@ test('장수 유물이 남은 저장은 장비로 한 번만 전환한다', asyn
   assert.deepEqual(a.relics,[]);
   assert.deepEqual(a.equipmentInventory,{cloak:1,roqueHook:1,crownHelm:1});
 });
+
+test('목표 보상과 남방 보상에서 이어 해도 각성이 보존되고 선택이 반복되지 않는다', async () => {
+  const { save, load } = await import('./save.ts');
+  for (const exhausted of [false,true]) {
+    const memory = new Map<string,string>();
+    const store = {
+      getItem: (k: string) => memory.get(k) ?? null,
+      setItem: (k: string,v: string) => { memory.set(k,v); },
+      removeItem: (k: string) => { memory.delete(k); },
+    };
+    let a = newArmy(1,Array(6).fill('hunter'),23);
+    takeBundle(a,'line');
+    a.route.realm = 'south'; a.route.chapter = 2;
+    a.soldiers.forEach(s => { s.kind = 'hunter'; s.squad = 1; });
+    a.loot = lootOffer(a,'seal');
+    save(store,a,'map'); a = load(store)!.army;
+    const i = a.loot!.findIndex(l => 'doctrine' in l && l.doctrine === 'arrowRain');
+    assert.ok(i >= 0);
+    takeLoot(a,i);
+    if (exhausted) a.relics = [...RELIC_POOL];
+    settle(a,win,true);
+    save(store,a,'map'); a = load(store)!.army;
+    assert.ok(a.docOffer?.includes('arrowRain'));
+    takeDoctrine(a,'arrowRain');
+    save(store,a,'map'); a = load(store)!.army;
+    assert.equal(doctrinePreview(a,'arrowRain')[0].before,3);
+    assert.ok(!a.loot && !a.docOffer && !a.offer);
+  }
+});
