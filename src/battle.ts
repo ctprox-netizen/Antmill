@@ -4134,7 +4134,7 @@ export function place(b: Battle, u: Unit, x: number, z: number) {
     if (t && t.low && t !== u.tile && dist(t, u.tile) === 1 && t.h <= u.tile.h && clearOfLowWall(b, t, px, pz)) t = u.tile; // 돌담 칸 가장자리: 제 칸 소속 그대로 담 앞까지
     if (!t || (t !== u.tile && !linked(u.tile, t))) return null;
     if (t !== u.tile && barred(b, u)?.(t)) return null; // 공성: not down the Crown's stairs into the yard
-    if (t !== u.tile && t.watch && b.units.filter((o) => o.tile === t && alive(o)).length >= FEATURE.towerCap) return null; // 망루: its top holds so many
+    if (t !== u.tile && t.watch && b.units.filter((o) => o.tile === t && alive(o) && o.side === u.side).length >= FEATURE.towerCap) return null; // 망루: its top holds so many of one side; the foe still climbs up to fight them (it shut the foe out, and those up there could not be reached)
     return clearOfCliffs(b, t, px, pz) ? t : null;
   };
   // 사다리 위(0.246.9): the step is taken along the rungs first, and only that point decides the tile. A raw step that strayed

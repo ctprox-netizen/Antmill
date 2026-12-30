@@ -1183,7 +1183,7 @@ export function bossDoctrineOffer(army: Army, kinds: UnitKind[], waiting: Doctri
 }
 /** Is this boss doctrine one the run does not know yet (taking it adds it), or one it knows (taking it awakens it)? */
 export const docIsNew = (army: Army, d: DoctrineId) => !!army.docSet && !armyDoctrines(army).includes(d);
-export const doctrineCtx = (army: Army, empty?: number) => ({ lost: army.lostRun ?? 0, merit: army.heroes.filter((h) => heroSquadOf(h) > 0 && !h.hurt).reduce((n, h) => n + armyMerit(army, h), 0), empty });
+export const doctrineCtx = (army: Army, empty?: number) => ({ lost: army.lostRun ?? 0, merit: army.heroes.filter((h) => heroSquadOf(h) > 0).reduce((n, h) => n + armyMerit(army, h), 0), empty });
 export function settle(army: Army, res: BattleResult, boss: boolean, elite = false, goal?: GoalKind, story = false): Report { // story: a fight a road meeting led to — only its promised prize, no spoils of its own
   const meritBefore = new Map(army.heroes.map((h) => [h.id, armyMerit(army, h)] as const));
   recordBattleHistory(army, res);
@@ -1349,7 +1349,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   if (res.won) army.island++;
   const bonus = !res.won || !goal ? null : goal === 'seal' ? (goalGold ? `보물 상자 +${goalGold}금` : `${REALMS[realmOf(army.route)].goals?.seal?.name ?? '봉인'} 완료`) : goal === 'hunt' ? `${REALMS[realmOf(army.route)].goals?.hunt?.count ?? '주술사'} 현상금 +${goalGold}금` : `${REALMS[realmOf(army.route)].goals?.hold?.count ?? '성당'} 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
   const deed: DeedFacts = { won: res.won, boss, chapter: army.route.chapter, kinds: fieldedKinds, empty: res.empty ?? 0, mace: res.deedKills?.mace ?? 0, axe: res.deedKills?.axe ?? 0,
-    lostRun: army.lostRun ?? 0, houses: army.housesSeen?.length ?? 0, merit2: army.heroes.filter((h) => armyMerit(army, h) >= 2).length, topTier: Math.max(0, ...army.soldiers.map((s) => UNITS[s.kind].tier ?? 1)) };
+    lostRun: army.lostRun ?? 0, houses: army.housesSeen?.length ?? 0, merit2: army.heroes.filter((h) => armyMerit(army, h) >= 2).length, topTier: Math.max(0, ...fieldedKinds.map((k) => UNITS[k].tier ?? 1)) }; // those sent in: a 3티어 left at camp (대기) does not spoil a deed done without one
   // 활약: the fight's standouts, by what their deeds weigh (a single stopped charge is worth telling)
   const standouts = !res.won || !res.deeds ? [] : [...res.deeds].map(([id, d]) => ({ s: army.soldiers.find((x) => x.id === id), d, w: d.stops * DEEDS.weight.stops + d.saves * DEEDS.weight.saves + (d.held ? DEEDS.weight.held : 0) + (d.clutch ? DEEDS.weight.clutch : 0) }))
     .filter((x): x is { s: Soldier; d: Deeds; w: number } => !!x.s && x.w >= DEEDS.cardAt).sort((a, b) => b.w - a.w).slice(0, DEEDS.shown).map(({ s, d }) => ({ s, line: deedLine(d) }));
