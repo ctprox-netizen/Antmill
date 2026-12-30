@@ -8163,6 +8163,7 @@ img { -webkit-user-drag:none; user-select:none; }
 .ally-card .ally-fig { width: 120px; height: 120px; object-fit: contain; }
 .ally-card .ally-rep { font-weight: 800; color: #b8913a; }
 .ally-card .ally-line { font-size: 11px; opacity: .8; line-height: 1.35; }
+.ally-card .ally-line .nw { white-space: nowrap; }
 .ally-card small { word-break: keep-all; text-wrap: balance; } /* never a lone syllable on the next line */
 .ally-card[aria-pressed="true"] { outline: 3px solid #f0c560; outline-offset: 1px; }
 @media (max-width: 640px), (max-height: 560px) { .ally-card .ally-fig { width: 70px; height: 70px; } .ally-card .ally-line { display: none; } }

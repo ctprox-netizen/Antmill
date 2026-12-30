@@ -67,11 +67,11 @@ test('전투 난도는 승리 횟수가 아니라 노드 진행도에 맞춰 오
   army.route.chapter = 1;
   army.route.row = 2;
   const atFive = startBattle(makeIsland(41), army, 41);
-  assert.equal(atFive.n, 1 + 2 * 7 / 6); // the third of seven fighting steps, on the chapter's climb of ROUTE.pace
+  assert.equal(atFive.n, 1 + 2 * 7 / 8); // the third of nine fighting steps, on the chapter's climb of ROUTE.pace
   army.route.row = 4;
   const atTen = startBattle(makeIsland(42), army, 42);
   assert.ok(atTen.n > atFive.n);
-  army.route.row = 7;
+  army.route.row = ROUTE.rows - 1;
   assert.equal(startBattle(makeIsland(44), army, 44).n, ROUTE.pace, 'the general as hard as before, however long the route');
   army.route.chapter = 2; army.route.row = 0;
   assert.equal(startBattle(makeIsland(43), army, 43).n, ROUTE.pace + 1, 'difficulty continues across chapters after the fixed camp');

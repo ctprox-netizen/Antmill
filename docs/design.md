@@ -628,6 +628,7 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.318.1 4장 왕궁 결전 점검: 원정 연결·엔딩(이야기 3장)·완주 처리는 이미 구현돼 있었음을 화면으로 끝까지 확인. 4장 완주 판정 테스트를 왕궁까지 늘림. 세력 고르기 대표 병종 설명 keep-all.
 - 0.319.0 패배 원인 납득(원칙 8): 집계에 적 병종별 받은 피해(takenBy). 패배 원인 칸 = 피해 종류·가장 아팠던 적·병력 배수, 다음 대응 칸 = 출전/대기/없음에 따라 대응 병종을 세우기·출전·모집 (battleWhy nextMove). TACTICS_DESIGN_RULES 4항.
 - 0.320.0 일반 전투 전리품: 정예·보스가 아닌 승리에 카드 3장(유물 50% 또는 장비 둘째 · 장비 · 신병 또는 금 30×보상배수) 중 하나, 건너뛰기 가능 (army.loot, lootOffer/takeLoot, LOOT). 자동 유물 40%·자동 장비 30% 제거(정예 장비 55%는 유지). 화면은 bookStop 그림책 틀.
+- 0.321.0 원정 길이 5~6번: ROUTE.rows 8→10, fightRows [2,4](정예 바로 뒤는 전투), GOAL.row 6, shopRow 7, campRow/restRows 8, lateRow 6, hirePerRow 4, ambushShare 0.16. 길당 전투 5.43(4~7, 73%가 5~6). 전투 보상 약 0.75배(xpPerKill 6, participationXp 3, survivorXp 10, benchXp 7, goldWin 43, goldPerKill 4), VETERAN 기준 유지. 민족 고르기 병종 목록 nowrap.
 - 0.301.0 부대 교리(시험판): 부대 칸 2→3→4(`squadSlots`: 출전 상한 7–9·10–12·13+), 교리는 부대별 기본 적용(`squadDoctrines`, 직군 2·4·6·부족 3·5·7, 소수 정예는 5명 기준 빈 자리), 3단계는 각성(`army.doctrines` = 각성 목록, 보스 보상), 전사자의 맹세·장수의 기치 교리 제외. 규칙: docs/BUILD_SYSTEMS_RULES.md
 - 0.300.0 개편 시험판 분리: `next` 브랜치 = 윈도우 무설치판만(`Isles_next_portable.exe`, 릴리스 `next-v버전` 시험판, 앱 식별자 `…isles-next`, 저장 `문서\ISLES_next`, 업데이트는 next-v 릴리스만). 웹판과 기존판(`main`, `Isles_portable.exe`, `app-v`)은 그대로.
 - 0.246.9: 망루 사다리 — 사다리 위 한 걸음은 줄을 따라 먼저 계산하고 그 점으로 칸을 정함(중간 이탈 없음), 사다리 칸에 옆에서 들어오면 발치로 돌아가서 탐, 정원 초과 처리는 모든 명령·장수에 적용하고 빈 자리가 없으면 발치 뒤로 물러남. 이동 표시·선택 원은 망루 발판 높이에.

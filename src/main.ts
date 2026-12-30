@@ -2550,7 +2550,7 @@ function chooseAlly(chapter: number, list: Origin[] = routePeoples(army.route)):
     const dialog = el('section', { className: 'game-confirm-dialog run-perk-dialog ally-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '우호 부족 선택' });
     let chosen: Origin | null = null;
     const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { if (!chosen) return; overlay.remove(); sfx.ui('ok'); toast(first ? `${ORIGINS[chosen].name} · 주력 민족` : `${ORIGINS[chosen].name} · ${chapter}장 우호 부족`); resolve(chosen); } }, '함께 가기');
-    const line = (o: Origin) => { const k = ORIGINS[o].recruit; return [k, ...(PROMOTIONS[k] ?? [])].map((x) => UNITS[x].name).join(' · '); };
+    const line = (o: Origin) => { const k = ORIGINS[o].recruit, ns = [k, ...(PROMOTIONS[k] ?? [])].map((x) => UNITS[x].name); return ns.flatMap((n, i) => [el('span', { className: 'nw' }, i < ns.length - 1 ? `${n} ·` : n), ' ']); }; // a name and its dot stay together: no line starts with a dot
     const cards = list.map((o) => {
       const k = ORIGINS[o].recruit;
       const c = el('button', { type: 'button', className: `run-perk-card ally-card ${o}`, 'aria-pressed': 'false', onclick: () => {
@@ -2561,7 +2561,7 @@ function chooseAlly(chapter: number, list: Origin[] = routePeoples(army.route)):
         el('strong', {}, ORIGINS[o].name),
         el('small', { className: 'ally-rep' }, first ? '주력 후보' : `평판 ${REP.names[rankOf(army, o)]}`),
         el('small', {}, ORIGINS[o].blurb),
-        el('small', { className: 'ally-line' }, line(o)));
+        el('small', { className: 'ally-line' }, ...line(o)));
       return c;
     });
     dialog.append(confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, first ? '원정 시작' : `${chapter - 1}장 돌파`),

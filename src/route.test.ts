@@ -53,7 +53,7 @@ test('the map branches, and no path has two villages or two elites in a row', ()
     elites += r.rows.flat().filter((p) => p.type === 'elite').length;
     branches += r.rows.flat().filter((p) => p.next.length > 1).length;
   }
-  assert.ok(elites / 200 >= 0.9, `elites per map ${elites / 200}`); // 0.315: seven rows, about one elite a map
+  assert.ok(elites / 200 >= 0.9, `elites per map ${elites / 200}`); // 0.321: nine rows, an elite or more a map
   assert.ok(branches / 200 >= 3, `forks per map ${branches / 200}`);
 });
 
@@ -122,13 +122,13 @@ test('the opening fight already asks for a real line, and enemy numbers climb st
   assert.deepEqual(WAVES.base, [2, 3, 3]);
   assert.deepEqual(wavesFor(1), [2, 3, 3]);
   assert.deepEqual(wavesFor(7).map((n) => Math.round(n * 10) / 10), [5.6, 6.6, 6.6]);
-  assert.deepEqual(ROUTE.restRows, [6], 'eight rows: the camp just before the general is fixed');
-  assert.equal(ROUTE.campRow, 6);
-  assert.equal(ROUTE.rows, 8);
-  assert.deepEqual(ROUTE.fightRows, [2], 'and the third step is always a fight');
+  assert.deepEqual(ROUTE.restRows, [8], 'ten rows: the camp just before the general is fixed');
+  assert.equal(ROUTE.campRow, 8);
+  assert.equal(ROUTE.rows, 10);
+  assert.deepEqual(ROUTE.fightRows, [2, 4], 'and the third and fifth steps are always fights');
 });
 
-test('the sixth step always holds one shop: a village or a peddler', () => {
+test('the eighth step always holds one shop: a village or a peddler', () => {
   for (let seed = 1; seed <= 300; seed++) {
     const row = makeRoute(seed, 1).rows[ROUTE.shopRow];
     const shops = row.filter((p) => p.type === 'village' || (p.type === 'event' && p.event === 'merchant'));
@@ -202,7 +202,7 @@ test('every road to the general passes at least one village', () => {
   }
 });
 
-test('원정 길이: a chapter holds four ordinary fights on average, and the general', () => {
+test('원정 길이: a chapter holds five to six ordinary fights on average, and the general', () => {
   for (const ch of [1, 2, 3]) {
     let fights = 0, roads = 0;
     for (let seed = 1; seed <= 150; seed++) {
@@ -214,7 +214,7 @@ test('원정 길이: a chapter holds four ordinary fights on average, and the ge
       };
       rows[0].forEach((_, i) => walk(0, i, 0));
     }
-    assert.ok(Math.abs(fights / roads - 4) < 0.25, `chapter ${ch}: ${fights / roads} fights a road`);
+    assert.ok(fights / roads > 5 && fights / roads < 6, `chapter ${ch}: ${fights / roads} fights a road`);
   }
 });
 

@@ -66,10 +66,10 @@ test("the village's own people always offer the most", () => {
   }
 });
 
-test('hiring costs more the further along the route: 45 on the second step, 65 on the sixth', () => {
+test('hiring costs more the further along the route: 44 on the second step, 68 on the eighth', () => {
   const army = newArmy(1, ['conscript'], 41);
-  army.route.row = 1; assert.equal(hireCost(army), 45);
-  army.route.row = 5; assert.equal(hireCost(army), 65);
+  army.route.row = 1; assert.equal(hireCost(army), 44);
+  army.route.row = 7; assert.equal(hireCost(army), 68);
 });
 
 test('2장 북방: some villages offer one dear retainer of the fjord lord, in a fourth row; 1장 has the grey tower\'s', async () => {
@@ -197,8 +197,8 @@ test('terminal tier-four soldiers have no next promotion, whereas tier-three mas
 
 test('each later chapter adds a flat surcharge to every hire', () => {
   const army = newArmy(1, ['conscript'], 41);
-  army.route.row = 1; army.route.chapter = 2; assert.equal(hireCost(army), 45 + CAMPAIGN.hirePerChapter);
-  army.route.chapter = 3; assert.equal(hireCost(army), 45 + 2 * CAMPAIGN.hirePerChapter);
+  army.route.row = 1; army.route.chapter = 2; assert.equal(hireCost(army), 44 + CAMPAIGN.hirePerChapter);
+  army.route.chapter = 3; assert.equal(hireCost(army), 44 + 2 * CAMPAIGN.hirePerChapter);
 });
 
 test('fixed gold rewards grow by chapter', () => {

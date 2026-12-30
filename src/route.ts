@@ -195,7 +195,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
     else if (ROUTE.restRows.includes(r)) type = 'village';
     else if (r === ROUTE.shopRow && i === shopAt) type = shopType; // a peddler's wares are set below
     else if (r === G) type = 'goal';
-    else if (ROUTE.fightRows.includes(r)) type = canElite && rand() < ROUTE.eliteShare ? 'elite' : 'battle';
+    else if (ROUTE.fightRows.includes(r)) type = canElite && rand() < ROUTE.eliteShare && !before.includes('elite') ? 'elite' : 'battle'; // never right after an elite
     else if (r > 0) {
       // Draw from one weighted pool. The old chained rolls made camps/events much rarer
       // than their settings suggested; these weights keep the shorter chapter varied.

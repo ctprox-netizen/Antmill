@@ -1211,21 +1211,21 @@ export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WA
 
 /** The route map of a chapter: steps of places to pick from, left to right, then the general alone. */
 export const ROUTE = {
-  rows: 8, // 7 selectable steps and the general (원정 길이 0.315: four fights and the general a chapter)
+  rows: 10, // 9 selectable steps and the general (원정 길이 0.321: five to six fights and the general a chapter; 0.315 had 8 rows, four fights)
   pace: 8, // the fighting steps a chapter's foes climb over: a longer route stretches the same climb over more steps, never past it
   lanes: 6,
   walkers: 5, // paths drawn across the grid; where they meet, the map joins, where they part, it branches
-  restRows: [6], // seventh step: a camp before the general (campRow); villages come from the draw and the two-per-road guarantee
-  campRow: 6,
-  fightRows: [2], // the third step is always a fight (now and then an elite): every road holds four fights before the general // the rest step before the general is a camp, not a village: the last chance to mend and drill, no hiring
-  shopRow: 5, // sixth step: one of its places is sure to be a village or a peddler
+  restRows: [8], // ninth step: a camp before the general (campRow); villages come from the draw and the two-per-road guarantee
+  campRow: 8,
+  fightRows: [2, 4], // the third and fifth steps are always fights (now and then an elite): every road holds four fights before the general // the rest step before the general is a camp, not a village: the last chance to mend and drill, no hiring
+  shopRow: 7, // eighth step: one of its places is sure to be a village or a peddler
   eliteFrom: 2, // elites can appear from the third step
   eliteShare: 0.24, // of the places from eliteFrom on (0.315: fewer open places on the shorter road; a road meets an elite about every two or three chapters)
   villageShare: 0.11, // a little more often: the last fixed village became a camp
   villageWares: 2, // gear a village's stall sells
   villageStock: 6, // recruits a village can spare; a village is a meaningful recovery stop (0.315: one sure village a road, so it holds more)
   eliteHunt: 2, // 정예 사냥: a map holds a road with this many elites where it can (the fork rule leaves a way round them)
-  ambushShare: 0.2, // 매복: of the plain fights off the fixed steps, this many hide as "?" on the map
+  ambushShare: 0.16, // 매복 (0.321: more plain fights on the longer road, so a smaller share keeps about one map in two with one): of the plain fights off the fixed steps, this many hide as "?" on the map
   villagesPerRoad: 1, // every road to the general passes at least this many villages
   campShare: 0.06, eventShare: 0.25, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
@@ -1321,7 +1321,7 @@ export const FEATURE = {
  *  of the army must come to the tower to be met, and how far from its place a man of it goes to meet him. */
 export const TOWER_WATCH = { front: 1.8, gap: 0.95, reach: 6, leash: 5 };
 export const GOAL = {
-  row: 4, // the fifth step: the chapter's special objective after the early village
+  row: 6, // the seventh step: the chapter's special objective after the early village
   chestGold: 10, // 보물 약탈 (해적단의 봉인 임무): each chest taken
   sealTime: 6, // seconds an ally must stand on a grave with no foe close to seal it
   sealReach: 1.8, sealGuard: 2.5, // a little more forgiving to occupy; nearby enemies still contest it
@@ -1864,16 +1864,16 @@ export const CAMPAIGN = {
   startSoldiers: 3,
   startGold: 30, // a little in hand: the purse is filled by the first fights before the first village
   // soldiers learn most from a kill, a little from any foe that falls near them, and survivors of a win learn some more
-  xpPerKill: 8, // 0.315: fewer fights a chapter (6.5 → 5), so each teaches about 1.3 times as much
-  participationXp: 4, // any soldier sent into the fight learns a little, even without a kill
+  xpPerKill: 6, // 0.321: five to six fights a chapter again (0.315 had raised it to 8 for four), so each teaches about as before
+  participationXp: 3, // any soldier sent into the fight learns a little, even without a kill
   xpNear: 0.65,
   nearRadius: 5,
-  survivorXp: 13,
-  benchXp: 9, // each soldier left out of the fight, on an island won
-  goldWin: 56, // for clearing an island (each hut still standing pays HUTS.gold on top)
-  goldPerKill: 5,
+  survivorXp: 10,
+  benchXp: 7, // each soldier left out of the fight, on an island won
+  goldWin: 43, // for clearing an island (each hut still standing pays HUTS.gold on top)
+  goldPerKill: 4,
   hireCost: 40, // a recruit before the march begins; each step of the route adds hirePerRow
-  hirePerRow: 5, // a village on the second step asks 45, on the sixth 65 (about what a hire cost on the longer road)
+  hirePerRow: 4, // a village on the second step asks 44, on the eighth 68 (about what a hire cost on the longer road)
   hirePerChapter: 15, // each chapter after the first adds this to every hire, as the purse grows with the host
   fixedRewardMul: [1, 1.5, 2],
   lastChapterPay: 0.75, // 4장 kept its five fights when 1~3장 were cut (0.315): its fights pay as they did before the raise // by chapter: camp forage, road meetings, huts and objective bounties keep pace with the bigger fights
@@ -2011,7 +2011,7 @@ export const MEETING = {
 export const LOOT = { relic: 0.5, gold: 30 };
 export const RELIC_DROP = {
   battle: 0.4, battleTiers: [0.9, 0.1, 0], // a plain island won: now and then one, nearly always common
-  eliteOffer: 3, eliteTiers: [0.5, 0.42, 0.08], eliteTiersLate: [0.3, 0.5, 0.2], lateRow: 5, // an elite: choose one of three, richer late in the chapter
+  eliteOffer: 3, eliteTiers: [0.5, 0.42, 0.08], eliteTiersLate: [0.3, 0.5, 0.2], lateRow: 6, // an elite: choose one of three, richer late in the chapter
   merchantWares: 2, merchantTiers: [0.6, 0.35, 0.05], price: [0, 50, 90, 160],
   ruinsTiers: [0.7, 0.3, 0], ruinsGold: 50,
   ledgerGold: 30, ledgerNoRoom: 60, levyOff: 10,
