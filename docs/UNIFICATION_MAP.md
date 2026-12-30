@@ -344,3 +344,4 @@
 - 0.321.7: 친구 제보 — 카이 연속 사격 피해가 사격 끝에 몰려 보이던 문제. view.holdForBolt가 가장 최근 화살에 피해를 묶던 것을 src/boltQueue.ts boltFor(아직 피해를 맡지 않은 가장 오래된 화살)로 바꿈(boltQueue.test). 기존판 0.246.11과 같은 수정.
 - 0.321.9 시험판 2 병종 정리: 기능 15가지를 부족마다 3개씩 겹치지 않게 나눔 (data.ts CORE 블록).
 - 0.321.10 시험판 2: traits.ts·heroes.ts CORE 분기 (기질 없음, HERO_ROSTER).
+- 0.321.11 시험판 2 성장 1차: data.ts CORE 블록, noSabre 필드, COUNTERS CORE 추가.

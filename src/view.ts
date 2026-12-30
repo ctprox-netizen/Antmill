@@ -1211,10 +1211,10 @@ diffuseColor *= texture2D(map, wuv);
     // what flies: a stone from a sling, a turning axe, a long javelin, else an arrow or bolt
     const mesh = sling
       ? new THREE.Mesh(new THREE.DodecahedronGeometry((kind === 'stoneSlinger' || kind === 'marshVeteranSling' || kind === 'marshSlingMaster') ? 0.085 : 0.065), new THREE.MeshLambertMaterial({ color: '#8f8676', flatShading: true }))
-      : kind === 'axethrower'
+      : kind === 'axethrower' || kind === 'warlord'
         ? new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.16), new THREE.MeshLambertMaterial({ color: '#6e6a63', flatShading: true }))
         : new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, (kind === 'pirateHarpoon' || kind === 'javelineer' || kind === 'nomadJavelin' || kind === 'nomadVeteranJav' || kind === 'nomadEliteJav' || kind === 'nomadJavRider' || kind === 'nomadJavRiderVet' || kind === 'nomadJavRiderElite' || kind === 'heroThrow') ? 0.7 : 0.4, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: kind === 'shaman' ? '#7cf0b0' : fire ? '#ff8a2a' : '#3b2a1a' }));
-    if (sling || kind === 'axethrower') mesh.userData.spin = sling ? 9 : 16;
+    if (sling || kind === 'axethrower' || kind === 'warlord') mesh.userData.spin = sling ? 9 : 16;
     const from = v.root.position.clone().setY(v.y + 0.5);
     // a bolt or a throw flies nearly flat; an arrow is loosed high and drops in; either way it clears the ground between
     const d = Math.hypot(to.x - from.x, to.z - from.z), crossbow = CROSSBOW_SHOTS.has(kind), flat = crossbow || DIRECT_FIRE.has(v.unit.kind);

@@ -118,6 +118,7 @@ export function skillsOf(k: UnitKind): UnitSkill[] {
   if (st.rage) add('rage', SKILL_INFO.rage.about);
   if (st.volley && st.volley > 1) add('volley', `한 번에 ${st.volley}발`);
   if (st.ammo) add('throw', `${st.ammo}회 던진 뒤, 또는 적이 붙으면 칼 (근접 공격력 ${st.melee!.dmg}), 투척 적중 시 경직 ${st.throwStun ?? BATTLE.throwStun}초`);
+  else if (st.quiver && st.noSabre) add('quiver', `화살 ${st.quiver}발. 다 쓰면 싸움에서 물러나 다시 채움 (칼은 다음 단계부터)`); // 시험판 2: 기마척후
   else if (st.quiver && st.throwStun) add('quiver', `창 ${st.quiver}자루. 말 타고 다가가 던지고 빠짐, 맞으면 경직 ${st.throwStun}초. 다 쓰면 곡도로 치고 빠짐 (근접 공격력 ${st.melee!.dmg}), 떨어져서 절반 채우면 다시 던짐`, '창 묶음'); // 투척기병
   else if (st.quiver) add('quiver', `화살 ${st.quiver}발. 다 쓰면 칼로 치고 빠짐 (근접 공격력 ${st.melee!.dmg}), 떨어져서 절반 채우면 다시 활`);
   else if (st.closeIn) add('closeIn', `적이 ${st.closeIn} 안으로 붙으면 칼 (근접 공격력 ${st.melee!.dmg})`);

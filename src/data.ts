@@ -44,7 +44,7 @@ export type BaseKind =
   | 'highlander' | 'axeman' | 'warlord' | 'berserker' | 'axethrower' | 'shieldbearer' | 'ironclad' | 'ironwall' | 'hammerer' | 'armorBreaker' | 'slinger' | 'stoneSlinger'
   | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer' | 'horseArcher' | 'forestWarrior' | 'greatsword' | 'forestGuardian'
   | 'lancer' | 'knight'
-  | 'coastBallista' | 'mountainCrusher' | 'windBlade' | 'forestRider' | 'eliteHorseArcher' | 'marshSlingMaster' | 'nomadJavRider' | 'nomadJavRiderVet' | 'nomadJavRiderElite' // 시험판 2: the 3·3·3 trees
+  | 'coastRider' | 'coastBallista' | 'mountainCrusher' | 'windBlade' | 'forestRider' | 'eliteHorseArcher' | 'marshSlingMaster' | 'nomadJavRider' | 'nomadJavRiderVet' | 'nomadJavRiderElite' // 시험판 2: the 3·3·3 trees
   | 'retainer' | 'oathshield' | 'oathguard'
   | 'sandRetainer' | 'sandOathguard' | 'sandEmirGuard' | 'ironRetainer' | 'ironOathguard' | 'ironHouseGuard'
   | 'heroSword' | 'heroSpear' | 'heroGreat' | 'heroBow' | 'heroXbow' | 'heroThrow' | 'heroSling' | 'heroLance' | 'heroAxes' | 'heroRapier' | 'heroBuckler' | 'heroStaff'
@@ -89,6 +89,7 @@ export interface UnitStats {
   meleePierce?: number; // optional melee-only override for a hybrid weapon
   pierce?: number; // share of the target's 방어력 it ignores (crossbows, javelins)
   shieldBreak?: number; // axes: damage multiplier against shield bearers
+  noSabre?: boolean; // 시험판 2: a 궁기병 that has not yet learned to draw its blade (the next step does)
   cleave?: number; // melee: also hits this many more foes in front, at 60%
   rage?: boolean; // 분노: below half health it strikes faster and dodges more
   flees?: boolean; // the living foe: when its band breaks it runs for its boat
@@ -202,6 +203,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, quiver: 14, closeIn: 1.6, melee: { dmg: 10, cooldown: 1.2 }, hp: 80, dmg: 11, cooldown: 1.5, range: 6.5, speed: 4.2, def: 1, acc: 85, eva: 20, note: '달리며 사격. 최고 속도. 화살 14발, 다 쏘면 등의 검을 뽑아 치고 빠짐' },
   bladedancer: { name: '숲 쌍검병', tier: 3, origin: 'forest', hp: 90, dmg: 10, cooldown: 0.58, range: MELEE, speed: 3.4, def: 1, acc: 90, eva: 30, note: '높은 회피, 연타. 방어력에 약함' },
   // 시험판 2 (최소 구성판): each people three lines to the fourth step; in a line one function, the step raises only its numbers
+  coastRider: { name: '해안 경기병', tier: 2, origin: 'coast', mounted: true, hp: 96, dmg: 12, cooldown: 1.2, range: MELEE + 0.2, speed: 4, def: 2, eva: 10, note: '말을 타고 빠르게 움직이며 칼로 싸움. 돌격은 아직 못 함' },
   coastBallista: { name: '해안 성벽 쇠뇌수', pierce: 0.85, tier: 4, origin: 'coast', hp: 58, dmg: 28, cooldown: 3.6, range: 11.5, speed: 1.8, ranged: true, def: 2, acc: 97, note: '가장 무거운 쇠뇌. 최장 사거리, 관통 85%' },
   mountainCrusher: { name: '산악 분쇄자', pierce: 1, stunHit: 0.4, tier: 4, origin: 'mountain', hp: 190, dmg: 29, cooldown: 2.3, range: MELEE + 0.2, speed: 1.45, def: 6, note: '방어력을 전부 무시하는 일격, 맞은 적 0.4초 기절' },
   windBlade: { name: '숲 칼바람 검무사', tier: 4, origin: 'forest', hp: 112, dmg: 12, cooldown: 0.52, range: MELEE, speed: 3.5, def: 2, acc: 92, eva: 38, note: '가장 높은 회피, 빠른 연타. 방어력에 약함' },
@@ -480,7 +482,7 @@ const WEAPON_CLASS: Partial<Record<UnitKind, string>> = {
   nomadSaber: '곡도병', nomadTwin: '곡도병',
   crossbow: '석궁병', arbalest: '석궁병', coastBallista: '석궁병', hunter: '활병', longbow: '활병', marksman: '활병',
   marshSling: '투석병', marshVeteranSling: '투석병', marshSlingMaster: '투석병', nomadJavelin: '투창병', nomadVeteranJav: '투창병', nomadEliteJav: '투창병',
-  lancer: '창기병', knight: '창기병', forestRider: '기마궁병', horseArcher: '기마궁병', eliteHorseArcher: '기마궁병',
+  coastRider: '경기병', lancer: '창기병', knight: '창기병', forestRider: '기마궁병', horseArcher: '기마궁병', eliteHorseArcher: '기마궁병',
   nomadJavRider: '투척기병', nomadJavRiderVet: '투척기병', nomadJavRiderElite: '투척기병', nomadCamel: '낙타기병',
 };
 export const weaponOf = (k: UnitKind) => {
@@ -489,20 +491,59 @@ export const weaponOf = (k: UnitKind) => {
   if (!st.ranged) return '';
   return st.ammo !== undefined ? '투척병' : CROSSBOW_SHOTS.has(k) ? '석궁병' : '활병';
 };
-export const CORE_KINDS: readonly UnitKind[] = ['coastBallista', 'mountainCrusher', 'windBlade', 'forestRider', 'eliteHorseArcher', 'marshSlingMaster', 'nomadJavRider', 'nomadJavRiderVet', 'nomadJavRiderElite'];
+export const CORE_KINDS: readonly UnitKind[] = ['coastRider', 'coastBallista', 'mountainCrusher', 'windBlade', 'forestRider', 'eliteHorseArcher', 'marshSlingMaster', 'nomadJavRider', 'nomadJavRiderVet', 'nomadJavRiderElite'];
 // 시험판 2 (최소 구성판): every people three lines, each to the fourth step, no two peoples sharing a function
 if (CORE) {
   Object.assign(PROMOTIONS, {
-    conscript: ['spearman', 'swordsman', 'crossbow'], spearman: ['pikeman'], pikeman: ['phalanx'], swordsman: ['lancer'], lancer: ['knight'], crossbow: ['arbalest'], arbalest: ['coastBallista'],
+    conscript: ['spearman', 'coastRider', 'crossbow'], spearman: ['pikeman'], pikeman: ['phalanx'], coastRider: ['lancer'], lancer: ['knight'], crossbow: ['arbalest'], arbalest: ['coastBallista'],
     highlander: ['axeman', 'shieldbearer', 'hammerer'], axeman: ['warlord'], warlord: ['berserker'], shieldbearer: ['ironclad'], ironclad: ['ironwall'], hammerer: ['armorBreaker'], armorBreaker: ['mountainCrusher'],
     woodsman: ['hunter', 'skirmisher', 'forestRider'], hunter: ['longbow'], longbow: ['marksman'], skirmisher: ['bladedancer'], bladedancer: ['windBlade'], forestRider: ['horseArcher'], horseArcher: ['eliteHorseArcher'],
     marshRecruit: ['marshBill', 'marshMace', 'marshSling'], marshBill: ['marshGlaive'], marshGlaive: ['marshReaper'], marshMace: ['marshVeteranMace'], marshVeteranMace: ['marshGuard'], marshSling: ['marshVeteranSling'], marshVeteranSling: ['marshSlingMaster'],
     nomadRecruit: ['nomadSaber', 'nomadJavelin', 'nomadJavRider'], nomadSaber: ['nomadTwin'], nomadTwin: ['nomadCamel'], nomadJavelin: ['nomadVeteranJav'], nomadVeteranJav: ['nomadEliteJav'], nomadJavRider: ['nomadJavRiderVet'], nomadJavRiderVet: ['nomadJavRiderElite'],
   } satisfies Partial<Record<UnitKind, UnitKind[]>>);
-  for (const k of ['guardsman', 'javelineer', 'repeater', 'paviseGuard', 'axethrower', 'slinger', 'stoneSlinger', 'swordbow', 'forestWarrior', 'greatsword', 'forestGuardian', 'marshPike', 'marshSpearShield', 'marshTowerShield', 'marshCrossbow', 'nomadShield', 'nomadGuard', 'nomadBow', 'nomadComposite', 'nomadEliteBow', 'nomadHorseBow'] as UnitKind[]) delete PROMOTIONS[k];
+  for (const k of ['swordsman', 'guardsman', 'javelineer', 'repeater', 'paviseGuard', 'axethrower', 'slinger', 'stoneSlinger', 'swordbow', 'forestWarrior', 'greatsword', 'forestGuardian', 'marshPike', 'marshSpearShield', 'marshTowerShield', 'marshCrossbow', 'nomadShield', 'nomadGuard', 'nomadBow', 'nomadComposite', 'nomadEliteBow', 'nomadHorseBow'] as UnitKind[]) delete PROMOTIONS[k];
   // the hammer line one step earlier: its fourth step is now the 분쇄자
   Object.assign(BASE_UNITS.hammerer, { tier: 2, hp: 112, dmg: 16, cooldown: 1.75, pierce: 0.4, stunHit: 0.25, def: 3 });
   Object.assign(BASE_UNITS.armorBreaker, { tier: 3, hp: 138, dmg: 21, cooldown: 2, pierce: 0.7, stunHit: 0.3, def: 4 });
+  // 성장은 할 수 있는 일로 (1차): each step of a line adds a way of fighting, and keeps what the step below had
+  const U = BASE_UNITS as Record<string, UnitStats>, drop = (k: string, ...f: (keyof UnitStats)[]) => { for (const x of f) delete U[k][x]; };
+  // 해안 창: 돌격 저지 → +2열 찌르기 → (방진: 2차)
+  Object.assign(U.pikeman, { pikeRank: true, note: '돌격 저지. 아군 뒤 줄에서도 긴 창으로 찌름' });
+  Object.assign(U.phalanx, { pikeRank: true, note: '돌격 저지, 뒤 줄 찌르기. 큰 방패로 화살을 막음' });
+  // 해안 기병: 경기병 → +돌격 → (관통 돌격: 2차)
+  Object.assign(U.lancer, { note: '정면 돌격: 달려와 부딪히는 첫 타격이 강함' });
+  // 해안 석궁: 꿰뚫기 → +갑옷 뚫기 → +방패 세우고 쏘기
+  Object.assign(U.crossbow, { pierce: 0.35, note: '곧게 날아가는 쇠뇌 화살. 방어력 35% 무시' });
+  Object.assign(U.arbalest, { pierce: 0.8, note: '갑옷 뚫기: 방어력 80% 무시, 중갑 적에게 강함' });
+  Object.assign(U.coastBallista, { pierce: 0.8, pavise: 0.5, def: 3, note: '갑옷 뚫기. 멈춰 서면 큰 방패를 세워 화살 피해 절반' });
+  // 산악 도끼: 방패 깨기 → +도끼 한 자루 던지기 → +분노
+  drop('warlord', 'cleave');
+  Object.assign(U.warlord, { ranged: true, ammo: 1, closeIn: 1.4, range: 4, dmg: 22, cooldown: 2.2, melee: { dmg: 19, cooldown: 1.9 }, note: '방패 깨기. 붙기 전에 도끼 한 자루를 던져 방패를 먼저 깸' });
+  Object.assign(U.berserker, { note: '방패 깨기. 분노: 체력이 절반 아래면 더 빠르게 치고 잘 피함' });
+  // 산악 망치: 갑옷 무시 → +기절 → (충격 퍼짐: 2차)
+  drop('hammerer', 'stunHit');
+  Object.assign(U.hammerer, { note: '갑옷 무시: 방어력 40% 무시' });
+  Object.assign(U.armorBreaker, { note: '갑옷 무시 70%. 맞은 적 0.3초 기절' });
+  // 숲 활: 사격 → +두 발 쏘기 → +먼 사격
+  Object.assign(U.longbow, { volley: 2, dmg: 9, note: '한 번에 화살 두 발' });
+  Object.assign(U.marksman, { volley: 2, dmg: 12, range: 12.5, note: '두 발 쏘기. 먼 사격: 가장 긴 사거리로 적 궁수·석궁병보다 먼저 쏨' });
+  // 숲 기마궁: 달리며 사격 → +칼로 치고 빠지기 → +기병 사냥
+  Object.assign(U.forestRider, { noSabre: true, note: '달리며 사격. 화살 10발, 다 쓰면 물러나 채움' });
+  Object.assign(U.horseArcher, { note: '달리며 사격. 화살을 다 쓰면 칼을 뽑아 치고 빠짐' });
+  Object.assign(U.eliteHorseArcher, { note: '달리며 사격, 칼로 치고 빠지기. 기병 사냥: 적 기병에게 큰 피해' });
+  // 습지 장병기: 여럿 베기 → (기병 끌어내리기: 2차, 지금은 기병 상대) → (포위 베기: 2차)
+  drop('marshBill', 'antiCharge', 'shieldBreak'); drop('marshGlaive', 'shieldBreak'); drop('marshReaper', 'shieldBreak');
+  Object.assign(U.marshBill, { cleave: 1, note: '여럿 베기: 대상 옆의 적 1명까지 함께 벰' });
+  Object.assign(U.marshGlaive, { note: '여럿 베기. 갈고리로 기병을 상대함 (기병에게 큰 피해)' });
+  Object.assign(U.marshReaper, { note: '여럿 베기 2명. 기병에게 큰 피해' });
+  // 습지 철퇴: 기절 → +방패 들고 버티기 → (기절한 적에게 큰 피해: 2차)
+  drop('marshMace', 'shield');
+  Object.assign(U.marshMace, { note: '기절: 맞은 적 0.2초 멈춤' });
+  // 사막 곡도: 측면 공격 (방패는 산악의 기능)
+  drop('nomadSaber', 'shield');
+  // 사막 투창: 던지고 붙기 → +두 자루 → (방패 무력화: 2차)
+  Object.assign(U.nomadVeteranJav, { volley: 2, dmg: 13, note: '한 번에 창 두 자루. 다 던지면 칼' });
+  Object.assign(U.nomadEliteJav, { volley: 2, dmg: 16, note: '한 번에 창 두 자루. 다 던지면 칼' });
 } else for (const k of CORE_KINDS) delete (BASE_UNITS as Partial<Record<UnitKind, unknown>>)[k]; // the other editions never see them
 
 /** Experience a soldier of this kind needs to be promoted. */
@@ -639,7 +680,7 @@ export const MASS: Partial<Record<UnitKind, number>> = {
   hawkRider: 1.8, hawkArcher: 1.9, hawkGuard: 2,
   conscript: 0.9, javelineer: 0.85, crossbow: 0.85, arbalest: 0.9, repeater: 0.85, paviseGuard: 1.1, axethrower: 0.85, slinger: 0.85, stoneSlinger: 0.9, hammerer: 1.4, armorBreaker: 1.6, woodsman: 0.9, hunter: 0.8, longbow: 0.8, marksman: 0.8, skirmisher: 0.8,
   guardsman: 1.3, phalanx: 1.4, shieldbearer: 1.4, ironclad: 1.6, ironwall: 1.8, warlord: 1.4,
-  lancer: 2, knight: 2.3, horseArcher: 1.8, forestRider: 1.7, eliteHorseArcher: 1.9, nomadJavRider: 1.8, nomadJavRiderVet: 1.8, nomadJavRiderElite: 1.9, mountainCrusher: 1.7, coastBallista: 0.9, marshSlingMaster: 0.9, windBlade: 0.95,
+  lancer: 2, knight: 2.3, horseArcher: 1.8, forestRider: 1.7, coastRider: 1.9, eliteHorseArcher: 1.9, nomadJavRider: 1.8, nomadJavRiderVet: 1.8, nomadJavRiderElite: 1.9, mountainCrusher: 1.7, coastBallista: 0.9, marshSlingMaster: 0.9, windBlade: 0.95,
   nomadRecruit: 0.9, nomadSaber: 1, nomadShield: 1.2, nomadGuard: 1.5, nomadCamel: 2.3,
   nomadJavelin: 0.9, nomadVeteranJav: 1, nomadEliteJav: 1.1, nomadBow: 0.8, nomadComposite: 0.85, nomadEliteBow: 0.9, nomadTwin: 0.95, nomadHorseBow: 1.8,
   marshRecruit: 1, marshBill: 1.1, marshGlaive: 1.3, marshReaper: 1.5, marshPike: 1.2,
@@ -896,7 +937,7 @@ export const foeTiers = (n: number): [number, number] => { const sh = tierShares
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
 export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['varkan','pirateCrossbow','pirateMarksman','banditRavenXbow','heroBuckler','alpineRetainer','alpineHalberd','alpineGuard','crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
-export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'pirateHarpoon', 'javelineer', 'axethrower', 'slinger', 'stoneSlinger','nomadJavelin','nomadVeteranJav','nomadEliteJav','marshSling','marshVeteranSling','heroThrow','heroSling','marshSlingMaster','nomadJavRider','nomadJavRiderVet','nomadJavRiderElite']);
+export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'pirateHarpoon', 'javelineer', 'axethrower', 'slinger', 'stoneSlinger','nomadJavelin','nomadVeteranJav','nomadEliteJav','marshSling','marshVeteranSling','heroThrow','heroSling','marshSlingMaster','warlord','nomadJavRider','nomadJavRiderVet','nomadJavRiderElite']);
 export const SHORT: Partial<Record<UnitKind, string>> = {
   banditThug: '건달', banditKnife: '도적', banditRaider: '약탈', banditArcher: '단궁', banditShield: '검방', banditAssassin: '암살', banditDeserter: '탈영', banditAxe: '도끼', banditHunter: '사냥', banditBlade: '복면', banditRavenXbow: '쇠뇌', banditBanner: '기수',
   pirateDeckhand: '선원', pirateCutlass: '검객', pirateShield: '원방', pirateHarpoon: '작살', pirateCrossbow: '석궁', pirateTwins: '쌍검', pirateBoatswain: '닻', pirateSwab: '사환', pirateDuelist: '결투', pirateBoarder: '돌격', pirateMarksman: '저격', pirateDrummer: '북',
@@ -1020,6 +1061,12 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   whiteAxe: { bane: '활', hits: isBow, mul: 1.5 }, whiteHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.5 }, whiteVeteranHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.4 },
   whiteXbow: { bane: '기병', hits: isRider, mul: 1.7 }, whitePavise: { bane: '기병', hits: isRider, mul: 1.6 }, whiteVeteranXbow: { bane: '기병', hits: isRider, mul: 1.5 }, whiteGreatsword: { bane: '석궁·투척', hits: isBolt, mul: 1.5 }, whiteBanner: { bane: '활', hits: isBow, mul: 1.7 },
 };
+// 시험판 2: 기병 사냥 (정예 궁기병) and the 습지 hooks' riders (until 기병 끌어내리기 comes): more harm to anyone on a horse
+if (CORE) Object.assign(COUNTERS, {
+  eliteHorseArcher: { bane: '창', hits: isSpear, mul: 1, prey: '기병', preys: isRider, preyMul: 1.6 },
+  marshGlaive: { bane: '활', hits: isBow, mul: 1, prey: '기병', preys: isRider, preyMul: 1.5 },
+  marshReaper: { bane: '활', hits: isBow, mul: 1, prey: '기병', preys: isRider, preyMul: 1.5 },
+});
 const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entries(COUNTERS).map(([k, c]) => [k, c!.bane]));
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */

@@ -2601,7 +2601,7 @@ function waves(b: Battle) {
 /** 근접 병종: those who fight only hand to hand, and the throwers (javelins, slings, axes) who close in once they have thrown;
  *  원거리 병종: bows and crossbows. What a blow is (원거리 or 근접 공격) is a separate matter: by how it is dealt. */
 export const meleeClass = (kind: UnitKind) => !UNITS[kind].ranged || UNITS[kind].ammo !== undefined;
-export const hasSwordSwap = (kind: UnitKind) => SWORD_BOWS.has(kind) || kind === 'heroBuckler' || UNITS[kind].origin === 'citadel' || UNITS[kind].ammo !== undefined || (!!UNITS[kind].mounted && UNITS[kind].quiver !== undefined); // 궁기병: the blade on its back
+export const hasSwordSwap = (kind: UnitKind) => SWORD_BOWS.has(kind) || kind === 'heroBuckler' || UNITS[kind].origin === 'citadel' || UNITS[kind].ammo !== undefined || (!!UNITS[kind].mounted && UNITS[kind].quiver !== undefined && !UNITS[kind].noSabre); // 궁기병: the blade on its back
 export const CITADEL_SWAP = { draw: .75, sheath: .65 } as const;
 export function citadelWeaponBlend(u: Unit, now: number) {
   const s = u.citadelSwap;

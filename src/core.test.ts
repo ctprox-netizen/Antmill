@@ -76,3 +76,21 @@ test('시험판 2: no 기질 born, shown or felt (wounds stay); one hero for eac
   assert.equal(COMMON_HEROES.length, 13);
   const w = HERO_ROSTER.map((d) => d.weapon.split(' · ')[0]); assert.equal(new Set(w).size, w.length);
 });
+
+test('시험판 2: growth is a new way of fighting at each step (1차)', async () => {
+  if (!CORE) return;
+  const { UNITS, PROMOTIONS, COUNTERS } = await import('./data.ts');
+  const { hasSwordSwap } = await import('./battle.ts');
+  assert.deepEqual(PROMOTIONS.conscript, ['spearman', 'coastRider', 'crossbow']);
+  assert.ok(UNITS.coastRider.mounted && !UNITS.coastRider.charge && UNITS.lancer.charge, '경기병 → 돌격은 3티어부터');
+  assert.ok(!UNITS.spearman.pikeRank && UNITS.pikeman.pikeRank, '2열 찌르기는 3티어부터');
+  assert.ok(UNITS.arbalest.pierce! > UNITS.crossbow.pierce! && UNITS.coastBallista.pavise, '갑옷 뚫기 → 방패 세우고 쏘기');
+  assert.equal(UNITS.warlord.ammo, 1); assert.ok(UNITS.berserker.rage, '도끼 한 자루 → 분노');
+  assert.ok(!UNITS.hammerer.stunHit && UNITS.armorBreaker.stunHit, '기절은 3티어부터');
+  assert.ok(!UNITS.hunter.volley && UNITS.longbow.volley === 2 && UNITS.marksman.range > UNITS.coastBallista.range, '두 발 → 먼 사격');
+  assert.ok(!hasSwordSwap('forestRider') && hasSwordSwap('horseArcher'), '칼 전환은 3티어부터');
+  assert.ok(COUNTERS.eliteHorseArcher?.preys?.('knight'), '기병 사냥');
+  assert.equal(UNITS.marshBill.cleave, 1); assert.ok(!UNITS.marshBill.antiCharge && !UNITS.marshBill.shieldBreak, '장병기는 여럿 베기만');
+  assert.ok(UNITS.marshMace.shield === undefined && UNITS.marshVeteranMace.shield, '방패 들고 버티기는 3티어부터');
+  assert.ok(!UNITS.nomadJavelin.volley && UNITS.nomadVeteranJav.volley === 2, '두 자루는 3티어부터');
+});

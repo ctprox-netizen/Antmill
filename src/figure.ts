@@ -137,7 +137,8 @@ Object.assign(SPECS, {
   horseArcher: { horseMelee: 'sword', body: '#5d7a3a', trim: '#3a4c22', helm: 'hood', weapon: 'bow', cape: '#8ab040', gold: true, size: 0.72, horse: '#a0703a' },
   bladedancer: { body: '#a04a90', trim: '#62285a', helm: 'cap', weapon: 'daggers', cape: '#d04fb8', gold: true, size: 0.8 },
   // 시험판 2: the new steps, dressed after their line
-  coastBallista: { body: '#2f6f6a', trim: '#1b4542', helm: 'great', weapon: 'crossbow', cape: '#0b5249', gold: true, size: 0.9, xbow: 'heavy' },
+  coastRider: { body: '#5a7ac0', trim: '#2c4577', helm: 'kettle', weapon: 'sword', shield: 'kite', cape: '#5b8fd8', size: 0.72, horse: '#7a5838' },
+  coastBallista: { body: '#2f6f6a', trim: '#1b4542', helm: 'great', weapon: 'crossbow', shield: 'tower', pavise: true, cape: '#0b5249', gold: true, size: 0.9, xbow: 'heavy' },
   mountainCrusher: { body: '#45464c', trim: '#1f2026', helm: 'great', weapon: 'bigaxe', cape: '#6e2219', gold: true, size: 1.02, helmMetal: '#9a928a' },
   windBlade: { body: '#8a3a7c', trim: '#4e1f48', helm: 'cap', weapon: 'daggers', cape: '#e86ad0', gold: true, size: 0.84 },
   forestRider: { horseMelee: 'sword', body: '#6b8646', trim: '#3a4c22', helm: 'hood', weapon: 'bow', size: 0.68, horse: '#8a6440' },
@@ -305,7 +306,7 @@ Object.assign(SPECS, {
 } satisfies Record<BaseKind, Spec>);
 for (const k of PLAY_BASES) SPECS[playKind(k)] = SPECS[k]; // a played foe kind is drawn as its foe
 for (const k of Object.keys(SPECS) as (keyof typeof SPECS)[]) if (!UNITS[k as UnitKind]) delete SPECS[k]; // 시험판 2's own kinds, where the edition has none
-for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefined) SPECS[k].throwKind ??= k==='axethrower'?'axe':k==='slinger'||k==='stoneSlinger'?'stone':'javelin';
+for (const k of Object.keys(SPECS) as UnitKind[]) if (UNITS[k].ammo !== undefined) SPECS[k].throwKind ??= k==='axethrower'||k==='warlord'?'axe':k==='slinger'||k==='stoneSlinger'?'stone':'javelin';
 /** 설정 · 타격 표시: whether a struck figure glows red for a moment. */
 
 // 장수: every hero is its own person, drawn on its kind's body with its own weapon, head and trappings
