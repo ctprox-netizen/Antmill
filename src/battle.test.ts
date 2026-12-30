@@ -657,6 +657,14 @@ test('the run is won at the end of the last chapter, and not before', () => {
   assert.equal(campaignWon(army), false);
   coast.cleared = true;
   assert.equal(campaignWon(army), false, 'node 1 is not the final boss');
+  // on through the siege and the streets to the palace: only the king down ends the voyage
+  while (army.route.row < army.route.rows.length - 1) {
+    const p = go(army.route, choices(army.route)[0]);
+    if (p.type === 'battle' || p.type === 'boss') { assert.equal(campaignWon(army), false, `row ${army.route.row} is not the end`); p.cleared = true; }
+  }
+  const king = army.route.rows[army.route.row][army.route.col];
+  assert.ok(king.throne && king.type === 'boss');
+  assert.ok(campaignWon(army), 'the king down: the voyage is won');
 });
 
 test('a later chapter: its own realm, gold and the hurt healed, and a host that climbs again from a set start', () => {

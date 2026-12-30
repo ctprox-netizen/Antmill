@@ -625,6 +625,7 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.316.0 전설 재등장·경제: legendStart=계통 첫 단계, 완주 보너스 삭제, LEGEND.extra 20. goldWin 56, hirePerRow 5, VETERAN 이름 5/4/15·별명 10/8/30, 칭호 기준 낮춤, fightPay(4장)=0.75로 4장 보상 원복. 경제 모의(40판) 결과 이름 수는 옛 12줄 판의 약 90%, 승급 단계 분포는 거의 같음.
 - 0.317.0 슬더스식 지도 구조: 갈림길 형제 같은 종류 금지(정예→전투, 쉼터는 다른 쉼터로; 마을 보장·민족 보장도 형제 마을을 피함, 마무리 정리) 34%→8%. 정예 사냥 길 ROUTE.eliteHunt 2(정예 둘 거치는 길이 있는 지도 30→83%), 피하는 길 95% 유지, 길당 정예 0.54→0.74. 매복 ROUTE.ambushShare 0.2: 고정 줄 밖 일반 전투가 "?"로 가려짐(지도당 ? 1.8칸 중 23%), 전투 수 4.0 그대로.
 - 0.318.0 활약 기록(성장 규칙 2): 전투 Unit에 stops/saves/meleeTaken/lowHp, result().deeds, SoldierHistory stops/saves/held/clutch, DEEDS 기준·가중치, deedMerit가 이름·별명의 처치 조건에 더해짐, 별명·칭호 6종, 결과 화면 파란 활약 카드(최대 3, cardAt 3), 전투 이력 창·전사자 명부. 아군 보호는 근접한 적만(saveReach 3).
+- 0.318.1 4장 왕궁 결전 점검: 원정 연결·엔딩(이야기 3장)·완주 처리는 이미 구현돼 있었음을 화면으로 끝까지 확인. 4장 완주 판정 테스트를 왕궁까지 늘림. 세력 고르기 대표 병종 설명 keep-all.
 - 0.301.0 부대 교리(시험판): 부대 칸 2→3→4(`squadSlots`: 출전 상한 7–9·10–12·13+), 교리는 부대별 기본 적용(`squadDoctrines`, 직군 2·4·6·부족 3·5·7, 소수 정예는 5명 기준 빈 자리), 3단계는 각성(`army.doctrines` = 각성 목록, 보스 보상), 전사자의 맹세·장수의 기치 교리 제외. 규칙: docs/BUILD_SYSTEMS_RULES.md
 - 0.300.0 개편 시험판 분리: `next` 브랜치 = 윈도우 무설치판만(`Isles_next_portable.exe`, 릴리스 `next-v버전` 시험판, 앱 식별자 `…isles-next`, 저장 `문서\ISLES_next`, 업데이트는 next-v 릴리스만). 웹판과 기존판(`main`, `Isles_portable.exe`, `app-v`)은 그대로.
 - 0.246.9: 망루 사다리 — 사다리 위 한 걸음은 줄을 따라 먼저 계산하고 그 점으로 칸을 정함(중간 이탈 없음), 사다리 칸에 옆에서 들어오면 발치로 돌아가서 탐, 정원 초과 처리는 모든 명령·장수에 적용하고 빈 자리가 없으면 발치 뒤로 물러남. 이동 표시·선택 원은 망루 발판 높이에.
