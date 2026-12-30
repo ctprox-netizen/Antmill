@@ -9976,3 +9976,9 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 /* 부대장: the hero leading this squad, in the sortie head */
 .sortie h4 .sortie-lead { margin-left: 8px; font-size: 12px; font-weight: 700; color: #2f7dc0; white-space: nowrap; }
 .sortie h4 .sortie-lead.none { color: #c9752a; }
+
+/* 시험판 2 — 최소 구성판: 꺼 둔 시스템은 화면에도 없다 */
+body.core-ed #map-relics, body.core-ed #hud-relics, body.core-ed #hud-relic-toggle, body.core-ed #relic-tip,
+body.core-ed #gear-shelf, body.core-ed #gear-tag, body.core-ed .shelf-relics, body.core-ed .sq-docs, body.core-ed .sq-docs-wrap,
+body.core-ed .doc-mini, body.core-ed .doc-burst, body.core-ed .doc-mark, body.core-ed .equipment-mark, body.core-ed .model-gear,
+body.core-ed .model-gear-off, body.core-ed .up-gear, body.core-ed .up-gear-ic, body.core-ed .inn-legend-tag, body.core-ed .legend-mark { display: none !important; }

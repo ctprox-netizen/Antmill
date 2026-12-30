@@ -227,6 +227,7 @@ view.onRopeSwing = () => sfx.ropeSwing();
 const preview = new Preview($<HTMLCanvasElement>('preview'));
 let codexDetailClose: (() => void) | null = null;
 $('loading').hidden = true;
+if (CORE) document.body.classList.add('core-ed'); // 시험판 2: what is off is not shown either (style.css)
 addEventListener('resize', () => view.resize());
 view.resize();
 if (import.meta.env.DEV) Object.assign(window, { game: { get battle() { return battle; }, begin: (col = 0) => { pendingStartCol = col; pendingStartRow = 0; showBegin(); }, get army() { return army; }, replay: (text: string) => { const r = parseBug(text); if (typeof r !== 'string') startReplay(r); return typeof r === 'string' ? r : 'ok'; }, get player() { return player; }, view, step, order, stop: (p: Place) => showStop(p), map: () => showMap(), village: (p: Place) => showVillage(p), spoils: () => showSpoils(), enter: (c: number, row?: number) => enter(c, row), deedUnlock: (ids: DoctrineId[]) => showDeedUnlocks(ids), firstName: (s: Soldier) => showFirstName(s), guideCard: (g: GuideStep) => showGuide(g), tutBattle: () => startTutorialBattle(), runSummary: (h: import('./runHistory.ts').RunHistory) => showRunSummary(h), setup: (beforeBattle = true) => showSetup(beforeBattle), promote: (s: Soldier) => openPromotion(s), shop: (p: Place) => openEquipmentShop(p), finish: (w: boolean) => finish(w), guide: (inVillage = false) => guideCheck(inVillage), nextChapter: () => enterNextChapter(), sfx, toast: (t: string) => toast(t), fakeLock: (on: boolean) => { fakeLock = on; document.dispatchEvent(new Event('pointerlockchange')); } } });
@@ -1503,7 +1504,7 @@ let codexFold = true;
 function renderCodex() {
   document.querySelector('.holder-pop')?.remove(); $('codex-body').onscroll = null;
   const fold = el('div', { className: 'codex-fold' });
-  $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['skills', '특수 기술'], ['traits', '기질'], ['relics', '유물'], ['doctrines', '교리'], ['equipment', '장비'], ['rules', '공격 규칙']] as const).flatMap(([t, name]) => {
+  $('codex-tabs').replaceChildren(...([['units', '아군 병종'], ['foes', '적군 병종'], ['heroes', '장수'], ['skills', '특수 기술'], ['traits', '기질'], ['relics', '유물'], ['doctrines', '교리'], ['equipment', '장비'], ['rules', '공격 규칙']] as const).filter(([t]) => !CORE || !['relics', 'doctrines', 'equipment'].includes(t)).flatMap(([t, name]) => {
     const tab = el('button', { onpointerenter: () => warmCodex(t === 'foes' ? `r:${foeRealm}` : t === 'heroes' ? 'heroes' : t === 'units' ? `o:${treeOrigin}` : undefined), className: `${t === codexTab ? 'on' : ''}${(t === 'units' || t === 'foes') ? ` has-fold${t === codexTab && codexFold ? ' open' : ''}` : ''}`, onclick: () => { codexFold = t === codexTab ? !codexFold : true; codexTab = t; renderCodex(); } }, name);
     return t === codexTab && codexFold && (t === 'units' || t === 'foes') ? [tab, fold] : [tab];
   }));
@@ -2696,7 +2697,7 @@ const realmArt = (base: string) => { if (army.route.chapter === 4 && base === 'c
 const eliteName = (e: EliteKind) => ELITES[e].name;
 const bossName = () => UNITS[realmNow().boss].name;
 /** Gold, soldiers and relics on a small plate: a coin, a helmet, a medal. */
-const purse = () => `<span>${icon('coin')}${goldText(army)}</span><span>${icon('helmet')}${army.soldiers.length}/${armyCap(army)}명</span><span>${icon('relic')}${army.relics.length}개</span>`;
+const purse = () => `<span>${icon('coin')}${goldText(army)}</span><span>${icon('helmet')}${army.soldiers.length}/${armyCap(army)}명</span>${CORE ? '' : `<span>${icon('relic')}${army.relics.length}개</span>`}`; // 시험판 2: no relic count
 /** The purse at the foot of a stop (village, road meeting, spoils): the same plaque and icons as the map's top bar. */
 function stopPurse(extra = '') {
   const g = $('village-gold');
@@ -3012,6 +3013,7 @@ function scouted(p: Place): Node[] {
   const line = (label: string, ...rest: (Node | string)[]) => el('div', { className: 'map-scout' }, el('b', {}, label), ...rest);
   if (p.type === 'village') {
     const heroes = heroOffer(army, p), wares = p.equipmentWares ?? [];
+    if (CORE) return []; // 시험판 2: no inn, no gear stall to scout
     return [
       line('여관', ...(heroes.length ? heroes.map((id) => el('span', { className: 'scout-hero', title: heroDef(id)!.name }, el('img', { src: portrait(heroDef(id)!.kind, 0, 2.4, heroLook(id)), alt: '' }), heroDef(id)!.name)) : ['머무는 장수 없음'])),
       line('장비', wares.length ? wares.map((id) => EQUIPMENT[id].name).join(', ') : '없음'),
@@ -3544,7 +3546,7 @@ const docGroup = (D: Doctrine) => D.group === 'role' ? '직군' : D.group === 'p
 const doctrineCount = (d: DoctrineId, kinds: UnitKind[]) => countOf(d, kinds, { empty: Math.max(0, SQUAD_FULL - kinds.length) }); // 소수 정예: one squad's empty places
 /** 부대 교리: the kinds in one squad, and the doctrines they turn on now, as the battle will count them. */
 const squadKinds = (q: number) => army.soldiers.filter((x) => squadOf(x) === q).map((x) => x.kind);
-const docsOf = (q: number): SquadDoc[] => squadDoctrines(squadKinds(q), armyDoctrines(army), army.doctrines ?? []);
+const docsOf = (q: number): SquadDoc[] => CORE ? [] : squadDoctrines(squadKinds(q), armyDoctrines(army), army.doctrines ?? []);
 /** Each doctrine at work in any open squad, at its highest step there. */
 function activeDocs() {
   const best = new Map<DoctrineId, number>();
@@ -3554,6 +3556,7 @@ function activeDocs() {
 const awakened = (d: DoctrineId) => (army?.doctrines ?? []).includes(d);
 /** The roster's line under a squad's heading: each doctrine its soldiers turn on, its step, and a 각성 that waits. */
 function squadDocRow(q: number) {
+  if (CORE) return el('div', { hidden: true }); // 시험판 2: no doctrine, not even its line
   const kinds = squadKinds(q), list = docsOf(q);
   const row = el('div', { className: 'sq-docs' }, el('small', { className: 'sq-docs-h' }, '부대 교리'));
   if (!list.length) row.append(el('span', { className: 'sq-docs-none' }, kinds.length ? `같은 직군 ${DOCTRINE.at[0]}명 · 같은 부족 ${DOCTRINE.peopleAt[0]}명부터 켜짐` : '병사 없음'));
@@ -3614,7 +3617,7 @@ function doctrineSpoilCard(d: DoctrineId, kinds: UnitKind[]) {
 }
 /** 지도의 교리: each one's banner as a small icon in the relic row, its step on it, as the battle shows them. */
 function mapDoctrines(box: HTMLElement) {
-  if (!army) return;
+  if (!army || CORE) return;
   const best = activeDocs(), held = [...best.keys()];
   if (!held.length) return;
   box.prepend(...held.map((d) => {

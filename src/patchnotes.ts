@@ -2,6 +2,9 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.321.8', d: '2026-12-30', items: [
+    '시험판 2 (최소 구성판): 꺼 둔 교리·유물·장비·장수 여관이 편성 화면, 지도, 도감, 상단 표시에도 더는 보이지 않습니다',
+  ] },
   { v: '0.321.7', d: '2026-12-30', items: [
     '카이의 연속 사격: 화살 피해가 한 발씩 보이지 않고 연속 사격이 끝날 때 한꺼번에 박히던 문제를 고쳤습니다. 이제 화살이 꽂힐 때마다 피해가 바로 들어갑니다',
   ] },
