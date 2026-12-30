@@ -2,8 +2,8 @@
  * so the actual CSS game cursor remains in control. Touch taps remain untouched. */
 type DragKind = 'unit' | 'gear';
 type Source = { element: HTMLElement; kind: DragKind; value: string };
-type Destination = { element: HTMLElement; kind: DragKind; drop: (value:string)=>void };
-type Gesture = {source:Source; pointer:number; x:number; y:number; active:boolean; ghost?:HTMLElement; target?:Destination};
+type Destination = { element: HTMLElement; kind: DragKind; drop: (value:string)=>void; preview?:(value:string)=>string };
+type Gesture = {source:Source; pointer:number; x:number; y:number; active:boolean; ghost?:HTMLElement; hint?:HTMLElement; target?:Destination};
 
 export class RosterDrag {
   private sources=new WeakMap<Element,Source>();
@@ -26,8 +26,8 @@ export class RosterDrag {
     element.draggable=false;element.dataset.rosterDragSource=kind;
     this.sources.set(element,{element,kind,value});
   }
-  target(element:HTMLElement,kind:DragKind,drop:(value:string)=>void){
-    this.targets.set(element,{element,kind,drop});
+  target(element:HTMLElement,kind:DragKind,drop:(value:string)=>void,preview?:(value:string)=>string){
+    this.targets.set(element,{element,kind,drop,preview});
   }
   private down=(e:PointerEvent)=>{
     this.suppressClick=false;
@@ -52,6 +52,13 @@ export class RosterDrag {
     if(next===g.target)return;
     const cls=g.source.kind==='unit'?'unit-over':'gear-over';
     g.target?.element.classList.remove(cls);g.target=next;next?.element.classList.add(cls);
+    g.hint?.remove();
+    const text=next?.preview?.(g.source.value);
+    if(text){
+      const hint=this.doc.createElement('div');
+      hint.className='doc-move-hint';hint.textContent=text;
+      this.doc.body.append(hint);g.hint=hint;
+    }
   }
   private move=(e:PointerEvent)=>{
     const g=this.gesture;if(!g||g.pointer!==e.pointerId)return;
@@ -83,7 +90,7 @@ export class RosterDrag {
     const g=this.gesture;if(!g)return false;this.gesture=undefined;
     if(!g.active)return false;
     g.source.element.classList.remove('dragging');
-    g.target?.element.classList.remove('unit-over','gear-over');g.ghost?.remove();
+    g.target?.element.classList.remove('unit-over','gear-over');g.ghost?.remove();g.hint?.remove();
     try{if(g.source.element.hasPointerCapture(g.pointer))g.source.element.releasePointerCapture(g.pointer);}catch{}
     this.suppressClick=true;this.change(false);return true;
   }

@@ -44,6 +44,7 @@ export interface Army {
   heroSquads?: boolean; // heroes are formed like soldiers (0.139): in older saves a hero's squad 0 meant 'apart, but fighting'
   perk?: RunPerk; // 특전 chosen at the start of this run
   devDocTier?: Partial<Record<DoctrineId, number>>; // 개발자 패널: a doctrine's step fixed by hand
+  completedDoctrines?: DoctrineId[]; // first activations this expedition
   doctrines?: DoctrineId[]; // 교리: the ways of war held, one taken from each boss's spoils at most
   docOffer?: DoctrineId[]; // the boss's doctrines beside its relics: one new to the run (added) or one known (awakened), until one is taken
   docSet?: DoctrineId[]; // 교리 묶음: the role doctrines this run knows (its bundle and what its bosses added); none: a save from before, all open

@@ -1,0 +1,57 @@
+/* Windows 개편 시험판 · 부대 교리와 전후 병사 관리 */
+.doc-burst.debut {
+  width: max-content;
+  max-width: 92vw;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.doc-burst.debut .doc-line { max-width: 25em; white-space: normal; }
+.doc-burst.debut i { display: block; margin: auto; width: 46px; animation: raise-standard .5s ease-out; }
+.doc-burst.debut i svg { width: 100%; height: 46px; }
+@keyframes raise-standard {
+  from { opacity: 0; transform: translateY(10px) scale(.72); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .doc-burst.debut, .doc-burst.debut i { animation: none; }
+}
+.doc-preview, .doc-move-hint {
+  padding: 5px 9px;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: pre-line;
+  background: #241911;
+  color: #ffdb91;
+  border-left: 3px solid #c7964a;
+  text-align: left;
+}
+.doc-move-hint {
+  position: fixed;
+  top: 5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 82vw;
+  pointer-events: none;
+  z-index: 10001;
+  box-shadow: 0 3px 14px #0009;
+}
+#end .doc-report > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid #c7964a66;
+}
+#end .doc-report strong { color: #ffd980; }
+#end .doc-report small { width: 100%; font-size: 13px; }
+#end .gain.deed[role=button] { cursor: pointer; }
+#end .gain.deed[role=button]:is(:hover,:focus-visible) { outline: 2px solid #ffd980; }
+.game-confirm-dialog.deed-dialog {
+  display: grid;
+  gap: 8px;
+  max-height: 84vh;
+  overflow-y: auto;
+}
+.deed-dialog button small { display: block; font-size: 13px; white-space: normal; }
