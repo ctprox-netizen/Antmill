@@ -1870,8 +1870,8 @@ export const CAMPAIGN = {
   nearRadius: 5,
   survivorXp: 10,
   benchXp: 7, // each soldier left out of the fight, on an island won
-  goldWin: 43, // for clearing an island (each hut still standing pays HUTS.gold on top)
-  goldPerKill: 4,
+  goldWin: 40, // for clearing an island (each hut still standing pays HUTS.gold on top)
+  goldPerKill: 3, // 0.321.5: was 4; a run that bought every village's gear still ended 3장 with ~1,900 gold unspent (2 starves the all-noble muster, noble-recruiting.test)
   hireCost: 40, // a recruit before the march begins; each step of the route adds hirePerRow
   hirePerRow: 4, // a village on the second step asks 44, on the eighth 68 (about what a hire cost on the longer road)
   hirePerChapter: 15, // each chapter after the first adds this to every hire, as the purse grows with the host
