@@ -620,9 +620,9 @@ export const FOES = {
   // smooth instead of in steps (the growth step past the chapter's goal row made 2장 9·10칸 a cliff, 3장 opened too soft)
   curveTier: 0.5, // ...of a row's lift above 1, this share comes as soldiers one tier up instead of more of them
   curve: {
-    1: [1, 0.95, 1, 1, 1.1, 1.13, 1.15, 1, 1.02, 0.96, 1, 1],
-    2: [1, 0.93, 0.92, 1, 0.94, 0.97, 0.98, 1, 0.84, 0.76, 1, 1],
-    3: [1, 1.12, 1.1, 1, 1.18, 1.04, 0.95, 1, 1, 0.88, 1, 1],
+    1: [1, 0.95, 1, 1, 1.1, 1.13, 1.15, 0.92, 1, 1, 1, 1],
+    2: [0.8, 0.88, 0.9, 0.92, 0.92, 0.94, 0.95, 0.8, 1, 1, 1, 1], // 0.321.3: 10줄 지도에 맞춤. 2장 첫 칸을 낮추고(전사 32→12%), 빈칸(4·8칸)이던 1을 메움
+    3: [1, 1.08, 1.06, 1.04, 1.04, 1.0, 0.95, 0.9, 1, 1, 1, 1],
   } as Record<number, number[]>,
   // 판 전체 난이도: every foe's health and damage at each row of each chapter, on top of the rest. Tuned with tools/run-sim.ts
   // against an army carrying the relics and gear a run would have by then, so that a run played well is won narrowly:
