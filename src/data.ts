@@ -283,7 +283,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   ghoul: { name: '망자 약탈귀', tier: 3, recharge: true, hp: 46, dmg: 10, cooldown: 1.1, range: MELEE, speed: 4.2, charge: true, def: 1, eva: 18, note: '빠지면 다시 돌격. 원거리를 노림, 창병에 막힘' },
   boneRider: { name: '망자 기수', tier: 4, mounted: true, charge: true, hp: 62, dmg: 12, cooldown: 1.3, range: MELEE + 0.3, speed: 4.3, def: 1, eva: 10, note: '해골 말을 탄 기수. 평지 돌격 3배, 창병에 막힘' },
   shaman: { name: '망자 주술사', hp: 30, dmg: 4, cooldown: 1.8, range: 5, speed: 1.5, ranged: true, acc: 70, eva: 25, note: '망자 부활. 맞으면 3초 멈춤, 쓰러지면 되살린 망자도 쓰러짐' },
-  general: { name: '망자 장군', hp: 370, dmg: 16, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, def: 6, note: '장 보스. 격파 시 장수 영입' },
+  general: { name: '망자 장군', hp: 520, dmg: 20, cooldown: 1.8, range: MELEE + 0.3, speed: 1.4, def: 6, note: '장 보스. 격파 시 장수 영입' },
   // 북방 침략자 (2장 얼어붙은 해안): the living, from the sea; a broken band runs for its boats
   thrall: { name: '노예 전사', tier: 0, flees: true, hp: 32, dmg: 5, cooldown: 1.4, range: MELEE, speed: 1.9, note: '끌려온 노예. 몽둥이 하나, 가장 약한 침략자' },
   raider: { name: '약탈병', tier: 1, flees: true, shield: 0.7, hp: 46, dmg: 8, cooldown: 1.3, range: MELEE, speed: 1.9, def: 1, eva: 5, note: '도끼와 둥근 방패. 방패벽·공격·투척 세 갈래로 나뉨' },
@@ -1230,7 +1230,7 @@ export const ROUTE = {
   campShare: 0.06, eventShare: 0.25, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 0.8, bossCrowdLater: 0.8, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
-  bossCrowdRealm: { north: 0.35, south: 0.8, west: 0.4, white: 0.45, lion: 0.5, wolf: 0.6 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
+  bossCrowdRealm: { bandits: 0.7, pirates: 0.6, north: 0.35, south: 0.8, west: 0.4, white: 0.45, lion: 0.5, wolf: 0.6 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
 /** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */

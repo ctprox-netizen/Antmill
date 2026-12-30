@@ -6,7 +6,7 @@ import { makeIsland, makeContinentalBattlefield } from '../src/island.ts';
 import { startBattle, step, order, attack, stop, holdGround, type Battle, type Unit } from '../src/battle.ts';
 import { PROMOTIONS, promoteXp, musterFor, ROUTE, REALMS, UNITS, BOSS_OWN, GENERAL, bossKit, inlandRealm, type Realm } from '../src/data.ts';
 const S = Number(process.env.S ?? 6), OFF = Number(process.env.OFF ?? 0), PLAY = process.env.PLAY ?? 'amove', FOCUS = process.env.FOCUS !== '0';
-const all: [Realm, number][] = [['dead', 1], ['north', 2], ['south', 2], ['west', 2], ['white', 3], ['lion', 3], ['wolf', 3]];
+const all: [Realm, number][] = [['dead', 1], ['bandits', 1], ['pirates', 1], ['north', 2], ['south', 2], ['west', 2], ['white', 3], ['lion', 3], ['wolf', 3]];
 const pick = process.argv.slice(2);
 const recruits = ['conscript', 'highlander', 'woodsman'] as const;
 
