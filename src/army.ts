@@ -1072,7 +1072,7 @@ export const availablePrisoners = (army: Army) => PRISONERS.filter(k => routePeo
 
 /** Settle a battle: xp, gold, a hero for a fallen general, a freed prisoner for an elite island, and the next island. */
 /** 교리: what the special doctrines count, from the army as it stands. */
-export const doctrineCtx = (army: Army, empty?: number) => ({ lost: army.lostRun ?? 0, merit: army.heroes.filter((h) => heroSquadOf(h) > 0 && !h.hurt).reduce((n, h) => n + armyMerit(army, h), 0), empty });
+export const doctrineCtx = (army: Army, empty?: number) => ({ lost: army.lostRun ?? 0, merit: army.heroes.filter((h) => heroSquadOf(h) > 0).reduce((n, h) => n + armyMerit(army, h), 0), empty });
 export function settle(army: Army, res: BattleResult, boss: boolean, elite = false, goal?: GoalKind, story = false): Report { // story: a fight a road meeting led to — only its promised prize, no spoils of its own
   const meritBefore = new Map(army.heroes.map((h) => [h.id, armyMerit(army, h)] as const));
   recordBattleHistory(army, res);
@@ -1242,7 +1242,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   if (res.won) army.island++;
   const bonus = !res.won || !goal ? null : goal === 'seal' ? (goalGold ? `보물 상자 +${goalGold}금` : `${REALMS[realmOf(army.route)].goals?.seal?.name ?? '봉인'} 완료`) : goal === 'hunt' ? `${REALMS[realmOf(army.route)].goals?.hunt?.count ?? '주술사'} 현상금 +${goalGold}금` : `${REALMS[realmOf(army.route)].goals?.hold?.count ?? '성당'} 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
   const deed: DeedFacts = { won: res.won, boss, chapter: army.route.chapter, kinds: fieldedKinds, empty: res.empty ?? 0, mace: res.deedKills?.mace ?? 0, axe: res.deedKills?.axe ?? 0,
-    lostRun: army.lostRun ?? 0, houses: army.housesSeen?.length ?? 0, merit2: army.heroes.filter((h) => armyMerit(army, h) >= 2).length, topTier: Math.max(0, ...army.soldiers.map((s) => UNITS[s.kind].tier ?? 1)) };
+    lostRun: army.lostRun ?? 0, houses: army.housesSeen?.length ?? 0, merit2: army.heroes.filter((h) => armyMerit(army, h) >= 2).length, topTier: Math.max(0, ...fieldedKinds.map((k) => UNITS[k].tier ?? 1)) }; // those sent in: a 3티어 left at camp (대기) does not spoil a deed done without one
   return { deed, fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed, ...(fallenSoldiers.length ? { fallenSoldiers } : {}), ...(firstName ? { firstName } : {}), ...(mercs ? { mercs } : {}) };
 }
 
