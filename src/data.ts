@@ -1944,7 +1944,7 @@ export type RelicId =
   | 'lionLance' | 'royalBow' | 'wolfPelt' | 'khanBow' | 'crowCloak' | 'varkanSack' | 'roqueHook' | 'rumKeg' | 'hornRing' | 'steppeBanner' | 'lastArrows' | 'battleSheath' | 'gateShield' | 'spearOrder' | 'throwBelt' | 'warhorse' | 'throwGrip'
   | 'medics' | 'smith' | 'dealer' | 'mapmaker' | 'prisoners' | 'pureBanner' | 'mixedBanner';
 /** fit: which soldiers it helps, so an elite's spoils can be sure to hold one for the army at hand (army.ts fits). */
-export type RelicFit = 'horseArcher' | 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'charge' | 'thrown' | 'hero' | 'pure' | 'mixed' | null; // pure·mixed: 편성 규칙, by the roles of the army's soldiers
+export type RelicFit = 'horseArcher' | 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'forest' | 'mounted' | 'charge' | 'thrown' | 'hero' | 'pure' | 'mixed' | 'maul' | null; // pure·mixed: 편성 규칙, by the roles of the army's soldiers
 export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: string; cost?: string; fit: RelicFit; boss?: Realm | 'lion' | 'wolf' }> = {
   whetstone: { tier: 1, name: '숫돌', note: '근접 공격력 +8%', fit: 'melee' },
   arrows: { tier: 1, name: '화살 다발', note: '활·석궁 병종의 공격 간격 -10% (투척 제외)', fit: 'ranged' },
@@ -2000,13 +2000,13 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   mixedBanner: { tier: 3, name: '혼성 군기', note: '역할이 셋 이상 섞인 부대가 받는 피해 -15%', fit: 'mixed' },
   ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '쇠뇌 볼트가 일직선을 모두 꿰뚫는다', fit: 'xbow' },
   // 보스 전리품: what a chapter boss leaves (those in MOVED_RELICS no longer). Never in an elite's spoils or on a merchant's cloth.
-  generalHelm: { tier: 4, boss: 'dead', name: '장군의 검은 투구', note: '장수 장비 · 장수가 전투마다 한 번, 쓰러질 피해를 받으면 체력 50%로 버팀', fit: 'hero' },
+  generalHelm: { tier: 4, boss: 'dead', name: '장군의 검은 투구', note: '총대장이 전투마다 한 번, 쓰러질 피해를 받으면 체력 50%로 버팀', fit: 'hero' },
   tombSeal: { tier: 4, boss: 'dead', name: '왕릉의 군령패', note: '적 웨이브가 나타날 때마다 12초간 아군 공격 +20%', fit: null },
   crowCloak: { tier: 4, boss: 'bandits', name: '까마귀 두목의 망토', note: '체력이 가득 찬 적에게 주는 아군 피해 +60% (기습)', fit: null },
   varkanSack: { tier: 4, boss: 'bandits', name: '바르칸의 약탈 자루', note: '전투에서 이기면 금 +40 (정예·보스 전투는 +80)', fit: null },
   roqueHook: { tier: 4, boss: 'pirates', name: '해적왕의 갈고리칼', note: '장수 장비 · 장수가 근접으로 맞힌 적을 4초간 같은 부대 병사들이 우선 공격 (직접 명령 우선)', fit: 'hero' },
   rumKeg: { tier: 4, boss: 'pirates', name: '붉은돛 럼주통', note: '체력 25% 아래로 떨어진 아군 병사가 체력 25% 회복 (병사마다 한 번, 전투마다 3명까지)', fit: null },
-  jarlMace: { tier: 4, boss: 'north', name: '족장의 철퇴', note: '장수 장비 · 장수의 근접 공격 3번마다 주변 적 0.8초 기절', fit: 'hero' },
+  jarlMace: { tier: 4, boss: 'north', name: '족장의 철퇴', note: '도끼·망치·철퇴 병사의 근접 공격 3번마다 맞은 적 0.8초 기절 (적마다 3초에 한 번)', fit: 'maul' },
   redSail: { tier: 4, boss: 'north', name: '붉은 돛', note: '전투 시작 후 8초간 아군 이동 +40%', fit: null },
   sandDrum: { tier: 4, boss: 'south', name: '모래 군주의 전고', note: '던질 무기를 다 쓴 아군은 이동 +20%, 근접 피해 +20%', fit: 'thrown' },
   goldCrescent: { tier: 4, boss: 'south', name: '황금 초승달 장식', note: '전투에서 얻는 금(승리·처치) +25%', fit: null },
@@ -2016,7 +2016,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   whitePikes: { tier: 4, boss: 'white', name: '백십자 장창 묶음', note: '돌격을 막아낸 병사 근처(4칸) 아군이 5초간 공격 +20%', fit: 'spear' },
   lionLance: { tier: 4, boss: 'lion', name: '사자 문장 마상창', note: '기병 돌격에 맞은 적은 4초간 아군 보병에게 받는 피해 +30%', fit: 'mounted' },
   royalBow: { tier: 4, boss: 'lion', name: '왕실 장궁', note: '활·석궁 병종이 멈춰서 쏘면 피해 +25% (투척 제외)', fit: 'ranged' },
-  wolfPelt: { tier: 4, boss: 'wolf', name: '칸의 늑대 가죽', note: '움직이는 아군이 받는 원거리 피해 -20%', fit: null },
+  wolfPelt: { tier: 4, boss: 'wolf', name: '칸의 늑대 가죽', note: '움직이는 아군이 받는 원거리 피해 -35%', fit: null },
   khanBow: { tier: 4, boss: 'wolf', name: '칸의 뿔활', note: '활·석궁 병종의 공격이 20% 확률로 적 이동을 1초간 절반으로 늦춤 (투척 제외)', fit: 'ranged' },
 };
 export const RELIC_LIST = Object.keys(RELICS) as RelicId[];
@@ -2025,7 +2025,7 @@ export const RELIC_LIST = Object.keys(RELICS) as RelicId[];
 export const RETIRED_RELICS: readonly RelicId[] = ['whetstone', 'arrows', 'strap', 'spearhead', 'crank', 'feather', 'canteen', 'javQuiver', 'coastFlag', 'clanShield', 'mail', 'goldQuiver', 'hornRing', 'warhorse', 'throwGrip', 'ballista'];
 /** The relics still found. */
 /** 부대장 (0.308.0): the heroes' relics are worn as 부대장 장비 now. A save holding one keeps it (on every hero, as before); no new one is drawn. */
-export const HERO_RELICS: readonly RelicId[] = ['cloak', 'crownHelm', 'generalHelm', 'roqueHook', 'jarlMace', 'seal'];
+export const HERO_RELICS: readonly RelicId[] = ['cloak', 'crownHelm', 'roqueHook', 'seal'];
 /** 유물 재분류 (0.309.0): a soldier kind's effect belongs to the doctrines; the two quickenings are
  *  one (군악대 북); 황금 초승달 is 바르칸의 약탈 자루's; 노병의 일지 is gone (XP had four sources). A save holding one keeps it. */
 export const MOVED_RELICS: readonly RelicId[] = ['horseshoe', 'pitch', 'helm', 'hammer', 'steppeBanner', 'lastArrows', 'battleSheath', 'gateShield', 'spearOrder', 'throwBelt', 'sandDrum', 'siegeXbow', 'whitePikes', 'royalBow', 'khanBow', 'redSail', 'tombSeal', 'goldCrescent', 'journal', 'varkanSack', 'roqueHook', 'royalBanner', 'pureBanner', 'mixedBanner']; // varkanSack, roqueHook (0.324.0): each boss leaves one thing of its own; the three banners (0.325.0): they went by squad

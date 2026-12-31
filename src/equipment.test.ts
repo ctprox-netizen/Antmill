@@ -11,7 +11,7 @@ import { hurt, startBattle } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { makeRoute } from './route.ts';
 
-test('50 equipment pieces across four tiers (5 of them 부대장 장비)', () => {
+test('50 equipment pieces across four tiers (the heroes own among them)', () => {
  assert.equal(EQUIPMENT_LIST.length,50);
  assert.deepEqual([1,2,3,4].map(t=>EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier===t).length),[9,13,16,12]);
  assert.deepEqual([-1,0,4,5,6,9].map(equipmentTierForRow),[2,2,2,3,4,4]);

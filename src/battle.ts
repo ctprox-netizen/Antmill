@@ -1,7 +1,7 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
 import { hasSkill } from './skills.ts';
-import { DOCTRINES, DOCTRINE_TEST, SHATTER, DOC_RULE, doctrineCount, activeDoctrines, roleOf, type DoctrineFx, type DoctrineId } from './doctrine.ts';
+import { DOCTRINES, DOCTRINE_TEST, SHATTER, DOC_RULE, doctrineCount, activeDoctrines, roleOf, mauls, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, recordDamage, type Tally, type TacticKind } from './battleWhy.ts';
 import { DRUM, SQUAD_MAKE, TRAIT_FX, squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, THROUGH, KILL_RUSH, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
 const BOSS_OWN_SKIP = new Set<UnitKind>(['varkan', 'roque']); // 섬 보스는 능력치를 직접 맞췄다
@@ -18,6 +18,7 @@ import { EQUIPMENT, EQUIP_CLEAVE, gearFx, gearFit, type EquipmentId, type Equipm
 export interface Hut { x: number; z: number; tile: Tile; hp: number; max: number }
 
 export interface Unit {
+  mauledAt?: number; // 족장의 철퇴: last stunned by it
   spared?: boolean; slipUntil?: number; slipReady?: number; // 구호, 교대
   commandGearReady?: number; retreatUntil?: number; hookTarget?: number; hookUntil?: number;
   docSt?: DocState; // 교리: what its doctrines remember of this fight
@@ -5761,7 +5762,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (o.shirk && o.hp < o.maxHp * TRAIT_FX.shirkLow) dmg *= 1 - TRAIT_FX.shirkCut; // 몸 사림: the hurt keep their heads down
   if (o.side === 'ally' && o.mixed && rel(b, 'mixedBanner')) dmg *= 1 - SQUAD_MAKE.mixedCut; // 혼성 군기
   if (o.side === 'ally' && rel(b, 'marshalBaton') && stillFor(b, o, 0.6)) dmg *= 0.75; // 원수의 지휘봉: holding still
-  if (ranged && o.side === 'ally' && rel(b, 'wolfPelt') && !stillFor(b, o, 0.3)) dmg *= 0.8; // 칸의 늑대 가죽: on the move
+  if (ranged && o.side === 'ally' && rel(b, 'wolfPelt') && !stillFor(b, o, 0.3)) dmg *= 0.65; // 칸의 늑대 가죽: on the move
   if (by.side === 'ally' && o.side === 'enemy') { // the boss spoils that sharpen the blow
     if ((b.tombUntil ?? 0) > b.t) dmg *= 1.2; // 왕릉의 군령패
     if (rel(b, 'drum') && (b.t < b.drumUntil || b.t < DRUM.start)) dmg *= 1 + DRUM.dmg; // 군악대 북
@@ -5808,7 +5809,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     const k = o.kind === 'guardsman' ? null : b.units.find((w) => w.kind === 'guardsman' && alive(w) && w.side === 'ally' && d2(w, o) <= 1.6 && w.hp >= w.maxHp * 0.3);
     if (k) { const share = BATTLE.guardShare; hurt(b, k, dmg * share, by, ranged, true); dmg *= 1 - share; }
   }
-  if (o.hp - dmg <= 0 && o.hero && o.side === 'ally' && (rel(b, 'generalHelm') || o.equipment === 'generalHelm') && !o.helmSaved) { // 장군의 검은 투구: once a fight, a hero holds on
+  if (o.hp - dmg <= 0 && o.hero && o.side === 'ally' && rel(b, 'generalHelm') && b.cmd?.id === o.id && !o.helmSaved) { // 장군의 검은 투구: once a fight, the 총대장 holds on
     o.helmSaved = true;
     dmg = Math.max(0, o.hp - o.maxHp * 0.5);
     if (o.hp < o.maxHp * 0.5) { o.hp = o.maxHp * 0.5; dmg = 0; }
@@ -5853,8 +5854,9 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
       }
       b.events.push({ type: 'counter', id: o.id, word: '집중 표적' });
     }
-    if (!ranged && by.hero && (rel(b, 'jarlMace') || by.equipment === 'jarlMace') && (by.maceHits = (by.maceHits ?? 0) + 1) % 3 === 0) { // 족장의 철퇴: every third blow
-      for (const x of b.units) if (x.side === 'enemy' && alive(x) && d2(x, o) <= 2.6) x.stun = Math.max(x.stun, 0.8 * (x.gen ? 0.5 : 1));
+    if (!ranged && by.side === 'ally' && soldier(by) && rel(b, 'jarlMace') && mauls(by.kind) && (by.maceHits = (by.maceHits ?? 0) + 1) >= 3 && (o.mauledAt ?? -9) + 3 <= b.t) { // 족장의 철퇴: an axe or hammer's every third blow
+      by.maceHits = 0; o.mauledAt = b.t;
+      o.stun = Math.max(o.stun, 0.8 * (o.gen ? 0.5 : 1));
       b.events.push({ type: 'relic', relic: 'jarlMace', id: by.id });
     }
     if (ranged && by.ammo === undefined && relU(b, by, 'khanBow') && b.rand() < 0.2) o.slowUntil = b.t + 1; // 칸의 뿔활

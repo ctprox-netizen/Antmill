@@ -180,13 +180,14 @@ test('보스 전리품: two per boss, never drawn as ordinary spoils, each with 
   }
 });
 
-test('보스 전리품 at work: the helm saves a hero once, sail and crescent (the purse: see 계약 용병단 하나로)', async () => {
+test('보스 전리품 at work: the helm saves the 총대장 once, sail and crescent (the purse: see 계약 용병단 하나로)', async () => {
   const { startBattle, hurt } = await import('./battle.ts');
   const { makeIsland } = await import('./island.ts');
   const { UNITS } = await import('./data.ts');
   const a = newArmy(2, ['conscript'], 8); a.relics = ['generalHelm', 'captainPurse', 'redSail'];
   const b = startBattle(makeIsland(8), a, 8);
   const hero = b.units.find((u) => u.hero && u.side === 'ally')!, foe = b.units.find((u) => u.side === 'enemy') ?? { ...hero, side: 'enemy' as const, id: 999, hero: false };
+  assert.equal(b.cmd!.id, hero.id, '총대장'); b.cmd!.way = 'focus';
   hurt(b, hero, hero.maxHp * 5, foe as typeof hero, false, true);
   assert.ok(!hero.fallen && Math.abs(hero.hp - hero.maxHp * 0.5) < 1e-6);
   hurt(b, hero, hero.maxHp * 5, foe as typeof hero, false, true);
@@ -194,4 +195,21 @@ test('보스 전리품 at work: the helm saves a hero once, sail and crescent (t
   const rich = newArmy(2, ['conscript'], 8), plain = newArmy(2, ['conscript'], 8); rich.relics = ['goldCrescent'];
   const res = { ...won(20) };
   assert.equal(settle(rich, res, false).gold, Math.round(settle(plain, res, false).gold * 1.25));
+});
+
+test('족장의 철퇴: 도끼병의 세 번째 타격이 기절시키고, 검병은 아니다. 장비로 가진 저장은 유물로 옮긴다', async () => {
+  const { startBattle, hurt, addUnitAt } = await import('./battle.ts');
+  const { makeIsland } = await import('./island.ts');
+  const { fixEquipment } = await import('./army.ts');
+  const a = newArmy(2, ['conscript'], 8); a.heroes[0].equipment = 'jarlMace'; a.equipmentInventory = { generalHelm: 1 };
+  const gold = a.gold; fixEquipment(a); fixEquipment(a);
+  assert.deepEqual([...a.relics].sort(), ['generalHelm', 'jarlMace']); assert.equal(a.heroes[0].equipment, undefined); assert.equal(a.gold, gold);
+  const b = startBattle(makeIsland(8), a, 8), h = b.units.find((u) => u.hero)!;
+  for (const [kind, stuns] of [['axeman', true], ['swordsman', false]] as const) {
+    const by = addUnitAt(b, 'ally', kind, h.x, h.z), foe = addUnitAt(b, 'enemy', 'conscript', h.x + 1, h.z); foe.hp = foe.maxHp = 1e5;
+    for (let i = 0; i < 2; i++) hurt(b, foe, 10, by, false);
+    assert.equal(foe.stun, 0);
+    hurt(b, foe, 10, by, false);
+    assert.equal(foe.stun > 0, stuns, kind);
+  }
 });

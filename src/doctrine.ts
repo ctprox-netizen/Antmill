@@ -109,6 +109,8 @@ export function weaponOf(k: UnitKind): Weapon {
   }
   return w;
 }
+/** 족장의 철퇴: an axe, a hammer or a mace, the two-handed axe too. */
+export const mauls = (k: UnitKind) => weaponOf(k) === 'axe' || weaponOf(k) === 'mace' || k === 'warlord';
 export const stanceOf = (k: UnitKind) => UNITS[k].ranged ? 'ranged' as const : 'melee' as const;
 export const bodyOf = (k: UnitKind) => UNITS[k].mounted ? 'cavalry' as const : UNITS[k].ranged && UNITS[k].ammo === undefined ? 'archer' as const : 'infantry' as const;
 export const bearsShield = (k: UnitKind) => UNITS[k].shield !== undefined || !!UNITS[k].pavise;

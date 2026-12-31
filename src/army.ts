@@ -1,6 +1,6 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
-import { activeDoctrines, doctrineCount, isDoctrine, mendDoctrines, opposite, stepsAt, DOCTRINES, DOCTRINE_LIST, type DoctrineId, roleOf } from './doctrine.ts';
+import { activeDoctrines, doctrineCount, isDoctrine, mendDoctrines, opposite, stepsAt, DOCTRINES, DOCTRINE_LIST, type DoctrineId, roleOf, mauls } from './doctrine.ts';
 import { BOSS_MEN, playKind, RETIRED_KINDS, BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fixTraits } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
@@ -739,6 +739,7 @@ export function fits(army: Army, r: RelicId): boolean {
     case 'thrown': return n((k) => hasSkill(k, 'throw')) >= 1;
     case 'horseArcher': return n((k) => UNITS[k].quiver !== undefined) >= 1;
     case 'hero': return true;
+    case 'maul': return n(mauls) >= 2;
     case 'pure': { const c = new Map<string, number>(); for (const s of army.soldiers) { const r = roleOf(s.kind); if (r) c.set(r, (c.get(r) ?? 0) + 1); } return Math.max(0, ...c.values()) >= SQUAD_MAKE.pureMin; }
     case 'mixed': return new Set(army.soldiers.map((s) => roleOf(s.kind)).filter(Boolean)).size >= SQUAD_MAKE.mixedRoles;
     default: return false;
@@ -966,6 +967,12 @@ function mendArmyDoctrines(army: Army) {
 export function fixEquipment(army: Army) {
   mendArmyDoctrines(army);
   const now = (id: string) => (EQUIPMENT_RENAMED[id] ?? (id in EQUIPMENT ? id : undefined)) as EquipmentId | undefined;
+  for (const id of ['generalHelm', 'jarlMace'] as const) { // 0.325.0: worn by one hero before, the whole army's relic now
+    let had = !!army.equipmentInventory?.[id];
+    if (had) delete army.equipmentInventory![id];
+    for (const h of [...army.heroes, ...army.soldiers]) if (h.equipment === id) { delete h.equipment; had = true; }
+    if (had && !army.relics.includes(id)) army.relics.push(id);
+  }
   const stock: Partial<Record<EquipmentId, number>> = {};
   for (const [id, n] of Object.entries(army.equipmentInventory ?? {})) { const to = now(id); if (to && n) stock[to] = (stock[to] ?? 0) + n; }
   for (const s of [...army.soldiers, ...army.heroes]) {

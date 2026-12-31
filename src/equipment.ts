@@ -102,10 +102,10 @@ export const gearFx = (id: EquipmentId | undefined): EquipmentFx => (id ? gearDe
 const ART: readonly string[] | undefined = typeof __EQ_ART__ !== 'undefined' ? __EQ_ART__ : undefined;
 /** 장비 정리 (2026-12-29, docs/BUILD_SYSTEMS_RULES.md): plain numbers are not gear any more; only a piece that changes what its
  *  wearer does is still found. These stay defined for old saves (paid back in gold, fixEquipment). */
-export const RETIRED_EQUIPMENT: readonly EquipmentId[] = ['leatherVest', 'paddedCoat', 'swiftBoots', 'gripGloves', 'luckyCharm', 'barbedHead', 'shieldStrap', 'spearGuard', 'throwPouch', 'spareQuiver', 'chainShirt', 'warBoots', 'duelistWraps', 'bloodOath', 'temperedBlade', 'steelPoint', 'crankHandle', 'reinforcedBuckler', 'barding', 'plateCoat', 'windCloak', 'guardianMedal', 'executionerEdge', 'duelistSabre', 'armorPiercer', 'longString', 'shortBow', 'spurs', 'dragonScale', 'masterBow', 'fortShield', 'steelBarding', 'kingslayer', 'phantomBoots'];
+export const RETIRED_EQUIPMENT: readonly EquipmentId[] = ['generalHelm', 'jarlMace', 'leatherVest', 'paddedCoat', 'swiftBoots', 'gripGloves', 'luckyCharm', 'barbedHead', 'shieldStrap', 'spearGuard', 'throwPouch', 'spareQuiver', 'chainShirt', 'warBoots', 'duelistWraps', 'bloodOath', 'temperedBlade', 'steelPoint', 'crankHandle', 'reinforcedBuckler', 'barding', 'plateCoat', 'windCloak', 'guardianMedal', 'executionerEdge', 'duelistSabre', 'armorPiercer', 'longString', 'shortBow', 'spurs', 'dragonScale', 'masterBow', 'fortShield', 'steelBarding', 'kingslayer', 'phantomBoots'];
 export const EQUIPMENT_ON_SALE = EQUIPMENT_LIST.filter((id) => (!ART || ART.includes(id)) && !RETIRED_EQUIPMENT.includes(id) && !(EQUIPMENT[id] as EquipmentDef).boss);
 /** 부대장 장비 that were relics: the relic id each came from is its own id. */
-export const HERO_GEAR = ['cloak', 'crownHelm', 'generalHelm', 'roqueHook', 'jarlMace'] as const satisfies readonly EquipmentId[];
+export const HERO_GEAR = ['cloak', 'crownHelm', 'roqueHook'] as const satisfies readonly EquipmentId[];
 /** 장비 칸: only a seasoned soldier wears a piece (3티어 or up, or 숙련 ★), and every hero. */
 export const GEAR_TIER = 3;
 /** Half back for a piece sold at a village. */

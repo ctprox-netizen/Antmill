@@ -27,7 +27,7 @@ const PILOTS: Record<string, string> = { auto: '', still: 'X', cmd: E.CMD ?? 'WS
 export function fight(b: Battle, pilot: string, max = 420): { orders: number; time: number; timeout: boolean } {
   const f = PILOTS[pilot] ?? pilot, defend = f.includes('D'), still = f.includes('X');
   const own = () => b.units.filter((u) => u.side === 'ally' && alive(u) && u.armyId > 0);
-  if (!defend && !still) setAuto(b, own().map((u) => u.id), true, f.includes('L'));
+  if (!defend && !still && !f.includes('M')) setAuto(b, own().map((u) => u.id), true, f.includes('L'));
   let orders = 0, next = 0, taskAt = 0, focusId = 0, focusAt = -9;
   const back = new Map<number, number>(); // 물러난 병사 -> 돌아올 때
   const camp = toWorld(b.island.camp), onTask = new Set<number>(), spear = new Map<number, number>(), wing = new Set<number>(); let gAt = 0, massed = false, gapWas = 99, comeAt = 0;
@@ -76,6 +76,10 @@ export function fight(b: Battle, pilot: string, max = 420): { orders: number; ti
       const near = (o: Unit) => us.filter((u) => !back.has(u.id) && d2(u, o) <= (UNITS[u.kind].ranged ? (UNITS[u.kind].range ?? 5) + 0.5 : 2.2));
       const best = foes.map((o) => ({ o, us: near(o) })).filter((x) => x.us.length >= 2).sort((x, y) => (y.us.length * (y.o.captain || y.o.leader || y.o.gen ? 2 : 1)) - (x.us.length * (x.o.captain || x.o.leader || x.o.gen ? 2 : 1)) || x.o.hp - y.o.hp)[0];
       if (best) { attack(b, best.us.map((u) => u.id), best.o); focusId = best.o.id; focusAt = b.t; say(); }
+    }
+    // M 진형 진군: 맡기지 않고, 싸우는 이가 없으면 전군을 가까운 적에게 공격 이동으로 보낸다 (진형을 갖춘 채 부딪힌다)
+    if (f.includes('M') && left && !us.some((u) => foes.some((o) => d2(u, o) < 3)) && b.t - focusAt > 3) {
+      const c = mid(us), n = foes.reduce((m, o) => (d2(o, c) < d2(m, c) ? o : m)); focusAt = b.t; order(b, us.map((u) => u.id), n, false, true); say();
     }
     // G 협공: 빠른 근접병 셋 중 하나가 전열과 맞붙은 적의 등 뒤로 돌아가 친다
     if (f.includes('G') && b.t > gAt) {

@@ -4,6 +4,7 @@
 //   SAVE=1 npm run balance     지금 결과를 기준으로 저장한다 (수치를 고치기 전에 한 번)
 //   PILOT=WS                   위임 대신 그 지휘 규칙으로 (글자는 campaign-sim.ts), FROM=파일 비교할 기준, TO=파일 저장할 곳
 //   WAY=hold …none             총대장의 지휘 방식만 바꿔 (COMMANDS의 이름)
+//   RELIC=jarlMace  FORM=square  그 유물을 갖고 / 그 진형으로 (진형은 PILOT=L 진형 위임, M 직접 진군)
 //   OF=forest,coast            그 부족만   N=12 단계마다 전투 수
 // 점수 = 이긴 전투면 50 + 살아남은 체력의 절반, 지면 쓰러뜨린 적 비율의 절반 (0~100). 원정 완주율·부상 누적·모집은 재지 않는다: 배포 전에는 tools/campaign-sim.ts.
 import { spawn } from 'node:child_process';
@@ -39,7 +40,9 @@ if (E.PART) {
     const men: UnitKind[] = Array.from({ length: musterFor(route.rows[r][c].field ?? 'coast', st.ch, r) }, (_, j) => { const t = slots[j % slots.length], ks = tier(t); seen[t] ??= i; return ks[seen[t]++ % ks.length]; });
     const a = A.newArmy(1, men, seed); a.route = route; a.island = r + 1;
     a.soldiers.forEach((x, k) => { x.kind = men[k]; x.star = false; x.traits = []; x.squad = Math.min(A.squadsOpen(a), UNITS[x.kind].ranged ? 2 : 1); });
+    if (E.RELIC) a.relics = E.RELIC.split(',') as typeof a.relics;
     const b = field(a, seed);
+    if (E.FORM) for (const u of b.units) if (u.side === 'ally') u.form = E.FORM as typeof u.form;
     if (E.WAY && b.cmd) { // WAY=hold|pincer|…|none: 같은 군대에서 총대장의 지휘 방식만 바꿔 재 보기
       const was = b.cmd.way, hp = 1 - COMMAND_FX.rotate.hp; if (E.WAY === 'none') b.cmd = undefined; else b.cmd.way = E.WAY as typeof was;
       if ((E.WAY === 'rotate') !== (was === 'rotate')) for (const u of b.units) if (u.side === 'ally') { const k = E.WAY === 'rotate' ? hp : 1 / hp; u.hp *= k; u.maxHp *= k; }
