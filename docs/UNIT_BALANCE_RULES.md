@@ -75,6 +75,79 @@
 - 같은 부모에서 비용과 조건이 같은 분기의 편차는 (최댓값 ÷ 최솟값 − 1) × 100으로 계산해 5% 이내로 둔다. 특화·대표는 해당 예산을 별도로 적용한다. 예외로 성장률이나 분기 편차가 범위를 벗어나면 보정 전후 값과 선택 이유를 남긴다.
 - 일반 3티어 종결 갈래는 180에서 숙련 ★ 207~216으로 성장하도록 한다. 숙련은 같은 티어에서 15~20% 성장하는 예외다. 일반 4티어 240과 비교해 빠른 완성과 최종 편성에서의 쓰임새를 확인한다.
 
+### 기본 다섯 부족의 병종 트리 (2026-12-31 사용자 결정, 미구현)
+
+[헌장의 부족 전문 분야](GAME_DESIGN_PILLARS.md)를 승급의 깊이로 옮긴다.
+
+- **전문 분야는 4티어까지** 이어지고, **보조 분야는 3티어에서 숙련 ★로 완성**한다.
+- 4티어는 부족마다 **3종**이다. 늘리려면 기존 4티어 하나를 대신한다.
+- 예외는 둘이다. 숲의 수호자는 숲에 앞줄을 맡을 병종이 필요해 남기고, 사막 낙타기수는 기동전에 맞아 남긴다.
+
+표시: ◎ 대표, ✚ 새 병종, ↪ 승급 경로 변경. 표시가 없으면 지금과 같다.
+
+```text
+해안 징집병 conscript
+├ 창병 spearman
+│  ├ 장창병 pikeman ── 방진대장 phalanx ◎
+│  └ 창기병 lancer ↪(검방병에서) ── 중기병 knight
+├ 석궁병 crossbow
+│  ├ 중석궁병 arbalest ── 공성석궁병 ✚
+│  ├ 연노병 repeater
+│  └ 방패 석궁병 paviseGuard
+└ 검방병 swordsman
+   ├ 근위병 guardsman
+   └ 투창병 javelineer
+
+산악 징집병 highlander
+├ 도끼병 axeman
+│  ├ 양손도끼병 warlord ── 광전사 berserker ◎
+│  ├ 전투망치병 hammerer ── 갑옷 파쇄병 armorBreaker
+│  └ 투척도끼병 axethrower
+├ 방패병 shieldbearer ── 중갑병 ironclad ── 철벽수호병 ironwall
+└ 투석병 slinger ── 강철 투석병 stoneSlinger
+
+숲 징집병 woodsman
+├ 단궁병 hunter
+│  ├ 장궁병 longbow ── 명궁 marksman ◎
+│  └ 궁기병 horseArcher ↪(습격병에서)
+├ 습격병 skirmisher
+│  ├ 쌍검병 bladedancer ── 그림자 칼날 ✚
+│  └ 검활병 swordbow ↪(단궁병에서)
+└ 숲의 전사 forestWarrior ── 대검병 greatsword ── 숲의 수호자 forestGuardian
+
+습지 징집병 marshRecruit
+├ 갈고리창병 marshBill
+│  ├ 언월도병 marshGlaive ── 장병기 수호병 marshReaper ◎
+│  └ 장창병 marshPike
+├ 철퇴방패병 marshMace
+│  ├ 중철퇴병 marshVeteranMace ── 철갑수호병 marshGuard
+│  └ 방패창병 marshSpearShield ── 거목방패병 marshTowerShield
+└ 투석병 marshSling
+   ├ 숙련투석병 marshVeteranSling
+   └ 사냥쇠뇌병 marshCrossbow
+
+사막 징집병 nomadRecruit
+├ 투창병 nomadJavelin ── 숙련투창병 nomadVeteranJav ── 정예투창병 nomadEliteJav ◎
+├ 궁병 nomadBow
+│  ├ 기마궁병 nomadHorseBow ── 정예 기마궁수 ✚
+│  └ 복합궁병 nomadComposite
+└ 곡도병 nomadSaber
+   ├ 방패병 nomadShield ── 낙타기수 nomadCamel
+   └ 쌍곡도병 nomadTwin
+```
+
+- **새 승급을 막는 병종:** 사막 정예궁병 `nomadEliteBow`, 중갑방패병 `nomadGuard`. 병종은 지우지 않으며, 이미 가진 병사는 그대로 둔다.
+- **숙련 ★이 바뀌는 병종:** 4티어가 생기는 `arbalest`, `bladedancer`, `nomadHorseBow`는 숙련 대상에서 빠지고, 3티어에서 끝나게 되는 `nomadComposite`는 숙련 대상이 된다. 이미 ★을 단 병사의 처리는 구현 전에 정한다.
+
+새 4티어와 바뀌는 능력은 아래를 출발점으로 한다. 이름·수치는 초안이며 모의전으로 검증하지 않았다.
+
+| 병종 | 하는 일 | 약점 |
+|---|---|---|
+| 해안 공성석궁병 | 한 발이 줄지어 선 적을 꿰뚫는다 | 장전이 매우 느리고 옆이 약하다 |
+| 숲 그림자 칼날 | 옆이나 뒤를 치면 큰 피해를 주고, 처치하면 잠깐 빨라진다 | 정면 싸움과 중장갑 |
+| 사막 정예 기마궁수 | 달리면서 쏘고, 화살이 떨어지면 빠졌다가 근접전을 한다 | 좁은 전장과 창병 |
+| 습지 장병기 수호병(기존) | 맞은 적을 잠깐 느리게 하는 효과를 더한다 | 기존 약점 유지 |
+
 ### 획득 경로별 규칙
 
 같은 지역이라도 마을의 귀족, 해금 후 아군으로 쓰는 적 팩션, 전장에서 만나는 적을 구분한다. 해금 아군의 5~10% 열세는 팩션 평균에 적용한다. 비교에는 특수능력과 팀 기여를 반영한 종합 전투력을 사용한다.
