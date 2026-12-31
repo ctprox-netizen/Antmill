@@ -2452,7 +2452,7 @@ function docTick(b: Battle, u: Unit, dt: number) {
   if (f.march && b.t >= (s.closeAt ?? 0)) {
     let d = Infinity;
     for (const o of b.units) if (o.side !== u.side && alive(o) && o.rising <= 0) d = Math.min(d, d2(o, u));
-    if (s.closeD !== undefined && d < s.closeD - 0.05 && b.t - s.stillT < 0.1) s.advUntil = b.t + (f.march.last ? DOC_RULE.marchLast : 0.35);
+    if (s.closeD !== undefined && d < s.closeD - 0.05 && b.t - s.stillT < 0.1) s.advUntil = b.t + (f.march.last ? DOC_RULE.marchLast : DOC_RULE.marchStay);
     s.closeD = d; s.closeAt = b.t + 0.25;
   }
   if (f.regain && u.ammo !== undefined && s.ammo0 !== undefined) {
@@ -4689,7 +4689,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     if (u.docFx) { // 교리: 속사's second arrow, the shaft and the spear that go on through
       const f = u.docFx;
       if (shoot && f.extraShot && alive(o) && b.rand() < f.extraShot) { proc(u, 'rapidShot'); b.events.push({ type: 'shoot', id: u.id, target: o.id }); hurt(b, o, dmg, u, true); }
-      if (shoot && f.shotThrough) { const x = behind(b, u, o, 3); if (x) { proc(u, XBOWS.has(u.kind) ? 'piercingBolt' : 'strongBow'); hurt(b, x, dmg * f.shotThrough, u, true); } }
+      if (shoot && f.shotThrough) { const x = behind(b, u, o, 3); if (x) { proc(u, XBOWS.has(u.kind) ? 'piercingBolt' : 'strongBow'); hurt(b, x, dmg * f.shotThrough * (UNITS[u.kind].mounted ? DOC_RULE.throughRider : 1), u, true); } }
       if (!shoot && f.spearPierce) { const hit = new Set([o]); for (let x = behind(b, u, o, 1.2); x && !hit.has(x) && hit.size <= (f.spearDeep ? 2 : 1); x = behind(b, u, x, 1.2)) { proc(u, 'pikeThrough'); hit.add(x); hurt(b, x, dmg * f.spearPierce, u, false); } }
     }
     if (shoot && u.side === 'ally' && XBOWS.has(u.kind) && rel(b, 'ballista')) { // 성벽 쇠뇌 부품: the bolt goes on through the whole line

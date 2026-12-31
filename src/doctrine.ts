@@ -59,8 +59,8 @@ export const SHATTER = { stun: 1, taken: 0.3 };
 /** The rules' own numbers. Distances are the field's own (a tile is 3 across); times in seconds. */
 export const DOC_RULE = {
   capDmg: 1, // the most all of one soldier's doctrine damage adds up to
-  firstRest: 5, duelMax: 5, aimMax: 3, runFar: 3, runFor: 3, runEvery: 6, runRider: 0.4, // a rider is always on the move: so much of it
-  marchLast: 3, holdAfter: 2, holdIn: 0.5, calmReach: 3, crowdAt: 3, killFor: 3,
+  firstRest: 5, duelMax: 5, aimMax: 3, runFar: 3, runFor: 3, runEvery: 4, runRider: 0.25, throughRider: 0.5, // a rider is always on the move and shoots from any side: so much of these
+  marchStay: 2, marchLast: 5, holdAfter: 1, holdIn: 1, calmReach: 3, crowdAt: 3, killFor: 3,
   riposteDmg: 0.6, riposteEvery: 1, evaFor: 1.5, finishAt: 0.4,
   sunderFor: 5, stunEvery: 3, mainStunEvery: 4, dryFor: 5, dryStun: 0.5, dryPace: 1.3, regainEvery: 10,
   bossThorns: 0.5, openFor: 2,
@@ -153,17 +153,17 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['멈춰 있는 1초마다 원거리 피해 +12% (최대 +36%)', { aim: 0.12 }],
     ['3초 멈춘 뒤에 쏘면 빗나가지 않는다', { aimSure: true }])),
   runShot: doc('ranged', '기동 사격', ...grow(
-    ['자리를 옮긴 뒤 3초 동안 원거리 피해 +20% (말 위에서는 +8%)', { runShot: 0.2 }],
-    ['자리를 옮긴 뒤 3초 동안 원거리 피해 +40% (말 위에서는 +16%)', { runShot: 0.4 }],
-    ['자리를 옮기면 첫 사격이 바로 나간다 (6초마다)', { runQuick: true }])),
+    ['자리를 옮긴 뒤 3초 동안 원거리 피해 +20% (말 위에서는 +5%)', { runShot: 0.2 }],
+    ['자리를 옮긴 뒤 3초 동안 원거리 피해 +40% (말 위에서는 +10%)', { runShot: 0.4 }],
+    ['자리를 옮기면 첫 사격이 바로 나간다 (4초마다)', { runQuick: true }])),
   // ---- 병종 ----
   forcedMarch: doc('infantry', '강행군', ...grow(
-    ['적에게 다가가는 동안 이동 +8%, 받는 화살 피해 −20%', { march: { speed: 0.08, arrow: 0.2 } }],
-    ['적에게 다가가는 동안 이동 +15%, 받는 화살 피해 −35%', { march: { speed: 0.15, arrow: 0.35 } }],
-    ['다가간 뒤에도 효과가 3초 남는다', { march: { speed: 0.15, arrow: 0.35, last: true } }])),
+    ['적에게 다가가는 동안과 그 뒤 2초간 이동 +10%, 받는 화살 피해 −20%', { march: { speed: 0.1, arrow: 0.2 } }],
+    ['적에게 다가가는 동안과 그 뒤 2초간 이동 +20%, 받는 화살 피해 −35%', { march: { speed: 0.2, arrow: 0.35 } }],
+    ['다가간 뒤 효과가 5초 남는다', { march: { speed: 0.2, arrow: 0.35, last: true } }])),
   holdGround: doc('infantry', '진지 사수', ...grow(
-    ['2초 넘게 자리를 지키면 받는 피해 −12%', { hold: { cut: 0.12 } }],
-    ['2초 넘게 자리를 지키면 받는 피해 −22%, 밀려나지 않음', { hold: { cut: 0.22, firm: true } }],
+    ['1초 넘게 자리를 지키면 받는 피해 −12%', { hold: { cut: 0.12 } }],
+    ['1초 넘게 자리를 지키면 받는 피해 −22%, 밀려나지 않음', { hold: { cut: 0.22, firm: true } }],
     ['자리를 지키는 동안 기절·둔화가 절반만 이어진다', { hold: { cut: 0.22, firm: true, steady: true } }])),
   farLine: doc('archer', '원거리 배치', ...grow(
     ['사거리 +1, 이동 −8%', { range: 1, speed: -0.08 }],
@@ -223,8 +223,8 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['노린 적에게 피해 +55%·방어 관통 +20%, 옆 적에게 가는 피해 절반', { mainDmg: 0.55, mainPierce: 0.2, sideCut: 0.5 }],
     ['노린 적을 0.5초 기절시킨다 (4초마다)', { mainStun: 0.5 }])),
   strongBow: doc('bow', '강궁', ...grow(
-    ['화살이 바로 뒤 적까지 관통 (피해 30%), 방어 관통 +10%, 공격 간격 +5%', { shotThrough: 0.3, shotPierce: 0.1, shotCd: 0.05 }],
-    ['화살이 바로 뒤 적까지 관통 (피해 50%), 방어 관통 +20%, 공격 간격 +5%', { shotThrough: 0.5, shotPierce: 0.2, shotCd: 0.05 }],
+    ['화살이 바로 뒤 적까지 관통 (피해 30%, 말 위에서는 절반), 방어 관통 +10%, 공격 간격 +5%', { shotThrough: 0.3, shotPierce: 0.1, shotCd: 0.05 }],
+    ['화살이 바로 뒤 적까지 관통 (피해 50%, 말 위에서는 절반), 방어 관통 +20%, 공격 간격 +5%', { shotThrough: 0.5, shotPierce: 0.2, shotCd: 0.05 }],
     ['맞은 적의 이동이 0.7초간 절반', { shotSlow: 0.7 }])),
   rapidShot: doc('bow', '속사', ...grow(
     ['공격 간격 −12%, 화살 피해 −8%', { shotCd: -0.12, shotDmg: -0.08 }],
