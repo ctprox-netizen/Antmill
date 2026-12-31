@@ -59,7 +59,7 @@ export const SHATTER = { stun: 1, taken: 0.3 };
 /** The rules' own numbers. Distances are the field's own (a tile is 3 across); times in seconds. */
 export const DOC_RULE = {
   capDmg: 1, // the most all of one soldier's doctrine damage adds up to
-  firstRest: 5, duelMax: 5, aimMax: 3, runFar: 3, runFor: 3, runEvery: 4, runRider: 0.25, throughRider: 0.5, // a rider is always on the move and shoots from any side: so much of these
+  firstRest: 5, duelMax: 5, aimMax: 3, runFar: 2, runFor: 3, runEvery: 4, runRider: 0.25, throughRider: 0.5, // a rider is always on the move and shoots from any side: so much of these
   marchStay: 2, marchLast: 5, holdAfter: 1, holdIn: 1, calmReach: 3, crowdAt: 3, killFor: 3,
   riposteDmg: 0.6, riposteEvery: 1, evaFor: 1.5, finishAt: 0.4,
   sunderFor: 5, stunEvery: 3, mainStunEvery: 4, dryFor: 5, dryStun: 0.5, dryPace: 1.3, regainEvery: 10,
@@ -243,7 +243,7 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['던질 무기 +1, 25% 확률로 줄지 않음', { ammo: 1, saveThrow: 0.25 }],
     ['맞붙지 않는 동안 10초마다 1개를 되찾는다', { regain: 10 }])),
   throwAll: doc('throw', '몰아 던지기', ...grow(
-    ['처음 3번은 던지는 간격 −40%·피해 +25%, 던질 무기 −1', { opening: { n: 3, cd: 0.4, dmg: 0.25 }, ammo: -1 }],
+    ['처음 3번은 던지는 간격 −40%·피해 +35%, 던질 무기 −1', { opening: { n: 3, cd: 0.4, dmg: 0.35 }, ammo: -1 }],
     ['처음 4번은 던지는 간격 −40%·피해 +55%, 던질 무기 −1', { opening: { n: 4, cd: 0.4, dmg: 0.55 }, ammo: -1 }],
     ['다 던지면 5초간 이동 +30%, 첫 근접 공격이 0.5초 기절', { dryRush: true }])),
   shockCharge: doc('mount', '충격 돌격', ...grow(
