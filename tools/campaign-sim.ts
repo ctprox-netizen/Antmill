@@ -21,13 +21,13 @@ const d2 = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hy
 const mid = (us: { x: number; z: number }[]) => ({ x: us.reduce((n, u) => n + u.x, 0) / us.length, z: us.reduce((n, u) => n + u.z, 0) / us.length });
 
 // ---------- 지휘 ----------
-/** auto 전부 위임. still 명령 없음. 글자: D 진영에서 받아치기(위임 안 함), F 집중 사격, W 다친 병사 빼기, S 창병으로 돌격 막기, C 기병으로 적 사수 치기.
+/** auto 전부 위임. still 명령 없음. 글자: D 진영에서 받아치기(위임 안 함), F 집중 사격, W 다친 병사 빼기, S 창병으로 돌격 막기, C 기병으로 적 사수 치기, L 진형 위임.
  *  모든 방식이 임무(봉인·호송)는 똑같이 1부대로 한다. 명령은 0.75초마다 두 번까지. */
-const PILOTS: Record<string, string> = { auto: '', still: 'X', cmd: E.CMD ?? 'FWSC', F: 'F', W: 'W', S: 'S', C: 'C', D: 'D', DFW: 'DFW', DFWSC: 'DFWSC', FW: 'FW', FWSC: 'FWSC' };
+const PILOTS: Record<string, string> = { auto: '', still: 'X', cmd: E.CMD ?? 'WS', F: 'F', W: 'W', S: 'S', C: 'C', D: 'D', DFW: 'DFW', DFWSC: 'DFWSC', FW: 'FW', FWSC: 'FWSC' };
 export function fight(b: Battle, pilot: string, max = 420): { orders: number; time: number; timeout: boolean } {
   const f = PILOTS[pilot] ?? pilot, defend = f.includes('D'), still = f.includes('X');
   const own = () => b.units.filter((u) => u.side === 'ally' && alive(u) && u.armyId > 0);
-  if (!defend && !still) setAuto(b, own().map((u) => u.id), true);
+  if (!defend && !still) setAuto(b, own().map((u) => u.id), true, f.includes('L'));
   let orders = 0, next = 0, taskAt = 0, focusId = 0, focusAt = -9;
   const back = new Map<number, number>(); // 물러난 병사 -> 돌아올 때
   const camp = toWorld(b.island.camp), onTask = new Set<number>(), spear = new Map<number, number>();
