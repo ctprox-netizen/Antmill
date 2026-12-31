@@ -6,6 +6,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test src/*.test.ts",
+    "balance": "node tools/balance.ts",
     "tauri": "tauri",
     "predev": "node tools/copy-title-assets.mjs",
     "prebuild": "node tools/copy-title-assets.mjs",
