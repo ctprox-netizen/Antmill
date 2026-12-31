@@ -618,6 +618,7 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.246.2: 망루 정원 — order 끝에 towerRoom: 꼭대기 자리(towerCap−이미 있는 다른 병사) 넘치는 목적지는 footOf(망루 둘레 1.25·1.8·2.4타일, 병사 쪽부터)로. 가는 도중 꽉 차면 towerFull이 한 명씩 밑으로. view.screenOf/spanOf가 standAt(망루 꼭대기·사다리 높이)을 써서 드래그·클릭 선택이 보이는 위치와 맞음.
 - 0.246.1: 망루 수비. perchStep에서 적 궁수가 꼭대기에 닿으면 holdTower — 같은 wave의 나머지가 망루 앞(진영 쪽) TOWER_WATCH.front 1.8부터 0.95 간격 방진 자리(towerPost)를 받음. towerWatch: 사거리 안 아군과 싸우고, 망루 6 안에 온 아군만 자리 5 안에서 맞섬, 꼭대기를 잃으면 해제. 망루 점령 제외: boss·mode·goal hold·shrine(성당/호송 수레)·훈련(tower.test).
 - 0.246.0: 세력 고유 전투(src/signature.ts, SIG_OF). makeRoute가 고유 전투 세력 지도에서 한 줄(MODE.from 이후, 목표·야영 줄 제외)의 일반 전투 1~2개를 sig로 바꿈 — 같은 줄이라 한 경로엔 최대 1개(signature.test). 망자 purge: 30초마다 dread+1(적 power ×1.12/단계, 최대 4), 무덤 앞 비석(hp110) 부수면 dread−1·다음 강화 +10초. 도적 loot: 수레 3대가 진영→착륙지 45% 지점에서 출발해 길을 따라 달아남(0.42/s), 아군 1.7 안이면 멈춤, 부수면 +12금, 끝에 닿으면 잃음. 해적 cannon: 진영에서 8 이상 떨어진 해안에 포대, 8.5초마다 아군이 가장 몰린 곳에 붉은 조준 원 2.4초 뒤 폭발(반경 1.7, 양쪽 피해), 포대 6초 점령 시 정지 +20금. 보너스는 승리 시 sigGold로 지급.
+- 0.246.12 정예 전리품 화면에 직전 마을의 병종 트리 버튼이 남아 마을이 다시 열리고 전리품이 버려지던 버그 수정 (showSpoils 버튼 정리, showVillage는 전리품이 남아 있으면 전리품 화면으로).
 - 0.245.5: 지도에서 일반 전투의 유형(MODES) 표시 제거 — 노드 배지, 노드 이름 접두어, 마우스 올림 표시, 선택 창 설명. 유형 안내는 전투 시작 시 상단 경고·임무 줄에만.
 - 0.245.4: 훈련 부두. harborCrowd(피난민 9명, refugeeTone)가 view.boardStart(승선 카운트다운 시작) 후 2.4초 간격으로 부두→배로 걸어가 사라짐. 입구(진영→접근로 19% 지점)에 금색 고리와 말뚝 두 줄. 마지막 무리 3→5명.
 - 0.245.3: 훈련 다듬기. 성문 피난민(panicCrowd)을 refugeeTone으로 색 빼기(흙빛), 전투 종료 코치 창에 배운 조작 요약, tut-guide 중 승급 창은 안내창 아래부터·지도에선 안내창 폭 축소, 환영 창 단계 이름 단축·keep-all.
