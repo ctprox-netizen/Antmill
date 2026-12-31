@@ -13,25 +13,25 @@ const VOL_DEFAULT: Record<VolumeKey, number> = { master: 1, music: 0.2, map: 0.2
 /** A realm's map theme, or 4장's own two: the crossing to the shore and the siege of the keep. */
 export type Track = Realm | 'crown' | 'crownSiege' | 'crownClash' | 'crownCoast' | 'crownConvoy' | 'crownStreet' | 'crownThrone' | 'crownEnding' | 'crownHome';
 const MAP_TRACKS: Record<Track, string> = {
-  dead: 'Cold Archipelago.mp3',
-  bandits: 'Stalkers of the Green.mp3', // 검은까마귀 도적단 (보스전도 같은 곡)
-  pirates: 'Island Raid.mp3', // 붉은돛 해적단 (보스전도 같은 곡)
-  north: 'Frozen fjord path.mp3',
-  south: 'Caravan of the Southern Wind.mp3',
-  west: 'Iron Banner March.mp3',
-  white: 'Alpine Passes.mp3',
-  lion: 'Feudal March.mp3',
-  wolf: 'Gathering of the Horde.mp3',
-  crown: 'The Conquest of the Tide.mp3',
-  crownSiege: 'Siege of the Iron Keep.mp3',
-  crownClash: 'Clash Beneath the Crown.mp3', // 4장 능선 대회전
+  dead: 'Cold Archipelago.ogg',
+  bandits: 'Stalkers of the Green.ogg', // 검은까마귀 도적단 (보스전도 같은 곡)
+  pirates: 'Island Raid.ogg', // 붉은돛 해적단 (보스전도 같은 곡)
+  north: 'Frozen fjord path.ogg',
+  south: 'Caravan of the Southern Wind.ogg',
+  west: 'Iron Banner March.ogg',
+  white: 'Alpine Passes.ogg',
+  lion: 'Feudal March.ogg',
+  wolf: 'Gathering of the Horde.ogg',
+  crown: 'The Conquest of the Tide.ogg',
+  crownSiege: 'Siege of the Iron Keep.ogg',
+  crownClash: 'Clash Beneath the Crown.ogg', // 4장 능선 대회전
   // 4장's other fields and the two endings: each its own piece once its file is in; till then the fallback below plays
-  crownCoast: 'Siege of the Iron Keep.mp3', // 1 해안 상륙
-  crownConvoy: 'Mist Ambush.mp3', // 2 숲길 호송
-  crownStreet: 'Embers of the Capital.mp3', // 4 왕도 시가전
-  crownThrone: "The King's Last Stand.mp3", // 5 왕궁 결전
-  crownEnding: 'First Light on the Ruins.mp3', // 진 엔딩 (4장)
-  crownHome: 'Island Harbor at Dusk.mp3', // 3장에서 마무리한 엔딩
+  crownCoast: 'Siege of the Iron Keep.ogg', // 1 해안 상륙
+  crownConvoy: 'Mist Ambush.ogg', // 2 숲길 호송
+  crownStreet: 'Embers of the Capital.ogg', // 4 왕도 시가전
+  crownThrone: "The King's Last Stand.ogg", // 5 왕궁 결전
+  crownEnding: 'First Light on the Ruins.ogg', // 진 엔딩 (4장)
+  crownHome: 'Island Harbor at Dusk.ogg', // 3장에서 마무리한 엔딩
 };
 /** What plays while a track's own file is missing. */
 const MAP_TRACK_FALLBACK: Partial<Record<Track, Track>> = { crownConvoy: 'crownSiege', crownStreet: 'crownSiege', crownThrone: 'crownSiege', crownEnding: 'crown', crownHome: 'crown' };
@@ -157,7 +157,7 @@ export class Sound {
     if (this.musicLoading) return;
     this.musicLoading = true;
     try {
-      const url = `${import.meta.env.BASE_URL}assets/music/Rise%20and%20Fall%20of%20Kingdoms.mp3`;
+      const url = `${import.meta.env.BASE_URL}assets/music/Rise%20and%20Fall%20of%20Kingdoms.ogg`;
       const response = await fetch(url);
       if (!response.ok) throw new Error(`Title music unavailable (${response.status})`);
       const buffer = await ctx.decodeAudioData(await response.arrayBuffer());

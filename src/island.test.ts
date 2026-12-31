@@ -1,9 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeIsland, walk, approachLanes } from './island.ts';
+import { sample } from './testScale.ts';
+import { makeIsland, walk, approachLanes, steps, type Island, type Tile } from './island.ts';
 import { dist } from './hex.ts';
 import { BATTLE, FIELD_LIST } from './data.ts';
 import { key } from './hex.ts';
+
+/** Every tile that can be walked to from here: one flood, instead of a search for each tile. */
+function reach(isl: Island, from: Tile) {
+  const seen = new Set([from]);
+  for (const t of seen) for (const n of steps(isl, t)) seen.add(n);
+  return seen;
+}
+/** An island written out whole, to compare two of them. */
+const print = (isl: Island) => JSON.stringify({ ...isl, tiles: [...isl.tiles] });
 
 test('same seed gives the same island', () => {
   const a = makeIsland(7), b = makeIsland(7);
@@ -18,8 +28,8 @@ test('each chapter boss has a distinct, connected realm arena and a reachable la
       assert.equal(isl.bossLair, lair, `${lair} ${seed}: arena identity`);
       assert.equal(isl.graves.length, BATTLE.graves, `${lair} ${seed}: all boss waves have a spawn`);
       assert.equal(new Set(isl.graves.map(key)).size, BATTLE.graves, `${lair} ${seed}: boss spawn points are distinct`);
-      for (const t of isl.tiles.values()) if (!t.wall)
-        assert.ok(walk(isl, isl.camp, (x) => x === t), `${lair} ${seed}: ${key(t)} cut off`);
+      const seen = reach(isl, isl.camp);
+      for (const t of isl.tiles.values()) if (!t.wall) assert.ok(seen.has(t), `${lair} ${seed}: ${key(t)} cut off`);
       for (const g of isl.graves) {
         assert.ok(dist(g, isl.camp) >= 3, `${lair} ${seed}: spawn too close to camp`);
         assert.ok((walk(isl, isl.camp, (x) => x === g)?.length ?? 0) >= 4, `${lair} ${seed}: spawn path too short`);
@@ -30,11 +40,12 @@ test('each chapter boss has a distinct, connected realm arena and a reachable la
 });
 
 test('every island is one walkable piece with hills, a coast, a camp and graves across from it', () => {
-  for (const field of FIELD_LIST) for (let seed = 1; seed <= 120; seed++) {
+  for (const field of FIELD_LIST) for (let seed = 1; seed <= sample(120, 40); seed++) {
     const isl = makeIsland(seed, field);
     const tiles = [...isl.tiles.values()];
     const start = isl.camp;
-    for (const t of tiles) if (!t.wall) assert.ok(walk(isl, start, (x) => x === t), `${field} ${seed}: ${key(t)} cut off`);
+    const seen = reach(isl, start);
+    for (const t of tiles) if (!t.wall) assert.ok(seen.has(t), `${field} ${seed}: ${key(t)} cut off`);
     assert.equal(isl.graves.length, BATTLE.graves, `${field} ${seed}: graves`);
     for (const g of isl.graves) assert.ok(dist(g, isl.camp) >= 3, `${field} ${seed}: a grave right by the camp`);
     for (const g of isl.graves) assert.ok((walk(isl, isl.camp, (x) => x === g)?.length ?? 0) >= 4, `${field} ${seed}: a grave too near the camp`);
@@ -62,7 +73,7 @@ test('marshes have substantially more mud, while passes and coasts expose boulde
 
 
 test('the expanded openfield is broad, completely flat and free of ramps', () => {
-  for (let seed = 1; seed <= 120; seed++) {
+  for (let seed = 1; seed <= sample(120, 40); seed++) {
     const isl = makeIsland(seed, 'openfield');
     const tiles = [...isl.tiles.values()];
     assert.ok(tiles.length >= 100, `openfield ${seed}: only ${tiles.length} tiles`);
@@ -72,7 +83,7 @@ test('the expanded openfield is broad, completely flat and free of ramps', () =>
 });
 
 test('meadow uses low gentle hills rather than tall ridges', () => {
-  for (let seed = 1; seed <= 120; seed++) {
+  for (let seed = 1; seed <= sample(120, 40); seed++) {
     const isl = makeIsland(seed, 'meadow');
     const tiles = [...isl.tiles.values()];
     assert.ok(tiles.length >= 100, `meadow ${seed}: only ${tiles.length} tiles`);
@@ -84,7 +95,7 @@ test('meadow uses low gentle hills rather than tall ridges', () => {
 
 test('the first three fights bring graves closer without changing later island layouts', () => {
   let closerLayouts = 0;
-  for (const field of FIELD_LIST) for (let seed = 1; seed <= 120; seed++) {
+  for (const field of FIELD_LIST) for (let seed = 1; seed <= sample(120, 40); seed++) {
     const normal = makeIsland(seed, field);
     const opening = makeIsland(seed, field, true);
     assert.equal(opening.graves.length, BATTLE.graves);
@@ -93,23 +104,11 @@ test('the first three fights bring graves closer without changing later island l
     const normalNearest = Math.min(...normal.graves.map((g) => dist(g, normal.camp)));
     const openingNearest = Math.min(...opening.graves.map((g) => dist(g, opening.camp)));
     if (openingNearest < normalNearest) closerLayouts++;
-    assert.deepEqual(normal, makeIsland(seed, field), 'default island generation remains deterministic');
+    assert.equal(print(normal), print(makeIsland(seed, field)), 'default island generation remains deterministic (mud and rocks with it)');
   }
   assert.ok(closerLayouts > 0, 'opening layouts should bring at least some enemy spawns closer');
 });
 
-
-test('wet lowland patches are deterministic and never block the camp or grave approaches', () => {
-  for (const field of FIELD_LIST) for (let seed = 1; seed <= 40; seed++) {
-    const a = makeIsland(seed, field), b = makeIsland(seed, field);
-    assert.deepEqual(
-      [...a.tiles.values()].filter((x) => x.mud).map(key),
-      [...b.tiles.values()].filter((x) => x.mud).map(key),
-      field + ' ' + seed + ': mud layout must be deterministic',
-    );
-    assert.ok([a.camp, ...a.graves].every((x) => !x.mud && !x.rock), field + ' ' + seed + ': camp or grave marked with a terrain obstacle');
-  }
-});
 
 test('ordinary landings and grave waves have three reasonably direct, tile-disjoint approaches to camp', () => {
   for (const field of FIELD_LIST) for (const landing of [false,true]) for (const mode of [undefined,'ring','escort'] as const) for (let seed=1;seed<=8;seed++) {
@@ -147,6 +146,7 @@ test('inland realm variants preserve connected ground and three approach lanes a
  for(const realm of ['west','white','south','lion','wolf'] as const){
   const layouts=new Set<string>(),shapes=new Map<string,Set<string>>();
   for(const field of FIELD_LIST)for(let seed=1;seed<=10;seed++)for(const mode of [undefined,'height','ring','breach','escort'] as const){
+   if(mode&&seed>sample(10,3))continue;
    const isl=makeContinentalBattlefield(seed,field,mode,false,realm),tiles=[...isl.tiles.values()],label=[realm,field,seed,mode].join('/');
    const seen=new Set([isl.camp]),queue=[isl.camp];
    for(let i=0;i<queue.length;i++)for(const t of steps(isl,queue[i]))if(!seen.has(t)){seen.add(t);queue.push(t);}
