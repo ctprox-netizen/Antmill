@@ -13,9 +13,9 @@ const band = (n: number, extra: UnitKind[] = []) => {
   return a;
 };
 
-test('궁기병 교리: 2·4·6명에 단계, 돌며 쏘기는 화살을 늘리고 화살통도 그만큼 커진다', () => {
-  assert.deepEqual([1, 2, 4, 6].map((n) => doctrineTier(n, 'ringShot')), [0, 1, 2, 3]);
-  const a = band(6);
+test('궁기병 교리: 3·6·9명에 단계, 돌며 쏘기는 화살을 늘리고 화살통도 그만큼 커진다', () => {
+  assert.deepEqual([2, 3, 6, 9].map((n) => doctrineTier(n, 'ringShot')), [0, 1, 2, 3]);
+  const a = band(9);
   a.doctrines = ['ringShot'];
   const b = startBattle(makeIsland(31), a, 31);
   const u = b.units.find((x) => x.side === 'ally' && x.kind === 'horseArcher')!;
@@ -31,14 +31,14 @@ test('궁기병 전용 장비·유물: 궁기병만 입고, 궁기병이 있어�
   assert.ok(!fits(band(0, ['banditArcher' as UnitKind, 'banditArcher' as UnitKind]), 'hornRing'));
   const a = band(1);
   (a.soldiers[0] as { equipment?: string }).equipment = 'spareQuiver';
-  const b = startBattle(makeIsland(31), a, 31); // 한 명: 돌며 쏘기 교리는 2명부터라 화살이 더 붙지 않는다
+  const b = startBattle(makeIsland(31), a, 31); // 한 명: 돌며 쏘기 교리는 3명부터라 화살이 더 붙지 않는다
   const worn = b.units.filter((x) => x.side === 'ally' && x.kind === 'horseArcher').map((x) => x.arrows);
   assert.ok(worn.includes(UNITS.horseArcher.quiver! + 5), '여분 화살통 +5');
 });
 
 test('궁기병 묶음이 든 전투가 끝까지 돌아간다', () => {
   const a = band(6);
-  a.doctrines = ['steppeRider'];
+  a.doctrines = ['ringShot'];
   a.relics = ['hornRing', 'steppeBanner', 'lastArrows'];
   (a.soldiers[0] as { equipment?: string }).equipment = 'curvedSabre';
   (a.soldiers[1] as { equipment?: string }).equipment = 'shortBow';
@@ -56,7 +56,7 @@ test('직군 전설 유물·4티어 장비를 다 단 전투가 끝까지 돌아
   a.soldiers.forEach((s, i) => { if (gear[i]) (s as { equipment?: string }).equipment = gear[i]; });
   a.doctrines = ['recruitDrill'];
   const b = startBattle(makeIsland(41), a, 41);
-  assert.equal(b.docs?.find((d) => d.id === 'recruitDrill')?.tier, 2, '2단계 이하 병사 5명 (궁기병은 3단계)');
+  assert.equal(b.docs?.find((d) => d.id === 'recruitDrill')?.tier, 1, '2단계 이하 병사 5명 (궁기병은 3단계)');
   for (let i = 0; i < 60 * 40 && !b.over; i++) step(b, 1 / 60);
   assert.ok(b.units.length > 0);
 });

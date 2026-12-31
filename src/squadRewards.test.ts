@@ -25,16 +25,16 @@ test('1~3장 아홉 보스 모두 한 번 선택하고 남방도 교리 추가 �
   assert.ok(a.docOffer?.length && !a.offer);
 });
 
-test('교리 미리보기는 3+3을 합산하지 않고 대기병과 빈 부대도 제외한다', () => {
-  const a = newArmy(1,Array(7).fill('pikeman'),7);
+test('교리 미리보기는 모든 부대를 합산하고 대기병은 제외한다', () => {
+  const a = newArmy(1,Array(10).fill('pikeman'),7);
+  a.route.chapter = 2;
   takeBundle(a,'line');
-  a.soldiers.forEach((s,i) => { s.kind = 'pikeman'; s.squad = i===6 ? 0 : i<3 ? 1 : 2; });
-  assert.deepEqual(doctrinePreview(a,'spearForest').map(r=>[r.n,r.before,r.after]),[[3,1,1],[3,1,1]]);
-  assert.deepEqual(doctrinePreview(a,'fewElite').map(r=>r.n),[2,2]);
-  a.soldiers.slice(0,6).forEach(s=>s.squad=1);
+  a.soldiers.forEach((s,i) => { s.kind = 'pikeman'; s.squad = i===9 ? 0 : 1 + i%3; });
+  assert.deepEqual(doctrinePreview(a,'spearForest'),{ n:9, before:2, after:3 });
+  assert.equal(doctrinePreview(a,'fewElite',12).n,3,'이번 전장 정원의 빈 자리');
   assert.equal(bossDoctrineOffer(a)[0],'spearForest');
-  assert.deepEqual(doctrinePreview(a,'spearForest').map(r=>[r.before,r.after]),[[2,3]]);
-  assert.equal(doctrinePreview(a,'fewElite').length,1);
+  a.soldiers.slice(0,6).forEach(s=>s.squad=0);
+  assert.deepEqual(doctrinePreview(a,'spearForest'),{ n:3, before:1, after:1 });
 });
 
 test('목표 전투의 교리 추가는 각성과 분리하고 카드 하나만 소비한다', () => {
@@ -46,32 +46,29 @@ test('목표 전투의 교리 추가는 각성과 분리하고 카드 하나만 
   assert.equal(a.loot.length,3);
   const i = a.loot.findIndex(l=>'doctrine' in l && l.doctrine==='arrowRain');
   assert.ok(i>=0);
-  assert.equal(doctrinePreview(a,'arrowRain')[0].after,2);
+  assert.equal(doctrinePreview(a,'arrowRain').after,2);
   takeLoot(a,i);
   assert.ok(!a.loot && a.docSet?.includes('arrowRain') && !a.doctrines?.includes('arrowRain'));
   assert.equal(bossDoctrineOffer(a)[0],'arrowRain');
 });
 
-test('신병 훈련 할인과 즉시 승급은 출전 당시 해당 부대에만 적용된다', () => {
-  for (const n of [4,6]) {
-    const a = newArmy(1,Array(8).fill('conscript'),7);
+test('신병 훈련 할인은 출전 병사 모두에게, 즉시 승급은 전투마다 한 명에게만 적용된다', () => {
+  for (const n of [6,9]) {
+    const a = newArmy(1,Array(10).fill('conscript'),7);
+    a.route.chapter = 2;
     a.doctrines=['recruitDrill'];
-    a.soldiers.forEach((s,i)=>{s.squad=i<n?1:i===7?0:2; s.cut=.25;});
+    a.soldiers.forEach((s,i)=>{s.squad=i<n?1+i%3:0; s.cut=.25;});
     const b=startBattle(makeIsland(7),a,7); b.won=true;
-    a.soldiers[n].xp=1;
-    const res=result(b);
-    a.soldiers[0].squad=2;
-    settle(a,res,false);
+    settle(a,result(b),false);
     assert.deepEqual(a.soldiers.map(s=>s.cut),a.soldiers.map((_,i)=>i < n ? .25 : undefined));
-    assert.equal(a.soldiers.filter(s=>promotions(s).length).length,n===6?1:0);
-    assert.ok(!promotions(a.soldiers[n]).length);
+    assert.equal(a.soldiers.filter(s=>promotions(s).length).length,n===9?1:0);
   }
 });
 
 function scene(gear?: 'cloak'|'crownHelm'|'roqueHook') {
-  const kinds: UnitKind[]=['pikeman','pikeman','hunter','hunter','hunter'];
+  const kinds: UnitKind[]=['pikeman','pikeman','hunter','hunter','hunter','pikeman'];
   const a=newArmy(1,kinds,33);
-  a.soldiers.forEach((s,i)=>{s.kind=kinds[i]; s.squad=i===4?2:1;});
+  a.soldiers.forEach((s,i)=>{s.kind=kinds[i]; s.squad=i>=4?2:1;});
   a.heroes[0].equipment=gear;
   const b=startBattle(makeIsland(33),a,33);
   const h=b.units.find(u=>u.hero && u.side==='ally')!;
@@ -95,8 +92,9 @@ test('부대장 장비는 다른 부대와 직접 지정한 표적에 간섭하�
   assert.equal(r.x.retreatUntil,r.b.t+3); assert.equal(r.other.retreatUntil,undefined);
 });
 
-test('혼성 엄호는 같은 부대가 가까이 있을 때만 발동한다', () => {
-  const {b,bow,x,e}=scene();
+test('상호 엄호는 부대가 달라도 가까이 있으면 발동한다', () => {
+  const {b,other:bow,x,e}=scene();
+  assert.notEqual(bow.squad, x.squad);
   for(const u of b.units) if (u.coverRole==='spearForest') u.x=bow.x+8;
   hurt(b,bow,8,e,false); assert.ok(!bow.coverShown);
   x.x=bow.x; x.z=bow.z;
@@ -113,10 +111,10 @@ test('후방 기병 피해의 시간과 피격 병종은 피해 유형과 별도
   assert.match(nextMove(t,ctx)!,/창병.*측후방/);
 });
 
-test('방패벽은 가까운 같은 부대 궁병의 화살 피해를 줄인다', () => {
+test('방패벽은 가까운 궁병의 화살 피해를 줄인다', () => {
   function loss(near: boolean) {
-    const a = newArmy(1, ['shieldbearer','shieldbearer','hunter','hunter'], 44);
-    a.soldiers.forEach((s,i) => { s.kind = i < 2 ? 'shieldbearer' : 'hunter'; s.squad = 1; });
+    const a = newArmy(1, ['shieldbearer','shieldbearer','shieldbearer','hunter','hunter','hunter'], 44);
+    a.soldiers.forEach((s,i) => { s.kind = i < 3 ? 'shieldbearer' : 'hunter'; s.squad = 1; });
     const b = startBattle(makeIsland(44),a,44);
     const bow = b.units.find(u=>u.side==='ally' && u.kind==='hunter')!;
     for(const x of b.units) if(x.coverRole==='shieldWall') { x.x=bow.x+(near?1:6); x.z=bow.z; }
@@ -146,7 +144,7 @@ test('목표 보상과 남방 보상에서 이어 해도 각성이 보존되고 
       setItem: (k: string,v: string) => { memory.set(k,v); },
       removeItem: (k: string) => { memory.delete(k); },
     };
-    let a = newArmy(1,Array(6).fill('hunter'),23);
+    let a = newArmy(1,Array(9).fill('hunter'),23);
     takeBundle(a,'line');
     a.route.realm = 'south'; a.route.chapter = 2;
     a.soldiers.forEach(s => { s.kind = 'hunter'; s.squad = 1; });
@@ -161,7 +159,7 @@ test('목표 보상과 남방 보상에서 이어 해도 각성이 보존되고 
     assert.ok(a.docOffer?.includes('arrowRain'));
     takeDoctrine(a,'arrowRain');
     save(store,a,'map'); a = load(store)!.army;
-    assert.equal(doctrinePreview(a,'arrowRain')[0].before,3);
+    assert.equal(doctrinePreview(a,'arrowRain').before,3);
     assert.ok(!a.loot && !a.docOffer && !a.offer);
   }
 });

@@ -6,9 +6,9 @@ import { makeIsland } from './island.ts';
 import { startBattle, step } from './battle.ts';
 import type { UnitKind } from './data.ts';
 
-test('교리: three steps at 2·4·6 of its soldiers in one squad (부족 3·5·7), each with words and numbers', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 9].map((n) => doctrineTier(n)), [0, 0, 1, 1, 2, 2, 3, 3]);
-  assert.deepEqual([2, 3, 4, 5, 7].map((n) => doctrineTier(n, 'coastLine')), [0, 1, 1, 2, 3]);
+test('교리: three steps at 3·6·9 of its soldiers sent in (부족 4·7·10), each with words and numbers', () => {
+  assert.deepEqual([0, 2, 3, 5, 6, 8, 9, 14].map((n) => doctrineTier(n)), [0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.deepEqual([3, 4, 6, 7, 10].map((n) => doctrineTier(n, 'coastLine')), [0, 1, 1, 2, 3]);
   for (const id of DOCTRINE_LIST) {
     assert.equal(DOCTRINES[id].steps.length, 3, id);
     for (const [line, fx] of DOCTRINES[id].steps) assert.ok(line.length > 4 && Object.keys(fx).length > 0, id);
@@ -27,24 +27,38 @@ test('교리: the offer is the nearest to whole and two more, never one held; th
   a.docOffer = [o[0]]; takeDoctrine(a, o[0]); assert.deepEqual(a.doctrines, [o[1], o[0]], 'they stack'); assert.equal(a.offer, undefined); assert.equal(a.docOffer, undefined);
 });
 
-test('부대 교리: on by default, each squad counts its own soldiers, the third step waits on 각성', () => {
-  const kinds = [...Array(6).fill('shieldbearer'), 'spearman', 'spearman', 'shieldbearer'] as UnitKind[];
+test('교리는 부대와 상관없이 출전한 병사 전체를 센다: 대기 병사는 빼고, 3단계는 각성해야 켜진다', () => {
+  const kinds = [...Array(9).fill('shieldbearer'), 'spearman', 'spearman', 'spearman', 'shieldbearer'] as UnitKind[];
   const a = newArmy(1, kinds as never, 21);
-  a.route.chapter = 2; // 부대 칸 셋
-  a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = i < 6 ? 1 : 2; });
+  a.route.chapter = 2;
+  a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = i === 12 ? 0 : 1 + i % 3; }); // 방패병 셋씩 세 부대, 창병 하나씩, 방패병 하나는 대기
   const b = startBattle(makeIsland(21), a, 21);
-  const doc = (x: typeof b, q: number, id: string) => x.docs!.find((d) => d.q === q && d.id === id);
-  assert.equal(doc(b, 1, 'shieldWall')?.tier, 2); assert.ok(doc(b, 1, 'shieldWall')?.capped, '여섯 명이지만 각성 전');
-  assert.equal(doc(b, 2, 'spearForest')?.tier, 1, '2부대의 창병 둘');
-  assert.equal(doc(b, 2, 'shieldWall'), undefined, '2부대 방패병 하나: 꺼짐');
+  const doc = (x: typeof b, id: string) => x.docs!.find((d) => d.id === id);
+  assert.deepEqual(doc(b, 'shieldWall'), { id: 'shieldWall', tier: 2, n: 9, capped: true }, '아홉 명이지만 각성 전');
+  assert.equal(doc(b, 'spearForest')?.tier, 1, '세 부대에 흩어진 창병 셋');
   a.doctrines = ['shieldWall'];
   const c = startBattle(makeIsland(21), a, 21);
-  assert.equal(doc(c, 1, 'shieldWall')?.tier, 3, '각성하면 3단계'); assert.equal(doc(c, 1, 'mountainBlood')?.tier, 2, '산악 부족 여섯: 3·5·7의 2단계');
-  const f = c.units.find((u) => u.kind === 'shieldbearer' && u.squad === 1)!.docFx!;
-  assert.ok(Math.abs(f.taken! - (0.65 * 0.9 - 1)) < 1e-9, 'cuts multiplied'); assert.ok(Math.abs(f.hp! - (1.3 * 1.35 - 1)) < 1e-9, 'gains multiplied');
-  assert.ok(f.anchor && f.lowHpDmg, 'both rules');
-  const other = c.units.find((u) => u.kind === 'shieldbearer' && u.squad === 2)!;
-  assert.ok(!other.docFx?.anchor, '다른 부대의 방패병은 방패벽을 받지 않는다');
+  assert.equal(doc(c, 'shieldWall')?.tier, 3, '각성하면 3단계');
+  const shields = c.units.filter((u) => u.kind === 'shieldbearer' && u.docIn);
+  assert.equal(shields.length, 9);
+  for (const u of shields) {
+    const f = u.docFx!, kin = DOCTRINES.mountainBlood.steps[1][1];
+    assert.ok(f.anchor && f.lowHpDmg, '어느 부대든 두 교리를 모두 받는다');
+    assert.ok(Math.abs(f.taken! - (0.65 * (1 + kin.taken!) - 1)) < 1e-9, 'cuts multiplied'); assert.ok(Math.abs(f.hp! - (1.3 * (1 + kin.hp!) - 1)) < 1e-9, 'gains multiplied');
+  }
+  assert.ok(!c.units.find((u) => u.kind === 'spearman')!.docFx?.anchor, '창병은 방패벽을 받지 않는다');
+  a.soldiers.forEach((s) => { if (s.squad) s.squad = 1; });
+  assert.deepEqual(startBattle(makeIsland(21), a, 21).docs, c.docs, '한 부대에 몰아도 같다');
+});
+
+test('궁기병 교리는 하나: 예전 저장의 초원의 기수는 돌며 쏘기로 읽는다', async () => {
+  const { fixEquipment } = await import('./army.ts');
+  const a = newArmy(1, ['horseArcher'], 4);
+  Object.assign(a, { docSet: ['cavalryCharge', 'steppeRider'], doctrines: ['steppeRider', 'ringShot'], docOffer: ['steppeRider'], completedDoctrines: ['steppeRider'], loot: [{ doctrine: 'steppeRider' }] });
+  fixEquipment(a);
+  assert.deepEqual([a.docSet, a.doctrines, a.docOffer, a.completedDoctrines, a.loot], [['cavalryCharge', 'ringShot'], ['ringShot'], ['ringShot'], ['ringShot'], [{ doctrine: 'ringShot' }]]);
+  const f = DOCTRINES.ringShot.steps[2][1];
+  assert.ok(f.firstDouble && f.sabreTaken && f.sabreKillArrow && f.speed && f.grant?.includes('lastArrows'), '두 교리의 효과를 모두 가진다');
 });
 
 test('도끼 부대: three blows break a shield for good (never a general\'s); the bare man takes more, its shield guards nothing', async () => {
@@ -55,7 +69,7 @@ test('도끼 부대: three blows break a shield for good (never a general\'s); t
   a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = 1; });
   a.doctrines = ['axeBand'];
   const b = startBattle(makeIsland(21), a, 21);
-  assert.deepEqual(b.docs?.find((d) => d.id === 'axeBand'), { id: 'axeBand', tier: 3, n: 9, q: 1 }, '잠긴 교리도 각성하면 켜진다');
+  assert.deepEqual(b.docs?.find((d) => d.id === 'axeBand'), { id: 'axeBand', tier: 3, n: 9 }, '잠긴 교리도 각성하면 켜진다');
   const axe = b.units.find((u) => u.side === 'ally' && u.kind === 'axeman')!;
   assert.equal(axe.docFx!.shatter, 3);
   assert.ok(UNITS.ironShield.shield !== undefined && UNITS.ironShield.wall, 'a big shield of the dead');
@@ -83,7 +97,7 @@ test('도끼 부대: three blows break a shield for good (never a general\'s); t
   for (let i = 0; i < 6; i++) hurt(b, gen, 5, axe, false);
   assert.ok(!gen.shattered, 'a general');
   // below the third step, no shield breaks
-  a.soldiers.slice(0, 4).forEach((s) => { s.squad = 0; }); // five sent in
+  a.soldiers.slice(0, 1).forEach((s) => { s.squad = 0; }); // eight sent in
   const b2 = startBattle(makeIsland(21), a, 21), axe2 = b2.units.find((u) => u.side === 'ally' && u.kind === 'axeman')!;
   assert.equal(b2.docs?.find((d) => d.id === 'axeBand')?.tier, 2);
   const foe2 = addUnitAt(b2, 'enemy', 'ironShield', axe2.x + 0.8, axe2.z); foe2.maxHp = foe2.hp = 1e6;
@@ -97,13 +111,14 @@ test('later doctrines: shut till their deed; the special ones count what they me
   assert.ok(D.LOCKED_DOCTRINES.every((d) => !D.BASE_DOCTRINES.includes(d) && !D.isOpen(d)));
   assert.ok(!D.openDoctrines().includes('fewElite'));
   const kinds = ['conscript', 'axeman', 'marshMace', 'nomadJavelin', 'greyRetainer'] as UnitKind[];
-  assert.equal(D.doctrineCount('unionBanner', kinds), 5, 'five peoples');
+  assert.equal(D.doctrineCount('unionBanner', kinds), 0, '한 명뿐인 출신은 세지 않는다');
+  assert.equal(D.doctrineCount('unionBanner', [...kinds, 'conscript', 'axeman', 'axeman']), 2, '두 명 이상인 출신만');
   assert.equal(D.doctrineCount('fallenOath', kinds, { lost: 7 }), 7);
   assert.equal(D.doctrineCount('heroStandard', kinds, { merit: 3 }), 3);
   assert.equal(D.doctrineCount('fewElite', kinds, { empty: 4 }), 4);
   assert.equal(D.doctrineCount('exileNobles', kinds), 1);
   assert.equal(D.doctrineCount('maceMarch', kinds), 1);
-  assert.deepEqual([1, 2, 4, 6].map((n) => doctrineTier(n, 'maceMarch')), [0, 1, 2, 3]);
+  assert.deepEqual([2, 3, 6, 9].map((n) => doctrineTier(n, 'maceMarch')), [0, 1, 2, 3]);
 });
 
 test('해금 기록: each deed from what a fight showed; tallies over runs; done once', async () => {
@@ -126,26 +141,24 @@ test('해금 기록: each deed from what a fight showed; tallies over runs; done
 test('later doctrines in a fight: who they reach, and what they leave after it', async () => {
   const { result } = await import('./battle.ts');
   const { settle } = await import('./army.ts');
-  const kinds = ['conscript', 'conscript', 'conscript', 'axeman', 'marshMace', 'nomadJavelin', 'hunter'] as UnitKind[];
+  const kinds = ['conscript', 'conscript', 'conscript', 'axeman', 'axeman', 'nomadJavelin', 'hunter'] as UnitKind[];
   const a = newArmy(1, kinds as never, 21);
-  a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = i < 3 ? 1 : 2; }); // 1부대 징집병 셋, 2부대 도끼병·철퇴병
+  a.soldiers.forEach((s, i) => { s.kind = kinds[i]; s.squad = i < 3 ? 1 : 2; }); // 1부대 징집병 셋, 2부대 도끼병 둘
   a.doctrines = ['recruitDrill', 'unionBanner', 'fewElite'];
   a.soldiers.slice(5).forEach((s) => { s.squad = 0; }); // two left at camp
   const b = startBattle(makeIsland(21), a, 21);
-  const doc = (q: number, id: string) => b.docs!.find((d) => d.q === q && d.id === id);
-  assert.ok((doc(1, 'recruitDrill')?.tier ?? 0) >= 1, '2단계 이하 셋');
-  assert.equal(doc(2, 'unionBanner')?.n, 2, '산악·습지');
-  assert.equal(doc(1, 'unionBanner'), undefined, '한 부족뿐');
-  assert.equal(b.empty, 2, '출전 정원의 빈 자리는 그대로 센다 (해금 기록)');
-  assert.equal(doc(2, 'fewElite')?.tier, 2, '두 명 부대: 빈 자리 셋');
-  assert.equal(doc(1, 'fewElite')?.tier, 1, '세 명 부대: 빈 자리 둘');
+  const doc = (id: string) => b.docs!.find((d) => d.id === id);
+  assert.ok((doc('recruitDrill')?.tier ?? 0) >= 1, '2단계 이하 셋');
+  assert.equal(doc('unionBanner')?.n, 2, '두 명 이상인 출신 둘, 부대가 달라도');
+  assert.equal(b.empty, 2, '출전 정원의 빈 자리');
+  assert.deepEqual([doc('fewElite')?.n, doc('fewElite')?.tier], [2, 1], '정원 일곱에 다섯 출전: 빈 자리 둘');
   const axe = b.units.find((u) => u.kind === 'axeman')!, con = b.units.find((u) => u.kind === 'conscript')!;
-  assert.ok(axe.docFx?.hp, '소수 정예는 부대원 모두');
+  assert.ok(axe.docFx?.hp, '소수 정예는 출전 병사 모두');
   assert.ok(con.docFx?.xp);
   b.won = true;
   const res = result(b);
   assert.ok(res.xpMul?.get(con.armyId)! > 1);
-  b.docs = [{ id: 'recruitDrill', tier: 2, n: 6, q: 1 }];
+  b.docs = [{ id: 'recruitDrill', tier: 2, n: 6 }];
   const res2 = result(b);
   const rep = settle(a, res2, false);
   const s = a.soldiers.find((x) => x.kind === 'conscript')!;
@@ -210,7 +223,7 @@ test('교리 묶음: 고른 묶음의 병종 교리와 출신 교리만 켜지�
   assert.ok(!known.includes('cavalryCharge') && !known.includes('arrowRain'), '다른 묶음의 교리는 모른다');
   assert.ok(known.includes('coastLine') && known.includes('sandWind'), '출신 교리는 늘 켜진다');
   // 보스 보상: 이미 조건을 채운 방패벽을 우선하고 새 교리도 제시한다
-  army.soldiers = newArmy(1, Array(6).fill('shieldbearer'), 7).soldiers;
+  army.soldiers = newArmy(1, Array(9).fill('shieldbearer'), 7).soldiers;
   army.soldiers.forEach((s) => { s.kind = 'shieldbearer'; s.squad = 1; });
   const offer = bossDoctrineOffer(army);
   assert.equal(offer[0], 'shieldWall', '3단계에서 막힌 교리를 먼저');
@@ -250,26 +263,27 @@ test('병종 역할: every islander soldier past the 징집병 does one thing, c
     assert.ok(roleOf(k), `${UNITS[k].name} has a role`);
     const by = roleDocs.filter((d) => DOCTRINES[d].counts(k));
     assert.ok(by.length >= 1, `${UNITS[k].name} counted by a role doctrine`);
-    assert.ok(by.length === 1 || by.every((d) => d === 'ringShot' || d === 'steppeRider'), `${UNITS[k].name}: only one role (${by.join(',')})`);
+    assert.ok(by.length === 1, `${UNITS[k].name}: only one role (${by.join(',')})`);
   }
   assert.equal(roleOf('phalanx'), 'spear'); assert.equal(roleOf('javelineer'), 'throw'); assert.equal(roleOf('nomadCamel'), 'cavalry');
   assert.equal(roleOf('bladedancer'), 'raid'); assert.equal(roleOf('horseArcher'), 'horseArcher');
 });
 
 test('습격대: a raider landing a blow on the side deals more than from the front', () => {
-  const army = newArmy(1, ['bladedancer', 'bladedancer', 'bladedancer', 'bladedancer'], 21);
+  const army = newArmy(1, Array(6).fill('bladedancer'), 21);
   takeDoctrine(army, 'raidBand');
   const b = startBattle(makeIsland(21), army, 21);
   const r = b.units.filter((u) => u.side === 'ally' && u.kind === 'bladedancer');
-  assert.ok(r.length >= 4 && r.every((u) => (u.docFx?.flankDmg ?? 0) > 0 && (u.docFx?.speed ?? 0) > 0), 'four raiders take 습격대 step 2');
+  assert.ok(r.length >= 6 && r.every((u) => (u.docFx?.flankDmg ?? 0) > 0 && (u.docFx?.speed ?? 0) > 0), 'six raiders take 습격대 step 2');
 });
 
 test('유물 재분류: an awakened doctrine grants its soldiers what were their kind\'s relics', () => {
-  const army = newArmy(1, ['hunter', 'hunter', 'hunter', 'hunter', 'hunter', 'hunter'], 31);
+  const army = newArmy(1, Array(9).fill('hunter'), 31);
+  army.route.chapter = 2; army.soldiers.forEach((s) => { s.squad = 1; });
   const b0 = startBattle(makeIsland(31), army, 31);
   assert.ok(b0.units.filter((u) => u.kind === 'hunter').every((u) => !u.docFx?.grant), 'not awakened: no grant');
   army.doctrines = ['arrowRain']; // awakened (a boss's spoils)
   const b = startBattle(makeIsland(31), army, 31);
   const hs = b.units.filter((u) => u.kind === 'hunter');
-  assert.ok(hs.length >= 6 && hs.every((u) => u.docFx?.grant?.includes('royalBow') && u.docFx.grant.includes('pitch')));
+  assert.ok(hs.length >= 9 && hs.every((u) => u.docFx?.grant?.includes('royalBow') && u.docFx.grant.includes('pitch')));
 });
