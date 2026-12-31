@@ -183,12 +183,12 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['적 셋 이상에게 둘러싸이면 받는 피해 −15% 추가', { crowdCut: 0.15 }])),
   // ---- 무기 ----
   riposte: doc('sword', '받아치기', ...grow(
-    ['근접 공격을 받으면 20% 확률로 반격 (피해 60%)', { riposte: 0.2 }],
-    ['근접 공격을 받으면 35% 확률로 반격 (피해 60%)', { riposte: 0.35 }],
+    ['근접 공격을 받으면 30% 확률로 반격 (피해 60%)', { riposte: 0.3 }],
+    ['근접 공격을 받으면 50% 확률로 반격 (피해 60%)', { riposte: 0.5 }],
     ['반격한 뒤 1.5초간 회피 +20', { riposteEva: 20 }])),
   vitalStrike: doc('sword', '급소 노리기', ...grow(
-    ['측면·후방 공격 피해 +20%', { flank: 0.2 }],
-    ['측면·후방 공격 피해 +40%', { flank: 0.4 }],
+    ['측면·후방 공격 피해 +30%', { flank: 0.3 }],
+    ['측면·후방 공격 피해 +60%', { flank: 0.6 }],
     ['측면·후방 공격이 방어를 절반 무시한다', { flankPierce: 0.5 }])),
   horseBane: doc('spear', '대기병창', ...grow(
     ['기병에게 피해 +40%, 막아 낸 돌격 기병이 0.5초 더 기절', { vsMounted: 0.4, braceStun: 0.5 }],
@@ -223,20 +223,20 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['노린 적에게 피해 +55%·방어 관통 +20%, 옆 적에게 가는 피해 절반', { mainDmg: 0.55, mainPierce: 0.2, sideCut: 0.5 }],
     ['노린 적을 0.5초 기절시킨다 (4초마다)', { mainStun: 0.5 }])),
   strongBow: doc('bow', '강궁', ...grow(
-    ['화살이 바로 뒤 적까지 관통 (피해 40%), 방어 관통 +10%, 공격 간격 +5%', { shotThrough: 0.4, shotPierce: 0.1, shotCd: 0.05 }],
-    ['화살이 바로 뒤 적까지 관통 (피해 60%), 방어 관통 +25%, 공격 간격 +5%', { shotThrough: 0.6, shotPierce: 0.25, shotCd: 0.05 }],
+    ['화살이 바로 뒤 적까지 관통 (피해 30%), 방어 관통 +10%, 공격 간격 +5%', { shotThrough: 0.3, shotPierce: 0.1, shotCd: 0.05 }],
+    ['화살이 바로 뒤 적까지 관통 (피해 50%), 방어 관통 +20%, 공격 간격 +5%', { shotThrough: 0.5, shotPierce: 0.2, shotCd: 0.05 }],
     ['맞은 적의 이동이 0.7초간 절반', { shotSlow: 0.7 }])),
   rapidShot: doc('bow', '속사', ...grow(
-    ['공격 간격 −15%, 화살 피해 −8%', { shotCd: -0.15, shotDmg: -0.08 }],
-    ['공격 간격 −25%, 화살 피해 −8%', { shotCd: -0.25, shotDmg: -0.08 }],
+    ['공격 간격 −12%, 화살 피해 −8%', { shotCd: -0.12, shotDmg: -0.08 }],
+    ['공격 간격 −22%, 화살 피해 −8%', { shotCd: -0.22, shotDmg: -0.08 }],
     ['25% 확률로 한 발 더 쏜다', { extraShot: 0.25 }])),
   piercingBolt: doc('xbow', '관통 볼트', ...grow(
-    ['방어 관통 +15%, 볼트가 바로 뒤 적까지 관통 (피해 25%)', { shotPierce: 0.15, shotThrough: 0.25 }],
-    ['방어 관통 +30%, 볼트가 바로 뒤 적까지 관통 (피해 40%)', { shotPierce: 0.3, shotThrough: 0.4 }],
+    ['방어 관통 +10%, 볼트가 바로 뒤 적까지 관통 (피해 20%)', { shotPierce: 0.1, shotThrough: 0.2 }],
+    ['방어 관통 +20%, 볼트가 바로 뒤 적까지 관통 (피해 30%)', { shotPierce: 0.2, shotThrough: 0.3 }],
     ['방패의 화살 막기를 절반 무시한다', { shieldThrough: 0.5 }])),
   quickLoad: doc('xbow', '빠른 장전', ...grow(
-    ['장전 시간 −12%', { shotCd: -0.12 }],
-    ['장전 시간 −22%', { shotCd: -0.22 }],
+    ['장전 시간 −8%', { shotCd: -0.08 }],
+    ['장전 시간 −16%', { shotCd: -0.16 }],
     ['적을 쓰러뜨리면 바로 장전한다', { reload: true }])),
   sparing: doc('throw', '아껴 던지기', ...grow(
     ['던질 무기 +1, 10% 확률로 줄지 않음', { ammo: 1, saveThrow: 0.1 }],
