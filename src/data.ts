@@ -38,10 +38,10 @@ export type BaseKind =
   | typeof BANDITS[number] | typeof PIRATES[number]
   | 'greyRetainer' | 'greyOathKnight' | 'greyGuard'
   | 'oakWarden' | 'oakLongbow' | 'oakMarksman' | 'beaconSpear' | 'beaconMarine' | 'beaconGuard'
-  | 'nomadRecruit' | 'nomadSaber' | 'nomadShield' | 'nomadGuard' | 'nomadJavelin' | 'nomadVeteranJav' | 'nomadEliteJav' | 'nomadBow' | 'nomadComposite' | 'nomadEliteBow' | 'nomadTwin' | 'nomadHorseBow' | 'marshRecruit' | 'marshBill' | 'marshGlaive' | 'marshReaper' | 'marshPike' | 'marshMace' | 'marshVeteranMace' | 'marshGuard' | 'marshSpearShield' | 'marshSling' | 'marshVeteranSling' | 'marshCrossbow' | 'nomadCamel' | 'marshTowerShield'
-  | 'conscript' | 'spearman' | 'pikeman' | 'phalanx' | 'swordsman' | 'guardsman' | 'javelineer' | 'crossbow' | 'arbalest' | 'repeater' | 'paviseGuard'
+  | 'nomadRecruit' | 'nomadSaber' | 'nomadShield' | 'nomadGuard' | 'nomadJavelin' | 'nomadVeteranJav' | 'nomadEliteJav' | 'nomadBow' | 'nomadComposite' | 'nomadEliteBow' | 'nomadTwin' | 'nomadHorseBow' | 'nomadEliteHorseBow' | 'marshRecruit' | 'marshBill' | 'marshGlaive' | 'marshReaper' | 'marshPike' | 'marshMace' | 'marshVeteranMace' | 'marshGuard' | 'marshSpearShield' | 'marshSling' | 'marshVeteranSling' | 'marshCrossbow' | 'nomadCamel' | 'marshTowerShield'
+  | 'conscript' | 'spearman' | 'pikeman' | 'phalanx' | 'swordsman' | 'guardsman' | 'javelineer' | 'crossbow' | 'arbalest' | 'siegeArbalest' | 'repeater' | 'paviseGuard'
   | 'highlander' | 'axeman' | 'warlord' | 'berserker' | 'axethrower' | 'shieldbearer' | 'ironclad' | 'ironwall' | 'hammerer' | 'armorBreaker' | 'slinger' | 'stoneSlinger'
-  | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer' | 'horseArcher' | 'forestWarrior' | 'greatsword' | 'forestGuardian'
+  | 'woodsman' | 'hunter' | 'longbow' | 'marksman' | 'swordbow' | 'skirmisher' | 'bladedancer' | 'shadowBlade' | 'horseArcher' | 'forestWarrior' | 'greatsword' | 'forestGuardian'
   | 'lancer' | 'knight'
   | 'retainer' | 'oathshield' | 'oathguard'
   | 'sandRetainer' | 'sandOathguard' | 'sandEmirGuard' | 'ironRetainer' | 'ironOathguard' | 'ironHouseGuard'
@@ -102,6 +102,9 @@ export interface UnitStats {
   kite?: boolean; // 견제: a thrower with throws left steps back from a foe on foot that comes close
   pikeRank?: boolean; // 백십자: nearby pikes support one another in frontal melee
   wall?: boolean; // 방패 밀집: +1 방어력 for each such neighbour close by (FOE_KIT.wallMax)
+  through?: number; // 꿰뚫는 볼트: its bolt flies on into this many more behind the one it struck (THROUGH.share of the blow each)
+  killRush?: number; // 그림자 걸음: a foe felled, this many seconds quicker on its feet and with its blades (KILL_RUSH)
+  breakaway?: boolean; // 빠졌다 치기: the quiver spent, it rides clear before it comes back with the blade
   stunHit?: number; // 철퇴: every blow staggers its target this many seconds
   slowHit?: number; // 다리 걸기: its target walks at half pace this many seconds (not a 장수 or a boss)
   drill?: number; // 일제사격: with FOE_KIT.drillCount of its kind close by, its shots count this many times
@@ -141,6 +144,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   nomadEliteBow: { name: '사막 정예궁병', origin:'nomad', tier:4, hp:76, dmg:19, cooldown:1.6, range:8.5, speed:2.4, def:2, ranged:true,acc:92,eva:10,pierce:.2, note:'사거리 8.5의 저격, 방어력 20% 무시' },
   nomadTwin: { name: '사막 쌍곡도병', origin:'nomad', tier:3, hp:105, dmg:12, cooldown:0.75, range:MELEE, speed:2.8, def:2, eva:17, flank:1.25, note:'쌍곡도 연타·측후방 공격 1.25배' },
   nomadHorseBow: { name: '사막 기마궁병', origin:'nomad', tier:3, hp:91, dmg:12, cooldown:1.65, range:7, speed:4, def:2, mounted:true,ranged:true,quiver:14,closeIn:1.6,melee:{dmg:12,cooldown:1.1},acc:84,eva:15, note:'기마궁술·화살 소진 후 곡도' },
+  nomadEliteHorseBow: { name: '사막 정예 기마궁수', origin:'nomad', tier:4, hp:118, dmg:15, cooldown:1.6, range:7.5, speed:4.2, def:3, mounted:true,ranged:true,quiver:18,breakaway:true,closeIn:1.6,melee:{dmg:16,cooldown:1.05},acc:88,eva:17, note:'화살 18발, 달리며 사격. 다 쏘면 빠졌다가 곡도로 돌아와 침' },
   marshRecruit: { name: '습지 징집병', origin:'wetland', tier:1, hp:67, dmg:8, cooldown:1.25, range:MELEE+.15, speed:2.15, def:1, eva:5, note:'조금 긴 무기로 버티는 신병, 느린 발' },
   marshBill: { name: '습지 갈고리창병', origin:'wetland', tier:2, hp:86, dmg:11, cooldown:1.4, range:MELEE+.4, speed:2.05, def:2, antiCharge:true,shieldBreak:1.2, note:'돌격 저지, 방패 든 적에게 피해 1.2배' },
   marshGlaive: { name: '습지 언월도병', origin:'wetland', tier:3, hp:116, dmg:17, cooldown:1.65, range:MELEE+.45, speed:1.95, def:3, cleave:1,shieldBreak:1.25, note:'옆의 적 1명까지 함께 베기, 방패 든 적에게 피해 1.25배' },
@@ -174,6 +178,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   javelineer: { name: '해안 투창병', shield: 0.6, ammo: 5, closeIn: 1.4, pierce: 0.5, melee: { dmg: 14, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 116, dmg: 21, cooldown: 2.5, range: 4.5, speed: 2.2, ranged: true, def: 2, acc: 80, eva: 10, note: '투창 5자루: 맞으면 경직. 관통 50%' },
   crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 42, dmg: 13, cooldown: 2.7, range: 8, speed: 2.0, ranged: true, acc: 90, eva: 5, note: '한 방이 강함. 관통 50%' },
   arbalest: { name: '해안 중석궁병', pierce: 0.7, tier: 3, origin: 'coast', hp: 46, dmg: 20, cooldown: 3.3, range: 10, speed: 1.9, ranged: true, def: 1, acc: 95, note: '최장 사거리, 관통 70%. 장전 느림' },
+  siegeArbalest: { name: '해안 공성석궁병', pierce: 0.85, through: 2, tier: 4, origin: 'coast', hp: 64, dmg: 28, cooldown: 3.7, range: 10.5, speed: 1.65, ranged: true, def: 2, acc: 95, note: '볼트가 뒤의 적 둘까지 꿰뚫음. 관통 85%. 장전이 매우 느림' },
   lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 112, dmg: 18, cooldown: 1.95, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 2.5칸 도움닫기 후 돌격 3배. 직접 이동으로 재돌격. 창병에 막힘' },
   knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 157, dmg: 24, cooldown: 2.0, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 2.5칸 도움닫기 후 돌격 3배. 직접 이동으로 재돌격' },
   repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 55, dmg: 9, cooldown: 0.95, range: 7, speed: 2.1, ranged: true, acc: 78, eva: 5, note: '연사. 방어력 없는 적에 강함' },
@@ -200,6 +205,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   skirmisher: { name: '숲 습격병', tier: 2, origin: 'forest', hp: 62, dmg: 8, cooldown: 0.65, range: MELEE, speed: 3.2, eva: 30, note: '최고 회피, 빠름. 방어력에 약함' },
   horseArcher: { name: '숲 궁기병', tier: 3, origin: 'forest', mounted: true, ranged: true, quiver: 14, closeIn: 1.6, melee: { dmg: 10, cooldown: 1.2 }, hp: 80, dmg: 11, cooldown: 1.5, range: 6.5, speed: 4.2, def: 1, acc: 85, eva: 20, note: '달리며 사격. 최고 속도. 화살 14발, 다 쏘면 등의 검을 뽑아 치고 빠짐' },
   bladedancer: { name: '숲 쌍검병', tier: 3, origin: 'forest', hp: 90, dmg: 10, cooldown: 0.58, range: MELEE, speed: 3.4, def: 1, acc: 90, eva: 30, note: '높은 회피, 연타. 방어력에 약함' },
+  shadowBlade: { name: '숲 그림자 칼날', flank: 1.5, killRush: 2.5, tier: 4, origin: 'forest', hp: 112, dmg: 12, cooldown: 0.56, range: MELEE, speed: 3.6, def: 2, acc: 92, eva: 33, note: '옆·뒤 공격 1.5배. 처치하면 2.5초간 더 빨라짐. 중장갑에 약함' },
   forestWarrior: { name: '숲의 전사', tier: 2, origin: 'forest', hp: 92, dmg: 13, cooldown: 1.15, range: MELEE, speed: 2.8, def: 2, eva: 20, note: '빠른 기동력과 균형 잡힌 근접 전투' },
   greatsword: { name: '숲 대검병', tier: 3, origin: 'forest', hp: 120, dmg: 19, cooldown: 1.8, range: MELEE + 0.25, speed: 2.35, def: 2, cleave: 2, note: '넓게 휘둘러 전방의 적 여럿 공격' },
   forestGuardian: { name: '숲의 수호자', tier: 4, origin: 'forest', hp: 150, dmg: 22, cooldown: 1.75, range: MELEE + 0.3, speed: 2.25, def: 4, cleave: 3, note: '넓은 범위의 강력한 베기. 다수전에 강함' },
@@ -417,6 +423,7 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   nomadJavelin: ['nomadVeteranJav'],
   nomadVeteranJav: ['nomadEliteJav'],
   nomadBow: ['nomadComposite', 'nomadHorseBow'],
+  nomadHorseBow: ['nomadEliteHorseBow'],
   marshRecruit: ['marshBill', 'marshMace', 'marshSling'],
   marshBill: ['marshGlaive', 'marshPike'],
   marshGlaive: ['marshReaper'],
@@ -430,6 +437,7 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   swordsman: ['guardsman', 'javelineer'],
   lancer: ['knight'],
   crossbow: ['arbalest', 'repeater', 'paviseGuard'],
+  arbalest: ['siegeArbalest'],
   highlander: ['axeman', 'shieldbearer', 'slinger'],
   axeman: ['warlord', 'axethrower', 'hammerer'],
   warlord: ['berserker'],
@@ -440,6 +448,7 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   woodsman: ['hunter', 'skirmisher', 'forestWarrior'],
   hunter: ['longbow', 'horseArcher'],
   longbow: ['marksman'],
+  bladedancer: ['shadowBlade'],
   skirmisher: ['bladedancer', 'swordbow'],
   forestWarrior: ['greatsword'],
   greatsword: ['forestGuardian'],
@@ -473,6 +482,10 @@ export const MASTERY = {
 };
 
 /** 파비스 세우기 (은고개): how long it stands before planting, how long the board takes to plant and to sling back, what it stops. */
+/** 꿰뚫는 볼트: what each one behind takes of the blow, and how far behind the last one struck it may stand. */
+export const THROUGH = { share: 0.7, reach: 3 };
+/** 그림자 걸음: how much quicker, walking and striking, after a kill. */
+export const KILL_RUSH = { move: 1.4, pace: 0.75 };
 /** 분노: under this share of health it strikes quicker and dodges more (광전사 sooner and harder). */
 export const RAGE = { at: 0.5, pace: 0.7, eva: 15, berserkerAt: 0.6, berserkerPace: 0.6 };
 /** 장창 대열: this many facing pikemen within reach: front blows harder, blows taken lighter. */
@@ -588,11 +601,11 @@ export const MASS: Partial<Record<UnitKind, number>> = {
   ashenRetainer: 1.3, ashenKnight: 1.5, ashenOathKnight: 1.7,
   wolfHerder: 0.8, wolfWarrior: 0.9, wolfHorseBow: 1.6, wolfVetHorseBow: 1.7, wolfGuardHorseBow: 1.8, wolfLightHorse: 1.7, wolfLancer: 1.9, wolfEliteLancer: 2.1, wolfSaber: 0.9, wolfHorseSword: 1.9, wolfBladeRider: 2.1, wolfCataphract: 2.5, wolfBanner: 1.6, wolfLasso: 1.6, wolfKhan: 4.5,
   hawkRider: 1.8, hawkArcher: 1.9, hawkGuard: 2,
-  conscript: 0.9, javelineer: 0.85, crossbow: 0.85, arbalest: 0.9, repeater: 0.85, paviseGuard: 1.1, axethrower: 0.85, slinger: 0.85, stoneSlinger: 0.9, hammerer: 1.4, armorBreaker: 1.6, woodsman: 0.9, hunter: 0.8, longbow: 0.8, marksman: 0.8, skirmisher: 0.8,
+  conscript: 0.9, javelineer: 0.85, crossbow: 0.85, arbalest: 0.9, siegeArbalest: 1.1, shadowBlade: 0.85, repeater: 0.85, paviseGuard: 1.1, axethrower: 0.85, slinger: 0.85, stoneSlinger: 0.9, hammerer: 1.4, armorBreaker: 1.6, woodsman: 0.9, hunter: 0.8, longbow: 0.8, marksman: 0.8, skirmisher: 0.8,
   guardsman: 1.3, phalanx: 1.4, shieldbearer: 1.4, ironclad: 1.6, ironwall: 1.8, warlord: 1.4,
   lancer: 2, knight: 2.3, horseArcher: 1.8,
   nomadRecruit: 0.9, nomadSaber: 1, nomadShield: 1.2, nomadGuard: 1.5, nomadCamel: 2.3,
-  nomadJavelin: 0.9, nomadVeteranJav: 1, nomadEliteJav: 1.1, nomadBow: 0.8, nomadComposite: 0.85, nomadEliteBow: 0.9, nomadTwin: 0.95, nomadHorseBow: 1.8,
+  nomadJavelin: 0.9, nomadVeteranJav: 1, nomadEliteJav: 1.1, nomadBow: 0.8, nomadComposite: 0.85, nomadEliteBow: 0.9, nomadTwin: 0.95, nomadHorseBow: 1.8, nomadEliteHorseBow: 1.95,
   marshRecruit: 1, marshBill: 1.1, marshGlaive: 1.3, marshReaper: 1.5, marshPike: 1.2,
   marshMace: 1.3, marshVeteranMace: 1.5, marshGuard: 1.7, marshSpearShield: 1.4, marshTowerShield: 1.9,
   marshSling: 0.85, marshVeteranSling: 0.9, marshCrossbow: 0.9,
@@ -846,7 +859,7 @@ export const stageMight = (n: number) => 1 + FOES.lateMight * Math.max(0, n - 3)
 export const foeTiers = (n: number): [number, number] => { const sh = tierShares(n); return [1, sh[4] > 0 ? 3 : sh[3] > 0 ? 2 : 1]; };
 
 /** Direct fire: crossbows and throwers shoot flat and need a clear line from eye to target; bows loose high and can drop a shot over a rise. */
-export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['varkan','pirateCrossbow','pirateMarksman','banditRavenXbow','heroBuckler','alpineRetainer','alpineHalberd','alpineGuard','crossbow','arbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
+export const CROSSBOW_SHOTS: ReadonlySet<UnitKind> = new Set<UnitKind>(['varkan','pirateCrossbow','pirateMarksman','banditRavenXbow','heroBuckler','alpineRetainer','alpineHalberd','alpineGuard','crossbow','arbalest','siegeArbalest','repeater','paviseGuard','heroXbow','ironRetainer','ironOathguard','ironHouseGuard','ironXbow','heavyXbow','ironPiercer','whiteXbow','whitePavise','whiteVeteranXbow','crownCrossbow','marshCrossbow']);
 export const DIRECT_FIRE: ReadonlySet<UnitKind> = new Set<UnitKind>([...CROSSBOW_SHOTS, 'pirateHarpoon', 'javelineer', 'axethrower', 'slinger', 'stoneSlinger','nomadJavelin','nomadVeteranJav','nomadEliteJav','marshSling','marshVeteranSling','heroThrow','heroSling']);
 export const SHORT: Partial<Record<UnitKind, string>> = {
   banditThug: '건달', banditKnife: '도적', banditRaider: '약탈', banditArcher: '단궁', banditShield: '검방', banditAssassin: '암살', banditDeserter: '탈영', banditAxe: '도끼', banditHunter: '사냥', banditBlade: '복면', banditRavenXbow: '쇠뇌', banditBanner: '기수',
@@ -867,7 +880,7 @@ const isSpear = (k: UnitKind) => !!UNITS[k].antiCharge;
 const isAxe = (k: UnitKind) => !!UNITS[k].shieldBreak;
 const isRider = (k: UnitKind) => !!UNITS[k].mounted;
 const isBolt = (k: UnitKind) => (CROSSBOW_SHOTS.has(k) && k !== 'repeater') || UNITS[k].ammo !== undefined; // heavy shot: bolts, javelins, axes
-const isBow = (k: UnitKind) => ['hunter','longbow','marksman','swordbow','horseArcher','heroBow','repeater','nomadBow','nomadComposite','nomadEliteBow','nomadHorseBow'].includes(k); // quick shot: bows and the repeater
+const isBow = (k: UnitKind) => ['hunter','longbow','marksman','swordbow','horseArcher','heroBow','repeater','nomadBow','nomadComposite','nomadEliteBow','nomadHorseBow','nomadEliteHorseBow'].includes(k); // quick shot: bows and the repeater
 const isShooter = (k: UnitKind) => !!UNITS[k].ranged && !k.startsWith('hero');
 /**
  * 상성: each of the dead has its bane, whose blows on it count `mul` times; some have a prey, whom their own blows

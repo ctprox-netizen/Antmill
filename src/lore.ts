@@ -37,6 +37,7 @@ export const LORE: Partial<Record<UnitKind, string>> = {
   guardsman: '옛 왕의 근위대. 지킬 왕은 없어도 지킬 동료는 남았다.',
   javelineer: '조선소 목수였던 그는 이제 나무 대신 적을 꿰뚫는다.',
   crossbow: '"당기는 데 열을 세고, 쏘는 데 하나를 센다."',
+  siegeArbalest: '성문을 부수던 볼트다. 사람 하나쯤은 막아서지 못한다.',
   arbalest: '그 쇠뇌는 성벽 위에서 쓰던 것이다. 지금은 성벽이 없을 뿐.',
   lancer: '말발굽 소리가 들리면, 이미 늦었다.',
   knight: '왕국은 무너졌지만 그의 갑옷엔 아직 문장이 남아 있다.',
@@ -63,6 +64,7 @@ export const LORE: Partial<Record<UnitKind, string>> = {
   swordbow: '활이 닿지 않으면 칼이 닿는다. 숲의 이치는 단순하다.',
   skirmisher: '보였다면 이미 사라진 뒤다.',
   horseArcher: '달리는 말 위에서 쏜 화살이 멈춘 표적을 꿰뚫는다.',
+  shadowBlade: '그림자가 먼저 닿는다. 돌아보았을 때는 이미 늦었다.',
   bladedancer: '두 자루의 칼이 바람 소리를 낸다. 숲의 춤은 피로 끝난다.',
   forestWarrior: '오래된 나무처럼 굳세고, 바람처럼 날렵하다.',
   greatsword: '큰 칼은 숲길을 낼 때도, 적진을 낼 때도 쓴다.',
@@ -94,6 +96,7 @@ export const LORE: Partial<Record<UnitKind, string>> = {
   nomadEliteBow: '별을 보고 길을 찾고, 별을 보고 과녁을 찾는다.',
   nomadTwin: '두 개의 초승달이 번갈아 떠오른다.',
   nomadCamel: '말보다 높은 곳에서 내려친다. 사막의 보병들은 그 그림자만 봐도 고개를 숙였다.',
+  nomadEliteHorseBow: '쫓으면 멀어지고, 돌아서면 등 뒤에 있다.',
   nomadHorseBow: '말과 사람이 한 몸처럼 달린다. 화살이 떨어지면 칼을 뽑는다.',
   // 영웅
   heroSword: '무너진 왕국에서 마지막까지 깃발을 지킨 자.',

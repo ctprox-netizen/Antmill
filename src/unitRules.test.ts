@@ -77,7 +77,7 @@ test('병종 트리: 4티어 stays what the documents settled, and a kind no one
   const { RETIRED_KINDS, PEOPLES } = await import('./data.ts');
   const climbed = new Set(Object.values(PROMOTIONS).flat());
   for (const k of RETIRED_KINDS) { assert.ok(!climbed.has(k), k); assert.ok(U[k].hp > 0, k); }
-  for (const o of PEOPLES) assert.ok([...climbed].filter((k) => U[k!].origin === o && U[k!].tier === 4).length <= 3, `${o}: three tier-4 kinds at most`);
+  for (const o of PEOPLES) assert.equal([...climbed].filter((k) => U[k!].origin === o && U[k!].tier === 4).length, 3, `${o}: three tier-4 kinds`);
   const { newArmy, nextXp, promotions } = await import('./army.ts'), { save, load } = await import('./save.ts');
   const army = newArmy(1, ['nomadGuard', 'nomadEliteBow', 'lancer', 'horseArcher', 'nomadComposite'], 5); // each by the way it climbed before
   for (const s of army.soldiers) s.xp = 300;
@@ -104,4 +104,40 @@ test('장병기 수호병: a foe it strikes walks at half pace for a while, a �
   const s = duel(false);
   assert.ok(s > 0.8 && s <= U.marshReaper.slowHit + 1e-6, `${s}`);
   assert.equal(duel(true), 0);
+});
+
+test('a soldier with a ★ from before its line had a tier 4 keeps it, and may climb: the star is not carried up', async () => {
+  const { newArmy, nextXp, promotions, promote } = await import('./army.ts');
+  const army = newArmy(1, ['arbalest', 'bladedancer', 'nomadHorseBow'], 5), up = ['siegeArbalest', 'shadowBlade', 'nomadEliteHorseBow'] as const;
+  army.soldiers.forEach((s, i) => {
+    s.star = true; s.xp = 199;
+    assert.equal(nextXp(s), 200); assert.deepEqual(promotions(s), []); assert.equal(s.star, true);
+    s.xp = 200; promote(s, up[i]);
+    assert.equal(s.kind, up[i]); assert.equal(s.star, undefined); assert.equal(s.xp, 0);
+  });
+});
+
+test('새 4티어의 기술: the bolt goes through to those behind, a kill quickens the blade, the spent rider breaks away first', async () => {
+  const { startBattle, addUnitAt, step } = await import('./battle.ts'), { newArmy } = await import('./army.ts'), { makeIsland } = await import('./island.ts'), { KILL_RUSH } = await import('./data.ts');
+  const field = (kind: 'siegeArbalest' | 'shadowBlade' | 'nomadEliteHorseBow') => {
+    const b = startBattle(makeIsland(41, 'openfield'), newArmy(1, [kind], 3), 3); b.waves = []; b.nextWave = Infinity; b.hunt = true;
+    for (const t of b.island.tiles.values()) Object.assign(t, { h: 0, ramp: -1, wall: false, tree: false, rock: false, mud: false });
+    const me = b.units.find((u) => u.kind === kind)!; b.units = [me]; me.tile = [...b.island.tiles.values()].find((t) => t.q === 0 && t.r === 0) ?? me.tile; me.x = -2; me.z = 0; me.post = null;
+    return { b, me };
+  };
+  { // four in a file: the one struck and two behind it, not the last
+    const { b, me } = field('siegeArbalest'); me.x = -4; me.z = 0;
+    const file = [0, 1, 2, 3].map((i) => addUnitAt(b, 'enemy', 'shieldSkel', i, 0, 50)); for (const f of file) f.stun = 99;
+    for (let i = 0; i < 400 && file[0].hp === file[0].maxHp; i++) { for (const f of file) f.stun = 99; step(b, 0.05); }
+    assert.deepEqual(file.map((f) => f.hp < f.maxHp), [true, true, true, false]);
+    assert.ok(file[0].maxHp - file[0].hp > file[1].maxHp - file[1].hp, 'the first takes the most');
+  }
+  { const { b, me } = field('shadowBlade');
+    const foe = addUnitAt(b, 'enemy', 'skeleton', me.x + 0.8, me.z), far = addUnitAt(b, 'enemy', 'shieldSkel', me.x + 5, me.z, 50); foe.hp = 1; far.stun = 99;
+    for (let i = 0; i < 200 && !foe.fallen; i++) step(b, 0.05);
+    assert.ok(foe.fallen); assert.ok((me.killRushUntil ?? 0) > b.t); assert.ok(KILL_RUSH.move > 1 && KILL_RUSH.pace < 1); }
+  { const { b, me } = field('nomadEliteHorseBow');
+    const foe = addUnitAt(b, 'enemy', 'shieldSkel', me.x + 1.2, me.z, 50); me.arrows = 0;
+    let away = false; for (let i = 0; i < 80 && !away; i++) { foe.stun = 99; step(b, 0.05); away = !!me.citadelSword && !!me.wheelPhase && foe.hp === foe.maxHp; }
+    assert.ok(away, 'it rides clear with the blade out, not a blow struck yet'); }
 });

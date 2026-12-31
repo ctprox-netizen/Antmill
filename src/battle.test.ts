@@ -49,6 +49,7 @@ test('신규 병종은 각 부족의 승급 갈래에 연결되고 전투 능력
     ['swordsman', ['guardsman', 'javelineer']],
     ['hunter', ['longbow', 'horseArcher']],
     ['skirmisher', ['bladedancer', 'swordbow']],
+    ['arbalest', ['siegeArbalest']], ['bladedancer', ['shadowBlade']], ['nomadHorseBow', ['nomadEliteHorseBow']],
     ['nomadShield', ['nomadCamel']],
     ['nomadBow', ['nomadComposite', 'nomadHorseBow']],
     ['woodsman', ['hunter', 'skirmisher', 'forestWarrior']],

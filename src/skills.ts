@@ -1,8 +1,8 @@
 // 병종 특수 기술: what a kind's stats do in a fight, with the real numbers, for the codex and the roster.
-import { baseOf, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, FOES, PAVISE, BATTLE, FOE_KIT, RAID, TACTICS, UNITS, type UnitKind } from './data.ts';
+import { baseOf, BIG_WALL, THROUGH, KILL_RUSH, TAUNT_REACH, SHIELD_WALL_REACH, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, FOES, PAVISE, BATTLE, FOE_KIT, RAID, TACTICS, UNITS, type UnitKind } from './data.ts';
 
 export type SkillKey = 'pavise' | 'cover' | 'shield' | 'guard' | 'pierce' | 'trueAim' | 'shieldBreak' | 'cleave' | 'charge' | 'antiCharge' | 'mounted'
-  | 'xbow' | 'flank' | 'stunHit' | 'slowHit' | 'rage' | 'volley' | 'throw' | 'quiver' | 'closeIn'
+  | 'xbow' | 'flank' | 'stunHit' | 'slowHit' | 'through' | 'killRush' | 'breakaway' | 'rage' | 'volley' | 'throw' | 'quiver' | 'closeIn'
   | 'skirt' | 'kite' | 'pikeRank' | 'wall' | 'drill' | 'herald' | 'recharge' | 'flees' | 'taunt' | 'highSaddle' | 'bigWall' | 'escort' | 'shieldWall' | 'rally' | 'lasso' | 'hounds' | 'raise';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -23,6 +23,9 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
   flank: { name: '측면 공격', about: '상대의 옆이나 뒤를 치면 피해가 배로 들어간다.' },
   stunHit: { name: '경직', about: '때릴 때마다 상대를 잠깐 멈춰 세운다.' },
   slowHit: { name: '다리 걸기', about: '때릴 때마다 상대의 이동을 잠깐 절반으로 늦춘다. 달려오던 돌격도 끊긴다. 장수와 우두머리에게는 듣지 않는다.' },
+  through: { name: '꿰뚫는 볼트', about: `볼트가 맞은 적을 지나 바로 뒤의 적까지 꿰뚫는다. 뒤의 적은 ${pct(THROUGH.share)} 피해.` },
+  killRush: { name: '그림자 걸음', about: `적을 쓰러뜨리면 잠깐 이동이 ${Math.round((KILL_RUSH.move - 1) * 100)}% 빨라지고 공격 간격이 ${cut(KILL_RUSH.pace)} 짧아진다.` },
+  breakaway: { name: '빠졌다 치기', about: '화살을 다 쓰면 붙은 적에게서 먼저 빠져나간 뒤 칼을 들고 돌아온다. 직접 명령을 받는 동안에는 명령을 따른다.' },
   rage: { name: '분노', about: `체력이 ${pct(RAGE.at)} 아래로 떨어지면 공격 간격이 ${cut(RAGE.pace)} 짧아지고 회피가 +${RAGE.eva} 오른다. 광전사는 체력 ${pct(RAGE.berserkerAt)} 아래부터 공격 간격 ${cut(RAGE.berserkerPace)} 단축.` },
   volley: { name: '연사', about: '한 번 쏠 때 화살이나 투창을 두 발 날린다.' },
   throw: { name: '투척', about: '정해진 횟수만큼 던진 뒤, 다 쓰거나 적이 붙으면 칼을 뽑아 근접전을 한다.' },
@@ -50,7 +53,7 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
 };
 
 /** 쇠뇌를 쏘는 병종: the 「쇠뇌」 ability (장비·유물·장수 기술이 이것으로 판정). */
-export const XBOW_KINDS = new Set<UnitKind>(['heroBuckler', 'alpineRetainer', 'alpineHalberd', 'alpineGuard', 'crossbow', 'arbalest', 'repeater', 'paviseGuard', 'heroXbow', 'marshCrossbow', 'crownCrossbow', 'ironXbow', 'heavyXbow', 'whiteXbow', 'whiteVeteranXbow', 'whitePavise', 'ironRetainer', 'ironOathguard', 'ironHouseGuard']);
+export const XBOW_KINDS = new Set<UnitKind>(['heroBuckler', 'alpineRetainer', 'alpineHalberd', 'alpineGuard', 'crossbow', 'arbalest', 'siegeArbalest', 'repeater', 'paviseGuard', 'heroXbow', 'marshCrossbow', 'crownCrossbow', 'ironXbow', 'heavyXbow', 'whiteXbow', 'whiteVeteranXbow', 'whitePavise', 'ironRetainer', 'ironOathguard', 'ironHouseGuard']);
 const skillSets = new Map<UnitKind, Set<SkillKey>>();
 /** Whether a kind has an ability (방패, 돌격 저지, 쇠뇌, 기마, 투척, ...): what 전용 장비, 유물 and 장수 기술 go by. */
 export function hasSkill(k: UnitKind, key: SkillKey): boolean {
@@ -73,6 +76,8 @@ export const SKILL_RANGE: Partial<Record<SkillKey, (lo: number, hi: number) => s
   flank: (lo, hi) => `옆·뒤 공격 ×${span(lo, hi)}`,
   stunHit: (lo, hi) => `상대 ${span(lo, hi, '초')} 멈춤`,
   slowHit: (lo, hi) => `상대 ${span(lo, hi, '초')} 느려짐`,
+  through: (lo, hi) => `뒤의 적 ${span(lo, hi, '명')}`,
+  killRush: (lo, hi) => `처치 뒤 ${span(lo, hi, '초')}`,
   volley: (lo, hi) => `한 번에 ${span(lo, hi, '발')}`,
   throw: (lo, hi) => `투척 ${span(lo, hi, '회')}`,
   quiver: (lo, hi) => `화살 ${span(lo, hi, '발')}`,
@@ -92,6 +97,8 @@ export function skillValue(k: UnitKind, key: SkillKey): number | undefined {
     case 'flank': return st.flank && r(st.flank);
     case 'stunHit': return st.stunHit && r(st.stunHit);
     case 'slowHit': return st.slowHit && r(st.slowHit);
+    case 'through': return st.through;
+    case 'killRush': return st.killRush;
     case 'volley': return st.volley;
     case 'throw': return st.ammo;
     case 'quiver': return st.quiver;
@@ -119,6 +126,9 @@ export function skillsOf(k: UnitKind): UnitSkill[] {
   if (st.flank) add('flank', `옆·뒤를 치면 피해 ×${st.flank}`);
   if (st.stunHit) add('stunHit', `맞은 상대 ${st.stunHit}초 멈춤`);
   if (st.slowHit) add('slowHit', `맞은 상대 ${st.slowHit}초간 이동 절반`);
+  if (st.through) add('through', `뒤의 적 ${st.through}명까지 ${pct(THROUGH.share)} 피해`);
+  if (st.killRush) add('killRush', `처치하면 ${st.killRush}초간 이동 +${Math.round((KILL_RUSH.move - 1) * 100)}%, 공격 간격 -${cut(KILL_RUSH.pace)}`);
+  if (st.breakaway) add('breakaway', '화살을 다 쓰면 빠졌다가 칼로 돌아와 침');
   if (st.rage) add('rage', SKILL_INFO.rage.about);
   if (st.volley && st.volley > 1) add('volley', `한 번에 ${st.volley}발`);
   if (st.ammo) add('throw', `${st.ammo}회 던진 뒤, 또는 적이 붙으면 칼 (근접 공격력 ${st.melee!.dmg}), 투척 적중 시 경직 ${st.throwStun ?? BATTLE.throwStun}초`);

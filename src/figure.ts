@@ -10,7 +10,8 @@ import { makeNeckRig } from './neckRig.ts';
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'bandana' | 'tricorn' | 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare' | 'turban' | 'sallet' | 'spire';
 type Weapon = 'club' | 'anchor' | 'quarterstaff' | 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace' | 'scimitar' | 'scimitars' | 'warhammer' | 'drum' | 'banner' | 'halberd';
-interface Spec { isle?: 'crow' | 'sail'; stripes?: boolean; harpoon?: boolean; billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' | 'scimitar' | 'axe'; /* 궁기병: the blade slung on its back, drawn once the quiver is spent */ body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
+interface Spec { kit?: 'siege' | 'shade' | 'rider'; // the last tier-4 kinds' own gear: 공성석궁병, 그림자 칼날, 정예 기마궁수
+  isle?: 'crow' | 'sail'; stripes?: boolean; harpoon?: boolean; billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' | 'scimitar' | 'axe'; /* 궁기병: the blade slung on its back, drawn once the quiver is spent */ body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
   metal?: string; // helm and blade colour, in place of steel (the iron kingdom's blackened iron)
   sash?: string; veil?: string; // 남방: a cloth sash at the waist, a cloth across the face
   tabard?: string; plate?: boolean; // 서방: a surcoat with the kingdom's bar, plate on the shoulders
@@ -57,6 +58,7 @@ Object.assign(SPECS, {
   nomadEliteBow: { body:'#82735d',trim:'#41666a',helm:'spire',weapon:'bow',plate:true,sash:'#426a68',veil:'#d6c29b',size:0.90,gold:true,metal:'#9d947e' },
   nomadTwin: { body:'#8e7550',trim:'#41666a',helm:'turban',weapon:'scimitars',sash:'#426a68',veil:'#d6c29b',size:0.85,gold:false,metal:'#9d947e' },
   nomadHorseBow: { body:'#8e7550',trim:'#41666a',helm:'turban',weapon:'bow',horse:'#9b7956',horseMelee:'scimitar',light:true,sash:'#426a68',veil:'#d6c29b',size:0.85,gold:false,metal:'#9d947e' },
+  nomadEliteHorseBow: { kit:'rider',body:'#82735d',trim:'#41666a',helm:'spire',weapon:'bow',horse:'#4a3426',horseMelee:'scimitar',light:true,barding:true,cape:'#2f5a5e',plate:true,sash:'#426a68',veil:'#d6c29b',size:.88,gold:true,metal:'#9d947e',plume:'#41666a' },
   marshRecruit: { body:'#969168',trim:'#514a35',helm:'cap',weapon:'spear',size:0.74,gold:false,metal:'#8a9080' },
   marshBill: { body:'#7b805f',trim:'#514a35',helm:'kettle',weapon:'halberd',billhook:true,size:0.79,gold:false,metal:'#8a9080' },
   marshGlaive: { body:'#687151',trim:'#514a35',helm:'sallet',weapon:'halberd',billhook:true,tabard:'#77805a',size:0.85,gold:false,metal:'#8a9080' },
@@ -90,6 +92,7 @@ Object.assign(SPECS, {
   javelineer: { body: '#4a88a0', trim: '#2a5466', helm: 'kettle', weapon: 'javelins', shield: 'round', cape: '#e0a030', gold: true, size: 0.82 },
   crossbow: { body: '#4f8f9a', trim: '#2d5a62', helm: 'kettle', weapon: 'crossbow', cape: '#2fb8a8', size: 0.74 },
   arbalest: { body: '#2f6f6a', trim: '#1b4542', helm: 'great', weapon: 'crossbow', cape: '#0f6b60', gold: true, size: 0.82, xbow: 'heavy' },
+  siegeArbalest: { kit: 'siege', body: '#1d4c4e', trim: '#0f2c30', helm: 'crest', weapon: 'crossbow', cape: '#0b4a45', plume: '#2fb8a8', gold: true, plate: true, size: 0.92 },
   lancer: { body: '#5a7ac0', trim: '#2c4577', helm: 'great', weapon: 'pike', shield: 'kite', cape: '#3d7be0', gold: true, size: 0.74, horse: '#6a4a30' },
   knight: { body: '#9aa4b8', trim: '#3a4a74', helm: 'crest', weapon: 'pike', shield: 'kite', cape: '#2a4ab0', gold: true, size: 0.8, horse: '#e8e4dc', barding: true },
   repeater: { body: '#5f9fc0', trim: '#356a86', helm: 'kettle', weapon: 'crossbow', cape: '#86d8ff', gold: true, size: 0.8, xbow: 'repeat' },
@@ -136,6 +139,7 @@ Object.assign(SPECS, {
   skirmisher: { body: '#6d55a0', trim: '#45356a', helm: 'hood', weapon: 'dagger', cape: '#7d4fc0', size: 0.72 },
   horseArcher: { horseMelee: 'sword', body: '#5d7a3a', trim: '#3a4c22', helm: 'hood', weapon: 'bow', cape: '#8ab040', gold: true, size: 0.72, horse: '#a0703a' },
   bladedancer: { body: '#a04a90', trim: '#62285a', helm: 'cap', weapon: 'daggers', cape: '#d04fb8', gold: true, size: 0.8 },
+  shadowBlade: { kit: 'shade', body: '#33244a', trim: '#1c1430', helm: 'hood', veil: '#8a2f7c', weapon: 'daggers', cape: '#251a3a', size: 0.88 },
   forestWarrior: { body: '#527b3e', trim: '#304c27', helm: 'hood', weapon: 'sword', cape: '#739b4c', size: 0.78 },
   greatsword: { body: '#456d36', trim: '#263f20', helm: 'hood', weapon: 'greatsword', cape: '#729d45', gold: true, size: 0.9 },
   forestGuardian: { body: '#294f2b', trim: '#172e19', helm: 'crest', weapon: 'greatsword', cape: '#8cae4e', gold: true, size: 0.98 },
@@ -994,7 +998,17 @@ function build(s: Spec) {
       shaft(handR, 1.3);
       shape(handR, new THREE.IcosahedronGeometry(0.09, 0), '#7cf0b0', 0, 1.02);
       break;
-    case 'daggers': dagger(handR); dagger(handL); break;
+    case 'daggers': if (s.kit === 'shade') {
+      for (const h of [handR, handL]) {
+        const w = new THREE.Group(); h.add(w);
+        { // 휜 쌍단검: long curved dark blades with a bright edge
+          w.rotation.x = .75;
+          for (let i = 0; i < 4; i++) { const z = i * i * .016, a = i * .14; shape(w, new THREE.BoxGeometry(.03, .15, .075 - i * .012), '#4a4658', 0, .13 + i * .135, z).rotation.x = a; shape(w, new THREE.BoxGeometry(.012, .15, .022), '#e6e2f2', 0, .13 + i * .135, z - .042 + i * .006).rotation.x = a; }
+          shape(w, new THREE.BoxGeometry(.05, .035, .15), GOLD, 0, .05); shape(w, new THREE.CylinderGeometry(.026, .026, .14, 6), '#5a2350', 0, -.03); shape(w, new THREE.SphereGeometry(.035, 6, 4), GOLD, 0, -.11);
+        }
+      }
+      break;
+    } dagger(handR); dagger(handL); break;
     case 'sword': if (s.rapier) { // 결투검: the long thin blade with its cup, the dagger in the left
       const w = new THREE.Group(); w.rotation.z = -0.25; handR.add(w);
       shape(w, new THREE.BoxGeometry(0.035, 0.82, 0.02), '#dfe4ea', 0, 0.48);
@@ -1467,6 +1481,42 @@ function build(s: Spec) {
       break;
   }
 
+  if (s.kit === 'siege' && crossbowPart) { // 성벽 쇠뇌: a steel prod as wide as a man, cord, a spear of a bolt, a windlass
+    const c = crossbowPart, X = -.3;
+    shape(c, new THREE.BoxGeometry(.13, .11, .95), '#5a3a20', X, .03, .26);
+    for (const z of [-.02, .3, .62]) shape(c, new THREE.BoxGeometry(.145, .125, .045), GOLD, X, .03, z);
+    for (const d of [-1, 1]) {
+      const a = shape(c, new THREE.BoxGeometry(.32, .07, .08), '#c9ced6', X + d * .17, .08, .64); a.rotation.y = d * .22;
+      const b = shape(c, new THREE.BoxGeometry(.3, .055, .06), '#c9ced6', X + d * .44, .08, .53); b.rotation.y = d * .5;
+      shape(c, new THREE.BoxGeometry(.05, .08, .07), GOLD, X + d * .57, .08, .45);
+      const cord = shape(c, new THREE.CylinderGeometry(.011, .011, .62, 4), '#efe6d0', X + d * .29, .1, .29); cord.rotation.set(0, d * .52, Math.PI / 2);
+    }
+    const bolt = shape(c, new THREE.CylinderGeometry(.026, .026, .8, 6), '#a07a4a', X, .125, .5); bolt.rotation.x = Math.PI / 2;
+    shape(c, new THREE.ConeGeometry(.065, .2, 4).rotateX(Math.PI / 2), '#e8edf2', X, .125, .98);
+    for (const d of [-1, 1]) { const wheel = shape(c, new THREE.CylinderGeometry(.1, .1, .03, 8), DARK, X + d * .1, .04, -.16); wheel.rotation.z = Math.PI / 2; shape(c, new THREE.BoxGeometry(.03, .2, .035), STEEL, X + d * .13, .04, -.16).rotation.x = d * .6; }
+  }
+  if (s.kit === 'siege') { // 굵은 볼트: a case of bolts on the back
+    const q = new THREE.Group(); q.position.set(.2, .62, -.42); q.rotation.z = -.4; body.add(q);
+    shape(q, new THREE.BoxGeometry(.2, .5, .15), '#3a2a1c', 0, 0);
+    shape(q, new THREE.BoxGeometry(.21, .045, .16), GOLD, 0, .2); shape(q, new THREE.BoxGeometry(.21, .045, .16), GOLD, 0, -.16);
+    for (const x of [-.05, .05]) { shape(q, new THREE.CylinderGeometry(.02, .02, .3, 5), '#a07a4a', x, .36); for (const ry of [0, Math.PI / 2]) shape(q, new THREE.BoxGeometry(.1, .12, .012), '#2fb8a8', x, .47).rotation.y = ry; }
+  }
+  if (s.kit === 'siege') { shape(body, new THREE.CylinderGeometry(.3, .315, .3, 8), '#aeb6c0', 0, .6); shape(body, new THREE.BoxGeometry(.05, .3, .04), GOLD, 0, .6, .3); }
+  if (s.kit === 'shade') { // 찢긴 망토, 긴 목도리
+    for (let i = -2; i <= 2; i++) { const t = shape(body, new THREE.ConeGeometry(.085, .42 + (i % 2 ? .1 : 0), 3), i % 2 ? '#1c1430' : '#251a3a', i * .13, .16, -.32 + Math.abs(i) * .035, true); t.rotation.x = Math.PI; }
+    shape(body, new THREE.TorusGeometry(.2, .07, 5, 12).rotateX(Math.PI / 2), '#b03a9c', 0, .82);
+    for (const d of [-1, 1]) { const t = shape(body, new THREE.BoxGeometry(.11, .42, .03), '#b03a9c', d * .08, .62, -.36, true); t.rotation.set(.14, 0, d * .16); }
+    for (const d of [-1, 1]) shape(body, new THREE.BoxGeometry(.05, .62, .03), '#5a2350', 0, .54, .285).rotation.z = d * .55;
+    shape(body, new THREE.SphereGeometry(.04, 6, 4), GOLD, 0, .54, .31);
+    for (const d of [-1, 1]) shape(head, new THREE.BoxGeometry(.045, .02, .02), '#f0b8ff', d * .05, .005, .225);
+  }
+  if (s.kit === 'rider') { // 화살통: a full quiver at the hip
+    { const q = new THREE.Group(); q.position.set(.33, .42, -.1); q.rotation.set(-.55, 0, -.12); body.add(q);
+      shape(q, new THREE.CylinderGeometry(.085, .065, .5, 7), '#4a2c1a', 0, 0); shape(q, new THREE.CylinderGeometry(.092, .092, .05, 7), GOLD, 0, .22);
+      for (const [x, z] of [[-.035, 0], [.035, .02], [0, -.035]]) { shape(q, new THREE.CylinderGeometry(.009, .009, .2, 4), '#a07a4a', x, .33, z); shape(q, new THREE.BoxGeometry(.05, .1, .012), '#f2ead6', x, .39, z); } }
+  }
+  if (s.kit === 'rider') for (let r = 0; r < 4; r++) { shape(body, new THREE.CylinderGeometry(.292 + r * .004, .306 + r * .004, .085, 10), r % 2 ? '#7d765f' : '#b3a988', 0, .7 - r * .085); } // 비늘갑옷
+
   // cape from tier 2; under a hood it is a cloak round the body instead
   // (the cape hangs from its own pivot at the shoulders, so it can stir in the wind and stream out behind a run)
   let cape: ReturnType<typeof bake> | null = null;
@@ -1543,6 +1593,10 @@ function buildHorse(s: Spec, H = HORSE) {
   if (s.barding) barrel(0.06, s.cape ?? s.trim, true);
   shape(g, new THREE.BoxGeometry(H.w + 0.04, 0.05, 0.4), s.cape ?? s.trim, 0, t + 0.01, -0.02, true); // saddle cloth
   if (s.gold) shape(g, new THREE.BoxGeometry(H.w + 0.06, 0.02, 0.42), GOLD, 0, t - 0.01, -0.02);
+  if (s.kit === 'rider') { // 말 이마 가리개와 가슴 장식
+    const m = shape(g, new THREE.BoxGeometry(.13, .04, .27), '#b3a988', 0, hy + .085, hz + .02); m.rotation.x = .3; shape(g, new THREE.ConeGeometry(.035, .16, 5), '#41666a', 0, hy + .2, hz - .06);
+    shape(g, new THREE.BoxGeometry(H.w + .1, .05, .06), GOLD, 0, cy + .04, H.len / 2 - .02);
+  }
   const lg = H.round ? new THREE.CapsuleGeometry(H.legR, Math.max(0.01, H.leg - 2 * H.legR), 3, 6) : new THREE.BoxGeometry(H.legR * 2, H.leg, H.legR * 2);
   shape(leg, lg, coat, 0, -H.leg / 2, 0);
   shape(leg, new THREE.BoxGeometry(H.legR * 2.3, 0.07, H.legR * 2.5), dark, 0, -H.leg + 0.035, 0.01);

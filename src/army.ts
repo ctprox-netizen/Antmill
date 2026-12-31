@@ -994,6 +994,7 @@ export function promote(s: Soldier, to: UnitKind, army?: Army): boolean {
   delete s.cut;
   (s.promotionHistory ??= [s.kind]).push(to);
   s.kind = to;
+  delete s.star; // a 숙련 ★ of before its line had a tier 4: that kind's own strength now
   return dropUnfit(army, s);
 }
 

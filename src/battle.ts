@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, DOCTRINE_TEST, SHATTER, DOC_RULE, doctrineCount, activeDoctrines, roleOf, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, recordDamage, type Tally, type TacticKind } from './battleWhy.ts';
-import { DRUM, SQUAD_MAKE, TRAIT_FX, squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
+import { DRUM, SQUAD_MAKE, TRAIT_FX, squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, THROUGH, KILL_RUSH, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
 const BOSS_OWN_SKIP = new Set<UnitKind>(['varkan', 'roque']); // 섬 보스는 능력치를 직접 맞췄다
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
@@ -158,6 +158,7 @@ export interface Unit {
   gait?: number; // a rider's pace as a share of its full speed: it slows for a sharp turn and picks up again after
   braceReadyAt?: number; // 저지: a spear that has just stopped a horse needs a moment before it can stop the next
   markUntil?: number; // 흰매의 눈: arrows bite deeper till then
+  killRushUntil?: number; // 그림자 걸음: quicker till then, a foe just felled
   slowUntil?: number; // 파고드는 베기: walks at half pace till then
   parryUntil?: number; // 응수: every blow at it turned aside till then
   freshBlade?: boolean; // 재빠른 손 (니코): the sword just drawn, its first blow not yet struck
@@ -2727,6 +2728,7 @@ function citadelWeapon(b: Battle, u: Unit): Unit | null {
     if (u.hk === 'nico') u.freshBlade = u.citadelSword; // 재빠른 손: the first cut after the draw
     u.citadelSwap = undefined;
     u.think = 0;
+    if (u.citadelSword && st.breakaway && exhausted && near && aiSteered(b, u)) beginEnemyWheel(b, u, near, false); // 빠졌다 치기: clear of whoever is on it before the blade comes back
   }
   const toSword = exhausted || (!!near && !archer);
   if (!u.citadelSwap && !!u.citadelSword !== toSword) {
@@ -4092,7 +4094,7 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
     }
     if (u.scaling === u.tile && dx*dw.x+dz*dw.z > 0) ladderPace = CLASH.ladderPace;
   }
-  const v = (u.rootUntil ?? 0) > b.t ? 0 : Math.min(d, (has(u, 'block') ? 0.8 : 1) * (u.hMove ?? 1) * ((u.slowUntil ?? 0) > b.t ? HF.kasim.slow : 1) * relicPace(b, u) * stride * groundPace * ladderPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
+  const v = (u.rootUntil ?? 0) > b.t ? 0 : Math.min(d, (has(u, 'block') ? 0.8 : 1) * (u.hMove ?? 1) * ((u.slowUntil ?? 0) > b.t ? HF.kasim.slow : 1) * ((u.killRushUntil ?? 0) > b.t ? KILL_RUSH.move : 1) * relicPace(b, u) * stride * groundPace * ladderPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
   // a tree in the way: walk around it instead of into it
   for (const o of ghost ? [] : [...solidsNear(b, u.x, u.z), ...solidsNear(b, u.x + (dx / d) * 0.6, u.z + (dz / d) * 0.6)]) {
     const ox = o.x - u.x, oz = o.z - u.z, od = Math.hypot(ox, oz);
@@ -4503,7 +4505,7 @@ export function defOf(o: Unit) {
   return (UNITS[o.kind].def ?? 0) + (o.planted ? PAVISE.def : 0) + (o.gearDef ?? 0) + (o.star ? MASTERY.def : 0) + (o.hDef ?? 0) + (o.hb?.def ?? 0);
 }
 
-const DRAW_BOW_KINDS = new Set<UnitKind>(['banditArcher','hunter','longbow','marksman','swordbow','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher','nomadBow','nomadComposite','nomadEliteBow','nomadHorseBow']);
+const DRAW_BOW_KINDS = new Set<UnitKind>(['banditArcher','hunter','longbow','marksman','swordbow','horseArcher','heroBow','archerSkel','bowSkel','wraithArcher','nomadBow','nomadComposite','nomadEliteBow','nomadHorseBow','nomadEliteHorseBow']);
 const BOW_DRAW_SECONDS = .6;
 function strike(b: Battle, u: Unit, o: Unit) {
   const want=Math.atan2(o.x-u.x,o.z-u.z);
@@ -4668,6 +4670,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
     }
     if (special?.pierce) for (let x = behind(b, u, o, 3), seen = new Set([o]); x && !seen.has(x); x = behind(b, u, x, 3)) { seen.add(x); hurt(b, x, dmg, u, true); } // 관통 볼트
     if (u.hk === 'urs' && !shoot && UNITS[o.kind].mounted && alive(o) && !o.gen) o.stun = Math.max(o.stun, HF.urs.riderStun); // 미늘창: a rider hooked off balance
+    if (shoot && st.through) for (let x = behind(b, u, o, THROUGH.reach), left = st.through, seen = new Set([o]); x && left > 0 && !seen.has(x); left--) { seen.add(x); const next = behind(b, u, x, THROUGH.reach); hurt(b, x, dmg * THROUGH.share, u, true); x = next; } // 꿰뚫는 볼트
+    if (!shoot && st.killRush && !alive(o)) u.killRushUntil = b.t + st.killRush; // 그림자 걸음
     if (!shoot && st.stunHit && alive(o) && !o.gen) { // 철퇴: the blow staggers
       o.stun = Math.max(o.stun, st.stunHit * (o.hero ? 0.5 : 1));
     }
@@ -4745,6 +4749,7 @@ function pace(b: Battle, u: Unit, shoot: boolean) {
   if (u.gen?.raged) m *= GENERAL.ragePace; // two hands on the axe
   if (UNITS[u.kind].rage && u.hp < u.maxHp * (u.kind === 'berserker' ? RAGE.berserkerAt : RAGE.at)) m *= u.kind === 'berserker' ? RAGE.berserkerPace : RAGE.pace; // 분노 (광전사: sooner and harder)
   if ((u.side === 'ally' || b.realm !== 'dead') && !UNITS[u.kind].herald && b.units.some((h) => h.side === u.side && UNITS[h.kind].herald && alive(h) && !h.flee && h.rising <= 0 && d2(h, u) <= RAID.hornReach)) m *= RAID.hornPace; // 뿔나팔 (a captured herald sounds for the army)
+  if (!shoot && (u.killRushUntil ?? 0) > b.t) m *= KILL_RUSH.pace; // 그림자 걸음
   if (shoot && (u.burstUntil ?? 0) > b.t) m /= 3;
   m *= u.hPace ?? 1; // 투기장 출신, 파비스
   if (!thrown && (u.hHasteUntil ?? 0) > b.t) m /= 1 + (u.hHaste ?? 0); // 전투 함성
