@@ -372,10 +372,11 @@
 
 ## 12. 헌장 확정 사항 — 구현 대기 (2026-12-31 사용자 결정)
 
-[헌장](GAME_DESIGN_PILLARS.md)에 병사·장수·귀족의 역할과 재도전 원칙을 확정했다. 게임에는 아직 반영하지 않았다.
+[헌장](GAME_DESIGN_PILLARS.md)에 병력 여섯 종류의 존재 이유와 재도전 원칙을 확정했다. 게임에는 아직 반영하지 않았다.
 
 - 귀족 3 → 4티어 승급을 막고 숙련 ★(`finalKind`)에서 귀족을 제외한다.
 - 전설 등록(`canBeLegend`)에서 귀족을 제외한다. 이미 등록된 귀족 전설은 유지한다.
 - 장수마다 직접 쓰는 핵심 지휘 기술 하나를 정한다.
 - 높은 승천에서만 재도전 횟수를 제한한다([원정 규칙](ROGUELIKE_RULES.md)의 재도전). 시작 단계, 횟수, 소진 뒤 패배 처리는 미정.
+- 미정: 용병단이 온 전투에서 이기면 25% 확률(`MERCS.joinChance`)로 용병 한 명이 병사로 합류한다. "전투가 끝나면 떠난다"는 헌장과 부딪히므로 없앨지 예외로 둘지 정한다.
 - 미정: 귀족 4티어 9종(`oakMarksman`, `beaconGuard`, `greyGuard`, `oathguard`, `sandEmirGuard`, `ironHouseGuard`, `alpineGuard`, `hawkGuard`, `ashenOathKnight`)의 쓰임과, 진행 중인 저장에 이미 있는 귀족 4티어·★ 병사의 처리.
