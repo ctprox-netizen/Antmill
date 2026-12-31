@@ -3,12 +3,12 @@
 
 | 범위 | 제작 서비스/요금제 | 출시 전 확인 |
 | --- | --- | --- |
-| 메인 및 지역 BGM 5곡 (루트 MP3 및 public/assets/music/ 빌드 복사본) | Suno Pro | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
-| 백십자 지역 BGM `public/assets/music/Alpine Passes.mp3` | Suno Pro (기존 BGM과 같은 곳에서 제작, 2026-12-20 소유자 확인) | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
-| 황금사자 지역 BGM `public/assets/music/Feudal March.mp3` | Suno Pro (기존 BGM과 같은 곳에서 제작, 2026-12-20 소유자 확인) | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
-| 푸른늑대 지역 BGM `public/assets/music/Gathering of the Horde.mp3` | Suno Pro (기존 BGM과 같은 곳에서 제작, 2026-12-20 소유자 확인) | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
-| 4장 BGM `public/assets/music/The Conquest of the Tide.mp3`(지도·스토리), `Siege of the Iron Keep.mp3`(전투) | Suno Pro (소유자 제공, 2026-12-20) | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
-| 4장 3번 노드 BGM `public/assets/music/Clash Beneath the Crown.mp3` | Suno Pro (소유자 제공, 2026-12-20) | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
+| 메인 및 지역 BGM 5곡 (루트 MP3 원본 및 public/assets/music/의 96kbps Opus 변환본) | Suno Pro | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
+| 백십자 지역 BGM `public/assets/music/Alpine Passes.ogg` | Suno Pro (기존 BGM과 같은 곳에서 제작, 2026-12-20 소유자 확인) | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
+| 황금사자 지역 BGM `public/assets/music/Feudal March.ogg` | Suno Pro (기존 BGM과 같은 곳에서 제작, 2026-12-20 소유자 확인) | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
+| 푸른늑대 지역 BGM `public/assets/music/Gathering of the Horde.ogg` | Suno Pro (기존 BGM과 같은 곳에서 제작, 2026-12-20 소유자 확인) | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
+| 4장 BGM `public/assets/music/The Conquest of the Tide.ogg`(지도·스토리), `Siege of the Iron Keep.ogg`(전투) | Suno Pro (소유자 제공, 2026-12-20) | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
+| 4장 3번 노드 BGM `public/assets/music/Clash Beneath the Crown.ogg` | Suno Pro (소유자 제공, 2026-12-20) | 구독 중 제작·다운로드 증빙 보관. [공식 안내](https://help.suno.com/en/articles/9601665) |
 | 4장 `public/assets/story/crown-{1,2,3}.webp`, `public/assets/camp-night-crown.webp`, `public/assets/crests/crown.png`, `public/assets/map/background-crown.webp`(지도 배경, 2048×878로 맞춤) | Gemini Plus (소유자 제공, 2026-12-20 생성) | 1344×756 원본을 1600×900으로 맞춤, 문장은 1024 원본을 여백 정리 후 256으로 축소. 원본의 Gemini 반짝이 표시(✦)는 그대로 둠. [약관](https://policies.google.com/terms) |
 | 4장 3번 노드 `public/assets/story/crown-clash.webp`(진입 장면), `public/assets/map/clash.webp`(지도 노드 그림) | Gemini Plus (소유자 제공, 2026-12-20 생성) | 장면은 1344×756 원본을 1600×900으로 맞춤, 노드 그림은 배경을 투명하게 따고 192로 축소. 원본의 Gemini 반짝이 표시(✦)는 장면에 그대로 둠. [약관](https://policies.google.com/terms) |
 | 백십자 인카운터 `public/assets/ui/ev-white*.webp` 3장 및 `public/assets/terrain/white-*.webp` 7장 | 프로젝트 소유자 제공 생성 이미지 (개별 생성 ID·요금제 미확인) | 출시 전 생성 기록·상업 이용 및 재배포 조건 확인, 일부 텍스처의 원본 워터마크 보존 및 표시 조건 점검. |

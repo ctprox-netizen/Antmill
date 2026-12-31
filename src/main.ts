@@ -406,7 +406,7 @@ function guideArt(step: GuideStep): Node {
     case 'gear': return img(`${B}assets/equipment/armorPiercer.webp`);
     case 'formation': return img(formArt('wideSquare'));
     case 'doctrine': { const d = army.docOffer?.[0] ?? DOCTRINE_LIST[0], box = el('div', { className: 'svg' }); box.innerHTML = DOCTRINE_ART[d]; return box; }
-    case 'house': { const o = houseOf(realmOf(army.route)); return img((CRESTS as readonly string[]).includes(o) ? crestSrc(o as (typeof CRESTS)[number]) : `${B}assets/crests/crown.png`); }
+    case 'house': { const o = houseOf(realmOf(army.route)); return img((CRESTS as readonly string[]).includes(o) ? crestSrc(o as (typeof CRESTS)[number]) : `${B}assets/crests/crown.webp`); }
     case 'hidden': return el('b', { className: 'glyph' }, '?');
     case 'perk': return img(`${B}assets/${RUN_PERKS.renown.art}`);
   }
@@ -3331,7 +3331,7 @@ function codexWatermark(o: string | null, id = 'codex-body') {
   // an absolute address: a relative url() inside a custom property resolves against the stylesheet (assets/), not the page, in the built game
   body.style.setProperty('--crest', ok ? `url("${new URL(crestSrc(o as (typeof CRESTS)[number]), location.href).href}")` : 'none');
 }
-const crestSrc = (o: (typeof CRESTS)[number]) => `${import.meta.env.BASE_URL}assets/crests/${CREST_FILE[o] ?? o}.png`;
+const crestSrc = (o: (typeof CRESTS)[number]) => `${import.meta.env.BASE_URL}assets/crests/${CREST_FILE[o] ?? o}.webp`;
 for (const o of CRESTS) { const im = new Image(); im.onload = () => crestReady.add(o); im.src = crestSrc(o); }
 function crest(who: (typeof CRESTS)[number] | Origin, cls = 'crest'): Node {
   const o = (isFoeOrigin(who as Origin) ? foePeopleOf(who as FoeOrigin) : who) as (typeof CRESTS)[number]; // a played foe people wears its realm's mark

@@ -24,7 +24,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,cur}'],
         maximumFileSizeToCacheInBytes: 5_000_000,
         runtimeCaching: [{
-          urlPattern: /\.(?:glb|webp|mp3)$/i,
+          urlPattern: /\.(?:glb|webp|mp3|ogg)$/i,
           handler: 'StaleWhileRevalidate',
           options: {
             cacheName: 'isles-media',

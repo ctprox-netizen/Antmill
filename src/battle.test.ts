@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import { save, load } from './save.ts';
 import assert from 'node:assert/strict';
+import { sample as samples } from './testScale.ts';
 import { DOCTRINE_TEST } from './doctrine.ts';
 DOCTRINE_TEST.off = true; // 교리는 기본으로 켜진다: 다른 수치를 재는 이 파일에서는 끈다 (교리는 doctrine.test.ts)
 import { linked, makeIsland, propAt, steps } from './island.ts';
@@ -90,7 +91,7 @@ test('전투 난도는 승리 횟수가 아니라 노드 진행도에 맞춰 오
 
 test('battles end, and nobody walks into the sea or over a cliff', () => {
   for (const origin of ['coast', 'mountain', 'forest'] as Origin[])
-    for (let seed = 1; seed <= 8; seed++) {
+    for (let seed = 1; seed <= samples(8, 4); seed++) {
       const army = veteranArmy(origin, seed);
       army.island = 1 + (seed % 4);
       army.route.row = army.island - 1; // difficulty follows the equivalent map step
@@ -692,7 +693,7 @@ test('the western iron faction no longer overwhelms with crossbow volleys', () =
 
 test('every field: battles end, and each field raises its own mix of the dead', () => {
   for (const field of FIELD_LIST)
-    for (let seed = 1; seed <= 3; seed++) {
+    for (let seed = 1; seed <= samples(3, 1); seed++) {
       const army = veteranArmy('coast', seed);
       army.island = 5;
       army.route.row = army.island - 1; // difficulty follows the equivalent map step
@@ -1572,7 +1573,7 @@ test('AUDIT: chapter-one heroes and full troop roster, deterministic duel sample
   const heroes: UnitKind[] = ['heroSword','heroSpear','heroGreat','heroBow','heroXbow'];
   const counters: UnitKind[] = ['skeleton','armoredSkel','charger'];
   for (const kind of heroes) for (const enemy of counters) {
-    const rows = Array.from({length:8}, (_,i)=>sample(kind, enemy, i+1, true));
+    const rows = Array.from({length:samples(8, 1)}, (_,i)=>sample(kind, enemy, i+1, true));
     console.log('HERO_MATCHUP_AUDIT', kind, 'vs', enemy, JSON.stringify({
       wins: rows.filter(x=>x.win).length, losses: rows.filter(x=>x.loss).length, draws: rows.filter(x=>x.draw).length,
       meanAttacks: rows.reduce((s,x)=>s+x.attacks,0)/rows.length,
@@ -1582,7 +1583,7 @@ test('AUDIT: chapter-one heroes and full troop roster, deterministic duel sample
   }
   const roster: UnitKind[] = Object.entries(UNITS).filter(([,v])=>!!v.tier).map(([k])=>k as UnitKind);
   for (const kind of roster) for (const enemy of ['skeleton','armoredSkel','charger'] as UnitKind[]) {
-    const rows = Array.from({length:6}, (_,i)=>sample(kind, enemy, i+11));
+    const rows = Array.from({length:samples(6, 1)}, (_,i)=>sample(kind, enemy, i+11));
     console.log('TROOP_MATCHUP_AUDIT', kind, 'vs', enemy, JSON.stringify({
       wins: rows.filter(x=>x.win).length, losses: rows.filter(x=>x.loss).length, draws: rows.filter(x=>x.draw).length,
       meanAttacks: rows.reduce((s,x)=>s+x.attacks,0)/rows.length,

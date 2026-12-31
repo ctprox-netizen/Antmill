@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { sample } from './testScale.ts';
 import { joinHero, newArmy, settle } from './army.ts';
 import { makeIsland } from './island.ts';
 import { addUnitAt, defOf, hitChance, hurt, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
@@ -178,7 +179,7 @@ test('베른: a won battle he fought in pays more gold', () => {
 });
 
 test('every hero, plain and at full 공훈, through whole battles: they end, nothing breaks', () => {
-  for (const d of HERO_DEFS) for (const merit of [0, 2]) {
+  for (const d of HERO_DEFS) for (const merit of sample(2, 1) === 2 ? [0, 2] : [2]) { // 평소에는 강화된 쪽만: 기본 기술의 코드도 지난다
     const army = newArmy(d.id, ['spearman', 'hunter', 'conscript', 'swordsman'], d.id * 7 + merit);
     if (d.id !== 6) joinHero(army, 6);
     for (const h of army.heroes) h.history = { battles: merit ? 20 : 0, kills: 0, survived: 0, falls: 0, bestIsland: 0 };

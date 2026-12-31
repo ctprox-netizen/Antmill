@@ -13,7 +13,7 @@ UI text is Korean.
 - Accumulate fixes on the active draft PR branch. Never merge into main or deploy without the user's explicit deployment request. Do not run full builds or release checks for every small edit.
 - On explicit deployment authorization, follow the release procedure in AGENTS.md. Talk to the user in Korean.
 - 사용자에게 보이는 모든 문장은 한국어로 쓴다. 작업 중 도구 호출 사이에 쓰는 한 줄 메모도 포함한다(영어로 쓰면 사용자가 읽지 못한다). 코드·커밋 메시지는 예외.
-- 속도: 고치는 동안에는 관련 테스트 파일만 돌린다(`npx tsx --test --test-name-pattern=... src/x.test.ts`). 전체 `npm test`(약 4분)와 build는 커밋 직전에 한 번만 돌린다. 화면 확인 스크린샷은 꼭 필요한 화면만 찍고, 같은 화면을 여러 번 다시 찍지 않는다. 오래 걸리는 작업 중에는 무엇을 하는지 한국어로 짧게 알린다.
+- 속도: 고치는 동안에는 관련 테스트 파일만 돌린다(`npx tsx --test --test-name-pattern=... src/x.test.ts`). 전체 `npm test`(약 1분 30초)와 build는 커밋 직전에 한 번만 돌린다. 화면 확인 스크린샷은 꼭 필요한 화면만 찍고, 같은 화면을 여러 번 다시 찍지 않는다. 오래 걸리는 작업 중에는 무엇을 하는지 한국어로 짧게 알린다.
 - 화면 캡처: 항상 `tools/shot-boot.cjs`의 `boot()`로 시작한다(dev 서버 `npx vite --port 5199` 필요). 타이틀 화면에는 `game.army`가 없어서, army를 기다리는 스크립트는 시간 초과로 실패한다. `__TAURI_INTERNALS__ = {}` 흉내는 넣지 않는다(시작 시 오류). 캡처는 1600×900으로 한다.
 
 ## Code
@@ -28,7 +28,7 @@ UI text is Korean.
 - `src/view.ts`: Three.js drawing only; reads the battle, never changes it.
 - `src/save.ts`: the run in localStorage (army + whether it stood on the map or at the place entered), for 이어하기.
 - `src/main.ts`: screens (title with a self-playing battle behind it, codex of heroes and the dead, draw, map, village, roster, tree, battle, end), input, game loop.
-- `npm test` runs `node --test` on `src/*.test.ts`; `npm run build` type-checks and builds.
+- `npm test` runs `node --test` on `src/*.test.ts` with small samples; `npm run test:full` (before a release) runs the same tests with the large ones (`src/testScale.ts`); `npm run build` type-checks and builds.
 - The dev build exposes `window.game` (`battle`, `view`, `step`, `order`); call `game.step(game.battle, 0.05)` in a loop to fast-forward in browser checks.
 
 ## Models
