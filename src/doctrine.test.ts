@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DOCTRINES, DOCTRINE_LIST, TARGET_LIST, TARGETS, activeDoctrines, bundleOffer, doctrineCount, doctrineTier, mendDoctrines, opposite, pairOf, stepsAt, targetsOf, weaponOf, type DoctrineId } from './doctrine.ts';
+import { DOC_RULE, DOCTRINES, DOCTRINE_LIST, TARGET_LIST, TARGETS, activeDoctrines, bundleOffer, doctrineCount, doctrineTier, mendDoctrines, opposite, pairOf, stepsAt, targetsOf, weaponOf, type DoctrineId } from './doctrine.ts';
 import { armyDoctrines, bossDoctrineOffer, docIsNew, fixEquipment, lootOffer, newArmy, reachOf, runReach, takeBundle, takeDoctrine, takeSwap } from './army.ts';
 import { makeIsland } from './island.ts';
 import { addUnitAt, hitChance, hurt, kitOf, startBattle, step, strikeFor, type Battle, type Unit } from './battle.ts';
@@ -173,8 +173,10 @@ test('교전 방식: 선제 강타와 난전, 조준 사격과 기동 사격', (
   const s = duel('hunter', 'aimedShot', 3); s.me.docSt!.stillT = s.b.t - 4; s.b.rand = () => 0.999;
   assert.ok(blow(s.b, s.me, s.foe) > 0, '3초 멈추면 빗나가지 않는다');
   const r = duel('hunter', 'runShot', 3); r.foe.x += 8; r.me.cd = 5;
-  for (let i = 0; i < 30; i++) { r.me.x += 0.1; r.b.t += 0.05; step(r.b, 0.0001); }
+  for (let i = 0; i < 35; i++) { r.me.x += 0.1; r.b.t += 0.05; step(r.b, 0.0001); }
   assert.ok((r.me.docSt!.runUntil ?? 0) > r.b.t && r.me.cd <= 0.001, '옮기면 켜지고 첫 사격이 바로');
+  const moving = (s: ReturnType<typeof duel>) => { if (s.me.docSt) s.me.docSt.runUntil = s.b.t + 1; }, run = fx('runShot', 2).runShot!;
+  near(ratio('hunter', 'runShot', 2, moving), 1 + run); near(ratio('horseArcher', 'runShot', 2, moving), 1 + run * DOC_RULE.runRider, '늘 달리는 말 위에서는 일부만');
 });
 
 test('병종: 강행군과 진지 사수, 배치, 경기병과 중기병', () => {
@@ -191,8 +193,8 @@ test('병종: 강행군과 진지 사수, 배치, 경기병과 중기병', () =>
   assert.ok(h.me.stun <= 0, '기절이 절반'); 
   near(cmp('hunter', 'nearLine', 2, false), 0.75); near(cmp('hunter', 'nearLine', 2, true), 1);
   near(cmp('hunter', 'farLine', 3, true), 0.7); near(cmp('hunter', 'farLine', 3, true, ({ me, foe }) => { foe.x = me.x + 1; }), 1, '붙은 적이 있으면 없음');
-  near(cmp('lancer', 'lightHorse', 1, false), 1.05); near(cmp('lancer', 'heavyHorse', 2, false), 0.82);
-  near(cmp('lancer', 'heavyHorse', 3, false, ({ put }) => { put('enemy', 'thrall', -0.8); put('enemy', 'thrall', 0, 0.8); put('enemy', 'thrall', 0, -0.8); }), 0.67);
+  near(cmp('lancer', 'lightHorse', 1, false), 1 + fx('lightHorse', 1).taken!); near(cmp('lancer', 'heavyHorse', 2, false), 1 + fx('heavyHorse', 2).taken!);
+  near(cmp('lancer', 'heavyHorse', 3, false, ({ put }) => { put('enemy', 'thrall', -0.8); put('enemy', 'thrall', 0, 0.8); put('enemy', 'thrall', 0, -0.8); }), 1 + fx('heavyHorse', 3).taken! - fx('heavyHorse', 3).crowdCut!);
   const a = newArmy(1, Array(6).fill('hunter'), 5); a.soldiers.forEach((s) => { s.squad = 1; });
   const speed = (docs: DoctrineId[]) => { takeBundle(a, docs); return startBattle(makeIsland(5), a, 5).units.find((u) => u.kind === 'hunter')!; };
   assert.equal(speed(['farLine']).relicRange, 2); assert.equal(speed(['nearLine']).relicRange, -0.5);

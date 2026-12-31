@@ -59,7 +59,7 @@ export const SHATTER = { stun: 1, taken: 0.3 };
 /** The rules' own numbers. Distances are the field's own (a tile is 3 across); times in seconds. */
 export const DOC_RULE = {
   capDmg: 1, // the most all of one soldier's doctrine damage adds up to
-  firstRest: 5, duelMax: 5, aimMax: 3, runFar: 2, runFor: 3, runEvery: 6,
+  firstRest: 5, duelMax: 5, aimMax: 3, runFar: 3, runFor: 3, runEvery: 6, runRider: 0.4, // a rider is always on the move: so much of it
   marchLast: 3, holdAfter: 2, holdIn: 0.5, calmReach: 3, crowdAt: 3, killFor: 3,
   riposteDmg: 0.6, riposteEvery: 1, evaFor: 1.5, finishAt: 0.4,
   sunderFor: 5, stunEvery: 3, mainStunEvery: 4, dryFor: 5, dryStun: 0.5, dryPace: 1.3, regainEvery: 10,
@@ -153,14 +153,14 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['멈춰 있는 1초마다 원거리 피해 +12% (최대 +36%)', { aim: 0.12 }],
     ['3초 멈춘 뒤에 쏘면 빗나가지 않는다', { aimSure: true }])),
   runShot: doc('ranged', '기동 사격', ...grow(
-    ['자리를 옮긴 뒤 3초 동안 원거리 피해 +20%', { runShot: 0.2 }],
-    ['자리를 옮긴 뒤 3초 동안 원거리 피해 +40%', { runShot: 0.4 }],
+    ['자리를 옮긴 뒤 3초 동안 원거리 피해 +20% (말 위에서는 +8%)', { runShot: 0.2 }],
+    ['자리를 옮긴 뒤 3초 동안 원거리 피해 +40% (말 위에서는 +16%)', { runShot: 0.4 }],
     ['자리를 옮기면 첫 사격이 바로 나간다 (6초마다)', { runQuick: true }])),
   // ---- 병종 ----
   forcedMarch: doc('infantry', '강행군', ...grow(
-    ['적에게 다가가는 동안 이동 +8%, 받는 화살 피해 −15%', { march: { speed: 0.08, arrow: 0.15 } }],
-    ['적에게 다가가는 동안 이동 +15%, 받는 화살 피해 −25%', { march: { speed: 0.15, arrow: 0.25 } }],
-    ['다가간 뒤에도 효과가 3초 남는다', { march: { speed: 0.15, arrow: 0.25, last: true } }])),
+    ['적에게 다가가는 동안 이동 +8%, 받는 화살 피해 −20%', { march: { speed: 0.08, arrow: 0.2 } }],
+    ['적에게 다가가는 동안 이동 +15%, 받는 화살 피해 −35%', { march: { speed: 0.15, arrow: 0.35 } }],
+    ['다가간 뒤에도 효과가 3초 남는다', { march: { speed: 0.15, arrow: 0.35, last: true } }])),
   holdGround: doc('infantry', '진지 사수', ...grow(
     ['2초 넘게 자리를 지키면 받는 피해 −12%', { hold: { cut: 0.12 } }],
     ['2초 넘게 자리를 지키면 받는 피해 −22%, 밀려나지 않음', { hold: { cut: 0.22, firm: true } }],
@@ -174,13 +174,13 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['이동 +18%, 받는 근접 피해 −25%, 사거리 −0.5', { speed: 0.18, meleeTaken: 0.25, range: -0.5 }],
     ['근접 공격을 받으면 2초간 이동 +35% (8초마다)', { slip: true }])),
   lightHorse: doc('cavalry', '경기병', ...grow(
-    ['이동 +10%, 받는 피해 +5%', { speed: 0.1, taken: 0.05 }],
-    ['이동 +18%, 받는 피해 +5%', { speed: 0.18, taken: 0.05 }],
+    ['이동 +12%, 받는 피해 +3%', { speed: 0.12, taken: 0.03 }],
+    ['이동 +22%, 받는 피해 +3%', { speed: 0.22, taken: 0.03 }],
     ['적을 쓰러뜨리면 3초간 이동 +25%', { killSpeed: 0.25 }])),
   heavyHorse: doc('cavalry', '중기병', ...grow(
-    ['받는 피해 −10%, 이동 −5%', { taken: -0.1, speed: -0.05 }],
-    ['받는 피해 −18%, 이동 −5%', { taken: -0.18, speed: -0.05 }],
-    ['적 셋 이상에게 둘러싸이면 받는 피해 −15% 추가', { crowdCut: 0.15 }])),
+    ['받는 피해 −8%, 이동 −5%', { taken: -0.08, speed: -0.05 }],
+    ['받는 피해 −15%, 이동 −5%', { taken: -0.15, speed: -0.05 }],
+    ['적 셋 이상에게 둘러싸이면 받는 피해 −10% 추가', { crowdCut: 0.1 }])),
   // ---- 무기 ----
   riposte: doc('sword', '받아치기', ...grow(
     ['근접 공격을 받으면 30% 확률로 반격 (피해 60%)', { riposte: 0.3 }],
@@ -212,8 +212,8 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['방어가 모두 깎인 적에게 피해 +20%', { sunderBare: 0.2 }])),
   subdue: doc('mace', '제압', ...grow(
     ['기절 +0.2초 (같은 적에게 3초마다)', { stunAdd: 0.2 }],
-    ['기절 +0.4초 (같은 적에게 3초마다)', { stunAdd: 0.4 }],
-    ['기절이 풀린 적의 이동이 1.5초간 절반', { stunSlow: 1.5 }])),
+    ['기절 +0.5초 (같은 적에게 3초마다)', { stunAdd: 0.5 }],
+    ['기절이 풀린 적의 이동이 2.5초간 절반', { stunSlow: 2.5 }])),
   wideSwing: doc('great', '휩쓸기', ...grow(
     ['휘두르는 범위 +15%', { sweep: 0.15 }],
     ['휘두르는 범위 +30%, 한 번에 적 1명 더 맞힘', { sweep: 0.3, cleaveAdd: 1 }],
@@ -233,26 +233,26 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
   piercingBolt: doc('xbow', '관통 볼트', ...grow(
     ['방어 관통 +10%, 볼트가 바로 뒤 적까지 관통 (피해 20%)', { shotPierce: 0.1, shotThrough: 0.2 }],
     ['방어 관통 +20%, 볼트가 바로 뒤 적까지 관통 (피해 30%)', { shotPierce: 0.2, shotThrough: 0.3 }],
-    ['방패의 화살 막기를 절반 무시한다', { shieldThrough: 0.5 }])),
+    ['방패의 화살 막기를 30% 무시한다', { shieldThrough: 0.3 }])),
   quickLoad: doc('xbow', '빠른 장전', ...grow(
     ['장전 시간 −8%', { shotCd: -0.08 }],
     ['장전 시간 −16%', { shotCd: -0.16 }],
     ['적을 쓰러뜨리면 바로 장전한다', { reload: true }])),
   sparing: doc('throw', '아껴 던지기', ...grow(
     ['던질 무기 +1, 10% 확률로 줄지 않음', { ammo: 1, saveThrow: 0.1 }],
-    ['던질 무기 +2, 20% 확률로 줄지 않음', { ammo: 2, saveThrow: 0.2 }],
+    ['던질 무기 +1, 25% 확률로 줄지 않음', { ammo: 1, saveThrow: 0.25 }],
     ['맞붙지 않는 동안 10초마다 1개를 되찾는다', { regain: 10 }])),
   throwAll: doc('throw', '몰아 던지기', ...grow(
     ['처음 3번은 던지는 간격 −40%·피해 +25%, 던질 무기 −1', { opening: { n: 3, cd: 0.4, dmg: 0.25 }, ammo: -1 }],
-    ['처음 4번은 던지는 간격 −40%·피해 +45%, 던질 무기 −1', { opening: { n: 4, cd: 0.4, dmg: 0.45 }, ammo: -1 }],
+    ['처음 4번은 던지는 간격 −40%·피해 +55%, 던질 무기 −1', { opening: { n: 4, cd: 0.4, dmg: 0.55 }, ammo: -1 }],
     ['다 던지면 5초간 이동 +30%, 첫 근접 공격이 0.5초 기절', { dryRush: true }])),
   shockCharge: doc('mount', '충격 돌격', ...grow(
     ['돌격 피해 +25%', { chargeDmg: 0.25 }],
     ['돌격 피해 +50%', { chargeDmg: 0.5 }],
     ['돌격에 맞은 적과 바로 옆 적이 1초 기절', { chargeStun: 1 }])),
   chainCharge: doc('mount', '연속 돌격', ...grow(
-    ['돌격에 필요한 거리 −20%', { runMul: 1 / 0.8 }],
-    ['돌격에 필요한 거리 −40%', { runMul: 1 / 0.6 }],
+    ['돌격에 필요한 거리 −15%', { runMul: 1 / 0.85 }],
+    ['돌격에 필요한 거리 −30%', { runMul: 1 / 0.7 }],
     ['돌격으로 쓰러뜨리면 멈추지 않고 이어 돌격한다', { chain: true }])),
   // ---- 방패: only against what comes at its front ----
   ironWall: doc('shield', '철벽', ...grow(

@@ -2475,7 +2475,7 @@ function docBlow(b: Battle, u: Unit, shoot: boolean, charging: boolean): number 
     return m;
   }
   if (f.aim) { const t = Math.min(DOC_RULE.aimMax, b.t - s.stillT); if (t >= 1) { m += f.aim * Math.floor(t); proc(u, 'aimedShot'); } }
-  if (f.runShot && (s.runUntil ?? -1) > b.t) { m += f.runShot; proc(u, 'runShot'); }
+  if (f.runShot && (s.runUntil ?? -1) > b.t) { m += f.runShot * (UNITS[u.kind].mounted ? DOC_RULE.runRider : 1); proc(u, 'runShot'); }
   if (f.shotDmg) m += f.shotDmg;
   if (f.opening && (s.thrown ?? 0) < f.opening.n) { m += f.opening.dmg; proc(u, 'throwAll'); }
   return m;
