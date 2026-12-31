@@ -693,3 +693,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 신규 병종과 기존 수치 변경에는 [병종 설계 규칙과 귀한 손님·해금 아군 비교 기준](UNIT_BALANCE_RULES.md)를 적용한다. 위의 섬 전투 기준은 캠페인 검증에 사용한다.
 
 적군을 설계할 때는 [적 병종과 팩션](ENEMY_BALANCE_RULES.md), [전투 노드와 난이도](ENCOUNTER_BALANCE_RULES.md), [보스 패턴](BOSS_BALANCE_RULES.md)을 함께 참고한다.
+- (미배포) 보스 보상 세 갈래: `army.bossGift`(특별 승급·항복한 병사)와 `docOffer`·`offer` 중 하나. `takeGrant`·`takeMen`, `BOSS_MEN`, 화면은 `showSpoils`·`grantDialog`.

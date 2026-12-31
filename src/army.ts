@@ -1,7 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
 import { activeDoctrines, doctrineCount, isDoctrine, mendDoctrines, opposite, stepsAt, DOCTRINES, DOCTRINE_LIST, type DoctrineId, roleOf } from './doctrine.ts';
-import { RETIRED_KINDS, BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { BOSS_MEN, playKind, RETIRED_KINDS, BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fixTraits } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -46,6 +46,7 @@ export interface Army {
   completedDoctrines?: DoctrineId[]; // first activations this expedition
   doctrines?: DoctrineId[]; // 교리: the ways of war held, one taken from each boss's spoils at most
   docOffer?: DoctrineId[]; // the boss's doctrines beside its relics: one new to the run (added) or one known (awakened), until one is taken
+  bossGift?: { grant?: boolean; men?: { kind: UnitKind; n: number } }; // the boss's other spoils: 특별 승급 (one soldier a tier up), or men of its host who join
   docSet?: DoctrineId[]; // the doctrines this run knows: its starting bundle and what its fights added. The opposite of each never comes up
   docSwap?: { awake: number; add: number }; // a run saved under the doctrines of old: a new bundle to pick, with as many awakened and added as it had
   contract?: UnitKind[]; // 계약 용병단: the company hired for the next plain fight
@@ -823,12 +824,31 @@ export function take(army: Army, r: RelicId) {
 /** Choose one of the elite's spoils (or none, with null). */
 export function choose(army: Army, r: RelicId | null) {
   if (r && army.offer?.includes(r)) take(army, r);
-  army.offer = undefined; army.docOffer = undefined;
+  clearSpoils(army);
+}
+const clearSpoils = (army: Army) => { army.offer = undefined; army.docOffer = undefined; army.bossGift = undefined; };
+/** Who a boss's 특별 승급 may raise: anyone whose line goes on. */
+export const grantable = (army: Army) => army.soldiers.filter((s) => (PROMOTIONS[s.kind] ?? []).length);
+/** 특별 승급, in place of the boss's other spoils: one soldier a tier up, his own experience kept. */
+export function takeGrant(army: Army, s: Soldier, to: UnitKind): boolean {
+  if (!army.bossGift?.grant || !army.soldiers.includes(s) || !(PROMOTIONS[s.kind] ?? []).includes(to)) return false;
+  s.xp += costOf(s, to);
+  promote(s, to, army);
+  clearSpoils(army);
+  return true;
+}
+/** 항복한 병사, in place of the boss's other spoils: they join even past the army's limit (the next chapter's is wider). */
+export function takeMen(army: Army): boolean {
+  const men = army.bossGift?.men;
+  if (!men) return false;
+  for (let i = 0; i < men.n; i++) addRecruit(army, men.kind);
+  clearSpoils(army);
+  return true;
 }
 /** 교리 from a boss's spoils in place of its relic: held from the next fight on, beside any taken before. */
 export function takeDoctrine(army: Army, d: DoctrineId) {
   if (army.docOffer?.includes(d) && !learnDoctrine(army, d) && docKnown(army, d) && !army.doctrines?.includes(d)) (army.doctrines ??= []).push(d);
-  army.offer = undefined; army.docOffer = undefined;
+  clearSpoils(army);
 }
 /** 교리 추가: known from the next fight, its third step still waiting on an awakening. False if known already, or its opposite is. */
 function learnDoctrine(army: Army, d: DoctrineId): boolean {
@@ -855,7 +875,7 @@ export const goldText = (army: Army) => army.developerMode ? '∞' : String(army
 export function developerChapter(army: Army, chapter: number, realm: Realm) {
   if (!army.developerMode || ![1, 2, 3, 4].includes(chapter) || !realmsForChapter(chapter).includes(realm)) throw new Error('invalid developer chapter');
   army.route = hardenRoute(makeRoute(army.seed, chapter, realm, chapter > 1 ? closestPeople(army, chapter) : undefined, routePeoples(army.route), noteSeenEvents(army), peoplesOf(army)), army.level);
-  army.offer = undefined; army.docOffer = undefined; army.loot = undefined;
+  clearSpoils(army); army.loot = undefined;
   fillMuster(army);
 }
 /** Equal reputation: deterministic draw among the previously available tied cultures. */
@@ -1397,8 +1417,10 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const newHero = false; // heroes are hired in villages now; a boss pays a relic instead
   // A missing signature relic must not skip the chapter's doctrine choice.
   const bossPick = res.won && boss ? bossRelics(realmOf(army.route)).filter((r) => !owns(army, r)) : [];
-  const fallback = res.won && boss && !bossPick.length ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;
+  const bossMen = res.won && boss && army.route.chapter < 4 ? BOSS_MEN[realmOf(army.route)] : undefined;
+  const fallback = res.won && boss && !bossPick.length && !bossMen ? draw(army, tierOf(army, RELIC_DROP.eliteTiersLate)) : null;
   const docs = res.won && boss && army.route.chapter < 4 ? bossDoctrineOffer(army, realmOf(army.route)) : [];
+  if (res.won && boss && army.route.chapter < 4) army.bossGift = { ...(grantable(army).length ? { grant: true } : {}), ...(bossMen ? { men: { kind: playKind(bossMen.kind), n: bossMen.n } } : {}) };
   if (docs.length) {
     army.docOffer = docs;
     if (fallback) bossPick.push(fallback);

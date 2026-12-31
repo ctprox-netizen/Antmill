@@ -23,7 +23,7 @@ import {
   type Face,
   hirePeoples,
   campMul,
-  placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, takeDoctrine, type GuideStep,
+  placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, takeDoctrine, takeGrant, takeMen, grantable, type GuideStep,
   peoplesOf,
   battleMercs, asSoldierKind, deedRecord, retriesLeft, spendRetry } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
@@ -3297,6 +3297,30 @@ function legendHireDialog(v: Place, l: Legend) {
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
   document.body.append(overlay);
 }
+/** 특별 승급: whom, then into what. */
+function grantDialog(list: Soldier[], done: (s: Soldier, to: UnitKind) => void, cancel: () => void) {
+  const overlay = el('div', { className: 'game-confirm-overlay legend-pick-overlay' });
+  let sel: Soldier | null = null, to: UnitKind | null = null;
+  const ways = el('div', { className: 'legend-picks grant-ways' });
+  const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { if (!sel || !to) return; overlay.remove(); done(sel, to); } }, '승급');
+  const tile = (k: UnitKind, name: string, sub: string[], onclick: () => void) => el('button', { type: 'button', className: 'legend-pick', onclick },
+    el('img', { src: portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.3), alt: '' }), el('b', {}, name), ...sub.map((x) => el('small', {}, x)));
+  const only = (tiles: HTMLElement[], on: HTMLElement | null) => tiles.forEach((c) => c.classList.toggle('on', c === on));
+  const cards = list.map((s) => {
+    const b: HTMLElement = tile(s.kind, soldierLabel(s), [`${s.name ? `${UNITS[s.kind].name} · ` : ''}${UNITS[s.kind].tier ?? 1}티어`, `전투 ${s.history?.battles ?? 0} · 처치 ${s.history?.kills ?? 0}`], () => {
+      sel = s; only(cards, b);
+      const kinds = PROMOTIONS[s.kind] ?? [];
+      const outs: HTMLElement[] = kinds.map((k) => { const c: HTMLElement = tile(k, UNITS[k].name, [`${UNITS[k].tier ?? 1}티어`, UNITS[k].note ?? ''], () => { to = k; only(outs, c); go.disabled = false; }); return c; });
+      to = kinds.length === 1 ? kinds[0] : null; if (to) only(outs, outs[0]);
+      go.disabled = !to; ways.replaceChildren(...outs);
+    });
+    return b;
+  });
+  overlay.append(el('section', { className: 'game-confirm-dialog legend-pick-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '특별 승급' },
+    el('h2', {}, '특별 승급'), el('div', { className: 'legend-picks' }, ...cards), ways,
+    el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => { overlay.remove(); cancel(); } }, '돌아가기'), go)));
+  document.body.append(overlay);
+}
 /** A finished campaign: one survivor may be kept as a 전설의 용사, to be met at inns in later runs. */
 function pickLegend(list: Soldier[], level: number) {
   const overlay = el('div', { className: 'game-confirm-overlay legend-pick-overlay' }), close = () => overlay.remove();
@@ -4032,7 +4056,7 @@ function relicAtWork(r: RelicId) {
 }
 
 /** An elite's spoils (or a plain fight's), still to choose. */
-const spoilsDue = () => !!army.offer?.length || !!army.docOffer?.length || !!army.loot?.length;
+const spoilsDue = () => !!army.offer?.length || !!army.docOffer?.length || !!army.bossGift || !!army.loot?.length;
 /** 일반 전투 전리품: three cards in the road's picture-book frame — a relic, a piece of gear, a recruit or gold — one to take, or none. */
 function showLoot() {
   const loot = army.loot ?? [];
@@ -4067,10 +4091,11 @@ function showSpoils() {
   $('village').classList.remove('ev-book', 'ev-open', 'village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event');
   $('village').classList.add('elite-spoils', 'road-event');
   spoils = true;
-  const bossSpoils = !!army.docOffer?.length || (army.offer ?? []).some((r) => RELICS[r].tier === 4);
+  const gift = army.bossGift;
+  const bossSpoils = !!army.docOffer?.length || !!gift || (army.offer ?? []).some((r) => RELICS[r].tier === 4);
   guideCheck(); // 입문 해금: the first boss's doctrines
   const docs = army.docOffer ?? [];
-  $('village').classList.toggle('doc-spoils', docs.length > 0);
+  $('village').classList.toggle('doc-spoils', docs.length > 0 || !!gift);
   $('village-title').textContent = bossSpoils ? '보스 전리품' : '정예 전리품';
   $('village-text').textContent = '';
   stopPurse();
@@ -4080,23 +4105,38 @@ function showSpoils() {
     el('img', { className: 'event-illustration', src: `${import.meta.env.BASE_URL}assets/ui/scene-spoils.webp`, alt: '', decoding: 'async' }));
   const fit = (r: RelicId) => RELICS[r].fit === 'hero' ? army.heroes.length > 0 : fits(army, r);
   const recommended = docs.find((d) => { const r = doctrinePreview(army, d); return r.after > r.before; });
-  const cards = docs.length
-    ? [...offer.map((r) => spoilIcon(RELIC_ART[r], RELICS[r].name, RELICS[r].fit === 'hero' ? '부대장 장비' : RELICS[r].boss ? '보스 유물' : '유물', `t${RELICS[r].tier}`, () => spoilRelicTip(r, fit(r)))),
-      ...docs.map((d) => spoilIcon(DOCTRINE_ART[d], DOCTRINES[d].name, `${docIsNew(army, d) ? '교리 추가' : '교리 각성'} · ${d === recommended ? '추천' : docGroup(DOCTRINES[d])}`, `doc${d === recommended ? ' best' : ''}`, () => doctrineTipBody(d, true)))]
-    : offer.map((r) => relicCard(r, { fit: fit(r), onclick: () => {} }));
-  const cardRow = el('div', { className: docs.length ? 'spoils-icons' : 'spoils-cards' }, ...cards);
-  cardRow.style.setProperty('--n', String(cards.length)); // 전쟁 상인 연줄: four cards, each made narrower to fit
-  const confirm = confirmPick(cards, '전리품 챙기기', (i) => {
-    if (i >= offer.length) { // a doctrine, held beside those taken before
-      const d = docs[i - offer.length];
-      const added = docIsNew(army, d);
-      takeDoctrine(army, d); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(added ? `교리 추가 「${DOCTRINES[d].name}」 · 다음 전투부터 출전 편성대로 켜진다` : `교리 각성 「${DOCTRINES[d].name}」 · 이제 3단계까지 오른다`);
-      if (nextChapterDue()) { void enterNextChapter(); return; } showMap(); return;
-    }
-    const r = offer[i];
-    choose(army, r); if (!army.developerMode) noteRelic(localStorage, r); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(`${RELICS[r].name} 획득`); if (nextChapterDue()) { void enterNextChapter(); return; } showMap();
-  });
-  $('village-hire').replaceChildren(scene, el('div', { className: 'spoils-pick' }, cardRow, confirm));
+  const over = (said: string) => { spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(said); if (nextChapterDue()) { void enterNextChapter(); return; } showMap(); };
+  const takeRelic = (r: RelicId) => { choose(army, r); if (!army.developerMode) noteRelic(localStorage, r); over(`${RELICS[r].name} 획득`); };
+  if (!docs.length && !gift) { // an elite's: whole cards
+    const cards = offer.map((r) => relicCard(r, { fit: fit(r), onclick: () => {} }));
+    const cardRow = el('div', { className: 'spoils-cards' }, ...cards);
+    cardRow.style.setProperty('--n', String(cards.length)); // 전쟁 상인 연줄: four cards, each made narrower to fit
+    $('village-hire').replaceChildren(scene, el('div', { className: 'spoils-pick' }, cardRow, confirmPick(cards, '전리품 챙기기', (i) => takeRelic(offer[i]))));
+    $('leave').textContent = '건너뛰기';
+    return;
+  }
+  // 보스의 세 갈래 (0.324.0): the army's way of war, one soldier, or what the boss leaves
+  const face = (k: UnitKind) => `<img src="${portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0)}" alt="">`;
+  const picks: { group: string; card: HTMLElement; take: () => void }[] = docs.map((d) => ({ group: '교리',
+    card: spoilIcon(DOCTRINE_ART[d], DOCTRINES[d].name, `${docIsNew(army, d) ? '추가' : '각성'} · ${d === recommended ? '추천' : docGroup(DOCTRINES[d])}`, `doc${d === recommended ? ' best' : ''}`, () => doctrineTipBody(d, true)),
+    take: () => { const added = docIsNew(army, d); takeDoctrine(army, d); over(added ? `교리 추가 「${DOCTRINES[d].name}」 · 다음 전투부터 출전 편성대로 켜진다` : `교리 각성 「${DOCTRINES[d].name}」 · 이제 3단계까지 오른다`); } }));
+  if (gift?.grant) {
+    const best = [...grantable(army)].sort((a, b) => (UNITS[b.kind].tier ?? 1) - (UNITS[a.kind].tier ?? 1) || (b.history?.kills ?? 0) - (a.history?.kills ?? 0));
+    picks.push({ group: '병사', card: spoilIcon(face(best[0].kind), '특별 승급', '한 티어 위로', 'grant', () => [el('b', {}, '특별 승급'), el('p', {}, '병사 한 명을 경험치 없이 승급. 쌓은 경험치는 그대로')]),
+      take: () => grantDialog(best, (s, to) => { if (takeGrant(army, s, to)) { sfx.learned(); over(`${soldierLabel(s)} · ${UNITS[to].name}(으)로 특별 승급`); } }, () => showSpoils()) });
+  }
+  for (const r of offer) picks.push({ group: '보스', card: spoilIcon(RELIC_ART[r], RELICS[r].name, RELICS[r].fit === 'hero' ? '장수 장비' : '유물', `t${RELICS[r].tier}`, () => spoilRelicTip(r, fit(r))), take: () => takeRelic(r) });
+  if (gift?.men) {
+    const { kind, n } = gift.men, u = UNITS[kind];
+    picks.push({ group: '보스', card: spoilIcon(face(kind), `${u.name} ${n}명`, `항복 · ${u.tier ?? 1}티어`, 't4', () => [el('b', {}, `${u.name} ${n}명`), el('p', {}, u.note ?? ''), el('p', {}, '정원이 차 있어도 합류')]),
+      take: () => { takeMen(army); over(`${u.name} ${n}명 합류`); } });
+  }
+  const row = el('div', { className: 'spoils-icons spoils-ways' }, ...['교리', '병사', '보스'].flatMap((g) => {
+    const own = picks.filter((x) => x.group === g);
+    return own.length ? [el('section', { className: 'spoils-way' }, el('h3', {}, g), el('div', {}, ...own.map((x) => x.card)))] : [];
+  }));
+  const confirm = confirmPick(picks.map((x) => x.card), '전리품 챙기기', (i) => picks[i].take());
+  $('village-hire').replaceChildren(scene, el('div', { className: 'spoils-pick' }, row, confirm));
   $('leave').textContent = '건너뛰기';
 }
 /** A merchant (buy one of two) or the ruins (take the one, or sell it). */
@@ -6054,7 +6094,7 @@ function finish(won: boolean) {
         ...(!rep.rescued && battle.elite ? [line('', '포로 구출 · 자리 없어 귀환')] : []),
         ...(rep.grown ? [line('up', `부대 성장: 정원 ${capsAt(army.route.chapter, GOAL.row + 1).army}명 · 출전 ${capsAt(army.route.chapter, GOAL.row + 1).muster}명`)] : []),
         ...(rep.noble === 'full' ? [line('', `${UNITS[ORIGINS[houseOf(realmOf(army.route))].recruit].name} · 자리 없어 합류 못 함`)] : []),
-        ...(army.docOffer?.length ? [line('up', '보스 전리품: 다음에 선택')] : army.offer?.length ? [line('up', '정예 전리품: 다음에 선택')] : army.loot?.length ? [line('up', '전리품: 다음에 하나 선택')] : [])));
+        ...(army.docOffer?.length || army.bossGift ? [line('up', '보스 전리품: 다음에 선택')] : army.offer?.length ? [line('up', '정예 전리품: 다음에 선택')] : army.loot?.length ? [line('up', '전리품: 다음에 하나 선택')] : [])));
   });
   if (won && rep.found) steps.push(() => {
     page('전리품', sealedLoot(rep.found!, () => { next.disabled = false; }));

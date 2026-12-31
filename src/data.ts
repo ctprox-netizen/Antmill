@@ -1999,7 +1999,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   pureBanner: { tier: 3, name: '순혈 군기', note: '한 역할 병사로만 꾸린 부대(3명 이상)의 공격 +15%', fit: 'pure' },
   mixedBanner: { tier: 3, name: '혼성 군기', note: '역할이 셋 이상 섞인 부대가 받는 피해 -15%', fit: 'mixed' },
   ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '쇠뇌 볼트가 일직선을 모두 꿰뚫는다', fit: 'xbow' },
-  // 보스 전리품: each chapter boss leaves two; one is chosen. Never in an elite's spoils or on a merchant's cloth.
+  // 보스 전리품: what a chapter boss leaves (those in MOVED_RELICS no longer). Never in an elite's spoils or on a merchant's cloth.
   generalHelm: { tier: 4, boss: 'dead', name: '장군의 검은 투구', note: '부대장 장비 · 장수가 전투마다 한 번, 쓰러질 피해를 받으면 체력 50%로 버팀', fit: 'hero' },
   tombSeal: { tier: 4, boss: 'dead', name: '왕릉의 군령패', note: '적 웨이브가 나타날 때마다 12초간 아군 공격 +20%', fit: null },
   crowCloak: { tier: 4, boss: 'bandits', name: '까마귀 두목의 망토', note: '체력이 가득 찬 적에게 주는 아군 피해 +60% (기습)', fit: null },
@@ -2028,13 +2028,15 @@ export const RETIRED_RELICS: readonly RelicId[] = ['whetstone', 'arrows', 'strap
 export const HERO_RELICS: readonly RelicId[] = ['cloak', 'crownHelm', 'generalHelm', 'roqueHook', 'jarlMace', 'seal'];
 /** 유물 재분류 (0.309.0): a soldier kind's effect belongs to the doctrines; the two quickenings are
  *  one (군악대 북); 황금 초승달 is 바르칸의 약탈 자루's; 노병의 일지 is gone (XP had four sources). A save holding one keeps it. */
-export const MOVED_RELICS: readonly RelicId[] = ['horseshoe', 'pitch', 'helm', 'hammer', 'steppeBanner', 'lastArrows', 'battleSheath', 'gateShield', 'spearOrder', 'throwBelt', 'sandDrum', 'siegeXbow', 'whitePikes', 'royalBow', 'khanBow', 'redSail', 'tombSeal', 'goldCrescent', 'journal'];
+export const MOVED_RELICS: readonly RelicId[] = ['horseshoe', 'pitch', 'helm', 'hammer', 'steppeBanner', 'lastArrows', 'battleSheath', 'gateShield', 'spearOrder', 'throwBelt', 'sandDrum', 'siegeXbow', 'whitePikes', 'royalBow', 'khanBow', 'redSail', 'tombSeal', 'goldCrescent', 'journal', 'varkanSack', 'roqueHook']; // the last two (0.324.0): each boss leaves one thing of its own
+/** 보스의 것 (0.324.0): a boss with no relic of its own leaves men who lay down their arms and join. */
+export const BOSS_MEN: Partial<Record<string, { kind: BaseKind; n: number }>> = { south: { kind: 'twinScimitar', n: 2 } };
 export const RELIC_POOL = RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r) && !HERO_RELICS.includes(r) && !MOVED_RELICS.includes(r));
 /** 군악대 북: how long the start and each wave quicken, and the blow meanwhile. */
 export const DRUM = { start: 8, wave: 8, dmg: 0.15 };
 /** 순혈·혼성 군기: the fewest soldiers of a one-role squad, the roles of a mixed one, and what each gives. */
 export const SQUAD_MAKE = { pureMin: 3, mixedRoles: 3, pureDmg: 0.15, mixedCut: 0.15 };
-/** A chapter boss's two spoils (lion and wolf are ready for their factions). */
+/** The one relic a chapter boss leaves (none in the south: BOSS_MEN). */
 export const bossRelics = (realm: string): RelicId[] => RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r) && !MOVED_RELICS.includes(r) && RELICS[r].boss === realm); // a hero's piece among them is taken as 부대장 장비
 /** Of each boss's doctrines, one is of its own subject (either way of it, or the run's own to awaken). */
 export const BOSS_DOCTRINE: Partial<Record<string, import('./doctrine.ts').DocTarget>> = { south: 'throw', west: 'xbow', white: 'spear', lion: 'bow', wolf: 'cavalry', north: 'axe' };

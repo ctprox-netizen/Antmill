@@ -9999,3 +9999,18 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 
 /* 글 줄이기: a line with nothing to say takes no room */
 #begin-hint:empty, #village-text:empty, .retreat-menu small:empty, #retreat small:empty, .uc small:empty, .bench-slots > .empty:empty, #end .scroll:empty { display: none !important; }
+
+/* 0.324.0: a boss's three ways, one to take: 교리 | 병사 | 보스 */
+#village.elite-spoils .spoils-ways { gap: 0; flex-wrap: nowrap; }
+#village.elite-spoils .spoils-way { display: flex; flex-direction: column; align-items: center; padding: 0 14px; }
+#village.elite-spoils .spoils-way + .spoils-way { border-left: 1px solid #8d6a3c88; }
+#village.elite-spoils .spoils-way h3 { margin: 0 0 4px; font-size: 14px; color: #e8c98a; }
+#village.elite-spoils .spoils-way > div { display: flex; align-items: flex-start; }
+#village.elite-spoils .spoil-ico .art img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
+.legend-pick-dialog .grant-ways { max-height: none; border-top: 1px solid #8d6a3c88; padding-top: 10px; }
+.legend-pick-dialog .grant-ways:empty { display: none; }
+@media (max-height: 500px) {
+  #village.elite-spoils .spoils-way { padding: 0 6px; }
+  #village.elite-spoils .spoils-way h3 { font-size: 12px; margin: 0; }
+  .legend-pick-dialog .legend-picks:not(.grant-ways) { max-height: 30vh; }
+}

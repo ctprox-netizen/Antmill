@@ -213,7 +213,7 @@ export function campaign(run: number, plan: string, pilot: string, onFight?: (a:
     const c = log.byCh[a.route.chapter - 1]; c[1]++; if (won && t === 1) { c[0]++; log.firstWins++; }
     if (p.type === 'boss') log.boss.push(won ? t : 0);
     if (!won) { log.end = 'lost'; break; }
-    if (a.docOffer?.length) A.takeDoctrine(a, a.docOffer[0]); else if (a.offer?.length) A.choose(a, a.offer.find((x) => A.fits(a, x)) ?? a.offer[0]);
+    if (a.docOffer?.length) A.takeDoctrine(a, a.docOffer[0]); else if (a.offer?.length) A.choose(a, a.offer.find((x) => A.fits(a, x)) ?? a.offer[0]); else if (a.bossGift) A.choose(a, null);
     if (a.loot?.length) { const w = a.loot.map((l) => 'doctrine' in l ? 5 : 'relic' in l ? 4 : 'recruit' in l ? (room > 3 && allowed(UNITS[l.recruit].origin as Origin, plan) ? 4.5 : 0.5) : 'gear' in l ? 2 : 1); A.takeLoot(a, w.indexOf(Math.max(...w))); }
     trim(a, plan); grow(a, r);
   }

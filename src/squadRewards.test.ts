@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newArmy, settle, doctrinePreview, takeDoctrine, takeBundle, lootOffer, takeLoot, bossDoctrineOffer } from './army.ts';
+import { takeGrant, takeMen, grantable, newArmy, settle, doctrinePreview, takeDoctrine, takeBundle, lootOffer, takeLoot, bossDoctrineOffer } from './army.ts';
 import { addUnitAt, hurt, order, result, startBattle } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { newTally, recordDamage, whyLine, nextMove } from './battleWhy.ts';
@@ -15,16 +15,29 @@ test('1~3장 아홉 보스 모두 한 번 선택하고 남방도 교리 추가 �
     const a = newArmy(1,['conscript'],7);
     a.route.realm = realm; a.route.chapter = ch; takeBundle(a,LINE);
     const r = settle(a,win,true);
-    assert.ok(a.docOffer?.length && a.offer?.length,realm);
+    assert.ok(a.docOffer?.length && a.bossGift?.grant && (realm === 'south' ? a.bossGift.men?.n === 2 && !a.offer : a.offer?.length === 1),realm);
     assert.ok(!r.bossRelic && !a.relics.length);
     if (realm === 'south') assert.ok(a.docOffer.length === 3);
     takeDoctrine(a,a.docOffer[0]);
-    assert.ok(!a.offer && !a.docOffer && !a.relics.length);
+    assert.ok(!a.offer && !a.docOffer && !a.bossGift && !a.relics.length);
   }
   const a = newArmy(1,['conscript'],7);
   a.route.realm = 'south'; a.route.chapter = 2; a.relics = [...RELIC_POOL];
   settle(a,win,true);
   assert.ok(a.docOffer?.length && !a.offer);
+});
+
+test('보스의 세 갈래: 특별 승급은 경험치를 쓰지 않고, 항복한 병사는 정원을 넘어도 합류하며, 하나를 고르면 나머지는 사라진다', () => {
+  const beat = () => { const a = newArmy(1,['conscript','spearman'],7); a.route.realm = 'south'; a.route.chapter = 2; takeBundle(a,LINE); settle(a,win,true); return a; };
+  const a = beat(), s = a.soldiers.find((x) => x.kind === 'spearman')!, xp = s.xp, room = a.soldiers.length;
+  assert.ok(!takeGrant(a,s,'marksman') && a.bossGift, '계통에 없는 병종으로는 안 됨');
+  assert.ok(takeGrant(a,s,'pikeman'));
+  assert.deepEqual([s.kind,s.xp,a.bossGift,a.docOffer,a.soldiers.length],['pikeman',xp,undefined,undefined,room]);
+  assert.ok(!takeMen(a) && !takeGrant(a,a.soldiers[0],'spearman'), '하나만');
+  const b = beat(); while (b.soldiers.length < 40) b.soldiers.push({ ...b.soldiers[0], id: b.nextId++ });
+  assert.ok(takeMen(b)); assert.equal(b.soldiers.filter((x) => x.kind === 'p_twinScimitar').length,2);
+  const c = beat(); c.bossGift = undefined; settle(c,{ ...win, won: false },true); assert.ok(!c.bossGift);
+  assert.ok(grantable(a).every((x) => x.kind !== 'marksman'));
 });
 
 test('교리 미리보기는 모든 부대를 합산하고 대기병은 제외한다', () => {
