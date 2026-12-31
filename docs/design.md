@@ -263,7 +263,7 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 
 ## 0.80 출전 명단 · 부상 · 오두막
 
-- 출전 명단: 병사는 14명까지 거느리고(`CAMPAIGN.armySize`), 한 섬에는 7명만 나간다(`CAMPAIGN.muster`). 평야는 +1, 고갯길·마을 섬은 −1. 나머지는 대기(부대 0)에 남는다. 부대 버튼은 1→2→3→대기→1로 돈다. 인원이 넘치면 전투 시작이 막히고 "출전 n/cap · 대기로"가 뜬다. 명단이 찼을 때 새 병사는 대기로 들어온다.
+- 출전 명단: 병사는 14명까지 거느리고(`CAMPAIGN.armySize`), 한 섬에는 7명만 나간다(`CAMPAIGN.muster`). 전장 종류에 따른 가감은 0.324.0에서 없앴다. 나머지는 대기(부대 0)에 남는다. 부대 버튼은 1→2→3→대기→1로 돈다. 인원이 넘치면 전투 시작이 막히고 "출전 n/cap · 대기로"가 뜬다. 명단이 찼을 때 새 병사는 대기로 들어온다.
 - 수급: 마을 병사 3명, 고용 45금, 승리 금 30.
 - 부상: 쓰러진 병사는 부상을 입는다. 다음 출전 한 번 동안 체력·공격 75%(`CAMPAIGN.injury`). 출전하지 않았거나 살아남은 이는 낫는다. 부상인 채로 다시 쓰러지면 영구 사망. 장수는 부상만 입고 죽지 않는다.
 - 오두막: 평범한 섬과 정예 섬에 2~3채(`HUTS`), 진영과 무덤에서 떨어져 서 있다. 근접 망자는 4칸 안의 오두막이 가장 가까운 아군보다 가까우면 불태우러 간다(가까운 아군에게는 돌아선다). 이기면 남은 오두막마다 금 10.
@@ -693,4 +693,6 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 신규 병종과 기존 수치 변경에는 [병종 설계 규칙과 귀한 손님·해금 아군 비교 기준](UNIT_BALANCE_RULES.md)를 적용한다. 위의 섬 전투 기준은 캠페인 검증에 사용한다.
 
 적군을 설계할 때는 [적 병종과 팩션](ENEMY_BALANCE_RULES.md), [전투 노드와 난이도](ENCOUNTER_BALANCE_RULES.md), [보스 패턴](BOSS_BALANCE_RULES.md)을 함께 참고한다.
-- (미배포) 보스 보상 세 갈래: `army.bossGift`(특별 승급·항복한 병사)와 `docOffer`·`offer` 중 하나. `takeGrant`·`takeMen`, `BOSS_MEN`, 화면은 `showSpoils`·`grantDialog`.
+- 0.324.0 보스 보상 세 갈래: `army.bossGift`(특별 승급·항복한 병사)와 `docOffer`·`offer` 중 하나. `takeGrant`·`takeMen`, `BOSS_MEN`, 화면은 `showSpoils`·`grantDialog`.
+- 0.324.0 출전 상한 고르게: `GROWTH.muster` [0,2,4,6,8], `FIELDS.muster` 제거(전장별 가감 대신 `crowd` 조정), `GROWTH.foes` [0,.17,.33,.5,.65].
+- 0.324.0 훈련 진행: 배운 뒤 칭찬 한마디를 두고 다음으로(`escapeEnter`·`escapeLearnt`), 공격을 배울 때 적이 가까우면 전장 정지(`escapeHold`), 화면이 바뀐 직후의 연타 무시(`practiceGuard`). 조작 시범은 제자리 표시, 끌기만 움직임(`tutorialPointer.ts`).

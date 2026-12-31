@@ -42,7 +42,7 @@ function run(seed:number) {
     if(nobles.length>=capsOf(a).muster){
      for(const s of [...a.soldiers])if(!isHouse(UNITS[s.kind].origin!))dismissSoldier(a,s.id);
      for (const [j,s] of nobles.entries()) { if(j<capsOf(a).muster) delete s.squad; else s.squad=0; }
-     if(c===3&&capsOf(a).muster>=14){return {seed,c,row:i,nobles:nobles.length,muster:mustered(a).length,allNoble:a.soldiers.every(s=>isHouse(UNITS[s.kind].origin!)),gold:a.gold,bought,company,villages};}
+     if(c===3&&capsOf(a).muster>=13){return {seed,c,row:i,nobles:nobles.length,muster:mustered(a).length,allNoble:a.soldiers.every(s=>isHouse(UNITS[s.kind].origin!)),gold:a.gold,bought,company,villages};}
     }
    }
   }
@@ -52,7 +52,7 @@ function run(seed:number) {
 test('a legal seeded route can fund a full noble-only chapter-three muster using normal rewards', () => {
  let result: ReturnType<typeof run> = null; for (let s = 1; s < 400 && !(result && result.company === 5); s++) result = run(s); // a seed whose road holds enough villages
  assert.ok(result);
- assert.equal(result.muster,14);
+ assert.equal(result.muster,13);
  assert.ok(result.allNoble);
  assert.equal(result.company,5);
  assert.ok(result.gold>=0);

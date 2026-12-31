@@ -127,9 +127,14 @@ test('성장: from chapter 2 the army and its muster grow, in two steps, and the
   const { capsAt, growthStep, foeGrowth, GOAL, CAMPAIGN } = await import('./data.ts');
   assert.deepEqual(capsAt(1, 0), { army: CAMPAIGN.armySize, muster: CAMPAIGN.muster });
   assert.deepEqual(capsAt(1, 9), capsAt(1, 0), 'chapter one never grows');
-  assert.deepEqual(capsAt(2, 0), { army: 20, muster: 10 });
-  assert.deepEqual(capsAt(2, GOAL.row), { army: 20, muster: 10 }, 'still the first step while the goal is ahead');
-  assert.deepEqual(capsAt(2, GOAL.row + 1), { army: 24, muster: 12 });
+  assert.deepEqual(capsAt(2, 0), { army: 20, muster: 9 });
+  assert.deepEqual(capsAt(2, GOAL.row), { army: 20, muster: 9 }, 'still the first step while the goal is ahead');
+  assert.deepEqual(capsAt(2, GOAL.row + 1), { army: 24, muster: 11 });
+  // 출전 상한: never less than on the ground before, whatever the ground, and by the same step each time
+  const { musterFor, FIELD_LIST } = await import('./data.ts');
+  let last = 0; const seen = new Set<number>();
+  for (const ch of [1, 2, 3, 4]) for (let row = 0; row < 10; row++) for (const f of FIELD_LIST) { const n = musterFor(f, ch, row); assert.ok(n >= last, `${ch}-${row} ${f}`); last = n; seen.add(n); }
+  assert.deepEqual([...seen], [7, 9, 11, 13, 15, 20]);
   assert.equal(foeGrowth(growthStep(1, 5)), 1);
   assert.ok(foeGrowth(growthStep(2, 0)) > 1 && foeGrowth(growthStep(2, 9)) > foeGrowth(growthStep(2, 0)));
   const army = newArmy(1, [], 5);
@@ -143,10 +148,10 @@ test('성장: those waiting at camp step into the bigger muster, on landing in c
   const army = newArmy(1, Array(16).fill('conscript'), 11);
   assert.equal(mustered(army).length, 7, 'chapter one: seven go, the rest wait');
   nextChapter(army);
-  assert.equal(mustered(army).length, 10);
+  assert.equal(mustered(army).length, 9);
   army.route.row = 6;
   settle(army, { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] }, false, false, 'seal');
-  assert.equal(mustered(army).length, 12, 'a noble joined too, and the muster is full');
+  assert.equal(mustered(army).length, 11, 'a noble joined too, and the muster is full');
 });
 
 test('a full army past the chapter-2 goal still takes the retainer: the room grows first', async () => {

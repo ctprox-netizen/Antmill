@@ -52,7 +52,7 @@ import { hasSaveFile, mirrorNow, mirrorSoon, restoreFromFile, exportSave, export
 import { FOE_UNLOCK, foeBossKills, foeSlots, forgetFoeBosses, noteFoeBoss, unlockedFoes } from './unlocks.ts';
 import { playStory } from './story.ts';
 import { escapeHost, escapeIsland, escapeMap, escapeMapHint, escapeRoute, type EscapeBattle } from './escapeTutorial.ts';
-import { guidePoint, TutorialPointer, type GuideGesture } from './tutorialPointer.ts';
+import { guidePoint, guideTarget, TutorialPointer, type GuideGesture } from './tutorialPointer.ts';
 import { sail, type Isle } from './voyage.ts';
 import { mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
 import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
@@ -186,6 +186,9 @@ let escapeBattle: EscapeBattle = 'gate';
 let escapePhase: 'select' | 'move' | 'attack' | 'fight' = 'select';
 let escapePromotion: { id: number; kind: UnitKind } | undefined;
 let escapeHarborAt = 0;
+/** 훈련 걸음: a lesson done (escapeDone) is praised a moment before the next is given (escapeNextAt), and none passes before it could be read. */
+let escapeShownAt = 0, escapeDone = false, escapeNextAt = 0, escapeEarly = false, escapeHold = false, escapeLost = false;
+let escapeStill = { at: 0, x: 0, z: 0, since: 0 };
 let skipEscapePrologue = false;
 let practicePointer: TutorialPointer | undefined;
 let practiceBase = 0; // soldiers before the practice village: 고용 단계가 끝났는지
@@ -4913,7 +4916,7 @@ addEventListener('keydown', (e) => { // M: 전장 미리보기, from the muster
 });
 $('start').onclick = () => {
   if (!mustered(army).length && !army.heroes.some((h) => heroSquadOf(h) > 0)) { sfx.ui('error'); toast('출전할 병력이 없습니다'); return; }
-  { const cap = musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row), going = mustered(army).length; if (going > cap) { sfx.ui('error'); toast(`이 전장은 병사 ${cap}명까지 출전합니다 (현재 ${going}명)`); renderSetup(); return; } }
+  { const cap = musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row), going = mustered(army).length; if (going > cap) { sfx.ui('error'); toast(`병사 ${cap}명까지 출전합니다 (현재 ${going}명)`); renderSetup(); return; } }
   requestLock(); // 전투 시작 클릭의 사용자 제스처 안에서 기본 마우스 가두기
   inkCover(() => {
     chargeTold = false; throwTold = false; bossTold.clear();
@@ -5362,7 +5365,7 @@ function startTutorial() {
 
 function startTutorialBattle(place = escapeBattle) {
   escapeBattle = place;
-  escapePhase = 'select';
+  escapeEnter('select', false);
   escapeHarborAt = 0;
   practiceStage = null;
   demo = false;
@@ -5391,6 +5394,8 @@ function startTutorialBattle(place = escapeBattle) {
 }
 
 function tutorialEnd(won: boolean) {
+  practiceGuard(900);
+  escapeHold = false;
   fighting = false;
   const harbor = escapeBattle === 'harbor';
   const message = !won ? '대장님, 다시 대열을 갖추고 밀려오는 약탈병을 막읍시다.'
@@ -5748,7 +5753,17 @@ $('retreat-title').onclick = async () => {
   showTitle();
 };
 // All Escape tutorial stages share one portrait and one visual input demonstration.
+let practiceSaid = '', practiceGuardUntil = 0;
+/** 화면이 막 바뀐 순간의 연타: a click left over from the screen before never presses what has just come up under it. */
+const practiceGuard = (ms = 700) => { practiceGuardUntil = performance.now() + ms; };
+window.addEventListener('click', (e) => {
+  if (performance.now() >= practiceGuardUntil || $('practice-guide').hidden || (e.target as Element | null)?.closest?.('#settings, #practice-skip, #coach-exit')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true);
 function practiceHint(message: string, focus: string, target?: string | (() => GuideGesture | undefined)) {
+  if (!$('practice-guide').hidden && document.body.dataset.tut !== focus) practiceGuard();
+  const again = !$('practice-guide').hidden && practiceSaid === message && typeof target === 'string'; // the same word again: the mark stays as it is
+  practiceSaid = message;
   tutFocus(focus);
   $('practice-step').textContent = '부관';
   $('practice-text').textContent = message;
@@ -5759,11 +5774,9 @@ function practiceHint(message: string, focus: string, target?: string | (() => G
   measureGuide();
   requestAnimationFrame(measureGuide);
   practicePointer ??= new TutorialPointer();
+  if (again) return;
   if (typeof target === 'function') practicePointer.show(target);
-  else if (target) practicePointer.show(() => {
-    const from = guidePoint(target);
-    return from && { from };
-  });
+  else if (target) practicePointer.show(() => guideTarget(target));
   else practicePointer.hide();
 }
 
@@ -5773,12 +5786,14 @@ const measureGuide = () => {
 window.addEventListener('resize', measureGuide);
 
 function hidePracticeGuide() {
+  escapeHold = false;
   $('practice-guide').hidden = true;
   document.body.classList.remove('tut-guide');
   practicePointer?.hide();
 }
 
 function practiceMap() {
+  practiceGuard();
   showMap();
   practiceHint(escapeMapHint(army.route.row), 'map', '#route .place.open');
 }
@@ -5819,9 +5834,9 @@ function showEscapeStop(place: Place, resultText: string) {
   $<HTMLButtonElement>('leave').disabled = false;
   practiceHint(place.stock ? message : `${resultText} 대장님, 계속 가시지요.`, 'stop',
     place.stock ? () => { // a choice first, then its 결정 button
-      const at = guidePoint(document.querySelector('#village-hire .evb-card.picked') ? '#village-hire .evb-go' : '#village-hire .evb-card');
-      return at && { from: at };
+      return guideTarget(document.querySelector('#village-hire .evb-card.picked') ? '#village-hire .evb-go' : '#village-hire .evb-card');
     } : '#leave');
+  practiceGuard();
 }
 
 function escapeRosterReady() {
@@ -5853,20 +5868,40 @@ function escapeBattleHint() {
   };
   const touch = coarse && escapePhase === 'select';
   const text = touch ? '대장님, 아래 부대 카드를 눌러 병사들을 선택하십시오.' : actions[escapePhase].replace('우클릭', coarse ? '터치' : '우클릭');
-  practiceHint(text, 'battle', escapePhase === 'fight' ? undefined : escapeGesture);
+  practiceHint(escapeLost ? `대장님, 먼저 병사들을 다시 선택하십시오. ${coarse ? '아래 부대 카드를 누르면' : '드래그하면'} 됩니다.` : text, 'battle', escapePhase === 'fight' ? undefined : escapeGesture);
+}
+
+/** The next lesson given: what it needs of the field is set going only now. */
+function escapeEnter(phase: typeof escapePhase, say = true) {
+  escapePhase = phase;
+  escapeShownAt = performance.now();
+  escapeDone = escapeHold = escapeLost = false;
+  escapeNextAt = 0;
+  if (!say) { escapeEarly = false; return; }
+  if (phase === 'attack' || phase === 'fight' && escapeBattle === 'harbor') battle.nextWave = battle.t + 1.1;
+  if (phase === 'fight' && escapeBattle === 'harbor') { escapeHarborAt = battle.t + 28; view.boardStart(battle.t); }
+  escapeBattleHint();
+  if (phase === 'move' && escapeEarly) { escapeEarly = false; escapeDone = true; } // already sent off while being praised
+}
+const ESCAPE_READ = 2600, ESCAPE_PRAISE = 1500, ESCAPE_WALK = 6000;
+/** The lesson is learnt: said so, and the next comes after a breath. */
+function escapeLearnt(said: string) {
+  escapeNextAt = Math.max(performance.now() + ESCAPE_PRAISE, escapeShownAt + ESCAPE_READ);
+  practiceHint(said, 'battle');
 }
 
 function escapeGesture(): GuideGesture | undefined {
   const living = allies();
   if (!living.length) return;
-  if (escapePhase === 'select') {
+  if (escapePhase === 'select' || escapeLost) {
     if (coarse) {
       const from = guidePoint('#cards .uc:not(.all)');
       return from && { from };
     }
     const points = living.map(u => view.screenOf(u));
-    const from = { x: Math.min(...points.map(p => p.x)) - 16, y: Math.min(...points.map(p => p.y)) - 18 };
-    const to = { x: Math.max(...points.map(p => p.x)) + 16, y: Math.max(...points.map(p => p.y)) + 16 };
+    const from = { x: Math.min(...points.map(p => p.x)) - 46, y: Math.min(...points.map(p => p.y)) - 56 };
+    const to = { x: Math.max(...points.map(p => p.x)) + 46, y: Math.max(...points.map(p => p.y)) + 34 };
+    if (from.x < 0 || from.y < 0 || to.x > innerWidth || to.y > innerHeight) return; // the camera still on its way to them
     return { from, to, box: true };
   }
   if (escapePhase === 'attack') {
@@ -5880,9 +5915,26 @@ function escapeGesture(): GuideGesture | undefined {
 
 function escapeBattleTick() {
   if (!tutorial || battle.phase === 'over') return;
-  if (escapePhase === 'select' && view.selected.size) {
-    escapePhase = 'move';
-    escapeBattleHint();
+  const now = performance.now();
+  if (escapeNextAt) {
+    if (now >= escapeNextAt) escapeEnter(escapePhase === 'select' ? 'move' : escapePhase === 'move' && escapeBattle === 'gate' ? 'attack' : 'fight');
+  } else if (escapePhase === 'select') {
+    if (view.selected.size) escapeLearnt('잘하셨습니다, 대장님. 금색 원이 켜진 병사들이 명령을 기다립니다.');
+  } else if (escapePhase === 'move' && escapeDone) { // once they have got there (or walked long enough)
+    const us = allies(), x = us.reduce((n, u) => n + u.x, 0) / (us.length || 1), z = us.reduce((n, u) => n + u.z, 0) / (us.length || 1);
+    if (!escapeStill.since) escapeStill = { at: now, x, z, since: now };
+    else if (now - escapeStill.at > 500) {
+      const moved = Math.hypot(x - escapeStill.x, z - escapeStill.z);
+      if ((moved < 0.12 && now - escapeStill.since > 1200) || now - escapeStill.since > ESCAPE_WALK) escapeLearnt('좋습니다, 대장님. 병사들이 자리를 잡았습니다.');
+      else escapeStill = { ...escapeStill, at: now, x, z };
+    }
+  } else if (escapePhase !== 'fight') {
+    if (escapeLost !== !view.selected.size) { escapeLost = !view.selected.size; escapeBattleHint(); } // let go of them: chosen again first
+    // 공격을 배우기 전에 싸움이 끝나지 않게: the field holds still once the foe is near, until the order is given
+    if (escapePhase === 'attack' && !escapeHold) {
+      const us = allies();
+      escapeHold = battle.units.some((f) => f.side === 'enemy' && !f.fallen && f.rising <= 0 && us.some((u) => Math.hypot(u.x - f.x, u.z - f.z) < 4.5));
+    }
   }
   if (escapeBattle === 'harbor' && escapeHarborAt) {
     const seconds = Math.max(0, Math.ceil(escapeHarborAt - battle.t));
@@ -5893,15 +5945,13 @@ function escapeBattleTick() {
 
 function escapeOrder(foe: boolean) {
   if (!tutorial || !view.selected.size) return;
-  if (escapePhase === 'move') {
-    const harbor = escapeBattle === 'harbor';
-    escapePhase = harbor ? 'fight' : 'attack';
-    battle.nextWave = battle.t + 1.1;
-    if (harbor) { escapeHarborAt = battle.t + 28; view.boardStart(battle.t); }
-    escapeBattleHint();
+  if (escapeNextAt) { if (escapePhase === 'select') { escapeEarly = true; escapeStill.since = 0; } return; }
+  if (escapePhase === 'move' && !escapeDone) {
+    escapeDone = true; escapeStill.since = 0;
+    practicePointer?.hide();
   } else if (escapePhase === 'attack' && foe) {
-    escapePhase = 'fight';
-    escapeBattleHint();
+    escapeHold = false;
+    escapeLearnt('바로 그것입니다, 대장님! 병사들이 약탈병에게 달려듭니다.');
   }
 }
 
@@ -6996,7 +7046,7 @@ function frame(now: number) {
     if (bossCine) { $('hud').classList.add('cinematic'); document.body.classList.add('boss-cine'); document.body.append(bossSkip); }
     else { document.body.classList.remove('boss-cine'); bossSkip.remove(); if (!landingPlaying && !marchPlaying && !tourPlaying) $('hud').classList.remove('cinematic'); }
   }
-  const scale = (!fighting || paused || view.showing ? 0 : boxing || dragging ? BATTLE.slowMo : 1) * BATTLE.tempo * held * view.finisherScale; // 보스 입장: the fight holds still
+  const scale = (!fighting || paused || escapeHold || view.showing ? 0 : boxing || dragging ? BATTLE.slowMo : 1) * BATTLE.tempo * held * view.finisherScale; // 보스 입장: the fight holds still
   if (demo) { // the title screen's battle: no toasts or results; a fresh one a little after it ends
     step(battle, real * BATTLE.tempo * held);
     view.orbit(real * 0.12);

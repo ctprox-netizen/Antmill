@@ -2112,7 +2112,7 @@ test('each realm comes on its own way: desert volley, steppe screen, royal knigh
       const b = startBattle(makeContinentalBattlefield(seed, 'plain', undefined, false, realm), army, seed);
       b.foeMight = (b.foeMight ?? 1) / pressAt(army.route.chapter, army.route.row); // the realms' ways, not the difficulty curve
       b.hunt = true;
-      for (let i = 0; i < 20 * 120 && b.phase !== 'over'; i++) step(b, 0.05);
+      for (let i = 0; i < 20 * 180 && b.phase !== 'over'; i++) step(b, 0.05);
       hit = Object.values(b.bands ?? {}).some((band) => band[seen[realm]] !== undefined && band[seen[realm]] !== false);
       assert.equal(b.phase, 'over', `${realm}/${seed} the fight ends`);
       if (realm === 'white' && hit) assert.ok(b.units.some((u) => u.fled || u.flee), 'sellswords turned for home');

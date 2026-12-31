@@ -1189,22 +1189,22 @@ export const foePower = (k: UnitKind, tier: number) => (treeKind(k) ? (UNITS[k].
 export const foeRealm = (k: UnitKind): Realm | null => LINE_OF.get(k)?.realm ?? (Object.keys(FOE_TREES) as Realm[]).find((r) => { const t = FOE_TREES[r]; return t.root === k || t.zero === k || t.boss === k || t.specials.includes(k); }) ?? null;
 export type Field = 'coast' | 'plain' | 'openfield' | 'meadow' | 'pass' | 'forest' | 'marsh' | 'town';
 // crowd: how many more of the dead rise there (open ground favours the army's shooters, so the plain gets more)
-export const FIELDS: Record<Field, { name: string; note: string; trees: number; crowd?: number; muster?: number; mix: Partial<Record<UnitKind, number>> }> = {
+export const FIELDS: Record<Field, { name: string; note: string; trees: number; crowd?: number; mix: Partial<Record<UnitKind, number>> }> = {
   coast: { name: '해안', note: '언덕과 해안. 고지 확보', trees: 0.12,
     mix: { charger: 0.25, shieldSkel: 0.2, archerSkel: 0.15, armoredSkel: 0.12, spearSkel: 0.1, shaman: 0.04 } },
-  plain: { name: '평원', note: '넓고 평탄한 땅. 기병 돌격에 유리', trees: 0.04, crowd: 1.15, muster: 1,
+  plain: { name: '평원', note: '넓고 평탄한 땅. 기병 돌격에 유리', trees: 0.04, crowd: 1.05,
     mix: { charger: 0.45, shieldSkel: 0.1, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.04 } },
-  openfield: { name: '대초원', note: '언덕 없는 완전한 개활지. 기병 최적', trees: 0.01, crowd: 1.2, muster: 1,
+  openfield: { name: '대초원', note: '언덕 없는 완전한 개활지. 기병 최적', trees: 0.01, crowd: 1.1,
     mix: { charger: 0.4, shieldSkel: 0.12, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.064 } },
   meadow: { name: '구릉 초원', note: '완만한 낮은 구릉과 넓은 초지', trees: 0.08, crowd: 1.05,
     mix: { charger: 0.3, shieldSkel: 0.15, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.064 } },
-  pass: { name: '고개', note: '좁은 길목. 방패·궁수 많음', trees: 0.08, muster: -1,
+  pass: { name: '고개', note: '좁은 길목. 방패·궁수 많음', trees: 0.08, crowd: 1.08,
     mix: { charger: 0.1, shieldSkel: 0.25, archerSkel: 0.15, armoredSkel: 0.08, spearSkel: 0.1, shaman: 0.048 } },
   forest: { name: '숲', note: '울창한 나무가 시야와 기병 진격을 방해', trees: 0.65,
     mix: { charger: 0.2, shieldSkel: 0.15, archerSkel: 0.05, armoredSkel: 0.1, spearSkel: 0.05, shaman: 0.08 } },
-  marsh: { name: '습지', note: '넓은 진창과 얕은 물웅덩이. 기병 기동에 불리', trees: 0.02, crowd: 0.95, muster: -1,
+  marsh: { name: '습지', note: '넓은 진창과 얕은 물웅덩이. 기병 기동에 불리', trees: 0.02, crowd: 1.03,
     mix: { charger: 0.08, shieldSkel: 0.2, archerSkel: 0.08, armoredSkel: 0.12, spearSkel: 0.18, shaman: 0.064 } },
-  town: { name: '시가지', note: '골목전. 중갑병 많음', trees: 0.03, muster: -1,
+  town: { name: '시가지', note: '골목전. 중갑병 많음', trees: 0.03, crowd: 1.08,
     mix: { charger: 0.1, shieldSkel: 0.2, archerSkel: 0.1, armoredSkel: 0.18, spearSkel: 0.1, shaman: 0.048 } },
 };
 export const FIELD_LIST = Object.keys(FIELDS) as Field[];
@@ -1230,8 +1230,8 @@ export const fieldFor = (realm: Realm, roll: number): Field => {
  *  A step on landing in chapter 2, another once its 중간 목표 (GOAL.row) is behind. */
 export const GROWTH = {
   army: [0, 6, 10, 14, 18], // soldiers kept, on top of CAMPAIGN.armySize: 14 → 20 → 24
-  muster: [0, 3, 5, 6, 7], // soldiers in a fight, on top of CAMPAIGN.muster: 7 → 10 → 12
-  foes: [0, 0.3, 0.45, 0.5, 0.58], // the host, so a bigger fight is about as hard as the smaller one was
+  muster: [0, 2, 4, 6, 8], // soldiers in a fight, on top of CAMPAIGN.muster: 7 → 9 → 11 → 13 → 15, two more each step (then 20 in 4장)
+  foes: [0, 0.17, 0.33, 0.5, 0.65], // the host, so a bigger fight is about as hard as the smaller one was
 };
 export const growthStep = (chapter: number, row: number) => Math.max(0, (chapter - 1) * 2 - (row > GOAL.row ? 0 : 1));
 const grown = (list: number[], n: number) => list[Math.min(n, list.length - 1)];
@@ -1241,10 +1241,10 @@ export const capsAt = (chapter: number, row: number) => {
   return { army: CAMPAIGN.armySize + grown(GROWTH.army, n), muster: CAMPAIGN.muster + grown(GROWTH.muster, n) };
 };
 export const foeGrowth = (n: number) => 1 + grown(GROWTH.foes, n);
-/** 출전: how many soldiers a field takes (open ground more, narrow less), on top of where the campaign stands */
-/** 부대 칸: how many squads a muster this big may form (2 at 7–9, 3 at 10–12, 4 from 13). */
-export const squadSlots = (muster: number) => muster >= 13 ? 4 : muster >= 10 ? 3 : 2;
-export const musterFor = (f: Field, chapter = 1, row = -1) => capsAt(chapter, row).muster + (chapter === 4 ? 0 : FIELDS[f].muster ?? 0);
+/** 부대 칸: how many squads a muster this big may form (2 at 7, 3 at 9–11, 4 from 13). */
+export const squadSlots = (muster: number) => muster >= 13 ? 4 : muster >= 9 ? 3 : 2;
+/** 출전: the same on every kind of ground (0.324.0): it only ever goes up as the campaign goes on. */
+export const musterFor = (_f: Field, chapter = 1, row = -1) => capsAt(chapter, row).muster;
 export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]); // fractional: rounded per field
 
 /** The route map of a chapter: steps of places to pick from, left to right, then the general alone. */
@@ -1898,7 +1898,7 @@ export const CAMPAIGN = {
   released: 4, // chapters an ordinary run plays (past 3장 the player may end the voyage there instead: Army.endAt3)
   chapterGold: 160, // between chapters: a purse for the road (enough for the bigger muster, see GROWTH), and the hurt are healed
   armySize: 14, // soldiers kept; heroes come on top
-  muster: 7, // soldiers that go into one fight (the rest wait at camp); FIELDS[f].muster moves it per field
+  muster: 7, // soldiers that go into one fight (the rest wait at camp)
   injury: 0.8, woundChance: 0.5, recoveryFought: 0.10, recoveryReserve: 0.30, // 부상: first fall has a 50% chance to wound and a 50% chance of no effect; a second fall while hurt is fatal
   startSoldiers: 3,
   startGold: 30, // a little in hand: the purse is filled by the first fights before the first village
