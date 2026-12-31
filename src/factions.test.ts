@@ -45,7 +45,7 @@ test('new cultures have complete reachable promotion trees and renderable animat
       for(const n of PROMOTIONS[k]??[]) { assert.equal(UNITS[n].tier!,UNITS[k].tier!+1);walk(n); }
     };
     walk(ORIGINS[o].recruit);
-    assert.equal(visited.size,o==='nomad'?12:13); // 사막: two kinds are climbed to no more
+    assert.equal(visited.size,12); // 사막: two kinds are climbed to no more, 습지: one
     assert.equal(Object.values(UNITS).filter(u=>u.origin===o).length,o==='nomad'?14:13);
     for(const k of visited) {
       const f=new Figure(k);

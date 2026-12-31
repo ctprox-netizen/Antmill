@@ -10,7 +10,8 @@ import { makeNeckRig } from './neckRig.ts';
 const GOLD = '#e8c14a', STEEL = '#c9ced6', DARK = '#2a2830', WOOD = '#7a5532', SKIN = '#e9c7a0', BONE = '#ede6d6';
 type Helm = 'bandana' | 'tricorn' | 'kettle' | 'great' | 'crest' | 'fur' | 'horned' | 'hood' | 'cap' | 'skull' | 'crown' | 'bare' | 'turban' | 'sallet' | 'spire';
 type Weapon = 'club' | 'anchor' | 'quarterstaff' | 'staff' | 'javelins' | 'swordbow' | 'spear' | 'pike' | 'axe' | 'bigaxe' | 'axes' | 'dagger' | 'daggers' | 'bow' | 'longbow' | 'crossbow' | 'sword' | 'greatsword' | 'mace' | 'scimitar' | 'scimitars' | 'warhammer' | 'drum' | 'banner' | 'halberd';
-interface Spec { kit?: 'siege' | 'shade' | 'rider'; // the last tier-4 kinds' own gear: 공성석궁병, 그림자 칼날, 정예 기마궁수
+interface Spec { maul?: 'block' | 'beak'; // 산악 망치: 전투망치병's square block, 갑옷 파쇄병's great head with an armour-piercing beak
+  kit?: 'siege' | 'shade' | 'rider'; // the last tier-4 kinds' own gear: 공성석궁병, 그림자 칼날, 정예 기마궁수
   isle?: 'crow' | 'sail'; stripes?: boolean; harpoon?: boolean; billhook?: boolean; crownMark?: boolean; horseMelee?: 'sword' | 'scimitar' | 'axe'; /* 궁기병: the blade slung on its back, drawn once the quiver is spent */ body: string; trim: string; helm: Helm; weapon: Weapon; shield?: 'kite' | 'round' | 'tower' | 'spiked' | 'buckler' | 'rect'; cape?: string; gold?: boolean; size: number; horse?: string; barding?: boolean; plume?: string; house?: string;
   metal?: string; // helm and blade colour, in place of steel (the iron kingdom's blackened iron)
   sash?: string; veil?: string; // 남방: a cloth sash at the waist, a cloth across the face
@@ -127,8 +128,8 @@ Object.assign(SPECS, {
   shieldbearer: { body: '#8a6a48', trim: '#5c4330', helm: 'horned', weapon: 'axe', shield: 'round', cape: '#8a5a2b', size: 0.78, helmMetal: '#7d7670' },
   ironclad: { body: '#6a6d74', trim: '#3c3e44', helm: 'great', weapon: 'axe', shield: 'round', cape: '#7a7d84', gold: true, size: 0.86, helmMetal: '#7d7670' },
   ironwall: { body: '#4a4c52', trim: '#2a2c30', helm: 'horned', weapon: 'axe', shield: 'tower', cape: '#2a2c30', gold: true, size: 0.95, helmMetal: '#7d7670' },
-  hammerer: { body: '#75402f', trim: '#48251d', helm: 'horned', weapon: 'bigaxe', cape: '#9b5738', gold: true, size: 0.88, helmMetal: '#7d7670' },
-  armorBreaker: { body: '#55565c', trim: '#292a30', helm: 'great', weapon: 'bigaxe', cape: '#8b3429', gold: true, size: 0.96, helmMetal: '#7d7670' },
+  hammerer: { body: '#75402f', trim: '#48251d', helm: 'horned', weapon: 'warhammer', maul: 'block', cape: '#9b5738', gold: true, size: 0.88, helmMetal: '#7d7670' },
+  armorBreaker: { body: '#55565c', trim: '#292a30', helm: 'great', weapon: 'warhammer', maul: 'beak', cape: '#8b3429', gold: true, size: 0.96, helmMetal: '#7d7670' },
   slinger: { body: '#9a7448', trim: '#62472d', helm: 'fur', weapon: 'javelins', cape: '#b58a54', size: 0.74 },
   stoneSlinger: { body: '#7a5b3b', trim: '#493521', helm: 'horned', weapon: 'javelins', cape: '#c28c4e', gold: true, size: 0.82, helmMetal: '#7d7670' },
   woodsman: { body: '#5d8a4a', trim: '#3c5c30', helm: 'cap', weapon: 'dagger', size: 0.68 },
@@ -885,6 +886,23 @@ function build(s: Spec) {
     shape(w, new THREE.CylinderGeometry(0.024, 0.028, 0.14, 6), '#3a2a1c', 0, -0.04); // the grip
     const pommel = shape(w, new THREE.BoxGeometry(0.05, 0.05, 0.04), s.gold ? GOLD : '#6a3a1a', 0.015, -0.12); pommel.rotation.z = 0.5;
   };
+  // 산악 망치: a head far wider than any axe blade, thick from every side, so it never reads as the 양손도끼
+  const maul = (to: THREE.Object3D) => {
+    const beak = s.maul === 'beak', iron = beak ? '#5d626c' : '#9a9ea6', face = beak ? '#c9ced6' : '#d3d6da', y = 0.84;
+    shape(to, new THREE.CylinderGeometry(0.034, 0.038, 1.2, 6), '#4a3020', 0, 0.3);
+    for (const g of [-0.02, 0.1]) shape(to, new THREE.CylinderGeometry(0.045, 0.045, 0.05, 6), '#2a1a12', 0, g); // leather where the hands go
+    shape(to, new THREE.BoxGeometry(0.2, 0.22, beak ? 0.26 : 0.38), iron, 0, y, beak ? 0.06 : 0);
+    for (const d of beak ? [1] : [-1, 1]) { // the striking faces: flared plates, bright from use
+      const z = beak ? 0.06 : 0, half = beak ? 0.13 : 0.19;
+      shape(to, new THREE.BoxGeometry(0.27, 0.29, 0.085), iron, 0, y, z + d * (half + 0.03));
+      shape(to, new THREE.BoxGeometry(0.23, 0.25, 0.03), face, 0, y, z + d * (half + 0.08));
+    }
+    if (beak) {
+      shape(to, new THREE.ConeGeometry(0.1, 0.38, 4).rotateX(-Math.PI / 2), face, 0, y - 0.02, -0.24).rotation.x = 0.16; // hooked a little down
+      shape(to, new THREE.ConeGeometry(0.05, 0.2, 4), face, 0, y + 0.2);
+    }
+    for (const g of beak ? [0.02] : [-0.08, 0.08]) shape(to, new THREE.BoxGeometry(0.225, 0.245, 0.045), GOLD, 0, y, g);
+  };
   // 전투 망치: a long haft, a square iron head with a spike behind
   const warhammer = (to: THREE.Object3D) => {
     const w = new THREE.Group(); w.rotation.z = -0.3; to.add(w);
@@ -1034,6 +1052,7 @@ function build(s: Spec) {
     case 'scimitar': scimitar(handR); break;
     case 'scimitars': scimitar(handR); scimitar(handL); break;
     case 'warhammer': {
+      if (s.maul) { maul(gripWeapon ?? handR); break; }
       if (!gripWeapon) { warhammer(handR); break; }
       shape(gripWeapon, new THREE.CylinderGeometry(.033, .033, 1.15, 6), '#3a2a1c', 0, .30);
       shape(gripWeapon, new THREE.BoxGeometry(.17, .17, .31), metal, 0, .85, .06);
@@ -1988,7 +2007,7 @@ export class Figure {
       const f: Fidget[] = ['lookback', 'shuffle'];
       if (!dead && !this.spec.horse) f.push('stretch');
       if (w === 'spear' || w === 'pike' || w === 'staff') f.push('plant');
-      if (w === 'sword' || w === 'mace' || w === 'axe' || w === 'bigaxe' || w === 'greatsword' || w === 'axes' || w === 'dagger' || w === 'daggers') f.push('shoulder');
+      if (w === 'sword' || w === 'mace' || w === 'axe' || w === 'bigaxe' || w === 'warhammer' || w === 'greatsword' || w === 'axes' || w === 'dagger' || w === 'daggers') f.push('shoulder');
       if (this.shield) f.push('shield');
       if (w === 'bow' || w === 'longbow' || w === 'swordbow') f.push('string');
       if (w === 'crossbow') f.push('check');
@@ -2587,7 +2606,7 @@ export class Figure {
       body.rotation.x += st * 0.08;
       sy *= 1 - st * 0.012;
       const weapon = this.spec.backSword && this.great ? 'greatsword' : this.spec.weapon;
-      const heavy = weapon === 'axe' || weapon === 'bigaxe' || weapon === 'axes' || weapon === 'greatsword' || weapon === 'halberd';
+      const heavy = weapon === 'axe' || weapon === 'bigaxe' || weapon === 'warhammer' || weapon === 'axes' || weapon === 'greatsword' || weapon === 'halberd';
       const polearm = weapon === 'spear' || weapon === 'pike' || weapon === 'staff';
       if (!this.ranged) {
         // Polearms stay extended to control distance; heavy weapons sit lower and load the rear shoulder.

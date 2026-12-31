@@ -1403,6 +1403,9 @@ function foeViewToggle(): HTMLElement {
     ally ? '아군으로 쓸 때' : '적으로 만날 때');
   return el('div', { className: 'foe-view-toggle' }, el('small', {}, '병종 트리 보기'), el('div', { className: 'seg' }, pick(false), pick(true)));
 }
+/** 도감 in 개발자 모드: everything laid open. Only what is shown: the record of what was really found is not touched. */
+const codexSeen = <T extends Record<string, number>>(seen: T, all: readonly string[]) =>
+  developerUnlocked ? { ...Object.fromEntries(all.map((k) => [k, 1])), ...seen } as Record<string, number> : seen;
 /** 적 세력 플레이어블 shown at all: 승천 3 won once (or 개발자 모드); before it nothing tells of it. */
 const foesShown = () => developerUnlocked || foeSlots(clearedLevel()) > 0;
 let foeAsAlly = false; // 적군 병종: the same realm's button pressed again shows its host as the army would raise it (적 세력 플레이어블)
@@ -1589,7 +1592,7 @@ function renderCodex() {
       el('div', { className: 'skill-grid' }, ...wounds.map((w) => el('div', { className: 'skill-entry trait-entry wound' }, el('b', {}, WOUNDS[w].name), el('p', {}, WOUNDS[w].note), el('p', { className: 'who' }, el('em', {}, '흉터'), TRAITS[WOUNDS[w].scar].name)))));
   } else if (codexTab === 'relics') {
     // every relic: those ever taken on this device show what they are, the rest only their shape
-    const seen = seenRelics(localStorage);
+    const seen = codexSeen(seenRelics(localStorage), RELIC_POOL);
     const found = RELIC_POOL.filter((r) => seen[r]).length;
     $('codex-hint').textContent = `발견 ${found}/${RELIC_POOL.length}`;
     $('codex-body').replaceChildren(...([1, 2, 3, 4] as const).flatMap((t) => {
@@ -1619,7 +1622,7 @@ function renderCodex() {
   } else if (codexTab === 'equipment') {
     const old = load(localStorage)?.army;
     if (old) for (const id of EQUIPMENT_LIST) if ((old.equipmentInventory?.[id] ?? 0) > 0 || [...old.soldiers,...old.heroes].some((x) => x.equipment === id)) noteEquipment(localStorage, id);
-    const seen = seenEquipment(localStorage);
+    const seen = codexSeen(seenEquipment(localStorage), EQUIPMENT_LIST);
     $('codex-hint').textContent = `발견 ${EQUIPMENT_LIST.filter((id) => seen[id]).length}/${EQUIPMENT_LIST.length}`;
     $('codex-body').className = 'codex relic-book gear-codex';
     $('codex-body').replaceChildren(...([1, 2, 3, 4] as const).flatMap((t) => {
@@ -1649,8 +1652,8 @@ function renderCodex() {
     $('codex-hint').textContent = '';
     $('codex-body').className = 'codex units foes';
     fold.replaceChildren(...codexRealmOrder().map((r) =>
-      el('button', { className: !crownCodex && r === foeRealm ? (foeAsAlly ? 'on ally-view' : 'on') : '', onpointerenter: () => warmCodex(`r:${r}`), onclick: () => { foeAsAlly = foesShown() && !crownCodex && foeRealm === r && (FOE_PEOPLES as readonly string[]).includes(r) ? !foeAsAlly : false; crownCodex = false; foeRealm = r; renderCodex(); }, title: foesShown() && (FOE_PEOPLES as readonly string[]).includes(r) ? '한 번 더 누르면 아군 기준 병종 트리' : '' }, crest(r, 'tab-crest'), REALMS[r].foe, ...(!crownCodex && r === foeRealm && foeAsAlly ? [el('em', { className: 'as-ally' }, '아군')] : []))), ...(army?.developerMode ? [el('button', { className: crownCodex ? 'on' : '', onclick: () => { crownCodex = true; renderCodex(); } }, crest('crown', 'tab-crest'), COAST_ENEMY_FACTION.name)] : []));
-    if (crownCodex && army?.developerMode) {
+      el('button', { className: !crownCodex && r === foeRealm ? (foeAsAlly ? 'on ally-view' : 'on') : '', onpointerenter: () => warmCodex(`r:${r}`), onclick: () => { foeAsAlly = foesShown() && !crownCodex && foeRealm === r && (FOE_PEOPLES as readonly string[]).includes(r) ? !foeAsAlly : false; crownCodex = false; foeRealm = r; renderCodex(); }, title: foesShown() && (FOE_PEOPLES as readonly string[]).includes(r) ? '한 번 더 누르면 아군 기준 병종 트리' : '' }, crest(r, 'tab-crest'), REALMS[r].foe, ...(!crownCodex && r === foeRealm && foeAsAlly ? [el('em', { className: 'as-ally' }, '아군')] : []))), ...(developerUnlocked ? [el('button', { className: crownCodex ? 'on' : '', onclick: () => { crownCodex = true; renderCodex(); } }, crest('crown', 'tab-crest'), COAST_ENEMY_FACTION.name)] : []));
+    if (crownCodex && developerUnlocked) {
       $('codex-body').replaceChildren(el('div',{className:'foe-board'},el('div',{className:'tree'},el('div',{className:'kids'},...Object.values(COAST_ENEMY_TYPES).map(({kind,power})=>el('div',{className:'br'},el('button',{className:'tnode own foe-node',type:'button',onclick:()=>unitCard(kind,power,COAST_ENEMY_FACTION.name,portrait(kind,0,2.4),$('codex'))},el('img',{src:portrait(kind,0,2.4),alt:''}),el('b',{},UNITS[kind].name),el('small',{},`${UNITS[kind].tier}티어`))))))));
       fitCodexTree(); requestAnimationFrame(fitCodexTree); return;
     }
@@ -3169,7 +3172,7 @@ function ensureVillageEquipmentStock(v: Place) {
  if (hasOp(army, 'smith')) ensureVillageEquipmentStock(v); // and the smith's extra piece
 }
 function showVillage(v: Place) {
-  if (army.offer?.length) return showSpoils(); // 정예 전리품을 고르기 전에는 마을로 돌아가지 않음
+  if (spoilsDue()) return showSpoils(); // 전리품(정예·보스·일반 전투)을 고르기 전에는 마을로 돌아가지 않음
   document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove();
   ensureVillageEquipmentStock(v);
   show('village');

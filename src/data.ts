@@ -425,7 +425,7 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   nomadBow: ['nomadComposite', 'nomadHorseBow'],
   nomadHorseBow: ['nomadEliteHorseBow'],
   marshRecruit: ['marshBill', 'marshMace', 'marshSling'],
-  marshBill: ['marshGlaive', 'marshPike'],
+  marshBill: ['marshGlaive'],
   marshGlaive: ['marshReaper'],
   marshMace: ['marshVeteranMace', 'marshSpearShield'],
   marshVeteranMace: ['marshGuard'],
@@ -434,9 +434,9 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   conscript: ['spearman', 'swordsman', 'crossbow'],
   spearman: ['pikeman', 'lancer'],
   pikeman: ['phalanx'],
-  swordsman: ['guardsman', 'javelineer'],
+  swordsman: ['guardsman'],
   lancer: ['knight'],
-  crossbow: ['arbalest', 'repeater', 'paviseGuard'],
+  crossbow: ['arbalest', 'paviseGuard'],
   arbalest: ['siegeArbalest'],
   highlander: ['axeman', 'shieldbearer', 'slinger'],
   axeman: ['warlord', 'axethrower', 'hammerer'],
@@ -467,8 +467,8 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
 export const promoteXp = (k: UnitKind) => (isHouse(UNITS[k].origin) ? NOBLE_XP : [0, 40, 100, 200])[UNITS[k].tier ?? 1];
 /** 귀족: they join at tier 2 or 3 and climb faster (2→3 at 60, not 100); tier 3 is their last. */
 export const NOBLE_XP = [0, 0, 60];
-/** Kinds no one climbs to any more (the tree was drawn anew, 0.323): kept for old runs, never shown as a way up. */
-export const RETIRED_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['nomadGuard', 'nomadEliteBow']);
+/** Kinds no one climbs to any more (the tree was drawn anew, 0.323; each people twelve kinds since): kept for old runs, never shown as a way up. */
+export const RETIRED_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['nomadGuard', 'nomadEliteBow', 'marshPike', 'repeater', 'javelineer']);
 /** A soldier's kind whose line ends at tier 3: reached sooner, and it can still grow into 숙련 ★. Never a 귀족. */
 export const finalKind = (k: UnitKind) => !!UNITS[k].origin && !isHouse(UNITS[k].origin) && UNITS[k].tier === 3 && !PROMOTIONS[k];
 /** What one step up costs: a line that ends at tier 3 is reached sooner. */

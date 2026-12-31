@@ -78,6 +78,7 @@ test('병종 트리: 4티어 stays what the documents settled, and a kind no one
   const climbed = new Set(Object.values(PROMOTIONS).flat());
   for (const k of RETIRED_KINDS) { assert.ok(!climbed.has(k), k); assert.ok(U[k].hp > 0, k); }
   for (const o of PEOPLES) assert.equal([...climbed].filter((k) => U[k!].origin === o && U[k!].tier === 4).length, 3, `${o}: three tier-4 kinds`);
+  for (const o of PEOPLES) assert.deepEqual([1, 2, 3, 4].map((t) => (Object.keys(U) as (keyof typeof U)[]).filter((k) => U[k].origin === o && U[k].tier === t && !RETIRED_KINDS.has(k)).length), [1, 3, 5, 3], `${o}: twelve kinds`);
   const { newArmy, nextXp, promotions } = await import('./army.ts'), { save, load } = await import('./save.ts');
   const army = newArmy(1, ['nomadGuard', 'nomadEliteBow', 'lancer', 'horseArcher', 'nomadComposite'], 5); // each by the way it climbed before
   for (const s of army.soldiers) s.xp = 300;
@@ -140,4 +141,19 @@ test('새 4티어의 기술: the bolt goes through to those behind, a kill quick
     const foe = addUnitAt(b, 'enemy', 'shieldSkel', me.x + 1.2, me.z, 50); me.arrows = 0;
     let away = false; for (let i = 0; i < 80 && !away; i++) { foe.stun = 99; step(b, 0.05); away = !!me.citadelSword && !!me.wheelPhase && foe.hp === foe.maxHp; }
     assert.ok(away, 'it rides clear with the blade out, not a blow struck yet'); }
+});
+
+test('습지 장창병·해안 연노병·해안 투창병: no new run climbs to them; a kept one still learns its ★, keeps it, and its weapon still counts', async () => {
+  const { newArmy, nextXp, promotions, reachOf, settle } = await import('./army.ts'), { save, load } = await import('./save.ts'), { MASTERY } = await import('./data.ts'), { targetsOf } = await import('./doctrine.ts');
+  const cut = ['marshPike', 'repeater', 'javelineer'] as const, reach = reachOf(['conscript', 'marshRecruit']);
+  for (const k of cut) assert.ok(!reach.includes(k), k);
+  assert.ok(!reachOf(['conscript']).some((k) => targetsOf(k).includes('throw')), 'the coast alone is offered no 투척 교리');
+  const army = newArmy(1, [...cut, ...cut], 5), m = new Map<string, string>();
+  army.soldiers.forEach((s, i) => { s.star = i < 3 || undefined; s.xp = 0; });
+  const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  save(store, army, 'map'); const back = load(store)!.army;
+  assert.deepEqual(back.soldiers.map((s) => [s.kind, !!s.star, promotions(s).length, nextXp(s)]), [...cut.map((k) => [k, true, 0, 0]), ...cut.map((k) => [k, false, 0, MASTERY.xp])]);
+  settle(back, { won: true, kills: new Map(), xp: new Map(back.soldiers.map((s) => [s.id, MASTERY.xp])), heroKills: new Map(), fallen: [], fallenHeroes: [] }, false);
+  assert.ok(back.soldiers.every((s) => s.star));
+  assert.ok(reachOf(back.soldiers.map((s) => s.kind)).some((k) => targetsOf(k).includes('throw')));
 });

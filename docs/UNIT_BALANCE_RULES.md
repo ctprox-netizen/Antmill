@@ -80,7 +80,7 @@
 [헌장의 부족 전문 분야](GAME_DESIGN_PILLARS.md)를 승급의 깊이로 옮긴다.
 
 - **전문 분야는 4티어까지** 이어지고, **보조 분야는 3티어에서 숙련 ★로 완성**한다.
-- 4티어는 부족마다 **3종**이다. 늘리려면 기존 4티어 하나를 대신한다.
+- 부족마다 **12종**이다: 1티어 1종, 2티어 3종, 3티어 5종, 4티어 3종(2026-12-31 사용자 결정). 늘리려면 같은 티어의 기존 병종 하나를 대신한다.
 - 예외는 둘이다. 숲의 수호자는 숲에 앞줄을 맡을 병종이 필요해 남기고, 사막 낙타기수는 기동전에 맞아 남긴다.
 
 표시: ◎ 대표, ✚ 새 병종, ↪ 승급 경로 변경(구현됨).
@@ -94,11 +94,8 @@
 │  └ 창기병 lancer ↪(검방병에서) ── 중기병 knight
 ├ 석궁병 crossbow
 │  ├ 중석궁병 arbalest ── 공성석궁병 ✚
-│  ├ 연노병 repeater
 │  └ 방패 석궁병 paviseGuard
-└ 검방병 swordsman
-   ├ 근위병 guardsman
-   └ 투창병 javelineer
+└ 검방병 swordsman ── 근위병 guardsman
 
 산악 징집병 highlander
 ├ 도끼병 axeman
@@ -118,9 +115,7 @@
 └ 숲의 전사 forestWarrior ── 대검병 greatsword ── 숲의 수호자 forestGuardian
 
 습지 징집병 marshRecruit
-├ 갈고리창병 marshBill
-│  ├ 언월도병 marshGlaive ── 장병기 수호병 marshReaper ◎
-│  └ 장창병 marshPike
+├ 갈고리창병 marshBill ── 언월도병 marshGlaive ── 장병기 수호병 marshReaper ◎
 ├ 철퇴방패병 marshMace
 │  ├ 중철퇴병 marshVeteranMace ── 철갑수호병 marshGuard
 │  └ 방패창병 marshSpearShield ── 거목방패병 marshTowerShield
@@ -138,7 +133,15 @@
    └ 쌍곡도병 nomadTwin
 ```
 
-- **새 승급을 막는 병종:** 사막 정예궁병 `nomadEliteBow`, 중갑방패병 `nomadGuard`. 병종은 지우지 않으며, 이미 가진 병사는 그대로 둔다.
+- **새 승급을 막는 병종:** 사막 정예궁병 `nomadEliteBow`, 중갑방패병 `nomadGuard`, 습지 장창병 `marshPike`, 해안 연노병 `repeater`, 해안 투창병 `javelineer`. 병종은 지우지 않는다. 이미 가진 병사는 능력과 ★을 유지하고, 아직 ★이 없는 3티어는 전처럼 ★까지 자란다.
+- **세 병종을 뺀 이유(2026-12-31 사용자 결정, 미배포):** 해안과 습지만 3티어가 7종과 6종으로 많았다.
+
+| 뺀 병종 | 겹치던 것 | 이어받는 병종 | 사라지는 것 |
+|---|---|---|---|
+| 습지 장창병 | 해안 장창병과 능력치·기능이 거의 같음 | 돌격 저지는 `marshSpearShield` | 습지의 가장 긴 창 |
+| 해안 투창병 | 투창은 사막의 전문 분야 | 사막 투창병 계열 | 해안의 투척. 검방병은 한 길만 남음 |
+| 해안 연노병 | 가벼운 적을 빠르게 쏘는 역할이 숲·사막 활과 겹침 | `hunter`, `nomadBow` | 석궁 연사 |
+
 - **숙련 ★이 바뀌는 병종:** 4티어가 생기는 `arbalest`, `bladedancer`, `nomadHorseBow`는 숙련 대상에서 빠지고, 3티어에서 끝나게 되는 `nomadComposite`는 숙련 대상이 된다. 이미 ★을 단 병사는 ★과 강함을 유지하고, 원하면 새 4티어로 승급할 수 있다(2026-12-31 사용자 결정). 승급하면 4티어 능력으로 바뀌며 ★ 보너스를 더하지 않는다.
 
 새 4티어와 바뀌는 능력은 아래를 출발점으로 한다. 세 병종의 실제 수치와 측정은 ‘새 4티어 기록’에 적었다.

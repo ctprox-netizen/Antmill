@@ -52,7 +52,7 @@ const BATTLE: Record<string, number> = { sword: 2, spear: 3, great: 3, bow: 1, t
 const VOICE_FORMS = ['base', 'square', 'wideSquare', 'wedge'] as const;
 const VOICE_VOL = 0.9, VOICE_GAP = 0.15; // the clips are evened to one level a little over the battle; a short rest after each
 const BUSY = 3, TAKE_GAP = 0.25; // a melee of thirty is three blades heard, each sound at most four times a second
-const THRUST = new Set(['spear', 'pike']), GREAT = new Set(['greatsword', 'bigaxe','halberd']), BOWS = new Set(['bow', 'longbow']), THROWN = new Set(['javelins', 'axes']);
+const THRUST = new Set(['spear', 'pike']), GREAT = new Set(['greatsword', 'bigaxe', 'warhammer', 'halberd']), BOWS = new Set(['bow', 'longbow']), THROWN = new Set(['javelins', 'axes']);
 
 export class Sound {
   private ctx: AudioContext | null = null;

@@ -5864,8 +5864,10 @@ export function portrait(kind: UnitKind, tier = 0, scale = 2.4, look = 0, px = 1
   {
     const box = f.previewBounds(), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
     // Portrait framing uses anatomical height, not long weapons or shields.
+    const maul = kind === 'hammerer' || kind === 'armorBreaker';
     if (frame === 'head') c.y = box.max.y - size.y * .23;
-    const half = size.y * (frame === 'head' ? .29 : kind === 'pirateBoatswain' ? .83 : .66); // leave room for the raised anchor
+    else if (maul) c.y += size.y * .16;
+    const half = size.y * (frame === 'head' ? .29 : kind === 'pirateBoatswain' ? .83 : maul ? .78 : .66); // leave room for the raised anchor, and the hammers' heads
     const dist = half / Math.tan(THREE.MathUtils.degToRad(still.cam.fov) / 2) + Math.max(size.x, size.z) * .18;
     still.cam.aspect = 1;
     still.cam.position.set(c.x, c.y, c.z + dist);
