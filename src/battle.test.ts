@@ -8,7 +8,7 @@ import { linked, makeIsland, propAt, steps } from './island.ts';
 import { drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, squadsOpen, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
@@ -45,6 +45,12 @@ test('신규 병종은 각 부족의 승급 갈래에 연결되고 전투 능력
     ['slinger', ['stoneSlinger']],
     ['axeman', ['warlord', 'axethrower', 'hammerer']],
     ['hammerer', ['armorBreaker']],
+    ['spearman', ['pikeman', 'lancer']],
+    ['swordsman', ['guardsman', 'javelineer']],
+    ['hunter', ['longbow', 'horseArcher']],
+    ['skirmisher', ['bladedancer', 'swordbow']],
+    ['nomadShield', ['nomadCamel']],
+    ['nomadBow', ['nomadComposite', 'nomadHorseBow']],
     ['woodsman', ['hunter', 'skirmisher', 'forestWarrior']],
     ['forestWarrior', ['greatsword']],
     ['greatsword', ['forestGuardian']],
@@ -378,10 +384,10 @@ test('every origin and factional noble recruit: each promotion tree reaches its 
   }
   // each realm of 2장 has its own house, its own tree
   assert.deepEqual(['north', 'south', 'west'].map((r) => ORIGINS[houseOf(r)].recruit), ['retainer', 'sandRetainer', 'ironRetainer']);
-  // every ally kind sits in some tree (but the nine tier-4 귀족, kept for old runs and as a house's elite foes)
+  // every ally kind sits in some tree (but the two no one climbs to any more, and the nine tier-4 귀족, kept for old runs and as a house's elite foes)
   const roots = Object.values(ORIGINS).map((o) => o.recruit);
   const all = roots.flatMap((root) => { const out: UnitKind[] = []; const go = (k: UnitKind) => { out.push(k); (PROMOTIONS[k] ?? []).forEach(go); }; go(root); return out; });
-  for (const [k, u] of Object.entries(UNITS)) if (u.origin) assert.equal(all.includes(k as UnitKind), !(isHouse(u.origin) && u.tier === 4), `${k} reachable?`);
+  for (const [k, u] of Object.entries(UNITS)) if (u.origin) assert.equal(all.includes(k as UnitKind), !(isHouse(u.origin) && u.tier === 4) && !RETIRED_KINDS.has(k as UnitKind), `${k} reachable?`);
   const army = start('coast', 1, 9);
   const s = army.soldiers[0];
   s.xp = promoteXp('conscript');
@@ -1014,7 +1020,7 @@ test('hero skills at work: arrows soften near a shield drill, a guardian shares 
   const before = soldier.hp;
   hurt(b, soldier, 10, foe, true);
   assert.ok(Math.abs(before - soldier.hp - 10 * (1 - shields) * (soldier.tile.tree ? BATTLE.treeCover : 1)) < 1e-6, 'drilled against arrows, a tenth for each shield');
-  soldier.x = sword.x + 30; // out of the drill
+  soldier.squad = 9; // led by another: out of the drill
   const far = soldier.hp;
   hurt(b, soldier, 10, foe, true);
   assert.ok(far - soldier.hp > 9 * (soldier.tile.tree ? BATTLE.treeCover : 1));

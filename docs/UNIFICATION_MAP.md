@@ -382,8 +382,8 @@
 - 구현됨: 승천 6단계부터 원정당 재도전을 2회로 제한하고, 다 쓴 뒤 지면 원정을 끝낸다([원정 규칙](ROGUELIKE_RULES.md)의 재도전).
 - 구현됨: 위임한 부대가 임무 지점으로 스스로 가는 동작(`autoGoalOf`)을 없애고, 싸울 적이 없을 때 남은 임무를 알린다(`idleTask`). 성당·고지를 지키는 전투에서는 맡긴 자리로 돌아온다. `tools/difficulty-sim.ts`의 `AUTO`는 임무 지점이 없는 일반 전투만 재므로 그대로 둔다.
 - 승천(`ASC`)에 [적군 규칙 6장](ENEMY_BALANCE_RULES.md)의 행동 차이를 넣고 능력치·비용 상승은 보조로 줄인다. 낮음은 0단계, 기본은 1~5단계, 높음은 6~9단계다.
-- 새 대표(`phalanx`, `marshReaper`, `nomadEliteJav`)에 대표 예산을 맞추고, 대표에서 내려온 `knight`, `marshTowerShield`는 일반 4티어 예산으로 조정한다. 유지하는 `marksman`, `berserker`도 함께 검증한다.
-- [확정된 병종 트리](UNIT_BALANCE_RULES.md)에 맞춰 승급 경로(`PROMOTIONS`)를 바꾼다. 창기병·궁기병·검활병의 부모를 옮기고, 새 4티어 3종(모델·기술·도감·교리 집계 포함)을 더하고, `nomadEliteBow`·`nomadGuard`로의 새 승급을 막는다. 기존 병사의 병종과 ★은 저장에서 깨지지 않아야 한다.
+- 구현됨(절대 지수 대신 일반 4티어 평균과의 비율로 맞춤, [조정 기록](UNIT_BALANCE_RULES.md)): 새 대표(`phalanx`, `marshReaper`, `nomadEliteJav`)에 대표 예산을 맞추고, 대표에서 내려온 `knight`, `marshTowerShield`는 일반 4티어 예산으로 조정한다. 유지하는 `marksman`, `berserker`도 함께 검증한다.
+- 일부 구현됨(새 4티어 3종만 남음): [확정된 병종 트리](UNIT_BALANCE_RULES.md)에 맞춰 승급 경로(`PROMOTIONS`)를 바꾼다. 창기병·궁기병·검활병의 부모를 옮기고, 새 4티어 3종(모델·기술·도감·교리 집계 포함)을 더하고, `nomadEliteBow`·`nomadGuard`로의 새 승급을 막는다. 기존 병사의 병종과 ★은 저장에서 깨지지 않아야 한다.
 - 변경 없음: 용병단과 이긴 뒤 25% 확률(`MERCS.joinChance`)로 한 명이 병사로 남는 기능은 헌장의 예외로 유지한다.
 - 귀족 4티어 9종(`oakMarksman`, `beaconGuard`, `greyGuard`, `oathguard`, `sandEmirGuard`, `ironHouseGuard`, `alpineGuard`, `hawkGuard`, `ashenOathKnight`)은 가문 정예 적이나 이야기 속 인물로 쓴다. 진행 중인 저장의 귀족 4티어·★ 귀족은 그 원정이 끝날 때까지 유지한다.
 

@@ -2518,7 +2518,7 @@ function showFirstName(s: Soldier): Promise<void> {
 function pickPeoples(): Promise<Origin[] | null> {
   const open = (developerUnlocked ? [...FOE_PEOPLES] : unlockedFoes(localStorage)).filter((r) => liveFoePeoples().includes(r)), kills = foeBossKills(localStorage), slots = developerUnlocked ? 2 : Math.max(1, foeSlots(clearedLevel()));
   // each people's faces: the islanders' own signature, a foe people's face and its other 4티어
-  const SIGNATURE: Partial<Record<Origin, UnitKind>> = { coast: 'knight', mountain: 'berserker', forest: 'marksman', wetland: 'marshTowerShield', nomad: 'nomadCamel' };
+  const SIGNATURE: Partial<Record<Origin, UnitKind>> = { coast: 'phalanx', mountain: 'berserker', forest: 'marksman', wetland: 'marshReaper', nomad: 'nomadEliteJav' };
   const fours = (o: Origin) => { const out: UnitKind[] = [], walk = (k: UnitKind) => { if (UNITS[k].tier === 4) out.push(k); (PROMOTIONS[k] ?? []).forEach(walk); }; walk(ORIGINS[o].recruit); return out; };
   const reps = (o: Origin): UnitKind[] => {
     const first = isFoeOrigin(o) ? playKind(PLAY_TREES[foePeopleOf(o as FoeOrigin) as FoePeople].face) : SIGNATURE[o];

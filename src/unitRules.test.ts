@@ -25,7 +25,7 @@ test('a house soldier gains health on every promotion', () => {
 });
 
 // 역할이 바뀌어 지수에 안 잡히는 장점(기동·근접 전환)이 있는 승급만 예외로 둔다
-const GROWTH_EXCEPT = new Set(['skirmisher>horseArcher']);
+const GROWTH_EXCEPT = new Set<string>([]);
 test('an allied promotion grows at least 15% on the rule index', () => {
   for (const [k, nxs] of Object.entries(PROMOTIONS) as [string, string[]][]) {
     const u = U[k]; if (!u?.origin || isFoeOrigin(u.origin) || k.startsWith('p_') || u.tier < 2) continue;
@@ -71,4 +71,37 @@ test('습지·사막: every kind has its own line, and the numbers in it are its
     if (u.antiCharge && !u.bigWall) assert.match(u.note, /돌격 저지/, k);
     if (u.stunHit) assert.match(u.note, /경직/, k);
   }
+});
+
+test('병종 트리: 4티어 stays what the documents settled, and a kind no one climbs to any more is still a soldier in a kept run', async () => {
+  const { RETIRED_KINDS, PEOPLES } = await import('./data.ts');
+  const climbed = new Set(Object.values(PROMOTIONS).flat());
+  for (const k of RETIRED_KINDS) { assert.ok(!climbed.has(k), k); assert.ok(U[k].hp > 0, k); }
+  for (const o of PEOPLES) assert.ok([...climbed].filter((k) => U[k!].origin === o && U[k!].tier === 4).length <= 3, `${o}: three tier-4 kinds at most`);
+  const { newArmy, nextXp, promotions } = await import('./army.ts'), { save, load } = await import('./save.ts');
+  const army = newArmy(1, ['nomadGuard', 'nomadEliteBow', 'lancer', 'horseArcher', 'nomadComposite'], 5); // each by the way it climbed before
+  for (const s of army.soldiers) s.xp = 300;
+  army.soldiers[3].star = true;
+  const m = new Map<string, string>(), store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  save(store, army, 'map'); const back = load(store)!.army.soldiers;
+  assert.deepEqual(back.map((s) => [s.kind, !!s.star, promotions(s)]), [['nomadGuard', false, []], ['nomadEliteBow', false, []], ['lancer', false, ['knight']], ['horseArcher', true, []], ['nomadComposite', false, []]]);
+  assert.deepEqual(back.map(nextXp), [0, 0, 200, 0, 100], '복합궁병 now ends its line: 숙련 ★');
+});
+
+test('장병기 수호병: a foe it strikes walks at half pace for a while, a 장수 does not', async () => {
+  const { startBattle, addUnitAt, step } = await import('./battle.ts'), { newArmy } = await import('./army.ts'), { makeIsland } = await import('./island.ts');
+  const duel = (chief: boolean) => {
+    const b = startBattle(makeIsland(3), newArmy(1, ['marshReaper'], 3), 3);
+    b.waves = []; b.nextWave = Infinity; b.hunt = true;
+    const me = b.units.find((u) => u.kind === 'marshReaper')!; b.units = [me];
+    const foe = addUnitAt(b, 'enemy', 'shieldSkel', me.x + 0.9, me.z, 20), full = foe.hp;
+    foe.hero = chief;
+    let slowed = 0;
+    for (let i = 0; i < 200; i++) { step(b, 0.05); slowed = Math.max(slowed, (foe.slowUntil ?? 0) - b.t); }
+    assert.ok(foe.hp < full, 'struck');
+    return slowed;
+  };
+  const s = duel(false);
+  assert.ok(s > 0.8 && s <= U.marshReaper.slowHit + 1e-6, `${s}`);
+  assert.equal(duel(true), 0);
 });

@@ -4671,6 +4671,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
     if (!shoot && st.stunHit && alive(o) && !o.gen) { // 철퇴: the blow staggers
       o.stun = Math.max(o.stun, st.stunHit * (o.hero ? 0.5 : 1));
     }
+    if (!shoot && st.slowHit && alive(o) && !o.gen && !o.hero) o.slowUntil = Math.max(o.slowUntil ?? 0, b.t + st.slowHit); // 다리 걸기
     docLeaves(b, u, o, shoot);
     if (!shoot && st.skirt && aiSteered(b, u) && b.rand() < 0.4) { u.backUntil = b.t + FOE_KIT.skirtTime; u.backFrom = { x: o.x, z: o.z }; } // 치고 빠지기
     if (u.cleave && !shoot) { // 휩쓸기: the swing carries on into whoever is packed beside the target, in front of the swinger

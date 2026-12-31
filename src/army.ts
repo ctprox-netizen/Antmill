@@ -1,7 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
 import { activeDoctrines, doctrineCount, isDoctrine, mendDoctrines, opposite, stepsAt, DOCTRINES, DOCTRINE_LIST, type DoctrineId, roleOf } from './doctrine.ts';
-import { BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { RETIRED_KINDS, BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fixTraits } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -67,7 +67,7 @@ export const offeredFace = (_army: Army, id: number) => heroFace(id);
 /** A random band for the title screen's skirmish: a seasoned hero and a handful of promoted soldiers from all three peoples. */
 export function randomBand(seed: number): Army {
   const r = rng(seed * 13 + 5);
-  const pool = (Object.keys(UNITS) as UnitKind[]).filter((k) => (UNITS[k].tier ?? 0) >= 2 && UNITS[k].origin && !isFoeOrigin(UNITS[k].origin) && !(isHouse(UNITS[k].origin) && UNITS[k].tier === 4));
+  const pool = (Object.keys(UNITS) as UnitKind[]).filter((k) => (UNITS[k].tier ?? 0) >= 2 && UNITS[k].origin && !RETIRED_KINDS.has(k) && !isFoeOrigin(UNITS[k].origin) && !(isHouse(UNITS[k].origin) && UNITS[k].tier === 4));
   const kinds = Array.from({ length: 5 + Math.floor(r() * 4) }, () => pool[Math.floor(r() * pool.length)]);
   const army = newArmy(COMMON_HEROES[Math.floor(r() * COMMON_HEROES.length)].id, kinds, seed, undefined, undefined, 'dead'); // 모의전투는 언제나 망자와
   for (const h of army.heroes) h.history = { battles: 12, kills: 90, survived: 12, falls: 0, bestIsland: 9 }; // a seasoned hero: both merits

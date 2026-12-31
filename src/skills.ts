@@ -2,7 +2,7 @@
 import { baseOf, BIG_WALL, TAUNT_REACH, SHIELD_WALL_REACH, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, FOES, PAVISE, BATTLE, FOE_KIT, RAID, TACTICS, UNITS, type UnitKind } from './data.ts';
 
 export type SkillKey = 'pavise' | 'cover' | 'shield' | 'guard' | 'pierce' | 'trueAim' | 'shieldBreak' | 'cleave' | 'charge' | 'antiCharge' | 'mounted'
-  | 'xbow' | 'flank' | 'stunHit' | 'rage' | 'volley' | 'throw' | 'quiver' | 'closeIn'
+  | 'xbow' | 'flank' | 'stunHit' | 'slowHit' | 'rage' | 'volley' | 'throw' | 'quiver' | 'closeIn'
   | 'skirt' | 'kite' | 'pikeRank' | 'wall' | 'drill' | 'herald' | 'recharge' | 'flees' | 'taunt' | 'highSaddle' | 'bigWall' | 'escort' | 'shieldWall' | 'rally' | 'lasso' | 'hounds' | 'raise';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -22,6 +22,7 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
   mounted: { name: '기마', about: `이동이 빠르지만 비탈에서는 ${pct(BATTLE.slopeSlow)} 느려진다.` },
   flank: { name: '측면 공격', about: '상대의 옆이나 뒤를 치면 피해가 배로 들어간다.' },
   stunHit: { name: '경직', about: '때릴 때마다 상대를 잠깐 멈춰 세운다.' },
+  slowHit: { name: '다리 걸기', about: '때릴 때마다 상대의 이동을 잠깐 절반으로 늦춘다. 달려오던 돌격도 끊긴다. 장수와 우두머리에게는 듣지 않는다.' },
   rage: { name: '분노', about: `체력이 ${pct(RAGE.at)} 아래로 떨어지면 공격 간격이 ${cut(RAGE.pace)} 짧아지고 회피가 +${RAGE.eva} 오른다. 광전사는 체력 ${pct(RAGE.berserkerAt)} 아래부터 공격 간격 ${cut(RAGE.berserkerPace)} 단축.` },
   volley: { name: '연사', about: '한 번 쏠 때 화살이나 투창을 두 발 날린다.' },
   throw: { name: '투척', about: '정해진 횟수만큼 던진 뒤, 다 쓰거나 적이 붙으면 칼을 뽑아 근접전을 한다.' },
@@ -71,6 +72,7 @@ export const SKILL_RANGE: Partial<Record<SkillKey, (lo: number, hi: number) => s
   cleave: (lo, hi) => `옆의 적 ${span(lo, hi, '명')}`,
   flank: (lo, hi) => `옆·뒤 공격 ×${span(lo, hi)}`,
   stunHit: (lo, hi) => `상대 ${span(lo, hi, '초')} 멈춤`,
+  slowHit: (lo, hi) => `상대 ${span(lo, hi, '초')} 느려짐`,
   volley: (lo, hi) => `한 번에 ${span(lo, hi, '발')}`,
   throw: (lo, hi) => `투척 ${span(lo, hi, '회')}`,
   quiver: (lo, hi) => `화살 ${span(lo, hi, '발')}`,
@@ -89,6 +91,7 @@ export function skillValue(k: UnitKind, key: SkillKey): number | undefined {
     case 'cleave': return st.cleave;
     case 'flank': return st.flank && r(st.flank);
     case 'stunHit': return st.stunHit && r(st.stunHit);
+    case 'slowHit': return st.slowHit && r(st.slowHit);
     case 'volley': return st.volley;
     case 'throw': return st.ammo;
     case 'quiver': return st.quiver;
@@ -115,6 +118,7 @@ export function skillsOf(k: UnitKind): UnitSkill[] {
   if (st.mounted) add('mounted', `이동이 빠름. 비탈에서 ${pct(BATTLE.slopeSlow)} 느려짐`);
   if (st.flank) add('flank', `옆·뒤를 치면 피해 ×${st.flank}`);
   if (st.stunHit) add('stunHit', `맞은 상대 ${st.stunHit}초 멈춤`);
+  if (st.slowHit) add('slowHit', `맞은 상대 ${st.slowHit}초간 이동 절반`);
   if (st.rage) add('rage', SKILL_INFO.rage.about);
   if (st.volley && st.volley > 1) add('volley', `한 번에 ${st.volley}발`);
   if (st.ammo) add('throw', `${st.ammo}회 던진 뒤, 또는 적이 붙으면 칼 (근접 공격력 ${st.melee!.dmg}), 투척 적중 시 경직 ${st.throwStun ?? BATTLE.throwStun}초`);
