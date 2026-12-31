@@ -1389,6 +1389,10 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: .3e
 #map-gold .map-host-model img { display:block; width:100%; height:100%; object-fit:contain; object-position:center bottom; filter:drop-shadow(0 1px 2px #0008); }
 #map-gold .map-host-model small { position:absolute; right:-1px; bottom:0; min-width:13px; padding:1px 3px; border-radius:8px; background:#302015eF; border:1px solid #b78a43; color:#ffe5a7; font:800 9px/1.1 system-ui,sans-serif; text-align:center; }
 #map-gold .map-move { min-width:88px; }
+/* 마을 모집 공개: the price under each kind, the village's own trade marked in gold */
+#map-gold .map-hire em { position:absolute; left:1px; bottom:0; padding:0 3px; border-radius:6px; background:#241709d9; color:#f2d99f; font:700 9px/1.25 system-ui,sans-serif; }
+#map-gold .map-hire.trade { border-radius:8px; box-shadow:inset 0 0 0 1.5px #e0b04f; }
+#map-gold .map-hire.shut img { opacity:.45; }
 @media(max-width:600px) {
   #map-gold.map-info { gap:5px; padding:4px 6px; }
   #map-gold .map-place-copy { max-width:30%; }
@@ -9992,3 +9996,6 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 .retreat-actions button:disabled { opacity: .45; filter: grayscale(.7); cursor: default; }
 /* no run kept: 이어하기 stays away (the title's button rules set a display of their own) */
 #title nav #continue[hidden] { display: none !important; }
+
+/* 글 줄이기: a line with nothing to say takes no room */
+#begin-hint:empty, #village-text:empty, .retreat-menu small:empty, #retreat small:empty, .uc small:empty, .bench-slots > .empty:empty, #end .scroll:empty { display: none !important; }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { heroOffer, canChoose, eventChoiceBlock, armyCap, eventHirePrice, meet, hireBoard, hirePeoples, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
-import { CAMPAIGN, HIRE, NOBLE_COMPANY, HOUSES, ORIGINS, houseOf, PEOPLES, UNITS, rewardMul, nobleExtraAt, isHouse, realmsForChapter } from './data.ts';
+import { heroOffer, isSpecialist, nextChapter, canChoose, eventChoiceBlock, armyCap, eventHirePrice, meet, hireBoard, hirePeoples, hireCost, hireSlot, newArmy, slotCost, nextXp } from './army.ts';
+import { CAMPAIGN, PROMOTIONS, HIRE, NOBLE_COMPANY, HOUSES, ORIGINS, houseOf, PEOPLES, UNITS, rewardMul, nobleExtraAt, isHouse, realmsForChapter } from './data.ts';
 import { makeRoute, type Place } from './route.ts';
 
 const village = (): Place => ({ type: 'village', origin: 'coast', field: null, stock: 4, lane: 0, next: [] });
@@ -175,7 +175,7 @@ test('the tiers on offer: 1장 mostly recruits, 2장 recruits and 2티어 alike 
     return { t1: t[1] / n, t2: t[2] / n, t3: t[3] / n, house, houseTier };
   };
   const one = tally(1);
-  assert.ok(one.t1 > 0.78 && one.t2 > 0.08 && one.t3 === 0, JSON.stringify(one));
+  assert.ok(one.t1 > 0.70 && one.t2 > 0.08 && one.t3 === 0, JSON.stringify(one));
   const two = tally(2, 'south');
   assert.ok(two.t1 > 0.35 && two.t1 < 0.55 && two.t2 > 0.35 && two.t2 < 0.55 && two.t3 > 0.05 && two.t3 < 0.16, JSON.stringify(two));
   const [h0, h1, h2, h3, h4, h5] = two.house;
@@ -345,5 +345,38 @@ test('1장 귀한 손님: 망자는 회색 탑, 도적단은 참나무 언덕, �
     }
     const won = newArmy(1, [], 5); won.route.realm = realm;
     assert.equal(settle(won, res(), false, false, 'hold').noble, root);
+  }
+});
+
+test('전문 병종: every people has its own trades, and its villages always show one among the cells anyone may hire', () => {
+  const trades = (o: keyof typeof ORIGINS) => (PROMOTIONS[ORIGINS[o].recruit] ?? []).filter(isSpecialist).sort();
+  assert.deepEqual(trades('coast'), ['crossbow', 'spearman']);
+  assert.deepEqual(trades('mountain'), ['axeman', 'shieldbearer']);
+  for (const o of PEOPLES) assert.ok(trades(o).length >= 1, o);
+  assert.ok(!isSpecialist('swordsman') && !isSpecialist('conscript') && !isSpecialist('slinger'));
+  for (let seed = 1; seed <= 60; seed++) {
+    const army = newArmy(1, [], seed);
+    for (let ch = 1; ch <= 3; ch++) {
+      for (const v of army.route.rows.flat().filter((p) => p.type === 'village')) {
+        const row = hireBoard(army, v)[hirePeoples(army, v).indexOf(v.origin!)].slice(0, HIRE.open);
+        assert.ok(row.some((s) => s && isSpecialist(s.kind)), `${v.origin} ${seed}/${ch}`);
+        const tiers = row.filter(Boolean).map((s) => UNITS[s!.kind].tier ?? 1);
+        assert.deepEqual(tiers, [...tiers].sort((a, b) => a - b), 'lowest tier first still');
+      }
+      if (ch < 3) nextChapter(army);
+    }
+  }
+});
+
+test('마을 모집 공개: a village holds the same men whether the map looks first or the army walks in, in any order', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const a = newArmy(1, [], seed), b = newArmy(1, [], seed), of = (x: typeof a) => x.route.rows.flat().filter((p) => p.type === 'village');
+    const va = of(a), vb = of(b), before = a.rand; let rolls = 0;
+    a.rand = () => { rolls++; return before(); };
+    va.forEach((v) => hireBoard(a, v));
+    assert.equal(rolls, 0, 'looking spends none of the run\'s luck');
+    for (let i = 0; i < 5; i++) b.rand();
+    [...vb].reverse().forEach((v) => hireBoard(b, v));
+    assert.deepEqual(va.map((v) => v.slots), vb.map((v) => v.slots));
   }
 });

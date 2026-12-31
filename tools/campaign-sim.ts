@@ -207,7 +207,7 @@ else if (MODE === 'pair') {
 } else if (MODE === 'mono') {
   const T = num('TIER', 3), ch = num('CH', T - 1), pilot = E.PILOT ?? 'auto', [me, of] = (E.PART ?? '0/1').split('/').map(Number);
   const F: Field[] = ['plain', 'openfield', 'pass', 'forest', 'meadow', 'marsh'], realms = realmsForChapter(ch);
-  const tree = (o: Origin) => A.reachOf([ORIGINS[o].recruit]).filter((k) => tierOf(k) === T && !(RETIRED_KINDS as readonly UnitKind[]).includes(k));
+  const tree = (o: Origin) => A.reachOf([ORIGINS[o].recruit]).filter((k) => tierOf(k) === T && !RETIRED_KINDS.has(k));
   const jobs: [string, UnitKind[]][] = TRIBES.flatMap((o) => { const ks = tree(o); return [...ks.map((k) => [`${o}:${k}`, Array(10).fill(k)] as [string, UnitKind[]]), [`${o}:섞음`, Array.from({ length: 10 }, (_, i) => ks[i % ks.length])] as [string, UnitKind[]]]; });
   const every = TRIBES.flatMap(tree); jobs.push(['모든 부족:섞음', []]);
   jobs.forEach(([name, list], j) => {

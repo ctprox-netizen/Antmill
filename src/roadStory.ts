@@ -518,7 +518,7 @@ const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
     ] },
   } },
   camp: { start: 'fire', scenes: {
-    fire: { line: '불가에 모여 숨을 고른다', text: (a) => `다음 여정을 준비할 시간. 어느 쪽이든 부상자마다 ${campHealPct(a)}% 확률로 회복한다.`, choices: [
+    fire: { line: '불가에 모여 숨을 고른다', text: () => '다음 여정을 준비할 시간.', choices: [
       // 집중 훈련 (0.244): 전원 경험치 대신 승급에 가장 가까운 한 명을 바로 승급할 수 있게 (전원 경험치는 너무 셌다)
       { ic: 'promote', title: '모닥불 곁에서 집중 훈련', chips: (a) => { const d = drillPick(a); return [{ t: d ? `${soldierLabel(d)} 바로 승급 가능` : '승급할 병사 없음', c: d ? 'g' : 'b' }, { t: `부상자마다 ${campHealPct(a)}%`, c: 'g' }]; },
         win: end((a) => { const d = drillPick(a); if (d) { d.xp = Math.max(d.xp, promoteXp(d.kind)); put({ k: 'none', what: `${soldierLabel(d)} 승급 준비 완료` }); } else put({ k: 'none', what: '훈련할 병사 없음' }); rest(a); return '고참이 한 명을 붙잡고 밤늦게까지 창을 휘두르게 했다.'; }) },

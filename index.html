@@ -65,7 +65,6 @@
 
   <section id="share" class="panel sheet share" hidden aria-labelledby="share-title">
     <h1 id="share-title">함께 하기</h1>
-    <p class="hint">휴대폰 카메라로 비추면 바로 열린다</p>
     <div id="share-qr" class="share-qr"></div>
     <p id="share-url" class="share-url"></p>
     <footer><button id="share-copy">링크 복사</button><button id="share-close" class="primary">닫기</button></footer>
@@ -90,19 +89,19 @@
     <div class="settings-grid">
     <h2 data-tab="control" class="set-h">전투 버튼 배치</h2>
     <div data-tab="control" id="hand-pick" class="ui-pick" role="radiogroup" aria-label="전투 버튼 배치">
-      <button data-hand="left" role="radio"><b>부대 왼쪽 · 명령 오른쪽</b><small>왼손으로 부대를 고르고 오른손으로 명령한다</small></button>
-      <button data-hand="right" role="radio"><b>부대 오른쪽 · 명령 왼쪽</b><small>좌우를 바꾼다</small></button>
+      <button data-hand="left" role="radio" title="왼손으로 부대를 고르고 오른손으로 명령한다"><b>부대 왼쪽 · 명령 오른쪽</b></button>
+      <button data-hand="right" role="radio" title="좌우를 바꾼다"><b>부대 오른쪽 · 명령 왼쪽</b></button>
     </div>
     <h2 data-tab="control" class="set-h">마우스 커서 크기</h2>
     <div data-tab="control" id="cursor-size-pick" class="ui-pick" role="radiogroup" aria-label="마우스 커서 크기">
-      <button data-size="32" role="radio"><b>보통</b><small>기본 크기</small></button>
-      <button data-size="48" role="radio"><b>크게</b><small>1.5배</small></button>
-      <button data-size="64" role="radio"><b>아주 크게</b><small>2배</small></button>
+      <button data-size="32" role="radio" title="기본 크기"><b>보통</b></button>
+      <button data-size="48" role="radio" title="1.5배"><b>크게</b></button>
+      <button data-size="64" role="radio" title="2배"><b>아주 크게</b></button>
     </div>
     <h2 data-tab="control" class="set-h">전투 미니맵 위치</h2>
     <div data-tab="control" id="minimap-pick" class="ui-pick" role="radiogroup" aria-label="전투 미니맵 위치">
-      <button data-side="left" role="radio"><b>왼쪽 아래</b><small>미니맵을 화면 왼쪽 아래에 둔다</small></button>
-      <button data-side="right" role="radio"><b>오른쪽 아래</b><small>미니맵을 화면 오른쪽 아래에 둔다</small></button>
+      <button data-side="left" role="radio" title="미니맵을 화면 왼쪽 아래에 둔다"><b>왼쪽 아래</b></button>
+      <button data-side="right" role="radio" title="미니맵을 화면 오른쪽 아래에 둔다"><b>오른쪽 아래</b></button>
     </div>
     <label data-tab="control" class="set-h" for="always-confine">항상 마우스 가두기</label>
     <div data-tab="control" class="settings-check"><input type="checkbox" id="always-confine" aria-label="항상 마우스 가두기"></div>
@@ -112,14 +111,14 @@
     <div data-tab="game" id="lang-pick" class="ui-pick" role="radiogroup" aria-label="언어"></div>
     <h2 data-tab="game" class="set-h">글자 크기</h2>
     <div data-tab="game" id="text-size-pick" class="ui-pick" role="radiogroup" aria-label="글자 크기">
-      <button data-text="1" role="radio"><b>작게</b><small>예전 크기</small></button>
-      <button data-text="1.1" role="radio"><b>보통</b><small>기본</small></button>
-      <button data-text="1.2" role="radio"><b>크게</b><small>1.2배</small></button>
+      <button data-text="1" role="radio" title="예전 크기"><b>작게</b></button>
+      <button data-text="1.1" role="radio" title="기본"><b>보통</b></button>
+      <button data-text="1.2" role="radio" title="1.2배"><b>크게</b></button>
     </div>
     <label data-tab="game" class="set-h" for="boss-tips">보스 패턴 안내 항상 보기</label>
     <div data-tab="game" class="settings-check"><input type="checkbox" id="boss-tips" aria-label="보스 패턴 안내 항상 보기" title="끄면 한 번 이긴 보스의 패턴 안내를 생략한다"></div>
     <label data-tab="game" class="set-h" for="first-tips">처음 보는 것 안내</label>
-    <div data-tab="game" class="settings-check"><input type="checkbox" id="first-tips" aria-label="처음 보는 것 안내" title="부상·승급·유물처럼 처음 보는 것이 나오면 짧은 안내를 띄운다. 다시 켜면 처음부터 다시 보여준다"><small class="set-note">부상·승급·유물처럼 처음 보는 것이 나오면 짧은 안내를 한 번 띄운다. 껐다 켜면 본 안내도 처음부터 다시 볼 수 있다.</small></div>
+    <div data-tab="game" class="settings-check"><input type="checkbox" id="first-tips" aria-label="처음 보는 것 안내" title="부상·승급·유물처럼 처음 보는 것이 나오면 짧은 안내를 띄운다. 다시 켜면 처음부터 다시 보여준다"></div>
     <label data-tab="game" class="set-h" for="order-note">명령 지점 지형 안내</label>
     <div data-tab="game" class="settings-check"><input type="checkbox" id="order-note" aria-label="명령 지점 지형 안내" title="우클릭으로 명령한 곳의 지형 효과(고지·나무·진흙)를 표시한다"></div>
     <label data-tab="game" class="set-h" for="terrain-aid">전술 지형 표시</label>
@@ -128,24 +127,24 @@
     <div data-tab="game" class="settings-check"><input type="checkbox" id="gear-tag" aria-label="전투 중 머리 위 장비 표시" title="끄면 병사 머리 위의 장비 그림을 숨긴다"></div>
     <h2 data-tab="game" class="set-h">타격 표시</h2>
     <div data-tab="game" id="glow-pick" class="ui-pick" role="radiogroup" aria-label="타격 표시">
-      <button data-glow="on" role="radio"><b>붉은빛</b><small>맞은 병사가 잠깐 붉게 빛난다</small></button>
-      <button data-glow="off" role="radio"><b>끄기</b><small>밀려나는 몸짓만 보인다</small></button>
+      <button data-glow="on" role="radio" title="맞은 병사가 잠깐 붉게 빛난다"><b>붉은빛</b></button>
+      <button data-glow="off" role="radio" title="밀려나는 몸짓만 보인다"><b>끄기</b></button>
     </div>
     <h2 data-tab="graphics" class="set-h">그래픽 품질</h2>
     <div data-tab="graphics" id="quality-pick" class="ui-pick" role="radiogroup" aria-label="그래픽 품질">
-      <button data-quality="auto" role="radio"><b>자동</b><small>프레임이 느려질 때 해상도를 조절</small></button>
-      <button data-quality="low" role="radio"><b>저사양</b><small>낮은 렌더 해상도 · 그림자</small></button>
-      <button data-quality="standard" role="radio"><b>표준</b><small>균형 잡힌 렌더 해상도</small></button>
-      <button data-quality="high" role="radio"><b>고품질</b><small>기존 그래픽 품질</small></button>
+      <button data-quality="auto" role="radio" title="프레임이 느려질 때 해상도를 조절"><b>자동</b></button>
+      <button data-quality="low" role="radio" title="낮은 렌더 해상도 · 그림자"><b>저사양</b></button>
+      <button data-quality="standard" role="radio" title="균형 잡힌 렌더 해상도"><b>표준</b></button>
+      <button data-quality="high" role="radio" title="기존 그래픽 품질"><b>고품질</b></button>
     </div>
     <label data-tab="graphics" class="set-h" for="perf-enabled">전투 성능 표시</label>
     <div data-tab="graphics" class="settings-check"><input type="checkbox" id="perf-enabled" aria-label="전투 성능 표시"></div>
     <h2 data-tab="graphics" class="set-h app-only" hidden>화면 모드</h2>
     <div data-tab="graphics" id="win-pick" class="ui-pick app-only" role="radiogroup" aria-label="화면 모드" hidden>
-      <button data-win="full" role="radio"><b>전체화면</b><small>화면 전체에 게임을 띄운다</small></button>
-      <button data-win="1280x720" role="radio"><b>창 1280 × 720</b><small>작은 창. 마우스는 창 안에 머문다</small></button>
-      <button data-win="1600x900" role="radio"><b>창 1600 × 900</b><small>중간 창</small></button>
-      <button data-win="1920x1080" role="radio"><b>창 1920 × 1080</b><small>큰 창 (화면보다 크면 맞춰 줄인다)</small></button>
+      <button data-win="full" role="radio" title="화면 전체에 게임을 띄운다"><b>전체화면</b></button>
+      <button data-win="1280x720" role="radio" title="작은 창. 마우스는 창 안에 머문다"><b>창 1280 × 720</b></button>
+      <button data-win="1600x900" role="radio" title="중간 창"><b>창 1600 × 900</b></button>
+      <button data-win="1920x1080" role="radio" title="큰 창 (화면보다 크면 맞춰 줄인다)"><b>창 1920 × 1080</b></button>
     </div>
     <h2 data-tab="control" class="set-h app-only" hidden>화면 이동 속도</h2>
     <div data-tab="control" id="pan-pick" class="vol-pick app-only" hidden>
@@ -189,7 +188,7 @@
     <div class="roster">
       <div id="begin-stage" class="stage"><div class="model"></div><div class="stats"></div></div>
       <div class="list">
-        <p id="begin-hint" class="hint">선택한 거점에서 장수와 병사를 모집합니다.</p>
+        <p id="begin-hint" class="hint"></p>
         <div id="draw" class="draw"></div>
       </div>
     </div>
@@ -203,7 +202,7 @@
   <section id="tree" class="panel sheet wide" hidden aria-labelledby="tree-title">
     <div class="tree-head"><h1 id="tree-title">병종 트리</h1><div id="tree-tabs" class="tabs"></div></div>
     <div id="tree-body" class="tree"></div>
-    <footer><span class="hint">숫자: 병사 수 · 노란 테두리: 승급 가능</span><button id="tree-close" class="primary">닫기</button></footer>
+    <footer><span class="hint"></span><button id="tree-close" class="primary">닫기</button></footer>
   </section>
 
   <section id="map" class="panel sheet" hidden aria-labelledby="map-title">
@@ -270,18 +269,17 @@
   <section id="retreat-menu" class="panel retreat-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="retreat-heading">
     <div class="retreat-crest" aria-hidden="true">⚑</div>
     <h2 id="retreat-heading">전장을 떠나시겠습니까?</h2>
-    <p>퇴각하면 이번 전투의 보상과 전투 중 변화는 반영되지 않습니다.</p>
+    <p>이번 전투의 결과는 사라집니다.</p>
     <div class="retreat-actions">
-      <button id="retreat-restart"><span>↻</span><b>전투 재시작</b><small>현재 전투를 처음부터 다시 시작</small></button>
-      <button id="retreat-map"><span>⌖</span><b>지도 돌아가기</b><small>전투를 중단하고 원정 지도 복귀</small></button>
-      <button id="retreat-title"><span>⌂</span><b>메인 메뉴</b><small>진행 상황을 저장하고 타이틀로</small></button>
+      <button id="retreat-restart"><span>↻</span><b>전투 재시작</b><small></small></button>
+      <button id="retreat-map"><span>⌖</span><b>지도 돌아가기</b><small></small></button>
+      <button id="retreat-title"><span>⌂</span><b>메인 메뉴</b><small></small></button>
     </div>
     <button id="retreat-bug" class="retreat-bug" type="button">버그 제보 파일 저장 (F8)</button>
     <button id="retreat-cancel" class="primary retreat-cancel">계속 싸우기</button>
   </section>
   <section id="keys-menu" class="panel retreat-sheet keys-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="keys-heading">
     <h2 id="keys-heading">전투 단축키</h2>
-    <p>보는 동안 전투가 멈춥니다</p>
     <dl class="keys-list"><dt>키 바꾸기</dt><dd>설정 → 조작 → 전투 단축키</dd><dt>화면 이동</dt><dd>마우스를 화면 가장자리로 · <kbd data-key="panUp">↑</kbd> <kbd data-key="panDown">↓</kbd> <kbd data-key="panLeft">←</kbd> <kbd data-key="panRight">→</kbd> · 가운데 버튼 끌기</dd><dt>확대 / 축소</dt><dd>마우스 휠 · 확대 <kbd data-key="zoomIn">= / Num +</kbd> · 축소 <kbd data-key="zoomOut">- / Num -</kbd></dd><dt>화면 회전</dt><dd><kbd data-key="rotL">Q</kbd> / <kbd data-key="rotR">E</kbd></dd><dt>선택</dt><dd>왼쪽 클릭 · 끌어서 상자 선택</dd><dt>Shift + 클릭</dt><dd>선택에 추가 · 다시 누르면 제외 (Shift + 끌기: 상자 안을 추가)</dd><dt>Ctrl + 클릭</dt><dd>화면에 보이는 같은 병종 모두 선택</dd><dt>유닛 더블클릭</dt><dd>전장의 같은 병종 아군 모두 선택</dd><dt>전체 선택</dt><dd><kbd data-key="all">~</kbd> · Ctrl+A</dd><dt>부대 선택</dt><dd>숫자 1~9 · 두 번 누르면 그 부대로 화면 이동</dd><dt>Ctrl + 1~9</dt><dd>고른 병력을 그 번호 부대로 지정 (아래 부대 카드에 바로 반영)</dd><dt>이동 · 공격</dt><dd>오른쪽 클릭 (적을 누르면 공격)</dd><dt>Shift + 오른쪽 클릭</dt><dd>명령 예약: 지금 명령을 마친 뒤 차례로 실행 (A·M·P 조준, 선 대형도 Shift로 예약)</dd><dt><kbd data-key="attack">A</kbd> 공격 이동</dt><dd>누른 뒤 왼쪽 클릭: 가는 길의 적과 싸움</dd><dt><kbd data-key="move">M</kbd> 이동</dt><dd>누른 뒤 왼쪽 클릭: 멈추지 않고 이동</dd><dt><kbd data-key="patrol">P</kbd> 순찰</dt><dd>누른 뒤 왼쪽 클릭: 두 지점을 오가며 싸움</dd><dt><kbd data-key="stop">S</kbd> 정지</dt><dd>받은 명령을 버리고 정지 · 위치 사수 해제 (Shift + 정지 키: 지금 명령을 마친 뒤 정지)</dd><dt>진형</dt><dd><kbd data-key="form1">F1</kbd> 자유 · <kbd data-key="form2">F2</kbd> 밀집 방진 · <kbd data-key="form3">F3</kbd> 넓은 방진 · <kbd data-key="form4">F4</kbd> 돌파</dd><dt><kbd data-key="hold">H</kbd> 위치 사수</dt><dd>자리를 지키며 다가온 적만 공격 (Shift + 사수 키: 도착한 뒤 사수)</dd><dt><kbd data-key="delegate">W</kbd> 위임</dt><dd>부대 단위로 맡김 · 누를 때마다 꺼짐 → 진형 → 돌진 · Alt+숫자나 부대 카드 우클릭은 한 번에 · 명령을 마치면 다시 부대로</dd><dt>Shift + 1~9</dt><dd>그 부대를 지금 선택에 추가</dd><dt><kbd data-key="pace">G</kbd> 발걸음 맞춤</dt><dd>켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도로 함께 이동</dd><dt class="web-only"><kbd data-key="lock">L</kbd> 마우스 가두기</dt><dd class="web-only">전체화면 + 마우스 잠금 켜기/끄기 (위쪽 네모 버튼도 같음) · Esc 길게: 해제</dd><dt>일시정지</dt><dd><kbd data-key="pause">Space</kbd></dd><dt>Esc</dt><dd>조준 취소 → 선택 해제 → 전투 메뉴 · 열린 창 닫기</dd></dl>
     <button id="keys-close" class="primary retreat-cancel">닫기</button>
   </section>

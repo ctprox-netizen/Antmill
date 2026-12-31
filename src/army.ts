@@ -278,15 +278,18 @@ export function guideDue(army: Army, inVillage = false): GuideStep[] {
 }
 export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   if (village.slots) return traitBoard(army, village.slots, village);
+  // the men are settled by the run and the place, not by when it is looked at: the map tells them before the army arrives
+  const spot = placeAt(army, village);
+  const dice = { rand: rng(army.seed * 61 + army.route.chapter * 1213 + spot.row * 37 + spot.col * 11 + 17) };
   const peoples = hirePeoples(army, village);
   const share = HIRE.tierShare[Math.min(2, Math.max(1, army.route.chapter))];
   // the village's own stock, not the purse's: a few soldiers shared out unevenly, a people may offer none
-  const total = HIRE.stockMin + Math.floor(army.rand() * (HIRE.stockMax - HIRE.stockMin + 1));
-  const weight = peoples.map(() => army.rand() ** 2 + 0.02);
+  const total = HIRE.stockMin + Math.floor(dice.rand() * (HIRE.stockMax - HIRE.stockMin + 1));
+  const weight = peoples.map(() => dice.rand() ** 2 + 0.02);
   const count = peoples.map(() => 0);
   for (let k = 0; k < total; k++) {
     const room = peoples.map((_, i) => (count[i] < HIRE.cols ? weight[i] : 0));
-    let x = army.rand() * room.reduce((a, b) => a + b, 0), i = 0;
+    let x = dice.rand() * room.reduce((a, b) => a + b, 0), i = 0;
     while (i < room.length - 1 && (x -= room[i]) > 0) i++;
     count[i]++;
   }
@@ -301,8 +304,9 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
   }
   village.slots = peoples.map((o, pi) => {
     // filled from the left, lowest tier first, the rest of the row left empty
-    const kinds = Array.from({ length: count[pi] }, () => climb(army, ORIGINS[o].recruit, pick(army, share)))
+    const kinds = Array.from({ length: count[pi] }, () => climb(dice, ORIGINS[o].recruit, pick(dice, share)))
       .sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
+    if (pi === home) keepSpecialist(kinds, o, dice);
     return Array.from({ length: HIRE.cols }, (_, c) => (c < kinds.length ? { origin: o, kind: kinds[c] } : null));
   });
   // 2장: a dedicated row for the local ruling house; each realm supplies its own noble household.
@@ -318,13 +322,13 @@ export function hireBoard(army: Army, village: Place): (HireSlot | null)[][] {
         .map(p => p.foreignHouse ?? houseOf(realm)));
       const remaining = HOUSES.filter(o => !used.has(o));
       const pool = remaining.length ? remaining : HOUSES;
-      house = pool[Math.floor(army.rand() * pool.length)];
-    } else if (realmsForChapter(army.route.chapter).includes(realm) && army.rand() < HIRE.foreignNobleChance) { // 같은 장의 다른 귀한 손님 (1장: 망자·도적단·해적단 가문끼리)
+      house = pool[Math.floor(dice.rand() * pool.length)];
+    } else if (realmsForChapter(army.route.chapter).includes(realm) && dice.rand() < HIRE.foreignNobleChance) { // 같은 장의 다른 귀한 손님 (1장: 망자·도적단·해적단 가문끼리)
       const foreign = realmsForChapter(army.route.chapter).map(houseOf).filter(o => o !== house);
-      if (foreign.length) house = foreign[Math.floor(army.rand() * foreign.length)];
+      if (foreign.length) house = foreign[Math.floor(dice.rand() * foreign.length)];
     }
-    const n = HIRE.nobleMin + pick(army, HIRE.nobleCount);
-    const kinds = Array.from({ length: n }, () => climb(army, ORIGINS[house].recruit, army.rand() < HIRE.nobleUp ? 1 : 0)).sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
+    const n = HIRE.nobleMin + pick(dice, HIRE.nobleCount);
+    const kinds = Array.from({ length: n }, () => climb(dice, ORIGINS[house].recruit, dice.rand() < HIRE.nobleUp ? 1 : 0)).sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
     village.slots.push(Array.from({ length: HIRE.cols }, (_, c) => (c < n ? { origin: house, kind: kinds[c] } : null)));
     if (house !== houseOf(realm)) village.foreignHouse = house; // even an empty row still says whose it is
   }
@@ -341,11 +345,24 @@ function traitBoard(army: Army, slots: (HireSlot | null)[][], village: Place) {
   }));
   return slots;
 }
+type Dice = Pick<Army, 'rand'>;
+/** 전문 병종: a people's 2티어 (or higher) kinds whose line runs on to 4티어 — its own trade, as the tree rules have it (UNIT_BALANCE_RULES). */
+export const isSpecialist = (k: UnitKind) => (UNITS[k].tier ?? 1) >= 2 && reachOf([k]).some((x) => (UNITS[x].tier ?? 1) >= 4);
+/** A village always has one of its own people's specialists among the cells anyone may hire: a recruit gives up his place, the count stays. */
+function keepSpecialist(kinds: UnitKind[], o: Origin, dice: Dice) {
+  const open = Math.min(HIRE.open, kinds.length);
+  if (!open || kinds.slice(0, open).some(isSpecialist)) return;
+  const trades = (PROMOTIONS[ORIGINS[o].recruit] ?? []).filter(isSpecialist);
+  if (!trades.length) return;
+  kinds[0] = trades[Math.floor(dice.rand() * trades.length)];
+  const front = kinds.slice(0, open).sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
+  kinds.splice(0, open, ...front);
+}
 /** An index drawn by these shares. */
-const pick = (army: Army, shares: number[]) => { let x = army.rand() * shares.reduce((a, b) => a + b, 0), i = 0; while (i < shares.length - 1 && (x -= shares[i]) > 0) i++; return i; };
+const pick = (dice: Dice, shares: number[]) => { let x = dice.rand() * shares.reduce((a, b) => a + b, 0), i = 0; while (i < shares.length - 1 && (x -= shares[i]) > 0) i++; return i; };
 /** A kind this many promotions up from a root, each step a random branch (stopping where the line ends). */
-function climb(army: Army, k: UnitKind, steps: number): UnitKind {
-  for (let i = 0; i < steps; i++) { const up = PROMOTIONS[k]; if (!up?.length) break; k = up[Math.floor(army.rand() * up.length)]; }
+function climb(dice: Dice, k: UnitKind, steps: number): UnitKind {
+  for (let i = 0; i < steps; i++) { const up = PROMOTIONS[k]; if (!up?.length) break; k = up[Math.floor(dice.rand() * up.length)]; }
   return k;
 }
 /** What one cell costs: a recruit as ever, a 2티어 more, a 3티어 more again; a house's retainer dearer still. */

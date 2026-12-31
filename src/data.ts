@@ -1551,7 +1551,7 @@ export const RUN_PERKS: Record<RunPerk, { name: string; icon: string; note: stri
   dealer: { name: '전쟁 상인 연줄', icon: '♜', ready: true, art: 'perks/dealer.webp',
     note: '정예 전리품 선택지 3 → 4개\n행상인 유물 진열 +1 · 유물 값 -15%' },
   mapmaker: { name: '지도 제작자', icon: '✎', ready: true, art: 'perks/mapmaker.webp',
-    note: '지도에서 사건·야영·마을 칸의 내용을 미리 확인\n마을의 여관 장수와 장비도 미리 보임\n두 줄 앞 전투 칸의 적 구성까지 보임' },
+    note: '지도에서 사건·야영 칸의 내용을 미리 확인\n마을의 여관 장수와 장비도 미리 보임\n두 줄 앞 전투 칸의 적 구성까지 보임' },
 };
 /** What each 특전 changes, in one place. */
 export const PERK_FX = {
@@ -1991,7 +1991,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   medics: { tier: 2, name: '야전 의무대', note: '야영지 부상 회복 확률 30% → 50%, 부상병이 다시 쓰러져도 15% 확률로 살아남음', fit: null },
   smith: { tier: 2, name: '대장장이 동행', note: '얻을 때 장비 1개, 마을 장비 진열 +1개', fit: null },
   dealer: { tier: 2, name: '전쟁 상인 연줄', note: '정예 전리품 선택지 +1, 행상인 유물 진열 +1, 유물 값 -15%', fit: null },
-  mapmaker: { tier: 1, name: '지도 제작자', note: '지도에서 사건·야영·마을 칸 내용과 두 줄 앞 전투 칸의 적 구성이 보임', fit: null },
+  mapmaker: { tier: 1, name: '지도 제작자', note: '지도에서 사건·야영 칸 내용, 마을의 장수·장비, 두 줄 앞 전투 칸의 적 구성이 보임', fit: null },
   prisoners: { tier: 2, name: '포로 징집', note: '전투에 이기면 쓰러뜨린 적 1명이 낮은 확률로 대기 병사로 합류 (빈자리가 있을 때)', fit: null },
   // 편성 규칙 (0.309.0): what the squads are made of
   pureBanner: { tier: 3, name: '순혈 군기', note: '한 역할 병사로만 꾸린 부대(3명 이상)의 공격 +15%', fit: 'pure' },
