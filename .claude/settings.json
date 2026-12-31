@@ -3,17 +3,5 @@
     "allow": [
       "Bash(gh api -X PUT repos/ctprox-netizen/Antmill/pulls/*/merge*)"
     ]
-  },
-  "hooks": {
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/korean-only.py\""
-          }
-        ]
-      }
-    ]
   }
 }

@@ -1,5 +1,6 @@
 import { BOAT_LEN, DECK_PACE, landingDeck, deckPath } from './landingDeck.ts';
 // Draws a battle with Three.js: island ground, units, grave mist. Reads the simulation, never changes it.
+import { boltFor } from './boltQueue.ts';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -139,7 +140,7 @@ export class View {
   private readonly sun: THREE.DirectionalLight;
   private fog = new THREE.Group();
   private fogTarget = 0;
-  private bolts: { shellOwner?: Unit; mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number; shooterId: number; targetId: number; finisherCandidate?: boolean; finisher?: boolean; pending?: number; held?: Battle['events'][number][] }[] = [];
+  private bolts: { shellOwner?: Unit; mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; arc: number; dur: number; shooterId: number; targetId: number; finisherCandidate?: boolean; finisher?: boolean; pending?: number; carries?: boolean; held?: Battle['events'][number][] }[] = [];
   private bits: { m: THREE.Mesh; v: THREE.Vector3; floor: number; life: number; max: number; size: number; spin: THREE.Vector3 }[] = [];
   /** 도끼 부대: the pieces of a broken shield, thrown off, come to lie flat, then gone into the ground as the dead are (BODY). */
   private shards: { m: THREE.Mesh; v: THREE.Vector3; spin: THREE.Vector3; half: number; t: number; rest: boolean; k: number; from: THREE.Quaternion; flat: THREE.Quaternion }[] = [];
@@ -2749,8 +2750,9 @@ diffuseColor *= texture2D(map, wuv);
 
   /** An arrow still in the air at this target: keep the event (and the damage it shows) till it lands. */
   private holdForBolt(e: Battle['events'][number], by: number | undefined, target: number, dmg: number) {
-    const bolt = [...this.bolts].reverse().find((x) => x.t < 1 && x.targetId === target && (by === undefined ? !!x.held?.length : x.shooterId === by));
+    const bolt = boltFor(this.bolts, by, target); // the oldest arrow not yet carrying a blow (see boltQueue.ts)
     if (!bolt) return false;
+    if (by !== undefined) bolt.carries = true;
     (bolt.held ??= []).push(e); bolt.pending = (bolt.pending ?? 0) + dmg;
     return true;
   }
