@@ -1,6 +1,6 @@
 import { UNITS, REALMS, RELICS, FIELDS, EVENTS, ELITES, GOALS, ORIGINS, PERKS } from './data.ts';
 import { EQUIPMENT } from './equipment.ts';
-import { readHistory, type RunHistory, type Snapshot, type Member, type RunNode } from './runHistory.ts';
+import { unbroken, readHistory, type RunHistory, type Snapshot, type Member, type RunNode } from './runHistory.ts';
 const labels: Record<string, string> = { battle:'전투', elite:'정예', village:'마을', camp:'야영지', event:'인카운터', goal:'목표 전투', boss:'보스', clear:'클리어', defeat:'패배', abandoned:'원정 포기' };
 const name = (table: object, k: string) => (table as Record<string, {name: string}>)[k]?.name ?? k;
 const units = (bag: Record<string, number>) => Object.entries(bag).map(([k,n]) => name(UNITS,k)+' ×'+n).join(' · ') || '없음';
@@ -80,7 +80,7 @@ export function showRunHistory(root: HTMLElement, store: Storage, pic?: Pic, car
       const b = button('', () => detail(r)); b.className = 'rh-run ' + (r.outcome ?? 'abandoned');
       const ch = Math.max(...Object.keys(r.chapters).map(Number), 1);
       b.append(el('i', labels[r.outcome ?? 'abandoned']), el('b', `${r.level ?? 1}단계 · ` + ch + '장 · ' + Object.values(r.chapters).map(k => k === 'blackCrown' ? '검은왕관' : name(REALMS, k)).join(' → ')),
-        el('small', new Date(r.ended!).toLocaleString('ko-KR') + ' · ' + time(r.elapsedMs) + ' · 처치 ' + killsOf(r)));
+        el('small', new Date(r.ended!).toLocaleString('ko-KR') + ' · ' + time(r.elapsedMs) + ' · 처치 ' + killsOf(r) + (unbroken(r) ? ' · 재도전 없이 완수' : '')));
       grid.append(b);
     }
     root.append(grid);

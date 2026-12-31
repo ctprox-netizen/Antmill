@@ -37,8 +37,8 @@ export function readLegends(store: Store): Legend[] {
 }
 function write(store: Store, list: Legend[]) { try { store.setItem(KEY, JSON.stringify(list.slice(-LEGEND.max))); } catch { /* full or private: this one is not kept */ } }
 
-/** Who of a finished campaign may be kept: named, of a people or house (not a prisoner), alive. */
-export const canBeLegend = (s: Soldier) => !!s.name && !!UNITS[s.kind].origin;
+/** Who of a finished campaign may be kept: named, a people's soldier (not a prisoner), alive. A 귀족 never is, but for one kept before the rule. */
+export const canBeLegend = (s: Soldier) => !!s.name && !!UNITS[s.kind].origin && (!isHouse(UNITS[s.kind].origin) || !!s.legend);
 
 /** Keep a soldier who finished a campaign (or, if he already was one, add this campaign to his record). */
 export function keepLegend(store: Store, s: Soldier, level: number): Legend | null {

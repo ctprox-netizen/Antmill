@@ -1,6 +1,6 @@
 // 런 요약 카드: one card at the end of an expedition — how it went, its best soldier, who came home, and the roll of the fallen.
 import { UNITS, REALMS } from './data.ts';
-import type { RunHistory, Member } from './runHistory.ts';
+import { unbroken, type RunHistory, type Member } from './runHistory.ts';
 
 type Pic = (kind: string, hero: boolean, m?: Member) => string;
 const OUTCOME: Record<string, [string, string]> = {
@@ -44,7 +44,7 @@ export function runSummaryCard(r: RunHistory, pic: Pic): HTMLElement {
   const stat = (n: string | number, t: string, cls = '') => el('div', `rc-stat ${cls}`, el('b', '', String(n)), el('small', '', t));
   card.append(
     el('header', 'rc-head', el('small', 'rc-kicker', '원정 기록'), el('h2', '', head),
-      el('p', 'rc-way', `${s.level >= 2 ? `승천 ${s.level}단계` : '기본 난이도'} · ${s.way.join(' → ') || '1장'}`)),
+      el('p', 'rc-way', `${s.level >= 2 ? `승천 ${s.level}단계` : '기본 난이도'}${unbroken(r) ? ' · 재도전 없이 완수' : ''} · ${s.way.join(' → ') || '1장'}`)),
     el('div', 'rc-stats', stat(clock(s.time), '플레이 시간'), stat(s.wins, '승리한 전투', 'good'), stat(s.kills, '처치한 적'),
       stat(s.hired, '합류한 병사'), stat(s.promoted, '승급'), stat(s.fallen.length, '전사', 'bad')),
   );

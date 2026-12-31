@@ -11,16 +11,16 @@ const village = (): Place => ({ type: 'village', origin: 'coast', stock: 5, next
 
 test('전설의 용사: a named survivor is kept, starts again at his line\'s first rung with his name, 기질 and scars', () => {
   const store = memory();
-  const vet = { id: 4, kind: 'greyGuard', xp: 0, name: '하랄', nickname: '돌벽', traits: ['tough'], hidden: 'brave', scars: ['limpR'], history: { battles: 20, kills: 31, survived: 20, falls: 1, bestIsland: 30 } } as any;
+  const vet = { id: 4, kind: 'phalanx', xp: 0, name: '하랄', nickname: '돌벽', traits: ['tough'], hidden: 'brave', scars: ['limpR'], history: { battles: 20, kills: 31, survived: 20, falls: 1, bestIsland: 30 } } as any;
   const unnamed = { id: 5, kind: 'pikeman', xp: 0 } as any;
   assert.ok(canBeLegend(vet)); assert.ok(!canBeLegend(unnamed));
   assert.equal(keepLegend(store, unnamed, 1), null);
   const l = keepLegend(store, vet, 3)!;
-  assert.equal(l.origin, 'greytower'); assert.deepEqual(l.wins, [3]); assert.deepEqual(l.traits, ['tough', 'brave']);
-  assert.equal(legendStart(l), ORIGINS.greytower.recruit); // a house's retainer is already tier 2
+  assert.equal(l.origin, 'coast'); assert.deepEqual(l.wins, [3]); assert.deepEqual(l.traits, ['tough', 'brave']);
+  assert.equal(legendStart(l), ORIGINS.coast.recruit);
   const army = newArmy(1, ['conscript'], 3);
   const s = legendSoldier(army, l);
-  assert.equal(s.kind, 'greyRetainer'); assert.equal(s.name, '하랄'); assert.equal(s.nickname, '돌벽'); assert.deepEqual(s.scars, ['limpR']); assert.equal(s.legend, l.key);
+  assert.equal(s.kind, 'conscript'); assert.equal(s.name, '하랄'); assert.equal(s.nickname, '돌벽'); assert.deepEqual(s.scars, ['limpR']); assert.equal(s.legend, l.key);
   assert.equal(s.legendWins, undefined, '다시 등장하되 강함은 처음부터: no bonus for campaigns finished');
   assert.equal(s.history?.battles, 20, 'but his record comes with him');
   // a people's legend, whatever he ended as, starts again as its recruit (tier 1)
@@ -93,4 +93,13 @@ test('활약 네 항목은 전설 등록과 재고용을 거쳐 한 번씩만 �
   keepLegend(store, back, 2);
   const h = readLegends(store)[0].history!;
   assert.deepEqual([h.stops,h.saves,h.held,h.clutch],[7,8,6,3]);
+});
+
+test('전설은 병사만: a 귀족 is never kept anew, but one kept before the rule stays and comes back', () => {
+  const store = memory(), noble = { id: 7, kind: 'greyOathKnight', xp: 0, name: '에이릭' } as any;
+  assert.ok(!canBeLegend(noble)); assert.equal(keepLegend(store, noble, 1), null);
+  store.setItem('isles.legends', JSON.stringify([{ key: 'old', name: '에이릭', origin: 'greytower', was: 'greyGuard', wins: [1], battles: 9, kills: 3 }]));
+  const old = readLegends(store)[0], back = legendSoldier(newArmy(1, ['conscript'], 3), old);
+  assert.equal(back.kind, 'greyRetainer');
+  assert.ok(canBeLegend(back)); assert.deepEqual(keepLegend(store, back, 2)!.wins, [1, 2]);
 });

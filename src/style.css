@@ -9976,3 +9976,13 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 /* 부대장: the hero leading this squad, in the sortie head */
 .sortie h4 .sortie-lead { margin-left: 8px; font-size: 12px; font-weight: 700; color: #2f7dc0; white-space: nowrap; }
 .sortie h4 .sortie-lead.none { color: #c9752a; }
+
+/* 위임 부대 대기: the ribbon's small line stands out while the delegated squads wait (also on a phone) */
+#hud #isle.task-wait small { display: block; color: #ffe08a; opacity: 1; letter-spacing: .02em; font-weight: 800; }
+/* 승천 6단계부터: 남은 재도전, beside 전투 시작 */
+.retry-left { align-self: center; padding: 3px 10px; border: 1px solid #b08a4a; border-radius: 9px; color: #f3dca8; background: #2a1c10cc; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.retry-left.none { border-color: #d0573f; color: #ffc2ae; }
+.retry-left[hidden] { display: none; }
+.retreat-actions button:disabled { opacity: .45; filter: grayscale(.7); cursor: default; }
+/* no run kept: 이어하기 stays away (the title's button rules set a display of their own) */
+#title nav #continue[hidden] { display: none !important; }
