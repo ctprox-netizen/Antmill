@@ -1,4 +1,5 @@
 import { BOAT_LEN, DECK_PACE, landingDeck, deckPath } from './landingDeck.ts';
+import { icon } from './icons.ts';
 // Draws a battle with Three.js: island ground, units, grave mist. Reads the simulation, never changes it.
 import { boltFor } from './boltQueue.ts';
 import * as THREE from 'three';
@@ -2282,6 +2283,21 @@ diffuseColor *= texture2D(map, wuv);
         this.overlay.append(el); t = { el, fill, text, shown: '' }; this.tags.set(id, t);
       }
       placed.push({ id, t, x: (p.x+1)/2*r.width, y: (1-p.y)/2*r.height, w: 22, h: 22 });
+    }
+    // 총대장: a small flag over whoever commands, while he stands
+    const chief = b.cmd && !b.cmd.down ? this.units.get(b.cmd.id) : undefined;
+    if (chief && !chief.unit.fallen) {
+      const p = new THREE.Vector3(chief.unit.x, chief.y + 1.95 + (UNITS[chief.unit.kind].mounted ? .6 : 0), chief.unit.z).project(this.camera);
+      if (p.z <= 1 && Math.abs(p.x) <= 1.1 && Math.abs(p.y) <= 1.1) {
+        seen.add('chief');
+        let t = this.tags.get('chief');
+        if (!t) {
+          const el = document.createElement('div'), fill = document.createElement('i'), text = document.createElement('span');
+          el.className = 'battle-chief'; el.innerHTML = icon('flag'); el.setAttribute('aria-label', '총대장');
+          this.overlay.append(el); t = { el, fill, text, shown: '' }; this.tags.set('chief', t);
+        }
+        placed.push({ id: 'chief', t, x: (p.x + 1) / 2 * r.width, y: (1 - p.y) / 2 * r.height, w: 20, h: 20 });
+      }
     }
     const convoy = convoyFor(b);
     if (convoy) {

@@ -21,7 +21,7 @@ const d2 = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hy
 const mid = (us: { x: number; z: number }[]) => ({ x: us.reduce((n, u) => n + u.x, 0) / us.length, z: us.reduce((n, u) => n + u.z, 0) / us.length });
 
 // ---------- 지휘 ----------
-/** auto 전부 위임. still 명령 없음. 글자: D 진영에서 받아치기(위임 안 함), F 집중 사격, W 다친 병사 빼기, S 창병으로 돌격 막기, C 기병으로 적 사수 치기, L 진형 위임, G 근접병 셋 중 하나를 적 뒤로 돌려 치기(본대가 수로 버틸 때만), P 모여 서서 적을 기다렸다가 부딪히면 풀어 싸우기, H 방패·창 근접병은 적이 오면 위치 사수.
+/** auto 전부 위임. still 명령 없음. 글자: D 진영에서 받아치기(위임 안 함), F 집중 사격, A 전군 집중, W 다친 병사 빼기, S 창병으로 돌격 막기, C 기병으로 적 사수 치기, L 진형 위임, G 근접병 셋 중 하나를 적 뒤로 돌려 치기(본대가 수로 버틸 때만), P 모여 서서 적을 기다렸다가 부딪히면 풀어 싸우기, H 방패·창 근접병은 적이 오면 위치 사수.
  *  모든 방식이 임무(봉인·호송)는 똑같이 1부대로 한다. 명령은 0.75초마다 두 번까지. */
 const PILOTS: Record<string, string> = { auto: '', still: 'X', cmd: E.CMD ?? 'WS', F: 'F', W: 'W', S: 'S', C: 'C', D: 'D', DFW: 'DFW', DFWSC: 'DFWSC', FW: 'FW', FWSC: 'FWSC' };
 export function fight(b: Battle, pilot: string, max = 420): { orders: number; time: number; timeout: boolean } {
@@ -71,6 +71,12 @@ export function fight(b: Battle, pilot: string, max = 420): { orders: number; ti
         if (best) { attack(b, sh.filter((u) => reach(u, best)).map((u) => u.id), best); focusId = best.id; focusAt = b.t; say(); }
       }
     }
+    // A 전군 집중: 사수뿐 아니라 가까운 근접병까지 같은 적 하나를 친다 (정예·대장이 있으면 그쪽부터)
+    if (f.includes('A') && left && (b.t - focusAt > 2 || !foes.some((o) => o.id === focusId))) {
+      const near = (o: Unit) => us.filter((u) => !back.has(u.id) && d2(u, o) <= (UNITS[u.kind].ranged ? (UNITS[u.kind].range ?? 5) + 0.5 : 2.2));
+      const best = foes.map((o) => ({ o, us: near(o) })).filter((x) => x.us.length >= 2).sort((x, y) => (y.us.length * (y.o.captain || y.o.leader || y.o.gen ? 2 : 1)) - (x.us.length * (x.o.captain || x.o.leader || x.o.gen ? 2 : 1)) || x.o.hp - y.o.hp)[0];
+      if (best) { attack(b, best.us.map((u) => u.id), best.o); focusId = best.o.id; focusAt = b.t; say(); }
+    }
     // G 협공: 빠른 근접병 셋 중 하나가 전열과 맞붙은 적의 등 뒤로 돌아가 친다
     if (f.includes('G') && b.t > gAt) {
       gAt = b.t + 1.5;
@@ -97,7 +103,7 @@ export function fight(b: Battle, pilot: string, max = 420): { orders: number; ti
     }
     // H 위치 사수: 별동대 아닌 근접병은 적이 붙으면 버티고, 주위가 비면 다시 움직인다
     if (f.includes('H')) {
-      const line = us.filter((u) => holdsLine(u.kind) && !wing.has(u.id) && !back.has(u.id));
+      const line = us.filter((u) => (holdsLine(u.kind) || b.cmd?.way === 'hold' && !UNITS[u.kind].ranged && !UNITS[u.kind].mounted) && !wing.has(u.id) && !back.has(u.id));
       const near = (u: Unit, r: number) => foes.some((o) => !UNITS[o.kind].ranged && d2(o, u) < r);
       const on = line.filter((u) => !u.hold && near(u, 1.6)), off = line.filter((u) => u.hold && !near(u, 2.6));
       if (on.length) { setAuto(b, on.map((u) => u.id), false); holdGround(b, on.map((u) => u.id), true); orders++; }

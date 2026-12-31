@@ -11,18 +11,18 @@ import type { Place } from './route.ts';
 const won = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
 const tiers = (t: number) => RELIC_LIST.filter((r) => RELICS[r].tier === t).length;
 
-test('유물 재분류: 21 found outside the bosses (7 common, 10 rare, 4 legendary), every relic ever with a picture', async () => {
+test('유물 재분류: 18 found outside the bosses (7 common, 10 rare, 1 legendary: the three banners went), every relic ever with a picture', async () => {
   const { RELIC_POOL } = await import('./data.ts');
   const found = (t: number) => RELIC_POOL.filter((r) => RELICS[r].tier === t).length;
-  assert.deepEqual([found(1), found(2), found(3)], [7, 10, 4]);
+  assert.deepEqual([found(1), found(2), found(3)], [7, 10, 1]);
   assert.ok(tiers(1) > 0);
   for (const r of RELIC_LIST) assert.ok(RELIC_ART[r]?.startsWith('<svg'), r);
   assert.ok(EVENTS.merchant && EVENTS.ruins);
 });
 
-test('an elite win leaves three different spoils, one suiting the army; choosing keeps one, none is fine too', () => {
+test('an elite win leaves three different spoils, one suiting the army if any can; choosing keeps one, none is fine too', () => {
   for (let seed = 1; seed <= 30; seed++) {
-    const army = newArmy(1, Array(6).fill('spearman'), seed);
+    const army = newArmy(1, Array(6).fill('hunter'), seed);
     settle(army, won, false, true);
     const o = army.offer!;
     assert.equal(o.length, RELIC_DROP.eliteOffer);

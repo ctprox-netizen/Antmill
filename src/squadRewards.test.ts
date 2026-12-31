@@ -78,7 +78,7 @@ function scene(gear?: 'cloak'|'crownHelm'|'roqueHook') {
   return {b,h,x,bow,other,e};
 }
 
-test('부대장 장비는 다른 부대와 직접 지정한 표적에 간섭하지 않는다', () => {
+test('장수 장비: 망토와 투구는 아군 전원에게 닿고, 직접 지정한 표적은 바꾸지 않는다', () => {
   const {b,h,x,other,e}=scene('roqueHook');
   const target = addUnitAt(b,'enemy','conscript',h.x+2,h.z); x.target=target;
   hurt(b,e,15,h,false);
@@ -86,11 +86,11 @@ test('부대장 장비는 다른 부대와 직접 지정한 표적에 간섭하�
   const c=scene('crownHelm');
   c.x.stun=c.other.stun=2;
   hurt(c.b,c.e,999,c.h,false);
-  assert.equal(c.x.stun,0); assert.equal(c.other.stun,2);
+  assert.equal(c.x.stun,0); assert.equal(c.other.stun,0);
   const r=scene('cloak');
   const to=[...r.b.island.tiles.values()].map(toWorld).find(p=>p.x<r.h.x-2)!;
   order(r.b,[r.h.id],to);
-  assert.equal(r.x.retreatUntil,r.b.t+3); assert.equal(r.other.retreatUntil,undefined);
+  assert.equal(r.x.retreatUntil,r.b.t+3); assert.equal(r.other.retreatUntil,r.b.t+3);
 });
 
 test('후방 기병 피해의 시간과 피격 병종은 피해 유형과 별도로 기록한다', () => {

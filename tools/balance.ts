@@ -3,6 +3,7 @@
 //   npm run balance            지금 수치를 재고, 저장해 둔 기준과 비교한다
 //   SAVE=1 npm run balance     지금 결과를 기준으로 저장한다 (수치를 고치기 전에 한 번)
 //   PILOT=WS                   위임 대신 그 지휘 규칙으로 (글자는 campaign-sim.ts), FROM=파일 비교할 기준, TO=파일 저장할 곳
+//   WAY=hold …none             총대장의 지휘 방식만 바꿔 (COMMANDS의 이름)
 //   OF=forest,coast            그 부족만   N=12 단계마다 전투 수
 // 점수 = 이긴 전투면 50 + 살아남은 체력의 절반, 지면 쓰러뜨린 적 비율의 절반 (0~100). 원정 완주율·부상 누적·모집은 재지 않는다: 배포 전에는 tools/campaign-sim.ts.
 import { spawn } from 'node:child_process';
@@ -23,6 +24,7 @@ if (E.PART) {
   const { field, fight } = await import('./campaign-sim.ts');
   const A = await import('../src/army.ts'), { UNITS, ORIGINS, RETIRED_KINDS, musterFor, realmsForChapter } = await import('../src/data.ts');
   if (E.SET) Object.assign((await import('../src/data.ts')).BATTLE, JSON.parse(E.SET)); // SET='{"arcRear":1.5}': 전투 수치를 바꿔 재 보기
+  const { COMMAND_FX } = await import('../src/heroes.ts');
   const { makeRoute, isCombatPlace } = await import('../src/route.ts');
   const [me, of] = E.PART.split('/').map(Number);
   let job = 0;
@@ -37,7 +39,12 @@ if (E.PART) {
     const men: UnitKind[] = Array.from({ length: musterFor(route.rows[r][c].field ?? 'coast', st.ch, r) }, (_, j) => { const t = slots[j % slots.length], ks = tier(t); seen[t] ??= i; return ks[seen[t]++ % ks.length]; });
     const a = A.newArmy(1, men, seed); a.route = route; a.island = r + 1;
     a.soldiers.forEach((x, k) => { x.kind = men[k]; x.star = false; x.traits = []; x.squad = Math.min(A.squadsOpen(a), UNITS[x.kind].ranged ? 2 : 1); });
-    const b = field(a, seed); fight(b, E.PILOT ?? 'auto', 240);
+    const b = field(a, seed);
+    if (E.WAY && b.cmd) { // WAY=hold|pincer|…|none: 같은 군대에서 총대장의 지휘 방식만 바꿔 재 보기
+      const was = b.cmd.way, hp = 1 - COMMAND_FX.rotate.hp; if (E.WAY === 'none') b.cmd = undefined; else b.cmd.way = E.WAY as typeof was;
+      if ((E.WAY === 'rotate') !== (was === 'rotate')) for (const u of b.units) if (u.side === 'ally') { const k = E.WAY === 'rotate' ? hp : 1 / hp; u.hp *= k; u.maxHp *= k; }
+    }
+    fight(b, E.PILOT ?? 'auto', 240);
     const own = b.units.filter((u) => u.side === 'ally' && !u.hero && u.armyId > 0), foes = b.units.filter((u) => u.side === 'enemy');
     const hp = own.reduce((x, u) => x + (u.fallen ? 0 : u.hp / u.maxHp), 0) / own.length, host = Math.max(foes.length, b.waves.flat().length);
     const row_: Row = { o, s, i, win: !!b.won, score: b.won ? 50 + 50 * hp : 50 * foes.filter((u) => u.fallen).length / Math.max(1, host) };

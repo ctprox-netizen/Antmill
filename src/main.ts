@@ -15,7 +15,7 @@ import { PATCH_NOTES } from './patchnotes';
 import { CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, REP, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, RELIC_POOL, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
-  HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
+  commanderOf, HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
   heroFace, settle, takeLoot, type Loot, capsOf, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, rankOf, repOf, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, armyDoctrines, musterDoctrines, takeBundle, takeSwap, reachOf, doctrinePreview, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, squadsOpen, fitSquads, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment,
   hireBoard, isSpecialist, hireSlot, slotBlock, slotCost, slotOpen, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
@@ -28,7 +28,7 @@ import {
   battleMercs, asSoldierKind, deedRecord, retriesLeft, spendRetry } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
-import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
+import { COMMANDS, COMMAND_FX, COMMAND_OF, COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
 import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng, toWorld } from './hex.ts';
@@ -1886,7 +1886,7 @@ const BOSS_SKILLS: Partial<Record<UnitKind, [string, string][]>> = {
     ['육상 증원', `체력 ${bossKit('ironMarshal').shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 방패병과 석궁병 합류`],
   ],
   whiteCaptain: [
-    ['장창 방진', `주변 창·미늘창병 최대 ${O.whiteCaptain.squareSize}명이 총대장 앞에 방진을 짜고 천천히 전진. 방진 병사는 정면 근접 피해 ×${O.whiteCaptain.squareFront}. 측면·후방은 보통`],
+    ['장창 방진', `주변 창·미늘창병 최대 ${O.whiteCaptain.squareSize}명이 용병대장 앞에 방진을 짜고 천천히 전진. 방진 병사는 정면 근접 피해 ×${O.whiteCaptain.squareFront}. 측면·후방은 보통`],
     ['갈고리', `${O.whiteCaptain.hookEvery}초마다 반경 ${O.whiteCaptain.hookReach} 안의 기병·장수 발밑에 붉은 원, ${O.whiteCaptain.hookWind}초 뒤 끌어당겨 ${O.whiteCaptain.hookStun}초 넘어뜨림. 원 밖으로 나가면 빗나감`],
     ['대검 근위', `체력 ${O.whiteCaptain.swordsAt * 100}% 이하에서 대검병 ${O.whiteCaptain.swords.length}명이 앞으로 나섬`],
     ['육상 증원', `체력 ${bossKit('whiteCaptain').shipsAt.map((x) => Math.round(x * 100) + '%').join('·')}에서 장창·미늘창·쇠뇌병 합류`],
@@ -2154,12 +2154,19 @@ function traitChips(s: Soldier): Node[] {
   return [el('div', { className: 'traits' }, ...chips)];
 }
 document.addEventListener('click', () => document.querySelectorAll('.traits .trait-tip').forEach((n) => n.remove())); // a click elsewhere closes the bubble
+/** 총대장일 때: the hero's way of fighting, what it gives (as his 공훈 stands) and what it costs. */
+function commandLine(d: HeroDef, merit = -1): Node {
+  const c = COMMANDS[COMMAND_OF[d.key]], on = merit >= 1;
+  return el('p', { className: 'perk command' }, el('b', {}, `${c.name} (총대장)`), ` ${c.gain(on ? 1 : 0)}. `, el('span', { className: 'cost' }, c.cost),
+    ...(on ? [] : [el('small', { className: 'merit' }, ` 공훈 1단계: ${c.gain(1)}`)]));
+}
 /** A hero's passive, its automatic skill and what its merits add: lit up as they are earned. */
 function heroTraits(d: HeroDef, merit = -1): Node[] {
   const line = (tag: string, t: { name: string; note: string }, up: string, at: number, cd?: number) =>
     el('p', { className: 'perk' }, el('b', {}, `${t.name} (${tag}${cd ? ` · ${cd}초` : ''})`), ` ${t.note}`,
       el('small', { className: `merit${merit >= at ? ' on' : ''}` }, ` 공훈 ${at}단계: ${up}`));
-  return [line('패시브', d.passive, d.merit[0], 1), line('자동', d.skill, d.merit[1], 2, d.skill.cooldown)];
+  const passive = el('p', { className: 'perk' }, el('b', {}, `${d.passive.name} (패시브)`), ` ${d.passive.note}`);
+  return [commandLine(d, merit), passive, line('자동', d.skill, d.merit, 2, d.skill.cooldown)];
 }
 /** 도감: one hero's page, its figure large, who it is, its story, its passive and skill. */
 /** 장수 도감: the same window as a kind's — the turning model and its motions on the left, the hero's page beside it. */
@@ -2448,8 +2455,8 @@ function renderPrep() {
   // 장수: three, one taken
   const heroRow = el('div', { className: 'prep-heroes' }, ...prep.heroes.map((id) => {
     const d = heroDef(id)!, h = prepHero(id);
-    return pressed(el('button', { type: 'button', className: 'prep-hero', title: `${d.passive.name}: ${d.passive.note}`, onclick: () => { prep.hero = id; renderPrep(); stage('begin-stage', { hero: h }); } },
-      el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(id), 256), alt: '' }), el('b', {}, d.name), el('small', {}, d.passive.name)), prep.hero === id);
+    return pressed(el('button', { type: 'button', className: 'prep-hero', title: `총대장 「${COMMANDS[COMMAND_OF[d.key]].name}」 ${COMMANDS[COMMAND_OF[d.key]].gain(0)} / ${COMMANDS[COMMAND_OF[d.key]].cost}`, onclick: () => { prep.hero = id; renderPrep(); stage('begin-stage', { hero: h }); } },
+      el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(id), 256), alt: '' }), el('b', {}, d.name), el('small', {}, COMMANDS[COMMAND_OF[d.key]].name)), prep.hero === id);
   }));
   // 병사: the run's recruits, three in all
   const n = (k: UnitKind) => prep.kinds.filter((x) => x === k).length, full = prep.kinds.length >= CAMPAIGN.startSoldiers;
@@ -3380,7 +3387,7 @@ function heroTavern(v: Place): Node {
     // a tall card with the whole figure, two side by side, instead of a small round face in a row
     const fig = el('img', { className: 'inn-fig', src: portrait(d.kind, 0, UNITS[d.kind].mounted ? 2.4 : 3.3, heroLook(d.id), 256), alt: '' });
     list.append(tipped(el('button', { type: 'button', className: 'inn-card hero-stay' + (army.gold < cost ? ' poor' : ''), onclick: () => { sfx.ui('item'); heroHireDialog(v, d); } },
-      fig, el('span', { className: 'inn-name' }, el('b', {}, d.name), el('small', {}, `${d.region ? '지역' : '공용'} · `, el('em', {}, String(cost))))),
+      fig, el('span', { className: 'inn-name' }, el('b', {}, d.name), el('small', {}, `${COMMANDS[COMMAND_OF[d.key]].name} · `, el('em', {}, String(cost))))),
       () => [el('b', {}, `${d.name} · ${d.weapon}`), el('p', {}, d.short), ...heroTraits(d)]));
   }
   return el('aside', { className: 'stall inn' }, el('h3', {}, '여관', el('small', {}, ` 장수 ${army.heroes.length}/${cap}`)), list);
@@ -3653,6 +3660,16 @@ const docsNow = () => musterDoctrines(army, sentKinds());
 const activeDocs = () => new Map(docsNow().map((d) => [d.id, d.tier] as const));
 const awakened = (d: DoctrineId) => (army?.doctrines ?? []).includes(d);
 /** The roster's doctrine line, the same whichever squad is open: each doctrine the muster turns on, its step, and a 각성 that waits. */
+/** 총대장: the heroes going, the one in command lit; a press hands it over. His way of fighting beside them. */
+function commandRow() {
+  const lead = commanderOf(army), d = lead && heroDef(lead.id);
+  if (!lead || !d) return '';
+  const c = COMMANDS[COMMAND_OF[d.key]], going = army.heroes.filter((h) => heroSquadOf(h) > 0);
+  return el('div', { className: 'sq-docs sq-cmd' }, el('small', { className: 'sq-docs-h' }, '총대장'),
+    ...going.map((h) => { const x = heroDef(h.id)!; const b = tipped(el('button', { type: 'button', className: 'sq-cmd-pick', innerHTML: h === lead ? icon('flag') : '', onclick: () => { army.commander = h.id; sfx.ui('ok'); keep(); renderSetup(); } }), () => [el('b', {}, x.name), commandLine(x, armyMerit(army, h))]);
+      b.append(el('b', {}, h.name), el('em', {}, COMMANDS[COMMAND_OF[x.key]].name)); b.setAttribute('aria-pressed', String(h === lead)); return b; }),
+    el('span', { className: 'sq-cmd-note' }, c.gain(armyMerit(army, lead) >= 1 ? 1 : 0), el('i', {}, c.cost)));
+}
 function musterDocRow() {
   const kinds = sentKinds(), list = docsNow();
   const row = el('div', { className: 'sq-docs' }, el('small', { className: 'sq-docs-h' }, '교리'));
@@ -4814,7 +4831,7 @@ function renderSetup() {
   // a hero is formed as a soldier: in this 부대 it has a card (its corner button sends it to camp), at camp a row in 대기
   const heroCard = (h: Hero) => card(portrait(h.kind, 0, 2.4, h.look), `공훈 ${armyMerit(army, h)}`, h.name, pickedHero === h.id,
     () => { picked = { hero: h }; renderSetup(); }, () => { h.squad = 0; picked = { hero: h }; },
-    ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(h));
+    ...(commanderOf(army) === h ? [el('em', { className: 'cmd-mark', title: '총대장', innerHTML: icon('flag') })] : []), ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(h));
   const heroCards = army.heroes.filter((h) => heroSquadOf(h) === squadTab).map((h) => { const c = heroCard(h); gearDrop(c,h); unitDrag(c, `h:${h.id}`); return c; }), heroIn = heroCards.length;
   // 승급 가능한 병사를 부대 카드 맨 앞에 두고, 나머지는 기존 티어 순서를 유지한다.
   const mine = inSquad(squadTab).sort((a, c) =>
@@ -4836,7 +4853,8 @@ function renderSetup() {
     row?.classList.remove('flash'); void (row as HTMLElement | null)?.offsetWidth; row?.classList.add('flash');
   } }, el('span', { innerHTML: icon('plus') }), el('small', {}, room > 0 && bench.length ? '병사 추가' : '장수 추가')));
   const n = heroIn + soldierCards.length;
-  const sortie = el('div', { className: 'sortie' }, el('h4', {}, el('span', {}, `${squadTab}부대 출전 (${n})`), el('small', { className: `sortie-lead${heroIn ? '' : ' none'}`, title: '부대장: 이 부대에 넣은 장수. 장수의 패시브·기술은 자기 부대원에게만 닿는다' }, heroIn ? `부대장 ${army.heroes.filter((h) => heroSquadOf(h) === squadTab).map((h) => h.name).join('·')}` : '부대장 없음'), el('small', { className: 'sortie-count' }, `장수 ${army.heroes.filter((h) => heroSquadOf(h) > 0).length}/${heroCapOf(army)} · `, el('span', { className: going > cap ? 'over' : '' }, `병사 ${going}/${cap}`))),
+  const sortie = el('div', { className: 'sortie' }, el('h4', {}, el('span', {}, `${squadTab}부대 출전 (${n})`), el('small', { className: 'sortie-count' }, `장수 ${army.heroes.filter((h) => heroSquadOf(h) > 0).length}/${heroCapOf(army)} · `, el('span', { className: going > cap ? 'over' : '' }, `병사 ${going}/${cap}`))),
+    commandRow(),
     musterDocRow(),
     el('div', { className: 'slots' }, ...heroCards, ...soldierCards, ...adds, ...(n || adds.length ? [] : [el('p', { className: 'empty' }, bench.length ? '' : '대기 병력이 없다')])));
   // camp: every one waiting as a card, the same as in the 부대: the ready to promote first, then by tier, the hurt last
@@ -5113,7 +5131,9 @@ function updateUnitPanel() {
     const ways = skillsOf(u.kind).map((x) => tipOf(el('span', { className: 'up-chip way' }, x.name), x.name, x.text));
     { // a hero: its passive and its automatic skill come first, each with its note on the mouse
       const d = hero ? heroDef(hero.id) : undefined;
-      if (d) ways.unshift(tipOf(el('span', { className: 'up-chip way hero-perk' }, d.passive.name), `${d.passive.name} (패시브)`, d.passive.note),
+      const c = battle.cmd?.id === u.id && !battle.cmd.down ? COMMANDS[battle.cmd.way] : undefined;
+      if (d) ways.unshift(...(c ? [tipOf(el('span', { className: 'up-chip way hero-perk' }, c.name), `${c.name} (총대장)`, `${c.gain(battle.cmd!.strong ? 1 : 0)}. ${c.cost}`)] : []),
+        tipOf(el('span', { className: 'up-chip way hero-perk' }, d.passive.name), `${d.passive.name} (패시브)`, d.passive.note),
         tipOf(el('span', { className: 'up-chip way hero-perk' }, d.skill.name), `${d.skill.name} (자동 · ${d.skill.cooldown}초)`, d.skill.note));
     }
     if (!ways.length) ways.push(tipOf(el('span', { className: 'up-chip way' }, st.ranged ? '원거리' : '근접'), st.ranged ? '원거리' : '근접', st.ranged ? `사거리 ${st.range}에서 공격` : '가까이 붙어 싸움'));
@@ -6186,7 +6206,7 @@ function finish(won: boolean) {
 function armMercs() {
   const p = here();
   if (!battle || p?.storyWin || p?.coastAssault || p?.clash || p?.convoy || p?.street || p?.throne) return;
-  const kinds = battleMercs(army); // 떠돌이에게서 산 용병단, 아니면 용병 계약서·총대장의 금화 자루의 상설 용병단
+  const kinds = battleMercs(army); // 떠돌이에게서 산 용병단, 아니면 용병 계약서·용병대장의 금화 자루의 상설 용병단
   if (!kinds.length) return;
   hireMercs(battle, kinds);
   toast(`계약 용병 ${kinds.length}명: 적 2웨이브 때 합류합니다`);
@@ -6577,8 +6597,9 @@ function toggleHold(onlyOn = false, later = false) { // onlyOn: the H key only e
   const on = onlyOn || selectedHold() !== true;
   clearQueue(battle, ids); holdGround(battle, ids, on);
   updateHud();
-  const wall = battle.units.some((u) => ids.includes(u.id) && holdsLine(u.kind));
-  toast(on ? `${ids.length}명 위치 사수${wall ? ` · 방패·창 피해 -${BATTLE.holdCut * 100}%` : ''}` : `${ids.length}명 사수 해제`);
+  const all = battle.cmd?.way === 'hold' && !battle.cmd.down; // 총대장 버티기: every man on foot
+  const wall = battle.units.some((u) => ids.includes(u.id) && (holdsLine(u.kind) || all && !UNITS[u.kind].ranged && !UNITS[u.kind].mounted));
+  toast(on ? `${ids.length}명 위치 사수${wall ? ` · ${all ? '걷는 근접병' : '방패·창'} 피해 -${BATTLE.holdCut * (battle.cmd?.way === 'breach' && !battle.cmd.down ? COMMAND_FX.breach.hold : 1) * 100}%` : ''}` : `${ids.length}명 사수 해제`);
 }
 /** The 진형 shared by every selected ally still standing, or null if none is selected or they differ. */
 function selectedForm(): Formation | null {
@@ -7120,6 +7141,7 @@ function frame(now: number) {
       if (e.type === 'fog' && battle.boss && e.last) toast(`${bossName()} 출현`); // a plain wave is told by the countdown bar; the boss's coming still gets its line
       sfx.event(e, battle);
       if (e.type === 'relic') relicAtWork(e.relic);
+      if (e.type === 'command') toast(`총대장이 쓰러졌습니다 · ${COMMANDS[battle.cmd!.way].name} 꺼짐`);
       if (e.type === 'tactic') tacticBanner(e.kind);
       if (e.type === 'mercsCome') toast(`용병단 도착! ${e.n}명이 대열을 갖춰 진격합니다`);
       if (e.type === 'mercsBreak') toast('용병들이 겁을 먹었다: 절반이 계약을 깨고 전장을 떠납니다');

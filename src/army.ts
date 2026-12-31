@@ -9,7 +9,7 @@ import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_
 import { EQUIPMENT, EQUIPMENT_LIST, HERO_GEAR, EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT, GEAR_TIER, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, drawEquipment, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
 import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
-export interface SoldierHistory { battles: number; kills: number; led?: number; /* 부대장: kills by the soldiers of the squad this hero led */ survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number; carried?: boolean; stops?: number; saves?: number; held?: number; clutch?: number } // 활약: charges stopped, comrades saved, battles it held the line, battles it came back from near death // carried: a legend's, begun from his record of every run before
+export interface SoldierHistory { battles: number; kills: number; led?: number; /* 총대장: kills by the soldiers while this hero commanded */ survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number; carried?: boolean; stops?: number; saves?: number; held?: number; clutch?: number } // 활약: charges stopped, comrades saved, battles it held the line, battles it came back from near death // carried: a legend's, begun from his record of every run before
 export interface Soldier { id: number; kind: UnitKind; xp: number; cut?: number; /* 신병 훈련: its first promotion this much cheaper, till the next fight */  star?: boolean; form?: Formation; squad?: number; hurt?: boolean; wound?: WoundId; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; equipment?: EquipmentId; history?: SoldierHistory; name?: string; nickname?: string; joinedAt?: number; namedAt?: number; nicknamedAt?: number; promotionHistory?: UnitKind[]; tier?: number; legend?: string; priorHistory?: SoldierHistory; legendWins?: number } // legend: 전설의 용사, the key he is kept under on this device // history: 전투 이력; star: 숙련 ★; squad: 부대 1..SQUADS, 0 대기 (none: 1부대); hurt: 부상
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level?: number; xp?: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
@@ -41,6 +41,7 @@ export interface Army {
   rep?: Partial<Record<Origin, number>>; // 출신 평판
   peoples?: Origin[]; // 이번 원정의 다섯 세력 (적 세력 플레이어블 포함); none: the five islanders
   heroSquads?: boolean; // heroes are formed like soldiers (0.139): in older saves a hero's squad 0 meant 'apart, but fighting'
+  commander?: number; // 총대장: the hero chosen (his id); see commanderOf
   perk?: RunPerk; // 특전 chosen at the start of this run
   devDocTier?: Partial<Record<DoctrineId, number>>; // 개발자 패널: a doctrine's step fixed by hand
   completedDoctrines?: DoctrineId[]; // first activations this expedition
@@ -110,7 +111,7 @@ export function rollStart(rand: () => number, peoples: Origin[] = PEOPLES): { he
 
 /** Health and damage multiplier from a hero's level. */
 /** 공훈 단계 0..2: 출전 전투 수나 처치 수가 기준에 닿으면 오른다 (기사단 인장이 있으면 40% 빨리). */
-/** 공훈's kills: the hero's own, and a share of those of the squad it led (부대장). */
+/** 공훈's kills: the hero's own, and a share of those of the army it commanded (총대장). */
 export const meritKills = (h: Hero) => (h.history?.kills ?? 0) + Math.floor((h.history?.led ?? 0) * MERIT.ledShare);
 export function meritOf(h: Hero, seal = false, command = false): 0 | 1 | 2 {
   const m = (seal ? MERIT.sealMul : 1) * (command ? PERK_FX.commandMerit : 1), b = (h.history?.battles ?? 0) * m, k = meritKills(h) * m;
@@ -210,6 +211,8 @@ export const mustered = (army: Army) => army.soldiers.filter((s) => squadOf(s) >
 export function nextHeroSquad(h: Hero, open = SQUADS) { h.squad = (heroSquadOf(h) + 1) % (open + 1); }
 /** A hero's 부대, as a soldier's: 0 waits at camp. */
 export const heroSquadOf = (h: Hero) => h.squad ?? 1;
+/** 총대장: the hero chosen, if he is going; else the first one going (none when every hero rests). */
+export const commanderOf = (army: Army): Hero | undefined => { const going = army.heroes.filter((h) => heroSquadOf(h) > 0); return going.find((h) => h.id === army.commander) ?? going[0]; };
 
 export function addRecruit(army: Army, kind: UnitKind, born?: { traits?: TraitId[]; hidden?: TraitId }) {
   const s: Soldier = { id: army.nextId++, kind, xp: 0, joinedAt: army.island, ...(mustered(army).length >= capsOf(army).muster ? { squad: 0 } : {}) }; // a full muster: it waits at camp
@@ -1073,13 +1076,13 @@ export interface Face { kind: UnitKind; name: string; hero?: boolean; look?: num
 /** Record only completed victories: a failed attempt is rolled back to the pre-battle army. */
 export function recordBattleHistory(army: Army, res: BattleResult) {
   if (!res.won) return;
+  const lead = commanderOf(army);
   for (const hero of army.heroes) {
     if (!res.heroKills.has(hero.id) && !res.fallenHeroes.includes(hero.id)) continue;
     const h = hero.history ??= { battles: 0, kills: 0, survived: 0, falls: 0, bestIsland: 0 };
     h.battles++;
     h.kills += res.heroKills.get(hero.id) ?? 0;
-    const q = heroSquadOf(hero); // 부대장: its squad's kills count toward its 공훈 (none for a hero formed apart)
-    const led = q > 0 ? army.soldiers.filter((s) => squadOf(s) === q).reduce((n, s) => n + (res.kills.get(s.id) ?? 0), 0) : 0;
+    const led = hero === lead ? army.soldiers.reduce((n, s) => n + (res.kills.get(s.id) ?? 0), 0) : 0; // 총대장: the army's kills count toward his 공훈
     if (led) h.led = (h.led ?? 0) + led;
     if (res.fallenHeroes.includes(hero.id)) h.falls++; else h.survived++;
     h.bestIsland = Math.max(h.bestIsland, army.island);
@@ -1171,7 +1174,7 @@ export function giveName(army: Army, s: Soldier) {
 /** 계약 용병단: who the company is — men of the road's three peoples, a step above a recruit, a few of them shooters. */
 export function mercCompany(army: Army, n: number = MERCS.n): UnitKind[] {
   const base = routePeoples(army.route).flatMap((o) => PROMOTIONS[ORIGINS[o].recruit] ?? []).filter((k) => UNITS[k]);
-  const up = owns(army, 'captainPurse') ? base.flatMap((k) => PROMOTIONS[k] ?? []).filter((k) => UNITS[k]) : []; // 총대장의 금화 자루: a step higher
+  const up = owns(army, 'captainPurse') ? base.flatMap((k) => PROMOTIONS[k] ?? []).filter((k) => UNITS[k]) : []; // 용병대장의 금화 자루: a step higher
   const pool = up.length ? up : base;
   const shots = pool.filter((k) => UNITS[k].ranged), blades = pool.filter((k) => !UNITS[k].ranged);
   const pick = (list: UnitKind[]) => list[Math.floor(army.rand() * list.length)];
@@ -1179,7 +1182,7 @@ export function mercCompany(army: Army, n: number = MERCS.n): UnitKind[] {
   return [...Array.from({ length: n - nShot }, () => pick(blades.length ? blades : pool)), ...Array.from({ length: nShot }, () => pick(shots))];
 }
 /** 계약 용병단 for the fight about to start: the company hired on the road, else the standing one of 용병 계약서
- *  (paid after a fight it came to) or 총대장의 금화 자루 (unpaid). One company, one set of rules. */
+ *  (paid after a fight it came to) or 용병대장의 금화 자루 (unpaid). One company, one set of rules. */
 export function battleMercs(army: Army): UnitKind[] {
   if (army.contract?.length) return army.contract;
   if (owns(army, 'captainPurse') || (owns(army, 'contract') && army.gold >= MERCS.fee)) return mercCompany(army, MERCS.standing);
@@ -1312,7 +1315,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   let gold = Math.round(((res.won ? CAMPAIGN.goldWin : 0) + kills * CAMPAIGN.goldPerKill) * pay);
   if (res.won && owns(army, 'varkanSack')) gold += elite || boss ? 80 : 40; // 바르칸의 약탈 자루
   if (owns(army, 'goldCrescent')) gold = Math.round(gold * 1.25); // 황금 초승달 장식: the fight's own pay, a quarter more
-  for (const h of army.heroes) if (res.won && heroDef(h.id)?.key === 'bern' && (res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id))) gold += fx(HERO_FX.bern.gold, armyMerit(army, h) >= 1); // 이중 급료
+  for (const h of army.heroes) if (res.won && heroDef(h.id)?.key === 'bern' && (res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id))) gold += HERO_FX.bern.gold; // 이중 급료
   // a goal island's own reward
   const holdXp = res.won && goal === 'hold' ? Math.round(GOAL.holdXp * (res.shrine ?? 1)) : 0;
   const goalGold = Math.round((!res.won ? 0 : goal === 'hunt' ? GOAL.huntGold : goal === 'hold' ? GOAL.holdGold : goal === 'seal' && realmOf(army.route) === 'pirates' ? GOAL.chestGold * 3 : 0) * rewardMul(army.route.chapter));

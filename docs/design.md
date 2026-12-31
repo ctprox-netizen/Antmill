@@ -696,3 +696,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.324.0 보스 보상 세 갈래: `army.bossGift`(특별 승급·항복한 병사)와 `docOffer`·`offer` 중 하나. `takeGrant`·`takeMen`, `BOSS_MEN`, 화면은 `showSpoils`·`grantDialog`.
 - 0.324.0 출전 상한 고르게: `GROWTH.muster` [0,2,4,6,8], `FIELDS.muster` 제거(전장별 가감 대신 `crowd` 조정), `GROWTH.foes` [0,.17,.33,.5,.65].
 - 0.324.0 훈련 진행: 배운 뒤 칭찬 한마디를 두고 다음으로(`escapeEnter`·`escapeLearnt`), 공격을 배울 때 적이 가까우면 전장 정지(`escapeHold`), 화면이 바뀐 직후의 연타 무시(`practiceGuard`). 조작 시범은 제자리 표시, 끌기만 움직임(`tutorialPointer.ts`).
+- (미배포) 총대장: `army.commander`·`commanderOf`, `heroes.ts` `COMMANDS`·`COMMAND_FX`·`COMMAND_OF`, `battle.ts` `b.cmd`·`cmdAt`(피해)·`cmdField`(이동·방어)·`slipAway`(교대)·`pledge`(구호). 부대 기준 장수 효과는 본인 효과로. 규칙은 [총대장 규칙](COMMANDER_DESIGN.md).

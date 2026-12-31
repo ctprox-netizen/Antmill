@@ -43,18 +43,18 @@ test('every hero has its skill and passive numbers, a fresh skill waits a while,
   assert.ok(h.hReady! > 0, 'not on the first step');
 });
 
-test('엘린: standing still she takes less, the soldiers around stand firmer, and 방패 함성 shields them', () => {
+test('엘린: standing still she takes less, and 방패 세우기 shields her alone', () => {
   const { b, h, at } = field('elin');
   const friend = at('conscript', 1, 0, 'ally');
   friend.stun = friend.hp = 1e6; friend.maxHp = 1e6;
   tick(b);
-  assert.equal(defOf(friend), (UNITS.conscript.def ?? 0) + 1);
+  assert.equal(defOf(friend), UNITS.conscript.def ?? 0, 'nothing for those around');
   h.movedAt = b.t - 3; tick(b);
-  assert.ok(Math.abs(h.hTake! - 0.85) < 1e-9);
+  assert.ok(Math.abs(h.hTake! - 0.75) < 1e-9);
   const a = at('skeleton', 1.5, 0), c = at('skeleton', -1.5, 0); a.stun = c.stun = 99;
   tick(b);
   assert.ok(used(b, h));
-  assert.ok(friend.hGuardUntil! > b.t && friend.hGuardCut === HERO_FX.elin.shoutCut);
+  assert.ok(h.hGuardUntil! > b.t && h.hGuardCut === HERO_FX.elin.shoutCut && friend.hGuardUntil === undefined);
 });
 
 test('군터: no stun holds him, no blow shoves him, and 방패 돌진 knocks a foe down', () => {
@@ -81,14 +81,13 @@ test('미라: 꿰뚫어 찌르기 runs through three in a line; she cannot be sh
   assert.ok(Math.abs(h.x - x0) < 0.3, 'not shoved back');
 });
 
-test('오스윈: spears around stand firmer and 창 대열 sets the line against riders', () => {
+test('오스윈: a charge hurts him less, and 창대 후리기 stuns those around', () => {
   const { b, h, at } = field('oswin');
-  const spear = at('spearman', 1, 0, 'ally');
-  const rider = at('boneRider', 5, 0); rider.stun = 99;
+  const friend = at('pikeman', 1.5, 0, 'ally'); friend.stun = 1e6;
+  const fs = [at('skeleton', 1, 0), at('skeleton', -1, 0)]; for (const f of fs) { f.stun = 0; f.hp = f.maxHp = 1e4; }
   tick(b);
-  assert.equal(defOf(spear), (UNITS.spearman.def ?? 0) + 1);
-  assert.ok(used(b, h));
-  assert.ok(spear.hBraceUntil! > b.t);
+  assert.ok(used(b, h)); assert.ok(fs.every((f) => f.stun > 0.5 && f.hp < 1e4));
+  assert.equal(defOf(friend), UNITS.pikeman.def ?? 0, 'nothing for those around');
 });
 
 test('브란: 휩쓸기 catches every foe around; his blows bite harder into shields', () => {
@@ -138,28 +137,26 @@ test('카이·로웨나·로탄·라일라·오도: shooters\' skills', () => {
     assert.ok(hitChance(b, fs[0], h, true) <= (UNITS.armoredSkel.acc ?? 90) - (UNITS[h.kind].eva ?? 0) - 10);
     assert.ok(Math.abs(h.hMove! - 1.15) < 1e-9);
   }
-  { // 오도: 일제 장전 loads every crossbow around for a heavier bolt
+  { // 오도: 온 힘 장전, his own next bolt
     const { b, h, at } = field('odo');
-    const x = at('crossbow', 1, 0, 'ally'); x.cd = 99; // holds its shot so the loaded bolt can be seen
+    const x = at('crossbow', 1, 0, 'ally'); x.cd = 99; h.cd = 99; // holds its shot so the loaded bolt can be seen
     const f = at('armoredSkel', 4, 0); f.stun = 99; f.hp = f.maxHp = 1e4; h.foe = f;
-    tick(b); assert.ok(used(b, h)); assert.equal(x.hShot?.mul, 1.5);
+    tick(b); assert.ok(used(b, h)); assert.equal(h.hShot?.mul, 1.5); assert.equal(x.hShot, undefined);
   }
 });
 
-test('헤드윅: 수호의 맹세 keeps a dying friend up at 1, once in a while; 축성 heals those around', () => {
+test('헤드윅: 수호의 맹세 keeps her up at 1, once in a while; 축성 mends her', () => {
   const { b, h, at } = field('hedwig');
+  b.cmd = undefined; // her own oath alone
   const friend = at('conscript', 1, 0, 'ally'), foe = at('skeleton', 3, 3); foe.stun = 99;
-  hurt(b, friend, 1e4, foe, false, true);
-  assert.equal(friend.hp, 1); assert.ok(!friend.fallen);
-  hurt(b, friend, 1e4, foe, false, true);
-  assert.ok(friend.fallen, 'not twice in a row');
-  const f2 = at('conscript', -1, 0, 'ally'); f2.hp = f2.maxHp * 0.5;
-  tick(b);
-  assert.ok(used(b, h)); assert.ok(f2.hp > f2.maxHp * 0.55);
+  hurt(b, friend, 1e4, foe, false, true); assert.ok(friend.fallen, 'not for others');
+  h.hp = h.maxHp * 0.5; tick(b); assert.ok(used(b, h)); assert.ok(h.hp > h.maxHp * 0.65);
+  hurt(b, h, 1e5, foe, false, true); assert.equal(h.hp, 1);
+  hurt(b, h, 1e5, foe, false, true); assert.ok(h.fallen, 'not twice in a row');
 });
 
 test('바르크·시그리드·카심·마르셀·우르스·베른: the fighters\' skills', () => {
-  { const { b, h, at } = field('barak'); const x = at('swordsman', 1, 0, 'ally'), f = at('skeleton', 1.4, 0); f.stun = 99; tick(b); assert.ok(used(b, h)); assert.ok(x.hHasteUntil! > b.t && h.hHasteUntil! > b.t); }
+  { const { b, h, at } = field('barak'); const x = at('swordsman', 1, 0, 'ally'), f = at('skeleton', 1.4, 0); f.stun = 99; tick(b); assert.ok(used(b, h)); assert.ok(x.hHasteUntil === undefined && h.hHasteUntil! > b.t); }
   { const { b, h, at } = field('sigrid'); const f = at('armoredSkel', 4, 0); f.stun = 0; f.hp = f.maxHp = 1e4; const d0 = Math.hypot(f.x - h.x, f.z - h.z); tick(b); assert.ok(used(b, h)); assert.ok(Math.hypot(f.x - h.x, f.z - h.z) < d0 - 1.5, 'pulled in'); assert.ok(f.stun > 0); }
   { const { b, h, at } = field('kasim'); const f = at('skeleton', 0.9, 0), g = at('skeleton', 1.2, 0.6); f.stun = g.stun = 99; f.hp = f.maxHp = g.hp = g.maxHp = 1e4; h.foe = f; tick(b); assert.ok(used(b, h)); assert.ok(f.hp < 1e4 && g.hp < 1e4 && f.slowUntil! > b.t); }
   { const { b, h, at } = field('marcel'); const fs = [at('skeleton', 1.5, 0), at('skeleton', -1.5, 0)]; tick(b); assert.ok(used(b, h)); assert.ok(h.hGuardCut === 0.5 && fs.every((f) => f.foe === h)); assert.equal(defOf(h), (UNITS[h.kind].def ?? 0) + 3 + h.hb!.def); }
@@ -175,7 +172,7 @@ test('기욤·마틸다: 내려찍기 stuns and splits plate; 기병 저격 seek
 test('베른: a won battle he fought in pays more gold', () => {
   const plain = newArmy(idOf('elin'), ['conscript'], 3), paid = newArmy(idOf('bern'), ['conscript'], 3);
   const res = (a: typeof plain) => ({ won: true, kills: new Map(), xp: new Map(), heroKills: new Map([[a.heroes[0].id, 0]]), fallen: [], fallenHeroes: [] });
-  assert.equal(settle(paid, res(paid), false).gold - settle(plain, res(plain), false).gold, HERO_FX.bern.gold[0]);
+  assert.equal(settle(paid, res(paid), false).gold - settle(plain, res(plain), false).gold, HERO_FX.bern.gold);
 });
 
 test('every hero, plain and at full 공훈, through whole battles: they end, nothing breaks', () => {

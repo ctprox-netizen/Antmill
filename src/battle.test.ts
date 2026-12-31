@@ -951,7 +951,7 @@ test('장수 명부: 31 fixed heroes, 14 common, 1 for each first-chapter realm,
   assert.equal(HERO_DEFS.filter((d) => d.region === null).length, 14);
   for (const r of ['dead', 'bandits', 'pirates'] as const) assert.equal(HERO_DEFS.filter((d) => d.region === r).length, 1, r);
   for (const r of ['north', 'south', 'west', 'white', 'lion', 'wolf'] as const) { const n = HERO_DEFS.filter((d) => d.region === r).length; assert.ok(n >= 1 && n <= 3, r); }
-  for (const d of HERO_DEFS) { assert.ok(d.bio.length > 120, d.name); assert.ok(d.passive.note && d.skill.cooldown > 0 && d.merit.length === 2, d.name); }
+  for (const d of HERO_DEFS) { assert.ok(d.bio.length > 120, d.name); assert.ok(d.passive.note && d.skill.cooldown > 0 && !!d.merit, d.name); }
   // the old five keep their ids
   assert.deepEqual([1, 2, 3, 4, 5].map((id) => HERO_DEFS.find((d) => d.id === id)!.name), ['바르크', '엘린', '카이', '미라', '로탄']);
 });

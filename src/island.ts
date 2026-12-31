@@ -140,7 +140,7 @@ export const BOSS_LAYOUTS: Record<'bandits' | 'west' | 'white' | 'south' | 'lion
   bandits: ['gorge', 'woodland'], // 까마귀왕: the camp in its rock gorge; or the deep woods round it
   south: ['mesa', 'dunes'], // 모래 군주: a rock fortress over the sand; or open dune ridges
   west: ['terraces', 'ashfield'], // 철왕국 원수: stepped grey ramparts; or the burnt field before them
-  white: ['summit', 'pineRidge'], // 용병 총대장: the high plateau under the peaks; or two pine ridges
+  white: ['summit', 'pineRidge'], // 용병대장: the high plateau under the peaks; or two pine ridges
   lion: ['ruinedKeep', 'hedgerow'], // 기사단장: the old royal keep on its rise; or the hedged royal road
   wolf: ['kurgans', 'river'], // 칸: the khans' burial mounds; or the river fords
 };

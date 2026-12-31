@@ -350,7 +350,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   whiteVeteranXbow: { name: '정예 쇠뇌병', tier: 4, hp: 74, dmg: 19, cooldown: 3.2, range: 7.4, speed: 1.6, ranged: true, shield: 0.6, acc: 86, pierce: 0.55, def: 3, note: '숙련 쇠뇌병. 원거리 지원' },
   whiteBanner: { name: '용병대 기수', hp: 65, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.8, herald: true, def: 2, note: '백십자 군기. 주변 용병의 공격 속도 증가' },
   whiteGreatsword: { name: '연맹 대검병', hp: 112, dmg: 21, cooldown: 1.95, range: MELEE + 0.35, speed: 1.82, cleave: 2, shieldBreak: 1.35, def: 4, note: '양손 대검. 장창 전열을 엄호하는 특수병' },
-  whiteCaptain: { name: '용병 총대장', hp: 690, dmg: 18, cooldown: 1.85, range: MELEE + 0.45, speed: 1.55, def: 6, cleave: 1, note: '장 보스. 장창 방진·갈고리·대검 근위, 육상 증원' },
+  whiteCaptain: { name: '용병대장', hp: 690, dmg: 18, cooldown: 1.85, range: MELEE + 0.45, speed: 1.55, def: 6, cleave: 1, note: '장 보스. 장창 방진·갈고리·대검 근위, 육상 증원' },
   alpineRetainer: { name: '은고개 파비스 종사', tier: 2, origin: 'alpine', ranged: true, pavise: 0.5, pierce: 0.3, hp: 53, dmg: 17, cooldown: 2.7, range: 8, speed: 1.8, def: 1, acc: 88, note: '1초 서 있으면 파비스를 앞에 세움(화살 피해 −50%, 방어 +3). 쇠뇌를 파비스에 걸고 쏨' },
   alpineHalberd: { name: '은고개 파비스 석궁병', tier: 3, origin: 'alpine', ranged: true, pavise: 0.6, pierce: 0.75, hp: 77, dmg: 24, cooldown: 2.8, range: 8.5, speed: 1.75, def: 2, acc: 90, note: '파비스를 세운 동안 화살 피해 −60%. 관통 50%' },
   alpineGuard: { name: '은고개 파비스 근위대', tier: 4, origin: 'alpine', ranged: true, pavise: 0.7, cover: 0.3, pierce: 0.85, hp: 88, dmg: 29, cooldown: 2.6, range: 9, speed: 1.7, def: 2, acc: 93, note: '파비스를 세운 동안 화살 피해 −70%, 바로 뒤 아군 −30%. 관통 60%' },
@@ -730,7 +730,7 @@ export const BOSS_OWN = {
   // 잿빛 원수: 처형 (walks to a badly hurt soldier and ends it), 일제사격 명령 (every crossbow of its host on one man), 방패벽 from 2/3
   ironMarshal: { uses: ['wall'], execFirst: 5, execEvery: 6, execBelow: 0.4, execReach: 8, execWind: 2, execWalk: 4.5, execHero: 0.5,
     volleyFirst: 8, volleyEvery: 14, volleyWind: 2.3, volleyRadius: 1.5, volleyDmg: 3, volleyReach: 14, volleyMin: 2 },
-  // 용병 총대장: 장창 방진 (its pikes close up in front of it and push on, hard to take from the front), 갈고리 (pulls riders and heroes down),
+  // 용병대장: 장창 방진 (its pikes close up in front of it and push on, hard to take from the front), 갈고리 (pulls riders and heroes down),
   // 대검 근위 below half (greatswords step out)
   whiteCaptain: { uses: [], squareFirst: 1, squareEvery: 30, squareSize: 4, squareGather: 12, squareMin: 3, squareFront: 0.7, squarePace: 0.55, squareGap: 0.85,
     hookFirst: 8, hookEvery: 10, hookWind: 1.5, hookReach: 3.2, hookRing: 1.2, hookPull: 1.1, hookStun: 2.2, hookDmg: 3.5, swordsAt: 0.35, swords: ['whiteGreatsword'] as UnitKind[] },
@@ -1006,7 +1006,7 @@ export const REALMS: Record<Realm, { name: string; foe: string; intro: string; f
   south: { name: '붉은 모래 사막', foe: '연맹군', intro: '군도를 떠나 따뜻한 남쪽 섬에 닿았다. 그러나 오아시스와 교역로는 붉은 모래 연맹의 손아래 있다', filler: 'sandLevy', boss: 'sandLord', guards: ['sandGuard', 'horseScout'], landing: false, herald: 'warDrummer', lair: '에미르의 모래 요새', bossTitle: '군주', sail: '#b0442a',
     goals: { seal: { name: '사막 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 초승달 투창 종사 합류', count: '봉쇄' }, hunt: { name: '전고수 사냥', note: '숨은 전고수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 쓰러뜨린 곳의 증원은 더 오지 않음. 이기면 초승달 투창 종사 합류', count: '전고수' }, hold: { name: '봉화 지키기', note: '봉화를 지켜라. 이기면 초승달 투창 종사 합류', count: '봉화' } },
     fields: { coast: '붉은 바위 산기슭', plain: '마른 평원', openfield: '모래 벌판', meadow: '모래 구릉', pass: '바위 협곡', forest: '야자 오아시스', marsh: '염분 습지', town: '사막 교역 마을' } },
-  white: { name: '백십자 산간지대', foe: '백십자 용병연맹', intro: '산간 교역로를 장악한 백십자 용병연맹의 장창대가 우리 앞을 가로막았다.', filler: 'whiteRecruit', boss: 'whiteCaptain', guards: ['whiteGreatsword','whitePike'], landing: false, herald: 'whiteBanner', lair: '연맹 총대장의 고개 요새', bossTitle: '총대장', sail: '#9b3430',
+  white: { name: '백십자 산간지대', foe: '백십자 용병연맹', intro: '산간 교역로를 장악한 백십자 용병연맹의 장창대가 우리 앞을 가로막았다.', filler: 'whiteRecruit', boss: 'whiteCaptain', guards: ['whiteGreatsword','whitePike'], landing: false, herald: 'whiteBanner', lair: '연맹 용병대장의 고개 요새', bossTitle: '용병대장', sail: '#9b3430',
     goals: { seal: { name: '고개 진입로 봉쇄', note: '적의 진입로를 모두 확보. 이기면 은고개 미늘창 종사 합류', count: '봉쇄' }, hunt: { name: '연맹 군기수 사냥', note: '숨은 기수 3명과 남은 적 모두 처치. 건드리면 적이 몰려옴. 이기면 은고개 미늘창 종사 합류', count: '기수' }, hold: { name: '고갯길 거점 사수', note: '거점을 지켜라. 이기면 은고개 미늘창 종사 합류', count: '거점' } },
     fields: { coast: '산기슭 길목', plain: '목초 평원', openfield: '넓은 산간 초원', meadow: '구릉 목초지', pass: '험준한 산길', forest: '침엽수림', marsh: '계곡 습지', town: '산악 교역 마을' } },
   lion: { name: '황금사자 왕령', foe: '황금사자 왕가군', intro: '옛 왕도로 가는 왕령 도로를 황금사자 왕가의 기사들이 막아섰다.', filler: 'lionMilitia', boss: 'lionCommander', guards: ['lionManAtArms', 'lionKnight'], landing: false, herald: 'lionBanner', lair: '사자 기사단장의 성채', bossTitle: '기사단장', sail: '#a8322b',
@@ -1498,7 +1498,7 @@ export const ELITES: Record<EliteKind, { name: string; note: string; mix: Partia
   whitePikeSquare: { name: '백십자 장창 방진', note: '정면 돌파에 강함. 원거리와 측면 공략', captain: 'whitePike', mix: { whiteSpear: .52, whiteAxe: .12, whiteXbow: .1 } },
   whiteHalberdCompany: { name: '미늘창 중대', note: '밀집 방패에 강함. 산개 및 원거리 추천', captain: 'whiteHalberd', mix: { whiteAxe: .42, whiteSpear: .15, whiteGreatsword: .08 } },
   whiteBoltGuard: { name: '고개의 쇠뇌대', note: '장창 엄호를 우회해 쇠뇌대 격파', captain: 'whiteXbow', mix: { whiteXbow: .38, whiteSpear: .28 } },
-  whiteCaptainGuard: { name: '총대장 친위 중대', note: '기수 우선 제거', captain: 'whiteBanner', mix: { whiteGreatsword: .18, whiteBanner: .12, whiteSpear: .29 } },
+  whiteCaptainGuard: { name: '용병대장 친위 중대', note: '기수 우선 제거', captain: 'whiteBanner', mix: { whiteGreatsword: .18, whiteBanner: .12, whiteSpear: .29 } },
   // 황금사자
   lionKnightCharge: { name: '기사단 돌격대', note: '기병 다수, 원거리를 노림. 창병 밀집 추천', captain: 'lionKnight', mix: { lionSquire: .45, lionSword: .12, lionBow: .08 } },
   lionShieldLine: { name: '검방 전열', note: '방패 보병 밀집. 도끼·석궁 추천', captain: 'lionManAtArms', mix: { lionSword: .45, lionMilitia: .15, lionBow: .1 } },
@@ -1960,7 +1960,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   boots: { tier: 1, name: '가죽 장화', note: '체력이 절반 아래인 아군 이동 +25% (위험한 병사를 빼내기 쉽다)', fit: null },
   marchMap: { tier: 1, name: '행군 지도', note: '야영지 효과 +50%', fit: null },
   shell: { tier: 1, name: '순례자의 조가비', note: '갈림길에서 얻는 금·경험치 +30%', fit: null },
-  cloak: { tier: 1, name: '장수의 망토', note: '부대장 장비 · 장수가 3칸 안의 적에게서 후퇴 명령으로 물러나면 3초간 같은 부대의 일반 이동 속도 +30% (재사용 12초)', fit: 'hero' },
+  cloak: { tier: 1, name: '장수의 망토', note: '장수 장비 · 장수가 3칸 안의 적에게서 후퇴 명령으로 물러나면 3초간 아군 전원의 일반 이동 속도 +30% (재사용 12초)', fit: 'hero' },
   pitch: { tier: 1, name: '송진 항아리', note: '활·쇠뇌 공격이 10% 확률로 불을 붙임 (투척 제외), 모든 불 2초 더', fit: 'ranged' },
   javQuiver: { tier: 1, name: '가죽 투창 통', note: '투척 능력 아군 던질 무기 +1', fit: 'thrown' },
   helm: { tier: 1, name: '되받는 방패', note: '방패 든 아군이 화살을 맞으면 그 피해의 30%를 쏜 적에게 돌려준다', fit: 'shield' },
@@ -1987,7 +1987,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   throwBelt: { tier: 3, name: '투척병의 허리띠', note: '투척 병사가 던질 무기를 다 쓰면 전투마다 한 번 2개를 다시 얻음', fit: 'thrown' },
   warhorse: { tier: 3, name: '군마 혈통서', note: '기마 병사 체력 +20%, 이동 +5%', fit: 'mounted' },
   throwGrip: { tier: 2, name: '무게추 손잡이', note: '투척 능력 아군의 투척 피해 +20%', fit: 'thrown' },
-  crownHelm: { tier: 3, name: '정복자의 투구', note: '부대장 장비 · 소속 부대가 근접으로 적을 처치하면 부대의 기절과 둔화를 해제 (재사용 10초, 소환 적 제외)', fit: 'hero' },
+  crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 장비 · 아군이 근접으로 적을 처치하면 아군 전원의 기절과 둔화를 해제 (재사용 10초, 소환 적 제외)', fit: 'hero' },
   wagon: { tier: 3, name: '보급 마차', note: '부대 상한 +2명, 앞으로 들를 마을마다 지원자 +1명', fit: null },
   // 운영 (0.309.0, 특전에서 옮김)
   medics: { tier: 2, name: '야전 의무대', note: '야영지 부상 회복 확률 30% → 50%, 부상병이 다시 쓰러져도 15% 확률로 살아남음', fit: null },
@@ -2000,19 +2000,19 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   mixedBanner: { tier: 3, name: '혼성 군기', note: '역할이 셋 이상 섞인 부대가 받는 피해 -15%', fit: 'mixed' },
   ballista: { tier: 3, name: '성벽 쇠뇌 부품', note: '쇠뇌 볼트가 일직선을 모두 꿰뚫는다', fit: 'xbow' },
   // 보스 전리품: what a chapter boss leaves (those in MOVED_RELICS no longer). Never in an elite's spoils or on a merchant's cloth.
-  generalHelm: { tier: 4, boss: 'dead', name: '장군의 검은 투구', note: '부대장 장비 · 장수가 전투마다 한 번, 쓰러질 피해를 받으면 체력 50%로 버팀', fit: 'hero' },
+  generalHelm: { tier: 4, boss: 'dead', name: '장군의 검은 투구', note: '장수 장비 · 장수가 전투마다 한 번, 쓰러질 피해를 받으면 체력 50%로 버팀', fit: 'hero' },
   tombSeal: { tier: 4, boss: 'dead', name: '왕릉의 군령패', note: '적 웨이브가 나타날 때마다 12초간 아군 공격 +20%', fit: null },
   crowCloak: { tier: 4, boss: 'bandits', name: '까마귀 두목의 망토', note: '체력이 가득 찬 적에게 주는 아군 피해 +60% (기습)', fit: null },
   varkanSack: { tier: 4, boss: 'bandits', name: '바르칸의 약탈 자루', note: '전투에서 이기면 금 +40 (정예·보스 전투는 +80)', fit: null },
-  roqueHook: { tier: 4, boss: 'pirates', name: '해적왕의 갈고리칼', note: '부대장 장비 · 장수가 근접으로 맞힌 적을 4초간 같은 부대 병사들이 우선 공격 (직접 명령 우선)', fit: 'hero' },
+  roqueHook: { tier: 4, boss: 'pirates', name: '해적왕의 갈고리칼', note: '장수 장비 · 장수가 근접으로 맞힌 적을 4초간 같은 부대 병사들이 우선 공격 (직접 명령 우선)', fit: 'hero' },
   rumKeg: { tier: 4, boss: 'pirates', name: '붉은돛 럼주통', note: '체력 25% 아래로 떨어진 아군 병사가 체력 25% 회복 (병사마다 한 번, 전투마다 3명까지)', fit: null },
-  jarlMace: { tier: 4, boss: 'north', name: '족장의 철퇴', note: '부대장 장비 · 장수의 근접 공격 3번마다 주변 적 0.8초 기절', fit: 'hero' },
+  jarlMace: { tier: 4, boss: 'north', name: '족장의 철퇴', note: '장수 장비 · 장수의 근접 공격 3번마다 주변 적 0.8초 기절', fit: 'hero' },
   redSail: { tier: 4, boss: 'north', name: '붉은 돛', note: '전투 시작 후 8초간 아군 이동 +40%', fit: null },
   sandDrum: { tier: 4, boss: 'south', name: '모래 군주의 전고', note: '던질 무기를 다 쓴 아군은 이동 +20%, 근접 피해 +20%', fit: 'thrown' },
   goldCrescent: { tier: 4, boss: 'south', name: '황금 초승달 장식', note: '전투에서 얻는 금(승리·처치) +25%', fit: null },
   marshalBaton: { tier: 4, boss: 'west', name: '원수의 지휘봉', note: '제자리에 멈춰 있는 아군이 받는 피해 -25%', fit: null },
   siegeXbow: { tier: 4, boss: 'west', name: '철왕국 공성 쇠뇌', note: '쇠뇌에 맞은 적은 3초간 모든 아군에게 받는 피해 +20%', fit: 'xbow' },
-  captainPurse: { tier: 4, boss: 'white', name: '총대장의 금화 자루', note: '계약 용병이 한 단계 위 병사로 옴. 전투마다 계약 용병 3명이 값없이 2웨이브에 합류', fit: null },
+  captainPurse: { tier: 4, boss: 'white', name: '용병대장의 금화 자루', note: '계약 용병이 한 단계 위 병사로 옴. 전투마다 계약 용병 3명이 값없이 2웨이브에 합류', fit: null },
   whitePikes: { tier: 4, boss: 'white', name: '백십자 장창 묶음', note: '돌격을 막아낸 병사 근처(4칸) 아군이 5초간 공격 +20%', fit: 'spear' },
   lionLance: { tier: 4, boss: 'lion', name: '사자 문장 마상창', note: '기병 돌격에 맞은 적은 4초간 아군 보병에게 받는 피해 +30%', fit: 'mounted' },
   royalBow: { tier: 4, boss: 'lion', name: '왕실 장궁', note: '활·석궁 병종이 멈춰서 쏘면 피해 +25% (투척 제외)', fit: 'ranged' },
@@ -2028,7 +2028,7 @@ export const RETIRED_RELICS: readonly RelicId[] = ['whetstone', 'arrows', 'strap
 export const HERO_RELICS: readonly RelicId[] = ['cloak', 'crownHelm', 'generalHelm', 'roqueHook', 'jarlMace', 'seal'];
 /** 유물 재분류 (0.309.0): a soldier kind's effect belongs to the doctrines; the two quickenings are
  *  one (군악대 북); 황금 초승달 is 바르칸의 약탈 자루's; 노병의 일지 is gone (XP had four sources). A save holding one keeps it. */
-export const MOVED_RELICS: readonly RelicId[] = ['horseshoe', 'pitch', 'helm', 'hammer', 'steppeBanner', 'lastArrows', 'battleSheath', 'gateShield', 'spearOrder', 'throwBelt', 'sandDrum', 'siegeXbow', 'whitePikes', 'royalBow', 'khanBow', 'redSail', 'tombSeal', 'goldCrescent', 'journal', 'varkanSack', 'roqueHook']; // the last two (0.324.0): each boss leaves one thing of its own
+export const MOVED_RELICS: readonly RelicId[] = ['horseshoe', 'pitch', 'helm', 'hammer', 'steppeBanner', 'lastArrows', 'battleSheath', 'gateShield', 'spearOrder', 'throwBelt', 'sandDrum', 'siegeXbow', 'whitePikes', 'royalBow', 'khanBow', 'redSail', 'tombSeal', 'goldCrescent', 'journal', 'varkanSack', 'roqueHook', 'royalBanner', 'pureBanner', 'mixedBanner']; // varkanSack, roqueHook (0.324.0): each boss leaves one thing of its own; the three banners (0.325.0): they went by squad
 /** 보스의 것 (0.324.0): a boss with no relic of its own leaves men who lay down their arms and join. */
 export const BOSS_MEN: Partial<Record<string, { kind: BaseKind; n: number }>> = { south: { kind: 'twinScimitar', n: 2 } };
 export const RELIC_POOL = RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r) && !HERO_RELICS.includes(r) && !MOVED_RELICS.includes(r));

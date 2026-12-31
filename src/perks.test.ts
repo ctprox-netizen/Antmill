@@ -138,7 +138,7 @@ test('항해: this run\u2019s island sits in the middle of its column, every cou
   assert.ok(course(null, 'dead', isles)[0][0] < isles.dead.x - isles.dead.w / 2);
 });
 
-test('계약 용병단 하나로: 용병 계약서 and 총대장의 금화 자루 bring the same company, at the second wave', async () => {
+test('계약 용병단 하나로: 용병 계약서 and 용병대장의 금화 자루 bring the same company, at the second wave', async () => {
   const { battleMercs, mercCompany } = await import('./army.ts');
   const { MERCS, PROMOTIONS, ORIGINS } = await import('./data.ts');
   const { routePeoples } = await import('./route.ts');
@@ -152,7 +152,7 @@ test('계약 용병단 하나로: 용병 계약서 and 총대장의 금화 자�
   assert.equal(rich.gold, g0, 'not charged when none came');
   settle(rich, { ...won(), won: false, mercs: { n: 3, came: true, lost: 0, routed: false, alive: [] } } as never, false);
   assert.equal(rich.gold, g0 - MERCS.fee);
-  // 총대장의 금화 자루: unpaid, and a step above the road's recruits
+  // 용병대장의 금화 자루: unpaid, and a step above the road's recruits
   const lord = newArmy(1, ['conscript'], 5); lord.relics = ['captainPurse']; lord.gold = 0;
   const base = new Set(routePeoples(lord.route).flatMap((o) => PROMOTIONS[ORIGINS[o].recruit] ?? []));
   const kinds = battleMercs(lord);

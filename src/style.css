@@ -9981,8 +9981,6 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 #begin .draw.prep .prep-hero[aria-pressed="true"], #begin .draw.prep .prep-bundle[aria-pressed="true"] { border-color: #3d86d6; background: #dcebfb; box-shadow: 0 0 0 3px rgba(61,134,214,.35); }
 #begin .draw.prep .prep-hero[aria-pressed="false"], #begin .draw.prep .prep-bundle[aria-pressed="false"] { background: #f1ece2; }
 /* 부대장: the hero leading this squad, in the sortie head */
-.sortie h4 .sortie-lead { margin-left: 8px; font-size: 12px; font-weight: 700; color: #2f7dc0; white-space: nowrap; }
-.sortie h4 .sortie-lead.none { color: #c9752a; }
 
 /* 위임 부대 대기: the ribbon's small line stands out while the delegated squads wait (also on a phone) */
 #hud #isle.task-wait small { display: block; color: #ffe08a; opacity: 1; letter-spacing: .02em; font-weight: 800; }
@@ -10011,3 +10009,16 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
   #village.elite-spoils .spoils-way h3 { font-size: 12px; margin: 0; }
   .legend-pick-dialog .legend-picks:not(.grant-ways) { max-height: 30vh; }
 }
+
+/* 총대장: who commands, on the roster and over his head */
+.sortie .sq-cmd-pick { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 1px solid var(--rim); border-radius: 14px; background: var(--well); color: var(--dim); font-size: 12px; white-space: nowrap; cursor: pointer; }
+.sortie .sq-cmd-pick svg { width: 14px; height: 14px; }
+.sortie .sq-cmd-pick em { font-style: normal; }
+.sortie .sq-cmd-pick[aria-pressed="true"] { border-color: #ffd45c; background: #3a2a10; color: #ffe9b0; box-shadow: 0 0 6px #e8c46d66; }
+.sortie .sq-cmd-note { font-size: 12px; color: #cfe7b0; }
+.sortie .sq-cmd-note i { margin-left: 8px; font-style: normal; color: #f0a070; }
+.perk.command .cost { color: #f0a070; }
+.slot .cmd-mark { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #3a2a10; color: #ffd45c; border: 1px solid #ffd45c; }
+.slot .cmd-mark svg { width: 13px; height: 13px; }
+.battle-chief { position: absolute; width: 20px; height: 20px; color: #ffd45c; filter: drop-shadow(0 0 2px #000) drop-shadow(0 1px 2px #000); pointer-events: none; }
+.battle-chief svg { width: 20px; height: 20px; display: block; }
