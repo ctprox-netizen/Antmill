@@ -354,5 +354,6 @@
 - 위임한 부대가 임무 지점으로 스스로 가는 동작(`autoGoalOf`)을 없애고, 싸울 적이 없을 때 남은 임무를 알린다. 위임으로 싸우는 자동 전투 측정 도구가 있으면 함께 고친다.
 - 승천(`ASC`)에 [적군 규칙 6장](ENEMY_BALANCE_RULES.md)의 행동 차이를 넣고 능력치·비용 상승은 보조로 줄인다. 낮음·기본·높음과 0단계(쉬움)·1단계(기본)·승천 2~9단계의 대응은 미정.
 - 새 대표(`phalanx`, `marshReaper`, `nomadEliteJav`)에 대표 예산을 맞추고, 대표에서 내려온 `knight`, `marshTowerShield`는 일반 4티어 예산으로 조정한다. 유지하는 `marksman`, `berserker`도 함께 검증한다.
+- [확정된 병종 트리](UNIT_BALANCE_RULES.md)에 맞춰 승급 경로(`PROMOTIONS`)를 바꾼다. 창기병·궁기병·검활병의 부모를 옮기고, 새 4티어 3종(모델·기술·도감·교리 집계 포함)을 더하고, `nomadEliteBow`·`nomadGuard`로의 새 승급을 막는다. 기존 병사의 병종과 ★은 저장에서 깨지지 않아야 한다.
 - 변경 없음: 용병단과 이긴 뒤 25% 확률(`MERCS.joinChance`)로 한 명이 병사로 남는 기능은 헌장의 예외로 유지한다.
 - 미정: 귀족 4티어 9종(`oakMarksman`, `beaconGuard`, `greyGuard`, `oathguard`, `sandEmirGuard`, `ironHouseGuard`, `alpineGuard`, `hawkGuard`, `ashenOathKnight`)의 쓰임과, 진행 중인 저장에 이미 있는 귀족 4티어·★ 병사의 처리.
