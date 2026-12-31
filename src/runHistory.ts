@@ -6,7 +6,9 @@ export type Member = { key: string; hero: boolean; kind: string; name?: string; 
 export type Snapshot = { gold: number; count: number; injured: number; units: Record<string, number>; relics: string[]; equipment: Record<string, number> };
 export type Attempt = { won: boolean; seconds: number; kills: number; falls: number; dead: number; injured: number; gold: number; enemies: Record<string, number> };
 export type RunNode = { key: string; chapter: number; realm: string; row: number; col: number; type: string; field?: string; detail?: string; before: Snapshot; after: Snapshot; attempts: Attempt[]; actions: string[] };
-export type RunHistory = { id: string; started: number; elapsedMs: number; partial: boolean; seed: number; chapters: Record<number, string>; initial: Snapshot; current: Snapshot; members: Record<string, Member>; nodes: RunNode[]; hired: number; promoted: number; ended?: number; outcome?: Outcome; level?: number };
+export type RunHistory = { id: string; started: number; elapsedMs: number; partial: boolean; seed: number; chapters: Record<number, string>; initial: Snapshot; current: Snapshot; members: Record<string, Member>; nodes: RunNode[]; hired: number; promoted: number; ended?: number; outcome?: Outcome; level?: number; retries?: number }; // retries: fights taken back (absent: not counted from the start)
+/** 재도전 없이 완수: told in the records, worth nothing else. */
+export const unbroken = (r: Pick<RunHistory, 'outcome' | 'retries'>) => r.outcome === 'clear' && r.retries === 0;
 
 const KEY = 'isles-run-history-v1';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -80,7 +82,7 @@ export function archiveHistory(store: Store, a: Army, outcome: Outcome, now = Da
   const h = a.runHistory;
   if (h.ended) return true;
   syncHistory(a);
-  const entry = { ...h, ended: now, outcome, level: a.level ?? 1 };
+  const entry = { ...h, ended: now, outcome, level: a.level ?? 1, ...(a.retriesUsed !== undefined ? { retries: a.retriesUsed } : {}) };
   const entries = [entry, ...readHistory(store).filter(x => x.id !== h.id)].slice(0, 25);
-  try { store.setItem(KEY, JSON.stringify(entries)); h.ended = now; h.outcome = outcome; return true; } catch { return false; }
+  try { store.setItem(KEY, JSON.stringify(entries)); h.ended = now; h.outcome = outcome; h.level = entry.level; h.retries = a.retriesUsed; return true; } catch { return false; }
 }

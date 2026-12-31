@@ -39,3 +39,36 @@ test('a chapter 2 shield house stands clearly above the chapter 1 shield houses'
   for (let t = 0; t < 3; t++) for (const c1 of ['greytower','beacon'] as const)
     assert.ok(idx(U[lines.noble[t]]) / idx(U[lines[c1][t]]) >= 1.03, `${U[lines.noble[t]].name} vs ${U[lines[c1][t]].name}`);
 });
+
+test('귀족 end at tier 3 with no 숙련 ★ and no cheaper climb; those already past it in a kept run stay', async () => {
+  const { finalKind, promoteCost, HOUSES, NOBLE_XP } = await import('./data.ts');
+  for (const [k, u] of Object.entries(U) as [any, any][]) {
+    if (!isHouse(u.origin)) continue;
+    assert.equal(finalKind(k), false, k);
+    if (u.tier >= 3) assert.equal(PROMOTIONS[k as keyof typeof PROMOTIONS], undefined, k);
+    for (const to of PROMOTIONS[k as keyof typeof PROMOTIONS] ?? []) assert.equal(promoteCost(k, to), NOBLE_XP[2], k);
+  }
+  for (const h of HOUSES) assert.equal(Object.values(U).filter((u: any) => u.origin === h && u.tier === 4).length, 1, `${h} keeps its tier-4 kind for old runs`);
+  const { newArmy, nextXp, promotions } = await import('./army.ts'), { save, load } = await import('./save.ts');
+  const army = newArmy(1, ['greyGuard', 'greyOathKnight'], 5); army.soldiers[1].star = true; army.soldiers[1].xp = 500;
+  const m = new Map<string, string>(), store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  save(store, army, 'map'); const back = load(store)!.army;
+  assert.deepEqual(back.soldiers.map((s) => [s.kind, !!s.star]), [['greyGuard', false], ['greyOathKnight', true]]);
+  for (const s of back.soldiers) { assert.equal(nextXp(s), 0); assert.deepEqual(promotions(s), []); }
+});
+
+test('습지·사막: every kind has its own line, and the numbers in it are its own', () => {
+  const kinds = (Object.entries(U) as [string, any][]).filter(([, u]) => u.origin === 'wetland' || u.origin === 'nomad');
+  assert.equal(new Set(kinds.map(([, u]) => u.note)).size, kinds.length);
+  const pct = (x: number) => Math.round(x * 100);
+  for (const [k, u] of kinds) {
+    const read = (re: RegExp) => { const m = re.exec(u.note); return m ? Number(m[1]) : null; }, same = (got: number | null, want: number | undefined, what: string) => { if (got !== null) assert.equal(got, want, `${k} ${what}: ${u.note}`); };
+    if (!u.bigWall) same(read(/화살·투척 피해 -(\d+)%/), u.shield && pct(1 - u.shield), 'shield');
+    same(read(/방어력 (\d+)% ?무시/), u.pierce && pct(u.pierce), 'pierce');
+    same(read(/([\d.]+)초 경직/), u.stunHit, 'stun'); same(read(/회피 (\d+)%/), u.eva, 'eva'); same(read(/사거리 ([\d.]+)/), u.range, 'range');
+    same(read(/방패 든 적에게 피해 ([\d.]+)배/), u.shieldBreak, 'shield break'); same(read(/적 (\d)명까지/), u.cleave, 'cleave');
+    same(read(/(?:투창|돌) (\d)회/), u.ammo, 'ammo'); same(read(/방어력 (\d+)의/), u.def, 'def');
+    if (u.antiCharge && !u.bigWall) assert.match(u.note, /돌격 저지/, k);
+    if (u.stunHit) assert.match(u.note, /경직/, k);
+  }
+});

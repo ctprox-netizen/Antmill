@@ -23,7 +23,7 @@ import {
   campMul,
   placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, takeDoctrine, type GuideStep,
   peoplesOf,
-  battleMercs, asSoldierKind, deedRecord, } from './army.ts';
+  battleMercs, asSoldierKind, deedRecord, retriesLeft, spendRetry } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
@@ -36,10 +36,10 @@ import { soldierMods, shownTraits } from './traits.ts';
 import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, SQUAD_FULL, doctrineCount as countOf, doctrineTier, stepsAt, countUnit, openDoctrine, openDoctrines, isOpen, squadDoctrines, DOCTRINE_BUNDLES, bundleOffer, bundleFit, type BundleId, type DoctrineId, type Doctrine, type SquadDoc } from './doctrine.ts';
 import { DEED_NOTE, judgeDeeds, loadDeeds, saveDeeds } from './deeds.ts';
 for (const d of loadDeeds(localStorage).open) openDoctrine(d); // 해금 기록: the later doctrines opened in earlier runs
-import { SWORD_BOWS, HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
+import { STANCE, SWORD_BOWS, HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, makeRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KEY_ACTIONS, type KeyAction, type KeyMap } from './keymap.ts';
-import { meleeClass, defOf, setAuto as setAuto0, silentWave, hireMercs as hireMercs0, addFoeHero as addFoeHero0, attack as attack0, terrainAt, forceWin as forceWin0, selfSteered, clearQueue as clearQueue0, queueOrder as queueOrder0, lineOrder as lineOrder0, goalState, modeState, cartProgress, escortWaveAt, holdGround as holdGround0, matchPace as matchPace0, stop as stop0, hostFor, hasSwordSwap, type Host, order as order0, readyStats, result, setFormation as setFormation0, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { idleTask, type IdleTask, meleeClass, defOf, setAuto as setAuto0, silentWave, hireMercs as hireMercs0, addFoeHero as addFoeHero0, attack as attack0, terrainAt, forceWin as forceWin0, selfSteered, clearQueue as clearQueue0, queueOrder as queueOrder0, lineOrder as lineOrder0, goalState, modeState, cartProgress, escortWaveAt, holdGround as holdGround0, matchPace as matchPace0, stop as stop0, hostFor, hasSwordSwap, type Host, order as order0, readyStats, result, setFormation as setFormation0, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { FIELD_KEY, drawFieldMap, fieldIcon, fieldTex, fieldSteps, openingYaw, GEAR_TAG, Preview, View, setTerrainDetail, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -212,7 +212,7 @@ const drop = (developer = !!army?.developerMode) => { try { forget(localStorage,
 /** The army as it marched into a fight, to fight it again after a loss. */
 let beforeFight: string | null = null;
 const freeze = (a: Army) => { const { rand: _, runHistory: __, ...rest } = a; return JSON.stringify(rest); };
-const thaw = (s: string): Army => { const a = JSON.parse(s); return restoreDeveloperGold({ ...a, runHistory: army?.runHistory ?? a.runHistory, rand: rng(a.seed * 31 + a.nextId) }); };
+const thaw = (s: string): Army => { const a = JSON.parse(s); return restoreDeveloperGold({ ...a, runHistory: army?.runHistory ?? a.runHistory, retriesUsed: army ? army.retriesUsed : a.retriesUsed, rand: rng(a.seed * 31 + a.nextId) }); };
 
 // Install the loading cursor before awaiting models, not only after initialization.
 if (matchMedia('(any-pointer: fine)').matches || '__TAURI_INTERNALS__' in window) {
@@ -372,7 +372,7 @@ function tipsFromArmy() {
 // ---------- 입문 해금 (0단계) ----------
 const GUIDE_INFO: Record<GuideStep, { title: string; line: string; where: string; tips: TipId[]; pics?: () => [string, string, string][] }> = {
   hire: { title: '병사 모집', where: '첫 마을', tips: ['village'], line: '마을에서 세 민족의 병사를 고용한다. 칸을 한 번 누르면 강점과 기질이 보이고, 한 번 더 누르면 고용한다. 마우스를 올려도 보인다.' },
-  delegate: { title: '위임', where: '1장 세 번째 칸', tips: ['delegate'], line: '전투 중 숫자 키(1~9)로 부대 전체를 고르고 R이나 오른쪽 「위임」 버튼을 누르면 그 부대에게 전투를 맡긴다(부대 일부만은 안 된다). Alt+숫자나 부대 카드 우클릭이면 한 번에 된다. 위임 중에도 병사를 골라 명령할 수 있고, 마치면 다시 부대로 돌아간다. 진형 위임은 대열을 갖춰 발맞춰 전진하고 다가온 적만 상대하며, 한 번 더 누르면 돌진 위임으로 각자 가까운 적에게 간다. 위임해도 이동·공격 명령은 그대로 먹히고, 부대째 맡기면 다음 전투에도 이어진다.' },
+  delegate: { title: '위임', where: '1장 세 번째 칸', tips: ['delegate'], line: '전투 중 숫자 키(1~9)로 부대 전체를 고르고 R이나 오른쪽 「위임」 버튼을 누르면 그 부대에게 전투를 맡긴다(부대 일부만은 안 된다). Alt+숫자나 부대 카드 우클릭이면 한 번에 된다. 위임 중에도 병사를 골라 명령할 수 있고, 마치면 다시 부대로 돌아간다. 진형 위임은 대열을 갖춰 발맞춰 전진하고 다가온 적만 상대하며, 한 번 더 누르면 돌진 위임으로 각자 가까운 적에게 간다. 싸울 적이 없으면 제자리를 지키므로 깃발·무덤 같은 목표 지점에는 직접 보내야 한다. 위임해도 이동·공격 명령은 그대로 먹히고, 부대째 맡기면 다음 전투에도 이어진다.' },
   relic: { title: '유물', where: '첫 정예 전투', tips: ['relic'], line: '유물은 정예 전투의 전리품이나 길 위의 이벤트·행상인에게서 얻는다. 얻은 유물은 이번 원정이 끝날 때까지 부대 전체에 효과를 준다.' },
   gear: { title: '장비와 여관', where: '1장 일곱 번째 칸 이후 마을', tips: ['gear', 'shop'], line: '마을에 장비 상점과 여관이 열린다. 장비는 편성 화면에서 병사 카드에 끌어다 입히고, 여관에서는 장수를 고용한다.' },
   formation: { title: '진형', where: '1장 중간 목표', tips: [], line: '전투 중 화면 위 진형 단추(PC는 F1~F4)로 고른 병사의 대형을 바꾼다. 넓은 방진과 돌파가 새로 열린다. 진형은 서는 모양만 바꾸고 능력치는 바꾸지 않는다.',
@@ -4615,6 +4615,12 @@ function renderSetup() {
     : `<span class="plaque">부대</span><small class="note">평판 ${routePeoples(army.route).map((o) => `${people(o)} ${REP.names[rankOf(army, o)]}`).join(' · ')}</small>`;
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
+  { // 승천 6단계부터: how many fights may still be taken back, told before the fight
+    const left = beforeBattle ? retriesLeft(army) : Infinity, tag = $('retry-left');
+    tag.hidden = left === Infinity; tag.classList.toggle('none', left <= 0);
+    tag.textContent = left > 0 ? `남은 재도전 ${left}회` : '재도전 없음 · 지면 원정 종료';
+    tag.title = `이번 원정에서 되돌릴 수 있는 전투 수. 지거나, 전투를 다시 시작하거나, 전투 중에 나가면 1회 씁니다. 다 쓴 뒤 지면 원정이 끝납니다.`;
+  }
   const cap = beforeBattle ? musterFor(here()?.field ?? 'coast', army.route.chapter, army.route.row) : capsOf(army).muster, going = mustered(army).length;
   ($('start') as HTMLButtonElement).disabled = beforeBattle && going > cap;
   $('start').innerHTML = beforeBattle && going > cap ? `출전 ${going}/${cap} · 대기로` : `${icon('swords')}전투 시작`;
@@ -4879,7 +4885,7 @@ function renderCards() {
   $('stance').replaceChildren(
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     ...(guideOpen(army, 'delegate') ? [] : [el('i', { id: 'auto-btn', hidden: true }, el('small'))]), // 입문 해금: shut till its step (a stub keeps the HUD's lookups whole)
-    ...(!guideOpen(army, 'delegate') ? [] : [el('button', { className: 'uc hold-btn auto-btn', id: 'auto-btn', title: `위임 (${keysOf(keyMap, 'delegate')}, Alt+숫자, 부대 카드 우클릭): 부대 단위로만(숫자 키로 부대 전체 선택). 누를 때마다 꺼짐 → 진형 위임 → 돌진 위임. 위임 중에도 명령할 수 있고, 마치면 다시 부대로 돌아갑니다. 진형 위임은 대열을 갖춘 채 발맞춰 전진하고, 대열에 다가온 적만 상대합니다. 돌진 위임은 각자 가장 가까운 적에게 달려갑니다. 어느 쪽이든 병종에 맞게 싸웁니다. 투창병은 물러섰다 던지고, 궁기병은 돌며 쏘고, 기병은 들이받고 빠졌다 다시 돌격합니다. 이동·공격 명령은 그대로 먹히고, 끝나면 다시 스스로 싸웁니다. 부대 단위로 다음 전투에도 이어집니다`, onclick: () => toggleAuto() }, el('b', { className: 'fi' }, '⚙'), el('span', { className: 'nm' }, '위임'), el('small', {}, '꺼짐'))]),
+    ...(!guideOpen(army, 'delegate') ? [] : [el('button', { className: 'uc hold-btn auto-btn', id: 'auto-btn', title: `위임 (${keysOf(keyMap, 'delegate')}, Alt+숫자, 부대 카드 우클릭): 부대 단위로만(숫자 키로 부대 전체 선택). 누를 때마다 꺼짐 → 진형 위임 → 돌진 위임. 위임 중에도 명령할 수 있고, 마치면 다시 부대로 돌아갑니다. 진형 위임은 대열을 갖춘 채 발맞춰 전진하고, 대열에 다가온 적만 상대합니다. 돌진 위임은 각자 가장 가까운 적에게 달려갑니다. 어느 쪽이든 병종에 맞게 싸웁니다. 투창병은 물러섰다 던지고, 궁기병은 돌며 쏘고, 기병은 들이받고 빠졌다 다시 돌격합니다. 이동·공격 명령은 그대로 먹히고, 끝나면 다시 스스로 싸웁니다. 싸울 적이 없으면 제자리를 지키며, 목표 지점(깃발·무덤·수레)에는 스스로 가지 않습니다. 부대 단위로 다음 전투에도 이어집니다`, onclick: () => toggleAuto() }, el('b', { className: 'fi' }, '⚙'), el('span', { className: 'nm' }, '위임'), el('small', {}, '꺼짐'))]),
     el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: (e: MouseEvent) => toggleHold(false, e.shiftKey) }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {}, '꺼짐')),
     el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: `발걸음 맞춤 (${keysOf(keyMap, 'pace')}): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동`, onclick: () => togglePace() }, el('b', { className: 'fi' }, cmdPic('pace')), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {}, '꺼짐')));
   // the heroes in this fight, top left: face, name and level, health; a tap picks that hero
@@ -4986,6 +4992,20 @@ function updateUnitPanel() {
 }
 /** 4장의 대장: the top bar shows once it has noticed the army (its foe one of ours, hurt, or one of ours this close). */
 const bossAware = new WeakSet<Unit>(), BOSS_SPOT = 7;
+/** 위임 부대 대기: the delegated squads have nobody to fight and the battle's work still wants a hand — told in the ribbon while it lasts, and once by a notice. */
+let idleFrom = -1, idleIn: Battle | null = null, idleTold = false;
+const IDLE_LINE: Record<IdleTask, (b: Battle) => string> = {
+  seal: (b) => `${goalName('seal')} 남음`, cart: () => '수레 멈춤', banner: () => '깃발 점령 남음', task: () => '목표 지점 남음',
+};
+function idleTaskLine(b: Battle): string {
+  const task = idleTask(b);
+  if (idleIn !== b || !task) { idleIn = b; idleFrom = -1; idleTold = false; if (!task) return ''; }
+  if (idleFrom < 0) idleFrom = b.t;
+  if (b.t - idleFrom < STANCE.idleTell) return '';
+  const line = `위임 부대 대기 · ${IDLE_LINE[task](b)}, 직접 보내세요`;
+  if (!idleTold) { idleTold = true; toast(line); }
+  return line;
+}
 function updateHud() {
   const b = battle;
   updateUnitPanel();
@@ -5044,9 +5064,11 @@ function updateHud() {
     pic!.hidden = !art;
     if (words.textContent !== line) words.textContent = line;
   }
-  $('isle').classList.toggle('keep', !!(coast || b.goal || b.mode || b.sig) && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
+  const waiting = testing || tutorial ? '' : idleTaskLine(b);
+  $('isle').classList.toggle('task-wait', !!waiting);
+  $('isle').classList.toggle('keep', !!(waiting || coast || b.goal || b.mode || b.sig) && !testing && !tutorial); // a goal island's ribbon tells how the task stands, so it stays
   // the ribbon carries one short line (its first sentence): a long note stretched the painted band out of shape; the whole note is in the briefing
-  $('isle').querySelector('small')!.textContent = coast ? '고지의 수비대장 처치' : b.sig ? sigLine(b) : b.mode === 'escort' ? '수레를 호위해 깃발까지' : b.goal ? goalNote(b.goal).split(/[.(]/)[0].trim() : b.mode ? (b.island.hillFort ? '언덕 위 진지 · ' : '') + MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
+  $('isle').querySelector('small')!.textContent = waiting ? waiting : coast ? '고지의 수비대장 처치' : b.sig ? sigLine(b) : b.mode === 'escort' ? '수레를 호위해 깃발까지' : b.goal ? goalNote(b.goal).split(/[.(]/)[0].trim() : b.mode ? (b.island.hillFort ? '언덕 위 진지 · ' : '') + MODES[b.mode].note : `웨이브 ${b.wave} / ${b.waves.length}`;
   for (const id of view.selected) if (b.units.find((u) => u.id === id)?.fallen) view.selected.delete(id);
   for (const c of document.querySelectorAll<HTMLElement>('#cards .uc[data-g], #hero-panel [data-g]')) {
     const us = cardUnits(c.dataset.g!);
@@ -5498,8 +5520,19 @@ $('retreat-flag').onclick = () => {
   if (!fighting || testing || tutorial) return;
   retreatWasPaused = paused;
   setPaused(true);
+  retreatTexts();
   retreatMenu.hidden = false;
 };
+/** 퇴각 메뉴: what leaving costs. A limited run (승천 6단계부터) spends a 재도전 on it; with none left the only way out is to end the run. */
+function retreatTexts() {
+  const left = player ? Infinity : retriesLeft(army), none = left <= 0, cost = left < Infinity ? '재도전 1회 사용 · ' : '';
+  const set = (id: string, name: string, line: string, off = false) => { const x = $<HTMLButtonElement>(id); x.querySelector('b')!.textContent = name; x.querySelector('small')!.textContent = line; x.disabled = off; };
+  retreatMenu.querySelector('p')!.textContent = none ? '남은 재도전이 없습니다. 이 전투에서 지면 원정이 끝납니다.'
+    : `퇴각하면 이번 전투의 보상과 전투 중 변화는 반영되지 않습니다.${cost ? ` 남은 재도전 ${left}회` : ''}`;
+  set('retreat-restart', '전투 재시작', none ? '남은 재도전 없음' : `${cost}처음부터 다시 시작`, none);
+  set('retreat-map', '지도 돌아가기', none ? '남은 재도전 없음' : `${cost}원정 지도 복귀`, none);
+  set('retreat-title', none ? '원정 포기' : '메인 메뉴', none ? '원정을 끝내고 타이틀로' : `${cost}저장하고 타이틀로`);
+}
 $('retreat-bug').onclick = () => { void saveBugFile(); };
 $('retreat-cancel').onclick = () => {
   retreatMenu.hidden = true;
@@ -5507,8 +5540,10 @@ $('retreat-cancel').onclick = () => {
 };
 $('retreat-restart').onclick = () => {
   if (!beforeFight) return;
+  if (!player && !spendRetry(army)) return;
   const wasPlayer = player; recStop(); player = null;
   army = thaw(beforeFight);
+  if (!wasPlayer) keep('here'); // the 재도전 spent is kept at once
   attemptStart = army.runHistory?.elapsedMs ?? 0;
   chargeTold = false; throwTold = false; bossTold.clear();
   battle = fieldBattle(army);
@@ -5531,14 +5566,22 @@ $('retreat-restart').onclick = () => {
 };
 $('retreat-map').onclick = () => {
   if (player) { location.reload(); return; } // 재생 중이던 남의 원정은 저장하지 않고 버린다
+  if (beforeFight && !spendRetry(army)) return;
   if (beforeFight) army = thaw(beforeFight);
   retreatMenu.hidden = true;
   fighting = false;
   setPaused(false);
   showMap();
 };
-$('retreat-title').onclick = () => {
+$('retreat-title').onclick = async () => {
   if (player) { location.reload(); return; }
+  if (beforeFight && !spendRetry(army)) { // none left: leaving is losing
+    if (!await confirmAbandonExpedition()) return;
+    army = thaw(beforeFight); retreatMenu.hidden = true; fighting = false; setPaused(false);
+    if (tracking()) archive(army, 'defeat');
+    const h = army.runHistory; drop(); await showRunSummary(h); showTitle();
+    return;
+  }
   if (beforeFight) army = thaw(beforeFight);
   retreatMenu.hidden = true;
   fighting = false;
@@ -5814,9 +5857,12 @@ function finish(won: boolean) {
   if (won && !army.developerMode) for (const key of rep.fallenLegends ?? []) loseLegend(localStorage, key); // 전설의 용사: fallen in a won fight, gone for good
   if (done && !army.developerMode) noteCleared(army.level ?? 1); // 승천: the next level opens
   const legendPick = done && !army.developerMode ? army.soldiers.filter(canBeLegend) : [];
+  let runOver = false;
   if (done) { if (tracking()) { archive(army, 'clear'); army.runHistory!.ended ??= Date.now(); } drop(); }
   else if (!won) { // a lost fight is fought again from where it began: the army as it marched in, the save at the place
-    if (beforeFight) { const history = army.runHistory; army = thaw(beforeFight); if ((coastFor(battle) || clashFor(battle) || convoyFor(battle) || streetFor(battle) || throneFor(battle)) && history) army.runHistory = history; keep('here'); } else drop();
+    runOver = !!beforeFight && !player && !spendRetry(army); // 승천 6단계부터: no 재도전 left, so the run ends here
+    if (runOver) { army = thaw(beforeFight!); if (tracking()) archive(army, 'defeat'); drop(); }
+    else if (beforeFight) { const history = army.runHistory; army = thaw(beforeFight); if ((coastFor(battle) || clashFor(battle) || convoyFor(battle) || streetFor(battle) || throneFor(battle)) && history) army.runHistory = history; keep('here'); } else drop();
   } else keep('map');
   if (won) { // told once the report is closed and the chart is back
     if (rep.dead.length) wantTip('death');
@@ -5851,7 +5897,7 @@ function finish(won: boolean) {
   const tabbed = (head: string, ...kids: Node[]) => page(head, ...damageTabs(battle, kids)); // 결과 · 가한 피해 · 받은 피해
   steps.push(() => {
     if (!won) return tabbed(battle.shrine && battle.shrine.hp <= 0 ? (battle.mode === 'escort' ? '수레 파괴' : '성당 함락') : '패배',
-      el('p', { className: 'lost' }, beforeFight ? '병력은 싸움 전 그대로 남는다' : '원정이 끝났다'), ...whyEl);
+      el('p', { className: 'lost' }, runOver ? '재도전을 모두 썼습니다. 원정이 여기서 끝났습니다.' : beforeFight ? `병력은 싸움 전 그대로 남는다${retriesLeft(army) < Infinity ? ` · 재도전 1회 사용, 남은 재도전 ${retriesLeft(army)}회${retriesLeft(army) ? '' : ' (다음에 지면 원정 종료)'}` : ''}` : '원정이 끝났다'), ...whyEl);
     const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
     const prize = (cls: string, art: string, n: string, label: string) =>
       el('div', { className: `prize ${cls}` }, el('span', { className: 'art', innerHTML: art }), el('b', {}, n), el('small', {}, label));
@@ -5915,9 +5961,9 @@ function finish(won: boolean) {
   $('end').classList.toggle('lost', !won);
   again.innerHTML = done ? '새로 시작' : `${icon('flag')}메인화면`;
   again.hidden = won && !done;
-  $('retry').hidden = won || !beforeFight;
+  $('retry').hidden = won || !beforeFight || runOver;
   $('retry').innerHTML = `${icon('retry')}재도전`;
-  $('give-up').hidden = won;
+  $('give-up').hidden = won || runOver;
   next.hidden = !won || done;
   next.disabled = false;
   label(steps.length > 1 ? '다음' : finalLabel);

@@ -355,7 +355,7 @@ test('allies standing still do not shuffle about ', () => {
   assert.ok(moved < 0.01, `moved ${moved}`);
 });
 
-test('every origin and factional noble recruit: each promotion tree reaches tier 4 and stays in its origin', () => {
+test('every origin and factional noble recruit: each promotion tree reaches its last tier (a people 4, a house 3) and stays in its origin', () => {
   for (const o of Object.values(ORIGINS)) {
     const seen = new Set<UnitKind>();
     const walk = (k: UnitKind) => {
@@ -372,14 +372,15 @@ test('every origin and factional noble recruit: each promotion tree reaches tier
       if (!isFoeOrigin(UNITS[o.recruit].origin)) assert.ok(PROMOTIONS[o.recruit]!.length >= 2, 'at least two ways out of recruit'); // a foe people may funnel (백십자: all through 신참 용병)
     }
     walk(o.recruit);
-    assert.ok([...seen].some((k) => UNITS[k].tier === 4), 'some line reaches tier 4');
+    const top = isHouse(UNITS[o.recruit].origin) ? 3 : 4; // 귀족 end at tier 3
+    assert.equal(Math.max(...[...seen].map((k) => UNITS[k].tier!)), top, 'its line reaches its last tier and no further');
   }
   // each realm of 2장 has its own house, its own tree
   assert.deepEqual(['north', 'south', 'west'].map((r) => ORIGINS[houseOf(r)].recruit), ['retainer', 'sandRetainer', 'ironRetainer']);
-  // every ally kind sits in some tree
+  // every ally kind sits in some tree (but the nine tier-4 귀족, kept for old runs and as a house's elite foes)
   const roots = Object.values(ORIGINS).map((o) => o.recruit);
   const all = roots.flatMap((root) => { const out: UnitKind[] = []; const go = (k: UnitKind) => { out.push(k); (PROMOTIONS[k] ?? []).forEach(go); }; go(root); return out; });
-  for (const [k, u] of Object.entries(UNITS)) if (u.origin) assert.ok(all.includes(k as UnitKind), `${k} unreachable`);
+  for (const [k, u] of Object.entries(UNITS)) if (u.origin) assert.equal(all.includes(k as UnitKind), !(isHouse(u.origin) && u.tier === 4), `${k} reachable?`);
   const army = start('coast', 1, 9);
   const s = army.soldiers[0];
   s.xp = promoteXp('conscript');
@@ -2237,4 +2238,24 @@ test('camp 간호: the wounded hero first, then the highest-step soldier, mended
   makeCamp(army, camp, 2);
   assert.ok(!n.hurt);
   assert.equal([a, b].filter((s) => s.hurt).length, 1);
+});
+
+test('위임 never goes to the battle\'s work: with nobody to fight it stands, and the work left is told', async () => {
+  const { idleTask } = await import('./battle.ts');
+  for (const line of [true, false]) {
+    const seal = startBattle(makeIsland(3), newArmy(1, ['spearman', 'spearman', 'crossbow'], 3), 3, false, false, 'seal');
+    seal.pool = []; seal.sealLeft = 1; seal.nextBatch = 1e9;
+    const men = seal.units.filter((u) => u.side === 'ally');
+    assert.equal(idleTask(seal), null, 'nobody delegated');
+    setAuto(seal, men.map((u) => u.id), true, line);
+    const was = men.map((u) => ({ x: u.x, z: u.z }));
+    run(seal, 8);
+    assert.ok(men.every((u, i) => Math.hypot(u.x - was[i].x, u.z - was[i].z) < 2), `${line}: they stood`);
+    assert.ok(seal.seals!.every((s) => s === 0)); assert.equal(idleTask(seal), 'seal');
+    const g = toWorld(seal.island.graves[0]); men[0].x = g.x; men[0].z = g.z;
+    assert.equal(idleTask(seal), null, 'somebody is at it');
+    men[0].x = was[0].x; men[0].z = was[0].z;
+    addUnitAt(seal, 'enemy', 'skeleton', was[0].x + 3, was[0].z); run(seal, 0.3);
+    assert.equal(idleTask(seal), null, 'a foe to fight');
+  }
 });

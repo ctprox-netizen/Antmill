@@ -127,32 +127,32 @@ export const FLANK = {
   hold: 0.6, // seconds a chosen side is kept before choosing again
 };
 const BASE_UNITS: Record<BaseKind, UnitStats> = {
-  nomadRecruit: { name: '사막 징집병', origin:'nomad', tier:1, hp:62, dmg:8, cooldown:1.15, range:MELEE, speed:2.5, def:1, eva:8, note:'기동성 있는 근접 전투' },
+  nomadRecruit: { name: '사막 징집병', origin:'nomad', tier:1, hp:62, dmg:8, cooldown:1.15, range:MELEE, speed:2.5, def:1, eva:8, note:'빠른 발과 회피 8%, 약한 갑옷' },
   nomadSaber: { name: '사막 곡도병', origin:'nomad', tier:2, hp:100, dmg:12, cooldown:0.95, range:MELEE, speed:2.55, def:2, shield:.65,eva:12, flank:1.15, note:'곡도 측후방 공격 1.15배' },
-  nomadShield: { name: '사막 방패병', origin:'nomad', tier:3, hp:126, dmg:13, cooldown:1.1, range:MELEE, speed:2.25, def:4, shield:.52,eva:8, note:'기동성 있는 근접 전투' },
+  nomadShield: { name: '사막 방패병', origin:'nomad', tier:3, hp:126, dmg:13, cooldown:1.1, range:MELEE, speed:2.25, def:4, shield:.52,eva:8, note:'방패로 화살·투척 피해 -48%, 회피 8%' },
   nomadCamel: { name: '사막 낙타기수', origin:'nomad', tier:4, mounted:true, charge:true, highSaddle:true, hp:168, dmg:16, cooldown:1.3, range:MELEE+.45, speed:3.3, def:5, shield:.45, eva:4, note:'높은 안장: 보병에게 근접 피해 +30%, 보병에게 받는 근접 피해 -20%' },
-  nomadGuard: { name: '사막 중갑방패병', origin:'nomad', tier:4, hp:156, dmg:15, cooldown:1.15, range:MELEE, speed:2.05, def:6, shield:.55,eva:5, note:'기동성 있는 근접 전투' },
-  nomadJavelin: { name: '사막 투창병', origin:'nomad', tier:2, hp:85, dmg:16, cooldown:2.1, range:4.5, speed:2.55, def:1, ranged:true,ammo:5,closeIn:1.4,pierce:.35,meleePierce:0,acc:79,melee:{dmg:12,cooldown:1.05}, note:'투척 후 근접무기 전환' },
-  nomadVeteranJav: { name: '사막 숙련투창병', origin:'nomad', tier:3, hp:100, dmg:21, cooldown:2.1, range:5, speed:2.55, def:2, ranged:true,ammo:6,closeIn:1.4,pierce:.45,meleePierce:0,acc:83,shield:.68,melee:{dmg:14,cooldown:1.0}, note:'투척 후 근접무기 전환' },
-  nomadEliteJav: { name: '사막 정예투창병', origin:'nomad', tier:4, hp:132, dmg:25, cooldown:2.1, range:5.5, speed:2.5, def:3, ranged:true,ammo:7,closeIn:1.4,pierce:.5,meleePierce:0,acc:87,shield:.65,melee:{dmg:17,cooldown:1.0}, note:'투척 후 근접무기 전환' },
-  nomadBow: { name: '사막 궁병', origin:'nomad', tier:2, hp:55, dmg:10, cooldown:1.35, range:6.5, speed:2.5, def:1, ranged:true,acc:82,eva:10, note:'원거리 견제' },
-  nomadComposite: { name: '사막 복합궁병', origin:'nomad', tier:3, hp:64, dmg:15, cooldown:1.5, range:7.5, speed:2.5, def:1, ranged:true,acc:88,eva:10, note:'원거리 견제' },
-  nomadEliteBow: { name: '사막 정예궁병', origin:'nomad', tier:4, hp:76, dmg:19, cooldown:1.6, range:8.5, speed:2.4, def:2, ranged:true,acc:92,eva:10,pierce:.2, note:'원거리 견제' },
+  nomadGuard: { name: '사막 중갑방패병', origin:'nomad', tier:4, hp:156, dmg:15, cooldown:1.15, range:MELEE, speed:2.05, def:6, shield:.55,eva:5, note:'방어력 6의 중갑, 화살·투척 피해 -45%' },
+  nomadJavelin: { name: '사막 투창병', origin:'nomad', tier:2, hp:85, dmg:16, cooldown:2.1, range:4.5, speed:2.55, def:1, ranged:true,ammo:5,closeIn:1.4,pierce:.35,meleePierce:0,acc:79,melee:{dmg:12,cooldown:1.05}, note:'투창 5회(방어력 35% 무시), 다 던지거나 적이 붙으면 칼' },
+  nomadVeteranJav: { name: '사막 숙련투창병', origin:'nomad', tier:3, hp:100, dmg:21, cooldown:2.1, range:5, speed:2.55, def:2, ranged:true,ammo:6,closeIn:1.4,pierce:.45,meleePierce:0,acc:83,shield:.68,melee:{dmg:14,cooldown:1.0}, note:'투창 6회(방어력 45% 무시) 뒤 칼, 화살·투척 피해 -32%' },
+  nomadEliteJav: { name: '사막 정예투창병', origin:'nomad', tier:4, hp:132, dmg:25, cooldown:2.1, range:5.5, speed:2.5, def:3, ranged:true,ammo:7,closeIn:1.4,pierce:.5,meleePierce:0,acc:87,shield:.65,melee:{dmg:17,cooldown:1.0}, note:'투창 7회(방어력 50% 무시) 뒤 칼, 화살·투척 피해 -35%' },
+  nomadBow: { name: '사막 궁병', origin:'nomad', tier:2, hp:55, dmg:10, cooldown:1.35, range:6.5, speed:2.5, def:1, ranged:true,acc:82,eva:10, note:'1.35초마다 쏘는 빠른 활, 사거리 6.5' },
+  nomadComposite: { name: '사막 복합궁병', origin:'nomad', tier:3, hp:64, dmg:15, cooldown:1.5, range:7.5, speed:2.5, def:1, ranged:true,acc:88,eva:10, note:'복합궁으로 사거리 7.5, 회피 10%' },
+  nomadEliteBow: { name: '사막 정예궁병', origin:'nomad', tier:4, hp:76, dmg:19, cooldown:1.6, range:8.5, speed:2.4, def:2, ranged:true,acc:92,eva:10,pierce:.2, note:'사거리 8.5의 저격, 방어력 20% 무시' },
   nomadTwin: { name: '사막 쌍곡도병', origin:'nomad', tier:3, hp:105, dmg:12, cooldown:0.75, range:MELEE, speed:2.8, def:2, eva:17, flank:1.25, note:'쌍곡도 연타·측후방 공격 1.25배' },
   nomadHorseBow: { name: '사막 기마궁병', origin:'nomad', tier:3, hp:91, dmg:12, cooldown:1.65, range:7, speed:4, def:2, mounted:true,ranged:true,quiver:14,closeIn:1.6,melee:{dmg:12,cooldown:1.1},acc:84,eva:15, note:'기마궁술·화살 소진 후 곡도' },
-  marshRecruit: { name: '습지 징집병', origin:'wetland', tier:1, hp:67, dmg:8, cooldown:1.25, range:MELEE+.15, speed:2.15, def:1, eva:5, note:'기동성 있는 근접 전투' },
-  marshBill: { name: '습지 갈고리창병', origin:'wetland', tier:2, hp:86, dmg:11, cooldown:1.4, range:MELEE+.4, speed:2.05, def:2, antiCharge:true,shieldBreak:1.2, note:'장병기 돌격 저지' },
-  marshGlaive: { name: '습지 언월도병', origin:'wetland', tier:3, hp:116, dmg:17, cooldown:1.65, range:MELEE+.45, speed:1.95, def:3, cleave:1,shieldBreak:1.25, note:'전방 다수 공격' },
-  marshReaper: { name: '습지 장병기 수호병', origin:'wetland', tier:4, hp:153, dmg:21, cooldown:1.8, range:MELEE+.55, speed:1.9, def:5, cleave:2,shieldBreak:1.3, note:'전방 다수 공격' },
-  marshPike: { name: '습지 장창병', origin:'wetland', tier:3, hp:112, dmg:12, cooldown:1.35, range:MELEE+.65, speed:2, def:2, antiCharge:true, note:'장병기 돌격 저지' },
-  marshMace: { stunHit: 0.2, name: '습지 철퇴방패병', origin:'wetland', tier:2, hp:98, dmg:10, cooldown:1.3, range:MELEE, speed:1.95, def:3, shield:.62,pierce:.2, note:'갑옷 관통·방패 방어' },
-  marshVeteranMace: { stunHit: 0.25, name: '습지 중철퇴병', origin:'wetland', tier:3, hp:137, dmg:15, cooldown:1.4, range:MELEE, speed:1.85, def:5, shield:.56,pierce:.35, note:'갑옷 관통·방패 방어' },
-  marshGuard: { stunHit: 0.35, name: '습지 철갑수호병', origin:'wetland', tier:4, hp:165, dmg:16, cooldown:1.45, range:MELEE, speed:1.75, def:6, shield:.5,pierce:.4, note:'갑옷 관통·방패 방어' },
+  marshRecruit: { name: '습지 징집병', origin:'wetland', tier:1, hp:67, dmg:8, cooldown:1.25, range:MELEE+.15, speed:2.15, def:1, eva:5, note:'조금 긴 무기로 버티는 신병, 느린 발' },
+  marshBill: { name: '습지 갈고리창병', origin:'wetland', tier:2, hp:86, dmg:11, cooldown:1.4, range:MELEE+.4, speed:2.05, def:2, antiCharge:true,shieldBreak:1.2, note:'돌격 저지, 방패 든 적에게 피해 1.2배' },
+  marshGlaive: { name: '습지 언월도병', origin:'wetland', tier:3, hp:116, dmg:17, cooldown:1.65, range:MELEE+.45, speed:1.95, def:3, cleave:1,shieldBreak:1.25, note:'옆의 적 1명까지 함께 베기, 방패 든 적에게 피해 1.25배' },
+  marshReaper: { name: '습지 장병기 수호병', origin:'wetland', tier:4, hp:153, dmg:21, cooldown:1.8, range:MELEE+.55, speed:1.9, def:5, cleave:2,shieldBreak:1.3, note:'옆의 적 2명까지 함께 베기, 방패 든 적에게 피해 1.3배' },
+  marshPike: { name: '습지 장창병', origin:'wetland', tier:3, hp:112, dmg:12, cooldown:1.35, range:MELEE+.65, speed:2, def:2, antiCharge:true, note:'보병 중 손꼽히게 긴 창으로 돌격 저지' },
+  marshMace: { stunHit: 0.2, name: '습지 철퇴방패병', origin:'wetland', tier:2, hp:98, dmg:10, cooldown:1.3, range:MELEE, speed:1.95, def:3, shield:.62,pierce:.2, note:'철퇴에 맞은 적 0.2초 경직, 화살·투척 피해 -38%' },
+  marshVeteranMace: { stunHit: 0.25, name: '습지 중철퇴병', origin:'wetland', tier:3, hp:137, dmg:15, cooldown:1.4, range:MELEE, speed:1.85, def:5, shield:.56,pierce:.35, note:'철퇴에 맞은 적 0.25초 경직, 방어력 35% 무시, 화살·투척 피해 -44%' },
+  marshGuard: { stunHit: 0.35, name: '습지 철갑수호병', origin:'wetland', tier:4, hp:165, dmg:16, cooldown:1.45, range:MELEE, speed:1.75, def:6, shield:.5,pierce:.4, note:'철퇴에 맞은 적 0.35초 경직, 방어력 40% 무시, 화살·투척 피해 -50%' },
   marshTowerShield: { name: '습지 거목방패병', origin:'wetland', tier:4, hp:178, dmg:13, cooldown:1.4, range:MELEE+.35, speed:1.45, def:6, shield:.6, antiCharge:true, bigWall:true, note:'거목 방벽: 1초 멈춰 서면 자신 화살 피해 -60%, 가까운 아군 화살 피해 -50%' },
-  marshSpearShield: { name: '습지 방패창병', origin:'wetland', tier:3, hp:132, dmg:12, cooldown:1.3, range:MELEE+.35, speed:1.9, def:4, shield:.55,antiCharge:true, note:'장병기 돌격 저지' },
-  marshSling: { name: '습지 투석병', origin:'wetland', tier:2, hp:74, dmg:13, cooldown:1.7, range:5.5, speed:2.3, def:1, ranged:true,ammo:6,closeIn:1.4,acc:78,melee:{dmg:10,cooldown:1.15}, note:'투척 후 근접무기 전환' },
+  marshSpearShield: { name: '습지 방패창병', origin:'wetland', tier:3, hp:132, dmg:12, cooldown:1.3, range:MELEE+.35, speed:1.9, def:4, shield:.55,antiCharge:true, note:'방패를 든 창병, 돌격 저지, 화살·투척 피해 -45%' },
+  marshSling: { name: '습지 투석병', origin:'wetland', tier:2, hp:74, dmg:13, cooldown:1.7, range:5.5, speed:2.3, def:1, ranged:true,ammo:6,closeIn:1.4,acc:78,melee:{dmg:10,cooldown:1.15}, note:'돌 6회, 사거리 5.5, 다 던지거나 적이 붙으면 근접 무기' },
   marshVeteranSling: { name: '습지 숙련투석병', origin:'wetland', tier:3, hp:99, dmg:17, cooldown:1.85, range:6.5, speed:2.2, def:2, ranged:true,ammo:8,throwStun:.4,closeIn:1.4,acc:84,melee:{dmg:13,cooldown:1.1}, note:'돌 8발, 지속 견제·경직 0.4초' },
-  marshCrossbow: { name: '습지 사냥쇠뇌병', origin:'wetland', tier:3, hp:88, dmg:20.5, cooldown:2.7, range:8, speed:2.1, def:2, ranged:true,acc:88,pierce:.55, note:'원거리 견제' },
+  marshCrossbow: { name: '습지 사냥쇠뇌병', origin:'wetland', tier:3, hp:88, dmg:20.5, cooldown:2.7, range:8, speed:2.1, def:2, ranged:true,acc:88,pierce:.55, note:'방어력 55% 무시하는 쇠뇌, 장전 2.7초' },
   // Chapter 4, Black Crown: enemy-only independent unit definitions (not in the chapter 1–3 pools).
   crownShield: { name: '왕관 방패병', tier: 2, hp: 67, dmg: 7, cooldown: 1.5, range: MELEE, speed: 1.4, def: 3, wall: true, shield: .4, note: '밀집 방패벽. 정면에서 강하고 도끼에 취약' },
   crownPike: { name: '왕관 장창병', tier: 3, hp: 88, dmg: 12, cooldown: 1.45, range: MELEE + .78, speed: 1.72, antiCharge: true, pikeRank: true, def: 3, note: '방패벽 뒤에서 장창으로 보병과 기병을 저지' },
@@ -443,25 +443,23 @@ export const PROMOTIONS: Partial<Record<UnitKind, UnitKind[]>> = {
   skirmisher: ['bladedancer', 'horseArcher'],
   forestWarrior: ['greatsword'],
   greatsword: ['forestGuardian'],
-  greyRetainer: ['greyOathKnight'], greyOathKnight: ['greyGuard'],
-  oakWarden: ['oakLongbow'], oakLongbow: ['oakMarksman'],
-  beaconSpear: ['beaconMarine'], beaconMarine: ['beaconGuard'],
+  // 귀족 (a house's people) end at tier 3, with no 숙련 ★: tier 4 is the soldiers' own. Their nine tier-4 kinds stay for old runs and as a house's elite foes.
+  greyRetainer: ['greyOathKnight'],
+  oakWarden: ['oakLongbow'],
+  beaconSpear: ['beaconMarine'],
   retainer: ['oathshield'],
-  oathshield: ['oathguard'],
   sandRetainer: ['sandOathguard'],
-  sandOathguard: ['sandEmirGuard'],
   ironRetainer: ['ironOathguard'],
-  ironOathguard: ['ironHouseGuard'],
-  alpineRetainer: ['alpineHalberd'], alpineHalberd: ['alpineGuard'],
-  ashenRetainer: ['ashenKnight'], ashenKnight: ['ashenOathKnight'],
-  hawkRider: ['hawkArcher'], hawkArcher: ['hawkGuard'],
+  alpineRetainer: ['alpineHalberd'],
+  ashenRetainer: ['ashenKnight'],
+  hawkRider: ['hawkArcher'],
 };
 /** Experience a soldier of this kind needs to be promoted. */
 export const promoteXp = (k: UnitKind) => (isHouse(UNITS[k].origin) ? NOBLE_XP : [0, 40, 100, 200])[UNITS[k].tier ?? 1];
-/** 피오르 가문: they join late, in the last chapter, so they climb faster (2→3 at 60, 3→4 at 100, not 100 and 200). */
-export const NOBLE_XP = [0, 0, 60, 100];
-/** A kind whose line ends at tier 3: reached sooner, and it can still grow into 숙련 ★. */
-export const finalKind = (k: UnitKind) => !!UNITS[k].origin && UNITS[k].tier === 3 && !PROMOTIONS[k];
+/** 귀족: they join at tier 2 or 3 and climb faster (2→3 at 60, not 100); tier 3 is their last. */
+export const NOBLE_XP = [0, 0, 60];
+/** A soldier's kind whose line ends at tier 3: reached sooner, and it can still grow into 숙련 ★. Never a 귀족. */
+export const finalKind = (k: UnitKind) => !!UNITS[k].origin && !isHouse(UNITS[k].origin) && UNITS[k].tier === 3 && !PROMOTIONS[k];
 /** What one step up costs: a line that ends at tier 3 is reached sooner. */
 export const promoteCost = (from: UnitKind, to: UnitKind) => (finalKind(to) ? MASTERY.fastXp : promoteXp(from));
 /** 숙련 ★: a soldier at the end of a tier-3 line that keeps learning: only stronger, about half way to a tier 4 (no skill of its own). */
@@ -1382,12 +1380,12 @@ export const TACTICS = {
 
 /** 유지 명령 따라와: how far from the hero its followers stand at most, how near a foe must be to be fought, how far they may stray for it. */
 export const STANCE = { followSpread: 2.6, followFight: 2.5, followLeash: 4,
-  anchorSpread: 2.2, anchorLeash: 7, selfGuard: 4, backRest: 1.6,
+  anchorLeash: 7, selfGuard: 4, backRest: 1.6,
   // 진형 위임: how near a foe must come for a man to leave his place for it, how often the squad looks again, how far ahead of
   // what it keeps it draws up, how far short of the foe it stops (shooters: 0.7 of their reach, at most lineStandoffMax), how far the foe must shift to send it again
   lineBreak: 3.5, lineRethink: 2, lineFront: 1.5, lineCloseIn: 1, lineStandoffMax: 4.5, lineResend: 1.5,
-  noWayFor: 4, lineRejoin: 4.5, // 진형 위임: a man this far from where his squad stands has been away on the player's errand: the ranks re-form with him
-  bannerSpread: 1, bannerLeash: 2.8 }; // 4장, the captain down: stand within bannerSpread of the banner, fight only what comes within bannerLeash of it // 위임: how long a foe no way leads to is left be before it is tried again // a tight leash loses: men standing idle while the foe picks at them from just outside it // 부대 AI in a fight with something to keep: stands within anchorSpread of it, goes for a foe within anchorLeash of it, or within selfGuard of itself
+  noWayFor: 4, idleTell: 1.5, lineRejoin: 4.5, // idleTell: how long a delegated squad has stood with nobody to fight before the player is told the work is still to do // 진형 위임: a man this far from where his squad stands has been away on the player's errand: the ranks re-form with him
+}; // 위임: how long a foe no way leads to is left be before it is tried again // a tight leash loses: men standing idle while the foe picks at them from just outside it // 부대 AI in a fight with something to keep: stands where it was handed over, goes for a foe within anchorLeash of it, or within selfGuard of itself
 
 export const MODES: Record<BattleMode, { name: string; icon: string; note: string; crowd: number }> = {
   breach: { name: '진지 돌파', icon: '⚑', note: '적이 진을 치고 기다린다. 깃발을 빼앗거나 모두 쓰러뜨려라', crowd: 0.9 },
@@ -1859,7 +1857,8 @@ export const ASC = {
   startGold: 10, hireMul: 1.15, // 3 빈 주머니
   woundChance: 0.75, // 4 깊은 상처
   // 5 단련된 적: FOES.levelMight
-  // 6 적의 지휘관: rollTactics never draws none, and one more
+  // 6 적의 지휘관: rollTactics never draws none, and one more; and from here only so many fights may be taken back in a run
+  retryFrom: 6, retries: 2,
   campMul: 0.6, // 7 거친 보급: camp drill, forage and rest
   bossHaste: 0.15, // 8 분노한 보스: every move comes this much sooner (wind-ups as long as ever), and FOES.levelBossMight is higher
   // 9 마지막 관문: the camp before each general is an elite fight
@@ -1869,7 +1868,7 @@ export const ASCENSION: readonly { lv: number; name: string; chip: string }[] = 
   { lv: 3, name: '빈 주머니', chip: '시작 금 10, 고용 비용 +15%' },
   { lv: 4, name: '깊은 상처', chip: '쓰러질 때 부상 확률 75%' },
   { lv: 5, name: '단련된 적', chip: '모든 적 체력·공격 +4%' },
-  { lv: 6, name: '적의 지휘관', chip: '일반 전투 적 전술 +1' },
+  { lv: 6, name: '적의 지휘관', chip: '일반 전투 적 전술 +1, 재도전 원정당 2회' },
   { lv: 7, name: '거친 보급', chip: '야영지 훈련·보급·회복 -40%' },
   { lv: 8, name: '분노한 보스', chip: '보스 체력·공격 +6%, 기술 대기 -15%' },
   { lv: 9, name: '마지막 관문', chip: '보스 앞 야영지 대신 정예 전투' },

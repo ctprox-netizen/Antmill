@@ -14,6 +14,7 @@ export interface Soldier { id: number; kind: UnitKind; xp: number; cut?: number;
 export interface Hero { equipment?: EquipmentId; id: number; name: string; kind: HeroKind; level?: number; xp?: number; perks: Perk[]; form?: Formation; squad?: number; look?: number; hurt?: boolean; history?: SoldierHistory } // squad: 부대 1..SQUADS, 0 대기 (none: 1부대), as a soldier; look: HERO_LOOKS index (none: 0)
 export interface FallenVeteran { id: number; kind: UnitKind; name: string; nickname?: string; history?: SoldierHistory; island: number }
 export interface Army {
+  retriesUsed?: number; // 재도전: fights taken back so far this run (absent in a run begun before it was counted)
   endAt3?: boolean; // 3장의 끝: true, the voyage ended there (the plain ending); false, on into 4장 (the true ending waits there)
   ch1Realm?: Realm; // 1장's foe once that map is left (the sea chart still marks it); older runs: the dead
   seenEvents?: EventId[]; // road meetings the maps of earlier chapters held: a later map does not deal them again
@@ -67,7 +68,7 @@ export const offeredFace = (_army: Army, id: number) => heroFace(id);
 /** A random band for the title screen's skirmish: a seasoned hero and a handful of promoted soldiers from all three peoples. */
 export function randomBand(seed: number): Army {
   const r = rng(seed * 13 + 5);
-  const pool = (Object.keys(UNITS) as UnitKind[]).filter((k) => (UNITS[k].tier ?? 0) >= 2 && UNITS[k].origin && !isFoeOrigin(UNITS[k].origin));
+  const pool = (Object.keys(UNITS) as UnitKind[]).filter((k) => (UNITS[k].tier ?? 0) >= 2 && UNITS[k].origin && !isFoeOrigin(UNITS[k].origin) && !(isHouse(UNITS[k].origin) && UNITS[k].tier === 4));
   const kinds = Array.from({ length: 5 + Math.floor(r() * 4) }, () => pool[Math.floor(r() * pool.length)]);
   const army = newArmy(COMMON_HEROES[Math.floor(r() * COMMON_HEROES.length)].id, kinds, seed, undefined, undefined, 'dead'); // 모의전투는 언제나 망자와
   for (const h of army.heroes) h.history = { battles: 12, kills: 90, survived: 12, falls: 0, bestIsland: 9 }; // a seasoned hero: both merits
@@ -81,12 +82,22 @@ export const peoplesOf = (army: Pick<Army, 'peoples'>): Origin[] => army.peoples
 export function newArmy(heroId: number, kinds: UnitKind[], seed: number, face?: HeroFace, peoples?: Origin[], realm?: Realm): Army {
   const army: Army = {
     heroes: [], soldiers: [],
-    gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1, realm, undefined, undefined, [], peoples ?? PEOPLES), ...(peoples ? { peoples } : {}), seed, nextId: 100, rand: rng(seed), relics: [], equipmentInventory: {}, heroSquads: true,
+    retriesUsed: 0, gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1, realm, undefined, undefined, [], peoples ?? PEOPLES), ...(peoples ? { peoples } : {}), seed, nextId: 100, rand: rng(seed), relics: [], equipmentInventory: {}, heroSquads: true,
   };
   joinHero(army, heroId, face ?? offeredFace(army, heroId));
   for (const k of kinds) addRecruit(army, k);
   for (const x of army.soldiers) { x.traits = []; delete x.hidden; } // 첫 병사들은 기질 없이 평범하게 시작
   return army;
+}
+
+/** 재도전: how many fights this run may still take back; no end to them below 승천 6단계. */
+export const retriesLeft = (army: Pick<Army, 'level' | 'developerMode' | 'retriesUsed'>) =>
+  army.developerMode || !asc(army.level, ASC.retryFrom) ? Infinity : Math.max(0, ASC.retries - (army.retriesUsed ?? 0));
+/** Take one fight back (lost, begun again, or left): counted at every level, refused once a limited run has none left. */
+export function spendRetry(army: Army): boolean {
+  if (retriesLeft(army) <= 0) return false;
+  army.retriesUsed = (army.retriesUsed ?? 0) + 1;
+  return true;
 }
 
 /** The starting draw: one hero and CAMPAIGN.startSoldiers recruits (tier 1) of any origin. */

@@ -23,7 +23,7 @@ test('blue wolf roster, house, events and inland hosts are self-contained', () =
     if (p.elite) assert.ok(REALM_ELITES.wolf.includes(p.elite));
   }
   assert.deepEqual(PROMOTIONS.hawkRider, ['hawkArcher']);
-  assert.deepEqual(PROMOTIONS.hawkArcher, ['hawkGuard']);
+  assert.deepEqual(PROMOTIONS.hawkArcher, undefined);
   for (let i = 1; i <= 6; i++) for (const f of FIELD_LIST) {
     const host = hostFor(f, hostStage({ chapter: 3, row: 8 }), i, false, false, undefined, 'wolf', 4);
     assert.ok(host.waves.flat().every((k) => foeRealm(k) === 'wolf'), f);
