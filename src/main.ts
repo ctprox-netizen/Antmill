@@ -3136,6 +3136,7 @@ function ensureVillageEquipmentStock(v: Place) {
  if (hasOp(army, 'smith')) ensureVillageEquipmentStock(v); // and the smith's extra piece
 }
 function showVillage(v: Place) {
+  if (army.offer?.length) return showSpoils(); // 정예 전리품을 고르기 전에는 마을로 돌아가지 않음
   document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove();
   ensureVillageEquipmentStock(v);
   show('village');
@@ -3969,7 +3970,7 @@ function showLoot() {
 }
 let spoils = false;
 function showSpoils() {
-  document.getElementById('village-shop-btn')?.remove();
+  document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove(); // 직전 마을의 버튼이 전리품 화면에 남지 않게
   show('village');
   if (!army.offer?.length && army.loot?.length) {
     $('village').classList.remove('ev-book', 'ev-open', 'village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event', 'elite-spoils', 'doc-spoils');
