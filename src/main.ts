@@ -39,7 +39,7 @@ import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, DOC_GROUP_NAME, TARGETS, TARGET_LIS
 import { STANCE, SWORD_BOWS, HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, makeRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KEY_ACTIONS, type KeyAction, type KeyMap } from './keymap.ts';
-import { idleTask, type IdleTask, meleeClass, defOf, setAuto as setAuto0, silentWave, hireMercs as hireMercs0, addFoeHero as addFoeHero0, attack as attack0, terrainAt, forceWin as forceWin0, selfSteered, clearQueue as clearQueue0, queueOrder as queueOrder0, lineOrder as lineOrder0, goalState, modeState, cartProgress, escortWaveAt, holdGround as holdGround0, matchPace as matchPace0, stop as stop0, hostFor, hasSwordSwap, type Host, order as order0, readyStats, result, setFormation as setFormation0, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
+import { holdsLine, idleTask, type IdleTask, meleeClass, defOf, setAuto as setAuto0, silentWave, hireMercs as hireMercs0, addFoeHero as addFoeHero0, attack as attack0, terrainAt, forceWin as forceWin0, selfSteered, clearQueue as clearQueue0, queueOrder as queueOrder0, lineOrder as lineOrder0, goalState, modeState, cartProgress, escortWaveAt, holdGround as holdGround0, matchPace as matchPace0, stop as stop0, hostFor, hasSwordSwap, type Host, order as order0, readyStats, result, setFormation as setFormation0, startBattle, startSkirmish, step, type Battle, type Unit } from './battle.ts';
 /** The title skirmish: how much more the dead host is worth than the band, for about even odds (found by simulation). */
 const SKIRMISH_EDGE = 1.2; // the tree's T3–T4 kinds carry more than their health and blows show (armour, volleys, charges), so a little less of them
 import { FIELD_KEY, drawFieldMap, fieldIcon, fieldTex, fieldSteps, openingYaw, GEAR_TAG, Preview, View, setTerrainDetail, kindColor, loadAssets, portrait, woundSpot, terrainPortrait, type PreviewMotion } from './view.ts';
@@ -5005,7 +5005,7 @@ function renderCards() {
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     ...(guideOpen(army, 'delegate') ? [] : [el('i', { id: 'auto-btn', hidden: true }, el('small'))]), // 입문 해금: shut till its step (a stub keeps the HUD's lookups whole)
     ...(!guideOpen(army, 'delegate') ? [] : [el('button', { className: 'uc hold-btn auto-btn', id: 'auto-btn', title: `위임 (${keysOf(keyMap, 'delegate')}, Alt+숫자, 부대 카드 우클릭): 부대 단위로만(숫자 키로 부대 전체 선택). 누를 때마다 꺼짐 → 진형 위임 → 돌진 위임. 위임 중에도 명령할 수 있고, 마치면 다시 부대로 돌아갑니다. 진형 위임은 대열을 갖춘 채 발맞춰 전진하고, 대열에 다가온 적만 상대합니다. 돌진 위임은 각자 가장 가까운 적에게 달려갑니다. 어느 쪽이든 병종에 맞게 싸웁니다. 투창병은 물러섰다 던지고, 궁기병은 돌며 쏘고, 기병은 들이받고 빠졌다 다시 돌격합니다. 이동·공격 명령은 그대로 먹히고, 끝나면 다시 스스로 싸웁니다. 싸울 적이 없으면 제자리를 지키며, 목표 지점(깃발·무덤·수레)에는 스스로 가지 않습니다. 부대 단위로 다음 전투에도 이어집니다`, onclick: () => toggleAuto() }, el('b', { className: 'fi' }, '⚙'), el('span', { className: 'nm' }, '위임'), el('small', {}))]),
-    el('button', { className: 'uc hold-btn', id: 'hold-btn', onclick: (e: MouseEvent) => toggleHold(false, e.shiftKey) }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {})),
+    el('button', { className: 'uc hold-btn', id: 'hold-btn', title: `위치 사수 (${keysOf(keyMap, 'hold')}): 제자리에서 싸움. 방패·창병은 정면·측면 피해 -${BATTLE.holdCut * 100}%`, onclick: (e: MouseEvent) => toggleHold(false, e.shiftKey) }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {})),
     el('button', { className: 'uc hold-btn pace-btn', id: 'pace-btn', title: `발걸음 맞춤 (${keysOf(keyMap, 'pace')}): 켜 두면 이동 명령마다 고른 병력이 가장 느린 병사 속도에 맞춰 함께 이동`, onclick: () => togglePace() }, el('b', { className: 'fi' }, cmdPic('pace')), el('span', { className: 'nm' }, '발걸음 맞춤'), el('small', {})));
   // the heroes in this fight, top left: face, name and level, health; a tap picks that hero
   $('hero-panel').replaceChildren(...allies.filter((u) => u.hero).map((u) => {
@@ -6487,7 +6487,8 @@ function toggleHold(onlyOn = false, later = false) { // onlyOn: the H key only e
   const on = onlyOn || selectedHold() !== true;
   clearQueue(battle, ids); holdGround(battle, ids, on);
   updateHud();
-  toast(on ? `${ids.length}명 위치 사수` : `${ids.length}명 사수 해제`);
+  const wall = battle.units.some((u) => ids.includes(u.id) && holdsLine(u.kind));
+  toast(on ? `${ids.length}명 위치 사수${wall ? ` · 방패·창 피해 -${BATTLE.holdCut * 100}%` : ''}` : `${ids.length}명 사수 해제`);
 }
 /** The 진형 shared by every selected ally still standing, or null if none is selected or they differ. */
 function selectedForm(): Formation | null {

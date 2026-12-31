@@ -1631,6 +1631,23 @@ test('위치 사수 keeps a soldier where it stands, and any move or attack orde
   assert.equal(me.hold, false, 'an attack order lifts it too');
 });
 
+test('위치 사수: a held shieldbearer or spearman takes half from the front, all of it from behind, and others gain nothing', () => {
+  const taken = (kind: UnitKind, hold: boolean, behind = false) => {
+    const { b, me, foe } = duel(kind, 'skeleton', 1, 41, 'openfield');
+    centreDuel(b, me, foe);
+    me.maxHp = me.hp = 1e6; foe.maxHp = foe.hp = 1e6; me.eva = 0; me.stun = 1e9; foe.stun = 1e9;
+    if (hold) holdGround(b, [me.id], true);
+    for (let i = 0; i < 30; i++) step(b, 0.05);
+    me.facing = Math.atan2(foe.x - me.x, foe.z - me.z) + (behind ? Math.PI : 0);
+    const was = me.hp; hurt(b, me, 100, foe, false); return was - me.hp;
+  };
+  for (const k of ['swordsman', 'spearman'] as UnitKind[]) {
+    assert.ok(Math.abs(taken(k, true) / taken(k, false) - (1 - BATTLE.holdCut)) < 0.01, k);
+    assert.ok(Math.abs(taken(k, true, true) / taken(k, false, true) - 1) < 0.01, `${k} behind`);
+  }
+  assert.ok(Math.abs(taken('woodsman', true) / taken('woodsman', false) - 1) < 0.01);
+});
+
 test('a slinger out of stones walks in and fights hand to hand instead of standing off', () => {
   const { b, me, foe } = duel('slinger', 'skeleton', 4, 51, 'openfield');
   centreDuel(b, me, foe);

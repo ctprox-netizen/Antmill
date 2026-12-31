@@ -567,6 +567,8 @@ export const BATTLE = {
   heightRange: 2, // extra range per level a shooter stands above its target
   heightDmg: 0.15, // extra damage per level above
   uphillMelee: 0.1, uphillMin: 0.7, // 오르막 근접: a blow struck up at a foe on higher ground loses this much per level, down to uphillMin
+  arcSide: 1.1, arcRear: 1.2, // 측후방: a blow struck hand to hand from the side, from behind
+  holdCut: 0.5, holdAfter: 1, // 위치 사수: a shieldbearer or spearman on foot told to hold, once it has stood this long, takes this much less from the front and side
   treeCover: 0.6, // arrows that hit someone close beside a tree (treeNear of its trunk) do this much
   treeNear: 1.0, // 나무 곁: this close (world units) to a trunk counts as among the trees: cover, a slower step
   treeBlock: 0.5, // a shot passing this close to a trunk is caught in its branches

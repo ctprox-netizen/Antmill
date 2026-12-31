@@ -4,7 +4,7 @@
 //   MODE=mono   TIER=3 : 한 병종 10명과 같은 부족·같은 티어 혼성 10명 (같은 전장·시드)
 // 한 줄에 결과 하나(JSON)를 쓴다. 이야기 사건은 단순 선택지만, 저장·업적·승천은 쓰지 않는다.
 import * as A from '../src/army.ts';
-import { startBattle, step, result, hostFor, order, attack, setAuto, holdGround, stop, tileAt, type Battle, type Unit } from '../src/battle.ts';
+import { startBattle, step, result, hostFor, order, attack, setAuto, holdGround, holdsLine, stop, tileAt, type Battle, type Unit } from '../src/battle.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from '../src/island.ts';
 import { UNITS, PROMOTIONS, ORIGINS, REALMS, inlandRealm, musterFor, promoteXp, realmsForChapter, RETIRED_KINDS, GOAL, ROUTE, growthStep, type UnitKind, type Origin, type Realm, type Field, type BattleMode } from '../src/data.ts';
 import { makeRoute, choices, go, commit, isCombatPlace, finished, realmOf, routePeoples, hostStage, type Place } from '../src/route.ts';
@@ -21,7 +21,7 @@ const d2 = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hy
 const mid = (us: { x: number; z: number }[]) => ({ x: us.reduce((n, u) => n + u.x, 0) / us.length, z: us.reduce((n, u) => n + u.z, 0) / us.length });
 
 // ---------- 지휘 ----------
-/** auto 전부 위임. still 명령 없음. 글자: D 진영에서 받아치기(위임 안 함), F 집중 사격, W 다친 병사 빼기, S 창병으로 돌격 막기, C 기병으로 적 사수 치기, L 진형 위임.
+/** auto 전부 위임. still 명령 없음. 글자: D 진영에서 받아치기(위임 안 함), F 집중 사격, W 다친 병사 빼기, S 창병으로 돌격 막기, C 기병으로 적 사수 치기, L 진형 위임, G 근접병 셋 중 하나를 적 뒤로 돌려 치기(본대가 수로 버틸 때만), P 모여 서서 적을 기다렸다가 부딪히면 풀어 싸우기, H 방패·창 근접병은 적이 오면 위치 사수.
  *  모든 방식이 임무(봉인·호송)는 똑같이 1부대로 한다. 명령은 0.75초마다 두 번까지. */
 const PILOTS: Record<string, string> = { auto: '', still: 'X', cmd: E.CMD ?? 'WS', F: 'F', W: 'W', S: 'S', C: 'C', D: 'D', DFW: 'DFW', DFWSC: 'DFWSC', FW: 'FW', FWSC: 'FWSC' };
 export function fight(b: Battle, pilot: string, max = 420): { orders: number; time: number; timeout: boolean } {
@@ -30,7 +30,7 @@ export function fight(b: Battle, pilot: string, max = 420): { orders: number; ti
   if (!defend && !still) setAuto(b, own().map((u) => u.id), true, f.includes('L'));
   let orders = 0, next = 0, taskAt = 0, focusId = 0, focusAt = -9;
   const back = new Map<number, number>(); // 물러난 병사 -> 돌아올 때
-  const camp = toWorld(b.island.camp), onTask = new Set<number>(), spear = new Map<number, number>();
+  const camp = toWorld(b.island.camp), onTask = new Set<number>(), spear = new Map<number, number>(), wing = new Set<number>(); let gAt = 0, massed = false, gapWas = 99, comeAt = 0;
   const release = (u: Unit) => { if (still) return; if (defend) stop(b, [u.id]); else setAuto(b, [u.id], true); };
   while (b.t < max && b.phase !== 'over') {
     step(b, 0.05); b.events.length = 0;
@@ -70,6 +70,38 @@ export function fight(b: Battle, pilot: string, max = 420): { orders: number; ti
           .sort((x, y) => worth(y.o) - worth(x.o))[0]?.o;
         if (best) { attack(b, sh.filter((u) => reach(u, best)).map((u) => u.id), best); focusId = best.id; focusAt = b.t; say(); }
       }
+    }
+    // G 협공: 빠른 근접병 셋 중 하나가 전열과 맞붙은 적의 등 뒤로 돌아가 친다
+    if (f.includes('G') && b.t > gAt) {
+      gAt = b.t + 1.5;
+      const melee = us.filter((u) => !UNITS[u.kind].ranged && !back.has(u.id));
+      if (!wing.size || ![...wing].some((id) => melee.some((u) => u.id === id))) { wing.clear(); if (melee.length >= 3) [...melee].sort((x, y) => (UNITS[y.kind].speed ?? 2) - (UNITS[x.kind].speed ?? 2)).slice(0, Math.max(1, Math.floor(melee.length / 3))).forEach((u) => wing.add(u.id)); }
+      const go = melee.filter((u) => wing.has(u.id)), rest = melee.filter((u) => !wing.has(u.id));
+      const held = foes.filter((o) => o.foe && !wing.has(o.foe.id) && alive(o.foe) && d2(o, o.foe) < 1.8 && rest.some((u) => d2(u, o) < 2));
+      const press = foes.filter((o) => rest.some((u) => d2(u, o) < 4)).length; // 본대가 상대하는 적
+      if (go.length && held.length && press <= rest.length * 1.3) {
+        const c = mid(go), o = held.reduce((m, x) => (d2(x, c) < d2(m, c) ? x : m)), bx = -Math.sin(o.facing), bz = -Math.cos(o.facing), behind = { x: o.x + bx * 1.6, z: o.z + bz * 1.6 };
+        const past = go.filter((u) => (u.x - o.x) * bx + (u.z - o.z) * bz > 0.3), way = go.filter((u) => !past.includes(u) && !(u.target && alive(u.target)));
+        if (past.length) attack(b, past.map((u) => u.id), o);
+        if (way.length && tileNear(b, behind)) order(b, way.map((u) => u.id), behind); else if (way.length) attack(b, way.map((u) => u.id), o);
+        orders++;
+      } else if (go.length) for (const u of go) if (!u.auto) release(u);
+    }
+    // P 받아치기: 적이 다가오는 동안 한데 모여 서고, 전열이 부딪히면 모두 싸운다. 적이 오지 않으면(6초) 그냥 친다
+    if (f.includes('P')) {
+      const at = us.filter((u) => !back.has(u.id)), c = mid(at), gap = Math.min(...foes.map((o) => Math.min(...at.map((u) => d2(o, u)))));
+      if (gap < gapWas - 0.4) { gapWas = gap; comeAt = b.t; } else if (gap > gapWas + 3) { gapWas = gap; comeAt = b.t; }
+      const wait = gap > 2.6 && gap < 14 && b.t - comeAt < 6;
+      if (wait && !massed) { massed = true; const ids = at.map((u) => u.id); setAuto(b, ids, false); order(b, ids, c); orders++; }
+      else if (!wait && massed) { massed = false; for (const u of at) release(u); orders++; }
+    }
+    // H 위치 사수: 별동대 아닌 근접병은 적이 붙으면 버티고, 주위가 비면 다시 움직인다
+    if (f.includes('H')) {
+      const line = us.filter((u) => holdsLine(u.kind) && !wing.has(u.id) && !back.has(u.id));
+      const near = (u: Unit, r: number) => foes.some((o) => !UNITS[o.kind].ranged && d2(o, u) < r);
+      const on = line.filter((u) => !u.hold && near(u, 1.6)), off = line.filter((u) => u.hold && !near(u, 2.6));
+      if (on.length) { setAuto(b, on.map((u) => u.id), false); holdGround(b, on.map((u) => u.id), true); orders++; }
+      for (const u of off) release(u);
     }
     // S 창병으로 돌격 막기: 달려오는 적 기병과 아군 사수 사이에 세운다
     if (f.includes('S') && left) {

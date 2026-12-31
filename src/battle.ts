@@ -1894,6 +1894,10 @@ const heroBase = (u: Unit, kind: 'melee' | 'ranged' | 'thrown' = 'melee') => UNI
 const alliesNear = (b: Battle, u: Unit, r: number) => b.units.filter((x) => alive(x) && x.side === u.side && x.rising <= 0 && d2(x, u) <= r);
 /** Has it stood on the spot this long? */
 const stillFor = (b: Battle, u: Unit, s: number) => b.t - (u.movedAt ?? -99) >= s;
+/** Kinds that hold a line: with a shield or a spear, on foot, not a shooter. */
+export const holdsLine = (k: UnitKind) => (UNITS[k].shield !== undefined || !!UNITS[k].antiCharge) && !UNITS[k].ranged && !UNITS[k].mounted;
+/** 위치 사수 set: told by hand to hold, a shieldbearer or spearman on foot, and stood there a moment. */
+export const dugIn = (b: Battle, u: Unit) => u.side === 'ally' && !!u.hold && holdsLine(u.kind) && stillFor(b, u, BATTLE.holdAfter);
 /** Big game for 고래잡이: riders, the heavy, the bosses and captains. */
 const bigFoe = (o: Unit) => !!UNITS[o.kind].mounted || massOf(o) >= 1.5 || !!o.gen || !!o.captain;
 const SHIELD_KIT = ['shield', 'guard', 'wall', 'shieldWall', 'bigWall', 'pavise', 'cover'] as const;
@@ -5605,7 +5609,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   // Keep specialised flank bonuses as the strongest effect, not a second multiplier.
   // Ranged weapons gain directional shield bypass, not extra base damage.
   if (!plain && !ranged && o.side!==by.side && !by.gen && !bt.flank && by.hk!=='kasim' && arc!=='front') {
-    dmg *= arc==='rear'?1.2:1.1;
+    dmg *= arc==='rear'?BATTLE.arcRear:BATTLE.arcSide;
     if (by.side==='ally' && o.target && o.target!==by && o.target.side==='ally' && alive(o.target)) tactic(b, 'flank', o.id); // 측면 공격: it faced another of ours
     // told only when our side lands it, once per foe in a while and at most one call at a time across the field: a cue, not a shower
     if (by.side==='ally' && (o.lastArcNotice ?? -Infinity)+BATTLE.arcNoticeEach <= b.t && (b.arcNoticeAt ?? -Infinity)+BATTLE.arcNoticeGap <= b.t) {
@@ -5662,6 +5666,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (!ranged && has(o, 'spearWall')) dmg *= 0.8;
   if (!ranged && ot.guard) dmg *= directionalGuard(arc,ot.guard); // 방패 막기: the shield takes melee blows too
   if ((o.standUntil ?? 0) > b.t) dmg = 0; // 최후의 저항: nothing gets through
+  if (dugIn(b, o) && arc !== 'rear') dmg *= 1 - BATTLE.holdCut; // 위치 사수
   if (has(o, 'guardian') || has(o, 'unyielding')) dmg *= has(o, 'guardian') ? 1.1 : 1.15; // the price of guarding others, of fighting on
   if ((o.braceUntil ?? 0) > b.t) dmg *= 0.5;
   dmg *= (o.hTake ?? 1) * ((o.hGuardUntil ?? 0) > b.t ? 1 - (o.hGuardCut ?? 0) : 1); // 성문지기, 방패 함성, 도발 일격, 철벽, 광전
