@@ -3170,6 +3170,7 @@ function ensureVillageEquipmentStock(v: Place) {
  if (army.perk === 'smith') ensureVillageEquipmentStock(v); // and the smith's extra piece
 }
 function showVillage(v: Place) {
+  if (army.offer?.length) return showSpoils(); // 정예 전리품을 고르기 전에는 마을로 돌아가지 않음 (전리품 화면에서 열린 창의 닫기가 마을을 다시 열고, 떠나기가 전리품을 버리던 것)
   document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove();
   ensureVillageEquipmentStock(v);
   show('village');
@@ -3932,7 +3933,7 @@ function relicAtWork(r: RelicId) {
 /** An elite's spoils: one of three, or none. */
 let spoils = false;
 function showSpoils() {
-  document.getElementById('village-shop-btn')?.remove();
+  document.getElementById('village-shop-btn')?.remove(); document.getElementById('village-tree-btn')?.remove(); // 직전 마을의 버튼(닫으면 그 마을로 돌아감)이 전리품 화면에 남지 않게
   show('village');
   $('village').classList.remove('ev-book', 'ev-open', 'village-recruit', 'merchant-shop', 'ruins-encounter', 'camp-encounter', 'event-layout', 'road-event');
   $('village').classList.add('elite-spoils', 'road-event');
