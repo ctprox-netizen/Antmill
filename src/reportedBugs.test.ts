@@ -1,33 +1,11 @@
 // 제보받은 버그 (2026-12-30): 망루 정원, 신병 훈련 해금, 부상 장수의 공훈.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newArmy, settle, doctrineCtx, joinHero } from './army.ts';
-import { judgeDeeds } from './deeds.ts';
+import { newArmy } from './army.ts';
 import { makeIsland } from './island.ts';
 import { addFeatures } from './features.ts';
 import { startBattle, step, addUnitAt, holdGround, tileAt } from './battle.ts';
 import { toWorld, dist } from './hex.ts';
-
-test('신병 훈련 해금: a 3티어 left at camp does not spoil a 1장 boss beaten by 2티어 and below', () => {
-  const a = newArmy(1, ['conscript', 'conscript', 'highlander', 'woodsman'], 7);
-  a.soldiers.forEach((s) => { s.squad = 1; });
-  a.soldiers.push({ id: a.nextId++, kind: 'pikeman', xp: 0, squad: 0 } as never); // 3티어, 대기
-  a.route.row = a.route.rows.length - 1;
-  const ids = a.soldiers.filter((s) => (s.squad ?? 1) > 0).map((s) => s.id);
-  const rep = settle(a, { won: true, kills: new Map(ids.map((i) => [i, 1])), xp: new Map(ids.map((i) => [i, 5])), heroKills: new Map(), fallen: [], fallenHeroes: [] }, true, false);
-  assert.equal(rep.deed!.topTier, 1);
-  assert.ok(judgeDeeds({ open: [], mace: 0, axe: 0 } as never, rep.deed!).includes('recruitDrill'));
-});
-
-test('장수의 기치: a hurt hero sent in counts its 공훈, as it fights', () => {
-  const a = newArmy(1, ['conscript'], 3);
-  joinHero(a, 2);
-  for (const h of a.heroes) h.history = { battles: 40, kills: 40, survived: 40, falls: 0, bestIsland: 0 };
-  const whole = doctrineCtx(a).merit!;
-  assert.ok(whole > 0);
-  a.heroes[1].hurt = true;
-  assert.equal(doctrineCtx(a).merit, whole);
-});
 
 test('망루: three of the army on top do not shut the foe out; it climbs up and fights them', () => {
   let tried = 0;

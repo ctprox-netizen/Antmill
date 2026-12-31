@@ -4,7 +4,7 @@ import type { Army, Soldier, Hero } from './army.ts';
 import { take } from './army.ts';
 import { RELICS, TRAITS, WOUNDS, UNITS, GOALS, MODES, ELITES, SIG_OF, type RelicId, type TraitId, type WoundId, type UnitKind, type GoalKind, type BattleMode, type EliteKind, type Realm } from './data.ts';
 import { EQUIPMENT, type EquipmentId } from './equipment.ts';
-import { DOCTRINES, DOCTRINE_LIST, stepsAt, type DoctrineId } from './doctrine.ts';
+import { DOCTRINES, DOCTRINE_LIST, opposite, stepsAt, type DoctrineId } from './doctrine.ts';
 import { SIGS } from './signature.ts';
 import { DEV_FEATURES } from './features.ts';
 import { addUnitAt, hurt, forceWin, type Battle, type Unit } from './battle.ts';
@@ -119,13 +119,14 @@ export function openDevPanel(ctx: DevCtx, start: Tab = '장비') {
 
   const doctrineTab = () => {
     const held = army.doctrines ??= [], tiers = army.devDocTier ??= {};
+    const without = (d: DoctrineId) => { const o = opposite(d); delete tiers[o]; army.docSet = army.docSet?.filter((x) => x !== o); return held.filter((x) => x !== o && x !== d); }; // 반대 교리는 함께 못 쓴다
     return [h('p', { className: 'dev-help' }, '왼쪽: 보유 여부 · 오른쪽: 단계 직접 지정 (자동 = 출전 인원으로 계산). 효과는 그 교리의 대상 병사에게만 붙습니다.'),
       ...DOCTRINE_LIST.map((d) => {
         const on = held.includes(d), steps = stepsAt(d).length;
         return h('div', { className: 'dev-doc-row' },
-          chip(DOCTRINES[d].name, on, () => { army.doctrines = on ? held.filter((x) => x !== d) : [...held, d]; changed(`${DOCTRINES[d].name} ${on ? '각성 해제' : '각성'}`); }, DOCTRINES[d].who),
+          chip(DOCTRINES[d].name, on, () => { army.doctrines = on ? held.filter((x) => x !== d) : [...without(d), d]; changed(`${DOCTRINES[d].name} ${on ? '각성 해제' : '각성'}`); }, DOCTRINES[d].who),
           h('span', { className: 'dev-chips' }, chip('자동', tiers[d] === undefined, () => { delete tiers[d]; changed(`${DOCTRINES[d].name} 단계 자동`); }),
-            ...Array.from({ length: steps + 1 }, (_, i) => chip(`${i}단계`, tiers[d] === i, () => { tiers[d] = i; if (!held.includes(d) && i > 0) army.doctrines = [...held, d]; changed(`${DOCTRINES[d].name} ${i}단계 고정`); }))));
+            ...Array.from({ length: steps + 1 }, (_, i) => chip(`${i}단계`, tiers[d] === i, () => { if (i > 0) army.doctrines = [...without(d), d]; tiers[d] = i; changed(`${DOCTRINES[d].name} ${i}단계 고정`); }))));
       })];
   };
 

@@ -1,7 +1,7 @@
 // 병종 역할: what a soldier is good at and what beats it, read from its numbers so every kind (and any new one) gets it
 // without a hand-written line. The first rule that fits names the soldier's role: the most telling thing about it.
 import { UNITS, type UnitKind } from './data.ts';
-import { roleOf as unitRole, ROLE_NAME, ROLE_DOCTRINE } from './doctrine.ts';
+import { roleOf as unitRole, ROLE_NAME, targetsOf, TARGETS } from './doctrine.ts';
 
 export interface Role {
   icon: string;
@@ -11,18 +11,18 @@ export interface Role {
   strong: string;
   /** what beats it */
   weak: string;
-  /** the role doctrine that counts it (none for a soldier with no role yet) */
-  doctrine?: string;
+  /** what the doctrines count it under: how it fights, how it moves, its weapon, its shield */
+  doctrine: string;
 }
 
 const pct = (x: number) => Math.round(x * 100);
 
-/** The words for a soldier's role. Which role it is comes from the one rule the doctrines count by (doctrine.ts unitRole), so the
- *  hire card, the codex and the role doctrine never disagree; only what is said about it is read here. */
+/** The words for a soldier's role. Which role it is comes from the one rule the army counts by (doctrine.ts unitRole), so the
+ *  hire card, the codex and the 순혈·혼성 군기 never disagree; only what is said about it is read here. */
 export function roleOf(k: UnitKind): Role {
   const u = UNITS[k], r = unitRole(k);
   const shieldNote = u.shield !== undefined && u.shield < 1 ? ` (화살 피해 ${pct(1 - u.shield)}% 막음)` : '';
-  const doc = r ? ROLE_DOCTRINE[r] : undefined;
+  const doc = targetsOf(k).map((t) => TARGETS[t].name).join('·');
   const say = (icon: string, strong: string, weak: string): Role => ({ icon, tag: r ? ROLE_NAME[r] : '보병', strong, weak, doctrine: doc });
   switch (r) {
     case 'horseArcher': return say('🏹', '빠르게 돌며 활을 쏜다', '창병 · 방패 든 보병');

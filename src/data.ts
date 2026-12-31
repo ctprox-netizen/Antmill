@@ -2009,7 +2009,7 @@ export const RETIRED_RELICS: readonly RelicId[] = ['whetstone', 'arrows', 'strap
 /** The relics still found. */
 /** 부대장 (0.308.0): the heroes' relics are worn as 부대장 장비 now. A save holding one keeps it (on every hero, as before); no new one is drawn. */
 export const HERO_RELICS: readonly RelicId[] = ['cloak', 'crownHelm', 'generalHelm', 'roqueHook', 'jarlMace', 'seal'];
-/** 유물 재분류 (0.309.0): a soldier kind's effect is its doctrine's awakening now (doctrine.ts DOC_GRANTS); the two quickenings are
+/** 유물 재분류 (0.309.0): a soldier kind's effect belongs to the doctrines; the two quickenings are
  *  one (군악대 북); 황금 초승달 is 바르칸의 약탈 자루's; 노병의 일지 is gone (XP had four sources). A save holding one keeps it. */
 export const MOVED_RELICS: readonly RelicId[] = ['horseshoe', 'pitch', 'helm', 'hammer', 'steppeBanner', 'lastArrows', 'battleSheath', 'gateShield', 'spearOrder', 'throwBelt', 'sandDrum', 'siegeXbow', 'whitePikes', 'royalBow', 'khanBow', 'redSail', 'tombSeal', 'goldCrescent', 'journal'];
 export const RELIC_POOL = RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r) && !HERO_RELICS.includes(r) && !MOVED_RELICS.includes(r));
@@ -2019,8 +2019,8 @@ export const DRUM = { start: 8, wave: 8, dmg: 0.15 };
 export const SQUAD_MAKE = { pureMin: 3, mixedRoles: 3, pureDmg: 0.15, mixedCut: 0.15 };
 /** A chapter boss's two spoils (lion and wolf are ready for their factions). */
 export const bossRelics = (realm: string): RelicId[] => RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r) && !MOVED_RELICS.includes(r) && RELICS[r].boss === realm); // a hero's piece among them is taken as 부대장 장비
-/** A boss whose relic became a doctrine's awakening offers that doctrine first among its doctrines (to add, or to awaken). */
-export const BOSS_DOCTRINE: Partial<Record<string, import('./doctrine.ts').DoctrineId>> = { south: 'javelinStorm', west: 'boltLine', white: 'spearForest', lion: 'arrowRain', wolf: 'ringShot', north: 'axeBand' }; // a hero's piece among them is taken as 부대장 장비
+/** Of each boss's doctrines, one is of its own subject (either way of it, or the run's own to awaken). */
+export const BOSS_DOCTRINE: Partial<Record<string, import('./doctrine.ts').DocTarget>> = { south: 'throw', west: 'xbow', white: 'spear', lion: 'bow', wolf: 'cavalry', north: 'axe' };
 /** Where relics come from, and how likely each tier is (1, 2, 3). Tuned so a run finds about three, and a third-tier one about one run in four. */
 /** 길 위의 만남(이벤트 칸): a safe stop pays its way in rest and lessons, not only in coin. */
 export const MEETING = {

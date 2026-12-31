@@ -1,6 +1,6 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
-import { activeDoctrines, doctrineCount, mendDoctrines, stepsAt, openDoctrines, runDoctrines, DOCTRINES, DOCTRINE_LIST, DOCTRINE_BUNDLES, type BundleId, type DoctrineId , roleOf } from './doctrine.ts';
+import { activeDoctrines, doctrineCount, isDoctrine, mendDoctrines, opposite, stepsAt, DOCTRINES, DOCTRINE_LIST, type DoctrineId, roleOf } from './doctrine.ts';
 import { BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fixTraits } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
@@ -24,8 +24,6 @@ export interface Army {
   runHistory?: import('./runHistory.ts').RunHistory;
   developerMode?: true;
   fallenVeterans?: FallenVeteran[];
-  lostRun?: number; // 전사자의 맹세: soldiers lost for good this run
-  housesSeen?: Origin[]; // 해금 기록: the ruling houses whose soldiers served this run
   legendsMet?: string[]; // 전설의 용사 already offered at an inn this run
   heroes: Hero[];
   soldiers: Soldier[];
@@ -48,8 +46,8 @@ export interface Army {
   completedDoctrines?: DoctrineId[]; // first activations this expedition
   doctrines?: DoctrineId[]; // 교리: the ways of war held, one taken from each boss's spoils at most
   docOffer?: DoctrineId[]; // the boss's doctrines beside its relics: one new to the run (added) or one known (awakened), until one is taken
-  docSet?: DoctrineId[]; // 교리 묶음: the role doctrines this run knows (its bundle and what its bosses added); none: a save from before, all open
-  bundle?: BundleId;
+  docSet?: DoctrineId[]; // the doctrines this run knows: its starting bundle and what its fights added. The opposite of each never comes up
+  docSwap?: { awake: number; add: number }; // a run saved under the doctrines of old: a new bundle to pick, with as many awakened and added as it had
   contract?: UnitKind[]; // 계약 용병단: the company hired for the next plain fight
   guideNamed?: boolean; guideWounded?: boolean; // 입문: the run's first name and first wound have come (each once, sure to)
   guide?: GuideStep[]; // 입문 해금 (0단계): the systems opened so far this run; absent, every system is open
@@ -739,7 +737,7 @@ export function lootOffer(army: Army, goal?: GoalKind): Loot[] {
   if (gearOpen) { const g = gear(); if (g) out.push({ gear: g }); }
   if (gearOpen && out.length < 2) { const g = gear(); if (g) out.push({ gear: g }); }
   // A goal can open a new direction before the boss. Trade a gear card, never the seal's relic.
-  if (goal && army.route.chapter < 4 && army.docSet && guideOpen(army, 'doctrine')) {
+  if (goal && army.route.chapter < 4 && guideOpen(army, 'doctrine')) {
     const id = bestAddition(army);
     const slot = out.findIndex((l) => 'gear' in l);
     if (id && slot >= 0) out[slot] = { doctrine: id };
@@ -755,7 +753,7 @@ export function takeLoot(army: Army, i: number | null) {
   const l = i === null ? undefined : army.loot?.[i];
   army.loot = undefined;
   if (!l) return;
-  if ('doctrine' in l) { if (docIsNew(army, l.doctrine)) army.docSet!.push(l.doctrine); }
+  if ('doctrine' in l) learnDoctrine(army, l.doctrine);
   else if ('relic' in l) take(army, l.relic);
   else if ('gear' in l) { const stock = army.equipmentInventory ??= {}; stock[l.gear] = (stock[l.gear] ?? 0) + 1; }
   else if ('recruit' in l) { if (hasRoom(army)) addRecruit(army, l.recruit); }
@@ -812,11 +810,14 @@ export function choose(army: Army, r: RelicId | null) {
 }
 /** 교리 from a boss's spoils in place of its relic: held from the next fight on, beside any taken before. */
 export function takeDoctrine(army: Army, d: DoctrineId) {
-  if (army.docOffer?.includes(d)) {
-    if (docIsNew(army, d)) army.docSet!.push(d); // 교리 추가: known from the next fight, its third step still waiting on an awakening
-    else if (!army.doctrines?.includes(d)) (army.doctrines ??= []).push(d);
-  }
+  if (army.docOffer?.includes(d) && !learnDoctrine(army, d) && docKnown(army, d) && !army.doctrines?.includes(d)) (army.doctrines ??= []).push(d);
   army.offer = undefined; army.docOffer = undefined;
+}
+/** 교리 추가: known from the next fight, its third step still waiting on an awakening. False if known already, or its opposite is. */
+function learnDoctrine(army: Army, d: DoctrineId): boolean {
+  if (!docIsNew(army, d)) return false;
+  (army.docSet ??= []).push(d);
+  return true;
 }
 /** Has the army beaten the last general of the last chapter? */
 export const campaignWon = (army: Army) => !army.developerMode && finished(army.route) && (army.route.chapter >= CAMPAIGN.released || (army.route.chapter === 3 && !!army.endAt3)) && army.route.rows[army.route.row]?.[army.route.col]?.type === 'boss';
@@ -908,12 +909,22 @@ export function sellEquipment(army: Army, id: EquipmentId): boolean {
   army.gold += sellPrice(id);
   return true;
 }
+/** A save from before the opposite pairs (docs/DOCTRINE_RULES.md): what it knew is gone, so it picks a new bundle once, and gets
+ *  as many awakenings and added doctrines as it had. */
+function mendArmyDoctrines(army: Army) {
+  const held = [...army.docSet ?? [], ...army.doctrines ?? []] as string[];
+  if (held.some((d) => !isDoctrine(d)) && !army.developerMode) {
+    army.docSwap = { awake: army.doctrines?.length ?? 0, add: Math.max(0, new Set(held).size - 3) };
+    army.docSet = []; army.doctrines = []; army.completedDoctrines = [];
+  }
+  for (const k of ['doctrines', 'docSet', 'completedDoctrines'] as const) if (army[k]) army[k] = mendDoctrines(army[k]);
+  if (army.docOffer) { army.docOffer = army.docOffer.filter(isDoctrine); if (!army.docOffer.length) army.docOffer = undefined; }
+  if (army.loot) army.loot = army.loot.map((l): Loot => 'doctrine' in l && !isDoctrine(l.doctrine) ? { gold: LOOT.gold } : l);
+}
 /** A save from before the equipment rework: pieces that were cut become their replacement, and a piece worn by
  *  someone who can no longer wear it goes back to the stores. */
 export function fixEquipment(army: Army) {
-  // 교리 통합: the names of doctrines folded into another, in all the run keeps of them
-  for (const k of ['doctrines', 'docOffer', 'docSet', 'completedDoctrines'] as const) if (army[k]) army[k] = mendDoctrines(army[k]);
-  if (army.loot) army.loot = army.loot.map((l) => 'doctrine' in l ? { ...l, doctrine: mendDoctrines([l.doctrine])[0] } : l).filter((l) => !('doctrine' in l) || !!l.doctrine);
+  mendArmyDoctrines(army);
   const now = (id: string) => (EQUIPMENT_RENAMED[id] ?? (id in EQUIPMENT ? id : undefined)) as EquipmentId | undefined;
   const stock: Partial<Record<EquipmentId, number>> = {};
   for (const [id, n] of Object.entries(army.equipmentInventory ?? {})) { const to = now(id); if (to && n) stock[to] = (stock[to] ?? 0) + n; }
@@ -999,10 +1010,7 @@ export interface BattleResult {
   shrine?: number; // 거점 사수: how much of the chapel still stands, 0..1
   huts?: [number, number]; // 오두막: standing, of how many
   felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the foes of the scouted host the army put down
-  xpMul?: Map<number, number>; // 신병 훈련: soldier id -> what the fight teaches it, as a multiplier
   docs?: { id: DoctrineId; tier: number; n: number; capped?: boolean }[]; // 교리: those at work in this fight
-  empty?: number; // the places of the muster left empty
-  deedKills?: { mace: number; axe: number }; // 해금 기록
   deeds?: Map<number, Deeds>; // 활약: soldier id -> what it did beyond its kills (only those who did something)
 }
 /** 활약 (성장 규칙 2): the deeds a fight can prove of one soldier. */
@@ -1020,9 +1028,7 @@ export const deedRecord = (h?: Partial<Pick<SoldierHistory, 'stops' | 'saves' | 
 /** One fight's deeds, told in a line. */
 export const deedLine = (d: Deeds) => [d.stops ? `돌격 저지 ${d.stops}회` : '', d.saves ? `아군 보호 ${d.saves}회` : '', d.held ? '전열 유지' : '', d.clutch ? '위기 생환' : ''].filter(Boolean).join(' · ');
 
-/** 해금 기록: what one fight showed, for the deeds that open the later doctrines (deeds.ts). */
-export interface DeedFacts { won: boolean; boss: boolean; chapter: number; kinds: UnitKind[]; empty: number; mace: number; axe: number; lostRun: number; houses: number; merit2: number; topTier: number }
-export interface Report { deeds?: { s: Soldier; line: string }[]; /* 활약: the fight's standouts */ deed?: DeedFacts; fallenLegends?: string[]; gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; mercs?: { n: number; came: boolean; lost: number; routed: boolean; joined?: Soldier }; fallenSoldiers?: FallenVeteran[]; firstName?: Soldier; faces?: { dead: Face[]; injured: Face[]; recovered: Face[]; revealed?: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
+export interface Report { deeds?: { s: Soldier; line: string }[]; /* 활약: the fight's standouts */ fallenLegends?: string[]; gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; mercs?: { n: number; came: boolean; lost: number; routed: boolean; joined?: Soldier }; fallenSoldiers?: FallenVeteran[]; firstName?: Soldier; faces?: { dead: Face[]; injured: Face[]; recovered: Face[]; revealed?: Face[] }; scarred?: string[]; revealed?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
 /** 결과창의 얼굴: who fell, was hurt or healed, as a picture with a name */
 export interface Face { kind: UnitKind; name: string; hero?: boolean; look?: number; wound?: WoundId; trait?: TraitId }
 
@@ -1187,35 +1193,57 @@ export function asSoldierKind(k: UnitKind): UnitKind | undefined {
 export const availablePrisoners = (army: Army) => PRISONERS.filter(k => routePeoples(army.route).includes(UNITS[k].origin!));
 
 /** Settle a battle: xp, gold, a hero for a fallen general, a freed prisoner for an elite island, and the next island. */
-/** 교리: what the special doctrines count, from the army as it stands. */
-/** The doctrines this army can turn on. */
-export const armyDoctrines = (army: Army): DoctrineId[] => army.developerMode ? DOCTRINE_LIST : runDoctrines(army.docSet, openDoctrines(), army.doctrines ?? []);
-/** 교리 묶음: the run starts knowing these. */
-export function takeBundle(army: Army, b: BundleId) { army.bundle = b; army.docSet = [...DOCTRINE_BUNDLES[b].docs]; }
-/** 교리: those the soldiers going into the next fight turn on, all squads counted together, as the battle will count them.
- *  cap: the places of the field ahead (소수 정예 counts the empty ones); none: the chapter's own. */
-export function musterDoctrines(army: Army, kinds: UnitKind[] = mustered(army).map((s) => s.kind), cap = capsOf(army).muster) {
-  return activeDoctrines(kinds, armyDoctrines(army), army.doctrines ?? [], { empty: Math.max(0, cap - kinds.length) });
+/** The doctrines this run knows. 개발 원정: those switched on in the panel too. */
+export const armyDoctrines = (army: Army): DoctrineId[] => mendDoctrines([...army.docSet ?? [], ...army.doctrines ?? [],
+  ...(army.developerMode ? DOCTRINE_LIST.filter((d) => (army.devDocTier?.[d] ?? 0) > 0) : [])]);
+const docKnown = (army: Army, d: DoctrineId) => armyDoctrines(army).includes(d);
+/** 시작 뭉치: the run starts knowing these. */
+export function takeBundle(army: Army, docs: readonly DoctrineId[]) { army.docSet = [...docs]; }
+/** Every kind these can grow into, themselves among them. */
+export function reachOf(kinds: readonly UnitKind[]): UnitKind[] {
+  const out = new Set<UnitKind>(), todo = [...kinds];
+  while (todo.length) { const k = todo.pop()!; if (out.has(k)) continue; out.add(k); todo.push(...(PROMOTIONS[k] ?? [])); }
+  return [...out];
+}
+/** The kinds this run can put in the field: what it has, and what its peoples' recruits become. */
+export const runReach = (army: Army) => reachOf([...routePeoples(army.route).map((o) => ORIGINS[o].recruit), ...army.soldiers.map((s) => s.kind)]);
+/** The bundle of an old save, once picked: as many awakened (those nearest their third step first) and added as it had. */
+export function takeSwap(army: Army, docs: readonly DoctrineId[]) {
+  const had = army.docSwap;
+  takeBundle(army, docs);
+  if (had) {
+    for (let i = 0; i < had.add; i++) { const d = bestAddition(army); if (d) army.docSet!.push(d); }
+    const near = (d: DoctrineId) => doctrinePreview(army, d).n / stepsAt(d)[2];
+    army.doctrines = [...army.docSet!].sort((a, b) => near(b) - near(a)).slice(0, had.awake);
+  }
+  army.docSwap = undefined;
+}
+/** 교리: those the soldiers going into the next fight turn on, all squads counted together, as the battle will count them. */
+export function musterDoctrines(army: Army, kinds: UnitKind[] = mustered(army).map((s) => s.kind)) {
+  return activeDoctrines(kinds, armyDoctrines(army), army.doctrines ?? []);
 }
 /** One doctrine over that muster: its count, its step now, and the step it would have added or awakened. Adding never awakens. */
-export function doctrinePreview(army: Army, id: DoctrineId, cap = capsOf(army).muster) {
-  const known = armyDoctrines(army).includes(id), kinds = mustered(army).map((s) => s.kind), ctx = { empty: Math.max(0, cap - kinds.length) };
-  const step = (awake: readonly DoctrineId[]) => activeDoctrines(kinds, [id], awake, ctx)[0]?.tier ?? 0;
-  return { n: kinds.length ? doctrineCount(id, kinds, ctx) : 0, before: known ? step(army.doctrines ?? []) : 0, after: step(known ? [id] : []) };
+export function doctrinePreview(army: Army, id: DoctrineId) {
+  const known = docKnown(army, id), kinds = mustered(army).map((s) => s.kind);
+  const step = (awake: readonly DoctrineId[]) => activeDoctrines(kinds, [id], awake)[0]?.tier ?? 0;
+  return { n: doctrineCount(id, kinds), before: known ? step(army.doctrines ?? []) : 0, after: step(known ? [id] : []) };
 }
 
-function bestAddition(army: Army) {
-  const candidates = openDoctrines().filter((id) => docIsNew(army, id));
-  const score = (id: DoctrineId) => doctrinePreview(army, id).n / stepsAt(id)[0];
-  const ranked = candidates.map((id) => ({ id, score: score(id) })).sort((a, b) => b.score - a.score);
-  const fits = ranked.filter((r) => r.score === ranked[0].score);
-  return fits.length ? fits[Math.floor(army.rand() * fits.length)].id : undefined;
+/** What could still be added: neither known nor shut out by its opposite, and with a soldier this run can raise. */
+function additions(army: Army): DoctrineId[] {
+  const reach = runReach(army);
+  return DOCTRINE_LIST.filter((d) => docIsNew(army, d) && reach.some((k) => DOCTRINES[d].counts(k)));
+}
+const shuffled = <T,>(army: Army, l: readonly T[]) => { const out = [...l]; for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(army.rand() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; };
+/** One that would work at once if there is any (all such alike), else the nearest to it. */
+function bestAddition(army: Army): DoctrineId | undefined {
+  const near = (id: DoctrineId) => Math.min(1, doctrinePreview(army, id).n / stepsAt(id)[0]);
+  return shuffled(army, additions(army)).sort((a, b) => near(b) - near(a))[0];
 }
 
-/** Keep the boss specialty and a mix of additions and awakenings. Recommend an immediate gain first. */
+/** Keep the boss specialty and a mix of additions and awakenings, no two of one pair. Recommend an immediate gain first. */
 export function bossDoctrineOffer(army: Army, realm?: string): DoctrineId[] {
-  const awake = army.doctrines ?? [], known = armyDoctrines(army), open = army.developerMode ? DOCTRINE_LIST : openDoctrines();
-  const adds = army.docSet ? open.filter((d) => !known.includes(d)) : [], wakes = known.filter((d) => !awake.includes(d));
+  const awake = army.doctrines ?? [], adds = shuffled(army, additions(army)), wakes = shuffled(army, armyDoctrines(army).filter((d) => !awake.includes(d)));
   const scores = new Map([...adds, ...wakes].map((id) => {
     const { n, before, after } = doctrinePreview(army, id);
     return [id, { gain: after > before, near: Math.min(1, n / stepsAt(id)[2]) }];
@@ -1224,26 +1252,23 @@ export function bossDoctrineOffer(army: Army, realm?: string): DoctrineId[] {
     const x = scores.get(a)!, y = scores.get(b)!;
     return Number(y.gain) - Number(x.gain) || y.near - x.near;
   };
-  const near = (l: DoctrineId[]) => [...l].sort((a, b) => compare(a, b) || a.localeCompare(b))[0];
-  const waiting = wakes.find((id) => scores.get(id)!.gain);
   const out: DoctrineId[] = [];
-  const put = (d?: DoctrineId) => { if (d && !out.includes(d) && out.length < 3) out.push(d); };
-  put(waiting);
-  const own = realm ? BOSS_DOCTRINE[realm] : undefined; // the boss's own doctrine (its relic of old)
-  if (own && (adds.includes(own) || wakes.includes(own))) put(own);
-  put(near(adds.filter((d) => !out.includes(d))));
-  put(near(wakes.filter((d) => !out.includes(d))));
-  const rest = [...adds, ...wakes].filter((d) => !out.includes(d));
-  while (rest.length && out.length < 3) put(rest.splice(Math.floor(army.rand() * rest.length), 1)[0]);
+  const left = (l: DoctrineId[]) => l.filter((d) => !out.includes(d) && !out.includes(opposite(d)));
+  const put = (d?: DoctrineId) => { if (d && out.length < 3 && left([d]).length) out.push(d); };
+  const near = (l: DoctrineId[]) => left(l).sort(compare)[0];
+  put(near(wakes.filter((id) => scores.get(id)!.gain))); // one held back only by its awakening
+  const own = realm ? BOSS_DOCTRINE[realm] : undefined; // the boss's own subject (its relic of old)
+  put([...wakes, ...adds].find((d) => DOCTRINES[d].target === own));
+  put(near(adds));
+  put(near(wakes));
+  for (const d of shuffled(army, [...adds, ...wakes])) put(d);
   return out.sort(compare);
 }
-/** Is this boss doctrine one the run does not know yet (taking it adds it), or one it knows (taking it awakens it)? */
-export const docIsNew = (army: Army, d: DoctrineId) => !!army.docSet && !armyDoctrines(army).includes(d);
-export const doctrineCtx = (army: Army, empty?: number) => ({ lost: army.lostRun ?? 0, merit: army.heroes.filter((h) => heroSquadOf(h) > 0).reduce((n, h) => n + armyMerit(army, h), 0), empty });
+/** Is this a doctrine the run does not know yet and still may (taking it adds it), or one it knows (taking it awakens it)? */
+export const docIsNew = (army: Army, d: DoctrineId) => { const known = armyDoctrines(army); return !known.includes(d) && !known.includes(opposite(d)); };
 export function settle(army: Army, res: BattleResult, boss: boolean, elite = false, goal?: GoalKind, story = false): Report { // story: a fight a road meeting led to — only its promised prize, no spoils of its own
   const meritBefore = new Map(army.heroes.map((h) => [h.id, armyMerit(army, h)] as const));
   recordBattleHistory(army, res);
-  const fieldedKinds = army.soldiers.filter((s) => res.xp.has(s.id)).map((s) => s.kind); // 교리: those sent in, the fallen too
   const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
   const pay = fightPay(army.route.chapter);
   let gold = Math.round(((res.won ? CAMPAIGN.goldWin : 0) + kills * CAMPAIGN.goldPerKill) * pay);
@@ -1267,7 +1292,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   const drill = army.perk === 'drill' ? PERK_FX.drillXp : 1; // 노련한 교관단
   for (const [id, xp] of res.xp) {
     const s = army.soldiers.find((x) => x.id === id);
-    if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0)) * (res.xpMul?.get(id) ?? 1) * pay); // 눈썰미 · 둔함 · 신병 훈련
+    if (s) s.xp += Math.round((xp + (survivors.includes(id) ? CAMPAIGN.survivorXp + holdXp : 0)) * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0)) * pay); // 눈썰미 · 둔함 · 신병 훈련
   }
   // 대기: those left at camp still learn a little from an island won
   if (res.won) for (const s of army.soldiers) if (!res.xp.has(s.id)) s.xp += Math.round(CAMPAIGN.benchXp * (owns(army, 'journal') ? 1.2 : 1) * drill * Math.max(0, 1 + (modsOf(army, s).xp ?? 0)) * pay);
@@ -1293,19 +1318,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
     }
     // Otherwise the soldier returns to the roster unhurt.
   }
-  army.lostRun = (army.lostRun ?? 0) + dead.length; // 전사자의 맹세
-  for (const s of army.soldiers) { const o = UNITS[s.kind].origin; if (o && isHouse(o) && !(army.housesSeen ??= []).includes(o)) army.housesSeen.push(o); }
-  // 신병 훈련 is for those sent in. Expire the previous battle's discount even on reserves.
-  for (const s of army.soldiers) delete s.cut;
-  for (const d of res.docs ?? []) {
-    if (d.id !== 'recruitDrill' || d.tier < 2) continue;
-    const fx = DOCTRINES.recruitDrill.steps[d.tier - 1][1];
-    const recruits = army.soldiers.filter((s) => res.xp.has(s.id) && DOCTRINES.recruitDrill.counts(s.kind) && PROMOTIONS[s.kind]?.length);
-    for (const s of recruits) s.cut = fx.recruitCut;
-    if (!fx.freePromote || !res.won) continue;
-    const pick = recruits.filter((s) => survivors.includes(s.id) && !promotions(s).length).sort((a, b) => b.xp - a.xp)[0];
-    if (pick) pick.xp = Math.min(...PROMOTIONS[pick.kind]!.map((to) => costOf(pick, to)));
-  }
+  for (const s of army.soldiers) delete s.cut; // 신병 훈련 of an old save
   for (const h of army.heroes) { // heroes can be wounded but are never permanently lost
     if (res.fallenHeroes.includes(h.id)) { if (!h.hurt && res.won && h.history) h.history.wounds = (h.history.wounds ?? 0) + 1; h.hurt = true; injured.push(h.name); faces.injured.push({ kind: h.kind, name: h.name, hero: true, look: h.look }); }
   }
@@ -1407,12 +1420,10 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   }
   if (res.won) army.island++;
   const bonus = !res.won || !goal ? null : goal === 'seal' ? (goalGold ? `보물 상자 +${goalGold}금` : `${REALMS[realmOf(army.route)].goals?.seal?.name ?? '봉인'} 완료`) : goal === 'hunt' ? `${REALMS[realmOf(army.route)].goals?.hunt?.count ?? '주술사'} 현상금 +${goalGold}금` : `${REALMS[realmOf(army.route)].goals?.hold?.count ?? '성당'} 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
-  const deed: DeedFacts = { won: res.won, boss, chapter: army.route.chapter, kinds: fieldedKinds, empty: res.empty ?? 0, mace: res.deedKills?.mace ?? 0, axe: res.deedKills?.axe ?? 0,
-    lostRun: army.lostRun ?? 0, houses: army.housesSeen?.length ?? 0, merit2: army.heroes.filter((h) => armyMerit(army, h) >= 2).length, topTier: Math.max(0, ...fieldedKinds.map((k) => UNITS[k].tier ?? 1)) }; // those sent in: a 3티어 left at camp (대기) does not spoil a deed done without one
   // 활약: the fight's standouts, by what their deeds weigh (a single stopped charge is worth telling)
   const standouts = !res.won || !res.deeds ? [] : [...res.deeds].map(([id, d]) => ({ s: army.soldiers.find((x) => x.id === id), d, w: d.stops * DEEDS.weight.stops + d.saves * DEEDS.weight.saves + (d.held ? DEEDS.weight.held : 0) + (d.clutch ? DEEDS.weight.clutch : 0) }))
     .filter((x): x is { s: Soldier; d: Deeds; w: number } => !!x.s && x.w >= DEEDS.cardAt).sort((a, b) => b.w - a.w).slice(0, DEEDS.shown).map(({ s, d }) => ({ s, line: deedLine(d) }));
-  return { deeds: standouts, deed, fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed, ...(fallenSoldiers.length ? { fallenSoldiers } : {}), ...(firstName ? { firstName } : {}), ...(mercs ? { mercs } : {}) };
+  return { deeds: standouts, fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, revealed, ...(fallenSoldiers.length ? { fallenSoldiers } : {}), ...(firstName ? { firstName } : {}), ...(mercs ? { mercs } : {}) };
 }
 
 

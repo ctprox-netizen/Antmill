@@ -8,13 +8,13 @@ import { startBattle, step } from './battle.ts';
 // 개발자 패널 (0.246.7): what the panel sets reaches the fight itself
 test('개발자 패널: 교리 단계를 손으로 고정하면 출전 인원과 상관없이 그 단계', () => {
   const a = enableDeveloperArmy(newArmy(1, ['spearman'], 4));
-  a.doctrines = ['shieldWall']; a.devDocTier = { shieldWall: 3 };
+  a.doctrines = ['ironWall']; a.devDocTier = { ironWall: 3 };
   const b = startBattle(makeIsland(4), a, 4);
-  assert.equal(b.docs?.find((d) => d.id === 'shieldWall')?.tier, 3);
-  a.devDocTier = { shieldWall: 0 };
-  assert.ok(!startBattle(makeIsland(4), a, 4).docs?.some((d) => d.id === 'shieldWall'), '0단계: 꺼짐');
-  const plain = newArmy(1, ['spearman'], 4); plain.doctrines = ['shieldWall']; plain.devDocTier = { shieldWall: 3 }; // 일반 원정에는 듣지 않는다
-  assert.ok(!startBattle(makeIsland(4), plain, 4).docs?.some((d) => d.id === 'shieldWall'), '창병 한 명: 방패벽은 켜지지 않는다');
+  assert.equal(b.docs?.find((d) => d.id === 'ironWall')?.tier, 3);
+  a.devDocTier = { ironWall: 0 };
+  assert.ok(!startBattle(makeIsland(4), a, 4).docs?.some((d) => d.id === 'ironWall'), '0단계: 꺼짐');
+  const plain = newArmy(1, ['spearman'], 4); plain.doctrines = ['ironWall']; plain.devDocTier = { ironWall: 3 }; // 일반 원정에는 듣지 않는다
+  assert.ok(!startBattle(makeIsland(4), plain, 4).docs?.some((d) => d.id === 'ironWall'), '창병 한 명: 철벽은 켜지지 않는다');
 });
 
 test('개발자 패널: 아군 무적이면 아군 체력이 줄지 않는다', () => {

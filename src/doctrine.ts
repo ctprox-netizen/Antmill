@@ -1,66 +1,78 @@
-// 교리: a way of war the army follows by what it is made of. Every open doctrine is on by default: it counts the soldiers sent
-// into the fight that fit it, whatever squad they stand in (직군: what they do; 부족: whose they are), and grows by three steps at
-// 3·6·9 of them (부족 4·7·10), on those soldiers alone. The third step, the rule-changing one, wants the doctrine 각성 (awakened, from
-// a boss's spoils). The effects are numbers the battle reads at its usual places (see battle.ts).
-import { type RelicId, UNITS, PROMOTIONS, isHouse, type UnitKind, type Origin } from './data.ts';
+// 교리: a way of war the army follows by what it is made of (docs/DOCTRINE_RULES.md). Fifteen subjects, each with two opposite
+// ways: taking one shuts the other out for the run. A doctrine counts the soldiers sent into the fight that fit it, whatever squad
+// they stand in, grows by three steps, and works on those soldiers alone. The third step wants it 각성 (awakened, a boss's spoils).
+// Each kind of subject has its own work, so no two doctrines on one soldier raise the same thing: 교전 방식 when it hits hard,
+// 병종 how it moves and holds, 무기 what a blow leaves, 방패 what a blow from the front brings on.
+import { UNITS, type UnitKind } from './data.ts';
 import { hasSkill } from './skills.ts';
 
-export type DoctrineId = 'shieldWall' | 'spearForest' | 'arrowRain' | 'boltLine' | 'javelinStorm' | 'cavalryCharge' | 'ringShot' | 'raidBand'
-  | 'coastLine' | 'mountainBlood' | 'forestShade' | 'marshGrip' | 'sandWind'
-  | 'maceMarch' | 'greatBlades' | 'axeBand' | 'veteranPath' | 'recruitDrill' | 'exileNobles' | 'unionBanner' | 'fallenOath' | 'heroStandard' | 'fewElite';
+export type DoctrineId = 'firstStrike' | 'brawl' | 'aimedShot' | 'runShot'
+  | 'forcedMarch' | 'holdGround' | 'farLine' | 'nearLine' | 'lightHorse' | 'heavyHorse'
+  | 'riposte' | 'vitalStrike' | 'horseBane' | 'pikeThrough' | 'shieldSplit' | 'execution' | 'armorCrush' | 'subdue' | 'wideSwing' | 'overhead'
+  | 'strongBow' | 'rapidShot' | 'piercingBolt' | 'quickLoad' | 'sparing' | 'throwAll' | 'shockCharge' | 'chainCharge'
+  | 'ironWall' | 'shieldBash';
+/** What a doctrine is about: two of them to each. */
+export type DocTarget = 'melee' | 'ranged' | 'infantry' | 'archer' | 'cavalry' | Weapon | 'shield';
+export type Weapon = 'sword' | 'spear' | 'axe' | 'mace' | 'great' | 'bow' | 'xbow' | 'throw' | 'mount';
+export type DocGroup = 'stance' | 'body' | 'weapon' | 'shield';
 
-/** What a step does, on the soldiers it counts and no one else. Fractions: dmg 0.2 is +20%. */
+/** What a step does, on the soldiers it counts and no one else. Fractions: 0.2 is +20%. Every number is the whole effect at that step. */
 export interface DoctrineFx {
-  dmg?: number; rangedDmg?: number; throwDmg?: number; /* 투척 피해: 투척만 (근접·원거리 보정은 투척에 안 붙는다) */ shieldDmg?: number; chargeDmg?: number; vsMounted?: number; lowHpDmg?: number; slowedDmg?: number;
-  taken?: number; formTaken?: number; arrowTaken?: number; thorns?: number;
-  cd?: number; range?: number; speed?: number; hp?: number; def?: number; eva?: number; ammo?: number; pierce?: number;
-  saveThrow?: number; // 투창 세례: the chance a throw costs no weapon
-  anchor?: true; mudFree?: true; extraShot?: number; boltPierce?: number; boltCut?: number; spearPierce?: number; hitStun?: number;
-  braceStun?: number; chargeStun?: number; runMul?: number; hold?: number; slowHit?: number;
-  shatter?: number; // 도끼 부대: this many blows on one shield bearer break its shield (SHATTER)
-  stunMul?: number; stunnedDmg?: number; stunSpread?: number; // 철퇴 행진: longer staggers, harder on the staggered, a stagger passed on
-  sweep?: number; cleaveReset?: number; // 양손 대열: a wider swing; this many caught at once and the next blow comes at once
-  killHeal?: number; oathStrike?: number; // 노병의 길: a kill mends; 망명 귀족: a kill and the next blow lands this many times over
-  xp?: number; recruitCut?: number; freePromote?: true; // 신병 훈련: what the fight teaches, the cheaper first step, one made ready
-  kinFirst?: true; avenge?: number; heroCd?: number; perEmpty?: number; crowdCut?: number; // 연합의 깃발, 전사자의 맹세, 장수의 기치, 소수 정예
-  arrows?: number; moveShotDmg?: number; firstDouble?: true; sabreTaken?: number; sabreKillArrow?: number; // 돌며 쏘기 (궁기병)
-  grant?: RelicId[]; // 유물 재분류: the relic effects its awakening (third step) gives its soldiers
-  flankDmg?: number; // 습격대: a blow landed on a side or the back
-  killRush?: { t: number; cd: number; speed: number }; opening?: { t: number; mul: number; rest: number }; // 모래바람: each soldier's first t seconds of a fight, again after rest seconds without striking
+  // 교전 방식
+  firstHit?: number; firstAgain?: true; // 선제 강타: the first melee blow after DOC_RULE.firstRest without one; a kill makes the next one first too
+  duel?: number; duelKeep?: true; // 난전: each blow running on one foe, up to DOC_RULE.duelMax; half of it kept past its fall
+  aim?: number; aimSure?: true; // 조준 사격: each second stood still, up to DOC_RULE.aimMax; at the full it never misses
+  runShot?: number; runQuick?: true; // 기동 사격: for DOC_RULE.runFor after moving DOC_RULE.runFar; the first shot of it at once
+  // 병종
+  march?: { speed: number; arrow: number; last?: true }; // 강행군: closing on the foe; last: a while after too
+  hold?: { cut: number; firm?: true; steady?: true }; // 진지 사수: stood its ground DOC_RULE.holdAfter
+  range?: number; speed?: number; taken?: number; meleeTaken?: number;
+  calmArrow?: number; // 원거리 배치: arrows, with no foe within DOC_RULE.calmReach
+  slip?: true; // 전진 배치: struck up close, quick for a moment
+  killSpeed?: number; crowdCut?: number; // 경기병, 중기병 (DOC_RULE.crowdAt foes about it)
+  // 무기
+  riposte?: number; riposteEva?: number; flank?: number; flankPierce?: number;
+  braceStun?: number; vsMounted?: number; braceTwice?: true; spearPierce?: number; spearDeep?: true;
+  shieldDmg?: number; shatter?: number; finish?: number; finishAgain?: true;
+  sunder?: number; sunderBare?: number; stunAdd?: number; stunSlow?: number;
+  sweep?: number; cleaveAdd?: number; cleaveReset?: number; mainDmg?: number; mainPierce?: number; sideCut?: number; mainStun?: number;
+  shotPierce?: number; shotThrough?: number; shotSlow?: number; shotCd?: number; shotDmg?: number; extraShot?: number; shieldThrough?: number; reload?: true;
+  ammo?: number; saveThrow?: number; regain?: number; opening?: { n: number; cd: number; dmg: number }; dryRush?: true;
+  chargeDmg?: number; chargeStun?: number; runMul?: number; chain?: true;
+  // 방패
+  thorns?: number; arrowThorns?: number; bash?: { stun: number; every: number; open?: true };
 }
 
-/** What a doctrine counts, beyond its own soldiers among those sent in: the run and the field it is sent onto. */
-export interface DoctrineCtx { lost?: number; merit?: number; empty?: number }
 export interface Doctrine {
-  name: string; group: 'role' | 'people' | 'special'; who: string; origin?: Origin;
-  /** Not a head count of its own soldiers: the peoples among those sent, the fallen of the run, the heroes' 공훈, the empty places.
-   *  Its effect is then on everyone sent in (the heroes alone, for 공훈). */
-  measure?: 'origins' | 'lost' | 'merit' | 'empty';
-  unit?: string; // the word after its count ('명' when none)
+  name: string; target: DocTarget; group: DocGroup; who: string;
   counts: (k: UnitKind) => boolean;
-  at?: readonly number[]; // its own step counts (부족), else DOCTRINE.at
-  steps: [string, DoctrineFx][]; // at DOCTRINE.at[i] soldiers: the line told, the whole effect at that step
+  steps: [string, DoctrineFx][]; // the line told: steps 1 and 2 whole, the third what it adds to the second
 }
 
 export const DOCTRINE = {
-  at: [3, 6, 9] as const, // 직군: what they do, counted over all sent in
-  peopleAt: [4, 7, 10] as const, // 부족: easier to gather (hire one people), so a man more each
+  at: [3, 6, 9] as const, // counted over all sent in
+  wideAt: [4, 7, 10] as const, // 근접·원거리·보병·방패: the subjects most of a host falls under
 };
-/** 도끼 부대: a broken shield. Never a general's; once broken it is gone for the fight, with all it guarded. */
+export const WIDE_TARGETS: readonly DocTarget[] = ['melee', 'ranged', 'infantry', 'shield'];
+/** 방패 부수기: a broken shield. Never a general's; once broken it is gone for the fight, with all it guarded. */
 export const SHATTER = { stun: 1, taken: 0.3 };
-/** 전사자의 맹세: the most its 복수 adds. 소수 정예: 일당백's most. 철퇴 행진: how near the next foe stands to take the stagger.
- *  연합의 깃발: how many of a people make it count. */
-export const DOC_RULE = { avengeMax: 0.3, crowdMax: 0.4, spreadReach: 1.3, unionEach: 2 };
+/** The rules' own numbers. Distances are the field's own (a tile is 3 across); times in seconds. */
+export const DOC_RULE = {
+  capDmg: 1, // the most all of one soldier's doctrine damage adds up to
+  firstRest: 5, duelMax: 5, aimMax: 3, runFar: 2, runFor: 3, runEvery: 6,
+  marchLast: 3, holdAfter: 2, holdIn: 0.5, calmReach: 3, crowdAt: 3, killFor: 3,
+  riposteDmg: 0.6, riposteEvery: 1, evaFor: 1.5, finishAt: 0.4,
+  sunderFor: 5, stunEvery: 3, mainStunEvery: 4, dryFor: 5, dryStun: 0.5, dryPace: 1.3, regainEvery: 10,
+  bossThorns: 0.5, openFor: 2,
+};
 
-/** 병종 역할: every kind does one thing, and one role doctrine counts it. Its first trait in this order decides it
+/** 병종 역할: every kind does one thing, for the hire card and the 순혈·혼성 군기. Its first trait in this order decides it
  *  (a spear behind a shield is a spear, a thrower with a shield a thrower), so no soldier is two roles' and each role reads plainly. */
 export type Role = 'horseArcher' | 'cavalry' | 'xbow' | 'throw' | 'bow' | 'spear' | 'mace' | 'blades' | 'axe' | 'shield' | 'raid';
 export const ROLE_NAME: Record<Role, string> = { horseArcher: '궁기병', cavalry: '돌격 기병', xbow: '쇠뇌병', throw: '투척병', bow: '궁병', spear: '창병', mace: '철퇴병', blades: '양손 무기병', axe: '도끼병', shield: '방패병', raid: '습격병' };
 /** With no other trait: armour this heavy stands in the shield line; a flanker, a runner-in, a rider, the nimble and the quick
  *  (this evasive, or striking this often) raid. What is left is a plain trunk soldier, the step before a role. */
 export const HEAVY_DEF = 5;
-/** The role doctrine of each role. */
-export const ROLE_DOCTRINE: Record<Role, string> = { horseArcher: '돌며 쏘기', cavalry: '기병 돌격', xbow: '쇠뇌 진지', throw: '투창 세례', bow: '화살비', spear: '창숲', mace: '철퇴 행진', blades: '양손 대열', axe: '도끼 부대', shield: '방패벽', raid: '습격대' };
 export const RAID = { eva: 15, cd: 0.95 };
 const roleMemo = new Map<UnitKind, Role | null>();
 export function roleOf(k: UnitKind): Role | null {
@@ -79,273 +91,236 @@ export function roleOf(k: UnitKind): Role | null {
     : (s.tier ?? 1) >= 2 && (s.flank || s.charge || s.mounted || (s.eva ?? 0) >= RAID.eva || s.cooldown <= RAID.cd) ? 'raid' : null; // a 징집병 is not a raider for being light on its feet
   roleMemo.set(k, r); return r;
 }
-const role = (r: Role) => (k: UnitKind) => roleOf(k) === r;
-const of = (o: Origin) => (k: UnitKind) => UNITS[k].origin === o;
-/** 4단계 병종: a soldier of the army at the top of a four-step line (a line that ends at its third step does not count). */
-export const lineEnd = (k: UnitKind) => !!UNITS[k].origin && UNITS[k].tier === 4;
-const anyone = () => true;
+
+// ---- who each doctrine counts: every soldier has one 교전 방식, one 병종, one 무기, and the shield besides ----
+/** The weapon in its hands where its numbers do not tell it (the 징집병, the mountain's shield men with axes). */
+const IN_HAND: Partial<Record<UnitKind, Weapon>> = {
+  conscript: 'spear', marshRecruit: 'spear', nomadRecruit: 'spear',
+  highlander: 'axe', shieldbearer: 'axe', ironclad: 'axe', ironwall: 'axe',
+};
+const weaponMemo = new Map<UnitKind, Weapon>();
+export function weaponOf(k: UnitKind): Weapon {
+  let w = weaponMemo.get(k);
+  if (!w) {
+    const s = UNITS[k];
+    w = IN_HAND[k] ?? (s.mounted && s.charge ? 'mount' : hasSkill(k, 'xbow') ? 'xbow' : s.ammo !== undefined ? 'throw' : s.ranged ? 'bow'
+      : s.stunHit ? 'mace' : s.cleave ? 'great' : s.antiCharge ? 'spear' : s.shieldBreak ? 'axe' : 'sword');
+    weaponMemo.set(k, w);
+  }
+  return w;
+}
+export const stanceOf = (k: UnitKind) => UNITS[k].ranged ? 'ranged' as const : 'melee' as const;
+export const bodyOf = (k: UnitKind) => UNITS[k].mounted ? 'cavalry' as const : UNITS[k].ranged && UNITS[k].ammo === undefined ? 'archer' as const : 'infantry' as const;
+export const bearsShield = (k: UnitKind) => UNITS[k].shield !== undefined || !!UNITS[k].pavise;
+/** The subjects a soldier falls under. */
+export const targetsOf = (k: UnitKind): DocTarget[] => [stanceOf(k), bodyOf(k), weaponOf(k), ...(bearsShield(k) ? ['shield' as const] : [])];
+export const TARGETS: Record<DocTarget, { name: string; group: DocGroup; who: string }> = {
+  melee: { name: '근접', group: 'stance', who: '근접 병사' },
+  ranged: { name: '원거리', group: 'stance', who: '활·석궁·투척 병사' },
+  infantry: { name: '보병', group: 'body', who: '걷는 근접·투척 병사' },
+  archer: { name: '궁병', group: 'body', who: '걷는 활·석궁 병사' },
+  cavalry: { name: '기병', group: 'body', who: '말·낙타를 탄 병사' },
+  sword: { name: '검', group: 'weapon', who: '검·단검·곡도 병사' },
+  spear: { name: '창', group: 'weapon', who: '창·장창 병사' },
+  axe: { name: '도끼', group: 'weapon', who: '한 손 도끼 병사' },
+  mace: { name: '철퇴', group: 'weapon', who: '철퇴·망치 병사' },
+  great: { name: '양손 무기', group: 'weapon', who: '양손 무기 병사' },
+  bow: { name: '활', group: 'weapon', who: '활 병사' },
+  xbow: { name: '석궁', group: 'weapon', who: '석궁 병사' },
+  throw: { name: '투척', group: 'weapon', who: '투척 병사' },
+  mount: { name: '기마', group: 'weapon', who: '돌격 기병' },
+  shield: { name: '방패', group: 'shield', who: '방패 든 병사' },
+};
+export const TARGET_LIST = Object.keys(TARGETS) as DocTarget[];
+export const DOC_GROUP_NAME: Record<DocGroup, string> = { stance: '교전 방식', body: '병종', weapon: '무기', shield: '방패' };
+const doc = (target: DocTarget, name: string, ...steps: [string, DoctrineFx][]): Doctrine =>
+  ({ name, target, group: TARGETS[target].group, who: TARGETS[target].who, counts: (k) => targetsOf(k).includes(target), steps });
+/** The second step's effect and what the third adds. */
+const grow = (one: [string, DoctrineFx], two: [string, DoctrineFx], three: [string, DoctrineFx]): [string, DoctrineFx][] => [one, two, [three[0], { ...two[1], ...three[1] }]];
 
 export const DOCTRINES: Record<DoctrineId, Doctrine> = {
-  // ---- 직군 ----
-  shieldWall: { name: '방패벽', group: 'role', who: '방패·중갑 병사', counts: role('shield'), steps: [
-    ['받는 피해 −15%, 받는 화살 피해 −15%', { taken: -0.15, arrowTaken: -0.15 }],
-    ['받는 피해 −10%, 받는 화살 피해 −10%, 밀려나지 않음', { taken: -0.25, anchor: true, arrowTaken: -0.25 }],
-    ['받는 피해 −10%, 받는 화살 피해 −5%, 체력 +30%, 근접 피해 25% 되돌림', { taken: -0.35, anchor: true, arrowTaken: -0.3, hp: 0.3, thorns: 0.25 }],
-  ] },
-  spearForest: { name: '창숲', group: 'role', who: '돌격 저지 병사', counts: role('spear'), steps: [
-    ['창병 공격력 +20%', { dmg: 0.2 }],
-    ['창병 공격력 +15%, 기병에게 +50%, 돌격을 막으면 1초 더 기절', { dmg: 0.35, vsMounted: 0.5, braceStun: 1 }],
-    ['기병에게 +10%, 돌격 저지 기절 +0.5초, 공격 간격 −10%, 찌르기가 바로 뒤 적까지 관통(피해 50%)', { dmg: 0.35, vsMounted: 0.6, braceStun: 1.5, cd: -0.1, spearPierce: 0.5 }],
-  ] },
-  arrowRain: { name: '화살비', group: 'role', who: '활 병사', counts: role('bow'), steps: [
-    ['공격 간격 −15%', { cd: -0.15 }],
-    ['공격 간격 −5%, 사거리 +1.5, 피해 +20%', { cd: -0.2, range: 1.5, rangedDmg: 0.2 }],
-    ['공격 간격 −5%, 사거리 +0.5, 피해 +10%, 40% 확률로 한 발 더', { cd: -0.25, range: 2, rangedDmg: 0.3, extraShot: 0.4 }],
-  ] },
-  boltLine: { name: '쇠뇌 진지', group: 'role', who: '쇠뇌 병사', counts: role('xbow'), steps: [
-    ['장전 −20%', { cd: -0.2 }],
-    ['피해 +25%, 사거리 +1', { cd: -0.2, rangedDmg: 0.25, range: 1 }],
-    ['사거리 +0.5, 볼트가 바로 뒤 적까지 관통(피해 50%)', { cd: -0.2, rangedDmg: 0.25, range: 1.5, boltPierce: 2, boltCut: 0.5 }],
-  ] },
-  javelinStorm: { name: '투창 세례', group: 'role', who: '투척 병사', counts: role('throw'), steps: [
-    ['던질 무기 +1, 투척 피해 +15%', { ammo: 1, throwDmg: 0.15 }],
-    ['던질 무기 +1, 투척 피해 +20%', { ammo: 2, throwDmg: 0.35 }],
-    ['던질 무기 +1, 투척 피해 +15%, 던질 때마다 30% 확률로 무기가 줄지 않음', { ammo: 3, throwDmg: 0.5, saveThrow: 0.3 }],
-  ] },
-  // 돌격 능력이 있는 기병만: 궁기병·칼 든 기병은 돌격 타격이 없다
-  cavalryCharge: { name: '기병 돌격', group: 'role', who: '돌격 기병', counts: role('cavalry'), steps: [
-    ['돌격 피해 +40%, 이동 +10%', { chargeDmg: 0.4, speed: 0.1 }],
-    ['돌격 피해 +40%, 이동 +5%, 돌격에 맞은 적 주변 1초 기절', { chargeDmg: 0.8, speed: 0.15, chargeStun: 1 }],
-    ['돌격 피해 +10%, 이동 +5%, 돌격 기절 +0.2초, 연달아 재돌격, 체력 +15%', { chargeDmg: 0.9, speed: 0.2, chargeStun: 1.2, runMul: 2, hp: 0.15 }],
-  ] },
-  ringShot: { name: '돌며 쏘기', group: 'role', who: '궁기병', counts: role('horseArcher'), steps: [
-    ['화살 +3, 이동 +10%', { arrows: 3, speed: 0.1 }],
-    ['움직이면서 쏜 화살 피해 +10%, 칼을 든 동안 받는 근접 피해 −20%', { arrows: 3, speed: 0.1, moveShotDmg: 0.1, sabreTaken: 0.2 }],
-    ['전투마다 첫 사격은 화살 두 발, 칼로 적을 쓰러뜨리면 화살 1발 회복', { arrows: 3, speed: 0.1, moveShotDmg: 0.1, sabreTaken: 0.2, firstDouble: true, sabreKillArrow: 1 }],
-  ] },
-  raidBand: { name: '습격대', group: 'role', who: '습격병', counts: role('raid'), steps: [
-    ['회피 +5, 이동 +10%', { eva: 5, speed: 0.1 }],
-    ['회피 +5, 이동 +10%, 측면·후방 공격 피해 +20%', { eva: 5, speed: 0.1, flankDmg: 0.2 }],
-    ['회피 +10, 이동 +15%, 측면·후방 공격 피해 +35%', { eva: 10, speed: 0.15, flankDmg: 0.35 }],
-  ] },
-  maceMarch: { name: '철퇴 행진', group: 'role', who: '기절 공격 병사', counts: role('mace'), steps: [
-    ['기절 시간 +30%', { stunMul: 0.3 }],
-    ['방패 든 적에게 피해 +30%', { stunMul: 0.3, shieldDmg: 0.3 }],
-    ['기절한 적에게 피해 +60%, 기절이 바로 옆 적에게 0.5초 번짐', { stunMul: 0.3, shieldDmg: 0.3, stunnedDmg: 0.6, stunSpread: 0.5 }],
-  ] },
-  greatBlades: { name: '양손 대열', group: 'role', who: '양손 무기 병사', counts: role('blades'), steps: [
-    ['공격 +15%', { dmg: 0.15 }],
-    ['휘두르는 범위 +25%, 방어 관통 +30%', { dmg: 0.15, sweep: 0.25, pierce: 0.3 }],
-    ['공격 +5%, 한 번에 적 3명 이상 맞히면 다음 공격이 바로 나감', { dmg: 0.2, sweep: 0.25, pierce: 0.3, cleaveReset: 3 }],
-  ] },
-  axeBand: { name: '도끼 부대', group: 'role', who: '방패 깨기 병사', counts: role('axe'), steps: [
-    ['방패 든 적에게 피해 +25%', { shieldDmg: 0.25 }],
-    ['방패 든 적에게 피해 +15%, 공격 간격 −10%', { shieldDmg: 0.4, cd: -0.1 }],
-    ['같은 적을 3번 맞히면 방패가 깨짐: 1초 경직, 그 뒤 받는 피해 +30%', { shieldDmg: 0.4, cd: -0.1, shatter: 3 }],
-  ] },
-  veteranPath: { name: '노병의 길', group: 'role', who: '4단계 병종 병사', counts: lineEnd, steps: [ // 4단계 alone: late in a run most of the host is, so its effects stay modest
-    ['체력 +10%', { hp: 0.1 }],
-    ['받는 피해 −10%, 공격 +10%', { hp: 0.1, taken: -0.1, dmg: 0.1 }],
-    ['적을 쓰러뜨릴 때마다 자기 체력 6% 회복', { hp: 0.1, taken: -0.1, dmg: 0.1, killHeal: 0.06 }],
-  ] },
-  recruitDrill: { name: '신병 훈련', group: 'role', who: '2단계 이하 병사', counts: (k) => !!UNITS[k].origin && (UNITS[k].tier ?? 1) <= 2, steps: [
-    ['경험치 +30%', { xp: 0.3 }],
-    ['경험치 +20%, 다음 전투까지 2단계 이하 병사 승급 비용 −25%', { xp: 0.5, recruitCut: 0.25 }],
-    ['전투가 끝나면 2단계 이하 병사 1명의 경험치가 승급 기준까지 참', { xp: 0.5, recruitCut: 0.25, freePromote: true }],
-  ] },
-  // ---- 부족 ----
-  coastLine: { name: '해안 연대', group: 'people', origin: 'coast', at: DOCTRINE.peopleAt, who: '해안 도시 병사', counts: of('coast'), steps: [
-    ['방어 +2', { def: 2 }],
-    ['방어 +2, 원거리 공격 피해 +20%', { def: 4, rangedDmg: 0.2 }],
-    ['방어 +1, 원거리 공격 피해 +10%, 방진·돌파 대형(자유 제외) 중 받는 피해 −30%', { def: 5, rangedDmg: 0.3, formTaken: -0.3 }],
-  ] },
-  mountainBlood: { name: '산의 피', group: 'people', origin: 'mountain', at: DOCTRINE.peopleAt, who: '산악 부족 병사', counts: of('mountain'), steps: [
-    ['체력 +20%', { hp: 0.2 }],
-    ['체력 +15%, 받는 피해 −10%, 체력 절반 이하에서 공격 +50%', { hp: 0.35, taken: -0.1, lowHpDmg: 0.5 }],
-    ['공격 +10%, 전투마다 한 번 쓰러지지 않고 체력 40%로 버팀', { hp: 0.35, taken: -0.1, dmg: 0.1, lowHpDmg: 0.5, hold: 0.4 }],
-  ] },
-  forestShade: { name: '숲의 그림자', group: 'people', origin: 'forest', at: DOCTRINE.peopleAt, who: '숲 민족 병사', counts: of('forest'), steps: [
-    ['이동 +12%, 회피 +8', { speed: 0.12, eva: 8 }],
-    ['이동 +6%, 회피 +7, 공격 +15%', { speed: 0.18, eva: 15, dmg: 0.15 }],
-    ['이동 +2%, 공격 +5%, 적을 쓰러뜨리면 4초간 공격·이동 가속', { speed: 0.2, eva: 15, dmg: 0.2, killRush: { t: 4, cd: 0.7, speed: 1.3 } }],
-  ] },
-  marshGrip: { name: '늪의 끈기', group: 'people', origin: 'wetland', at: DOCTRINE.peopleAt, who: '습지 주민 병사', counts: of('wetland'), steps: [
-    ['진흙·물에서 느려지지 않음, 방어 관통 +20%', { mudFree: true, pierce: 0.2 }],
-    ['방어 관통 +20%, 공격 +15%', { mudFree: true, pierce: 0.4, dmg: 0.15 }],
-    ['방어 관통 +20%, 공격 +10%, 맞은 적 둔화, 둔화된 적에게 피해 +50%', { mudFree: true, pierce: 0.6, dmg: 0.25, slowHit: 2, slowedDmg: 0.5 }],
-  ] },
-  sandWind: { name: '모래바람', group: 'people', origin: 'nomad', at: DOCTRINE.peopleAt, who: '사막 유목민 병사', counts: of('nomad'), steps: [
-    ['사거리 +0.5, 이동 +8%', { range: 0.5, speed: 0.08 }],
-    ['이동 +2%, 피해 +25%', { range: 0.5, speed: 0.1, dmg: 0.25 }],
-    ['사거리 +0.5, 이동 +2%, 피해 +10%, 맞붙을 때마다 첫 10초 피해 2배(8초 쉬면 다시 충전)', { range: 1, speed: 0.12, dmg: 0.35, opening: { t: 10, mul: 2, rest: 8 } }],
-  ] },
-  exileNobles: { name: '망명 귀족', group: 'people', who: '가문 병사', counts: (k) => isHouse(UNITS[k].origin), steps: [
-    ['방어 +2', { def: 2 }],
-    ['공격 +20%, 체력 +15%', { def: 2, dmg: 0.2, hp: 0.15 }],
-    ['맹세의 일격: 적을 쓰러뜨리면 다음 공격 피해 2배', { def: 2, dmg: 0.2, hp: 0.15, oathStrike: 2 }],
-  ] },
-  // ---- 특수: counted by something other than its own soldiers ----
-  unionBanner: { name: '연합의 깃발', group: 'special', who: '2명 이상 출전한 출신', unit: '종', measure: 'origins', at: [2, 3, 4], counts: anyone, steps: [
-    ['출전 병사 공격 +5%, 받는 피해 −5%', { dmg: 0.05, taken: -0.05 }],
-    ['출전 병사 공격 +7%, 받는 피해 −7%', { dmg: 0.12, taken: -0.12 }],
-    ['각 병사가 자기 출신 부족 교리 1단계 효과도 받음', { dmg: 0.12, taken: -0.12, kinFirst: true }],
-  ] },
-  fallenOath: { name: '전사자의 맹세', group: 'special', who: '이번 원정 전사자', measure: 'lost', counts: anyone, steps: [
-    ['출전 병사 공격 +10%', { dmg: 0.1 }],
-    ['출전 병사 공격 +10%, 체력 +10%', { dmg: 0.2, hp: 0.1 }],
-    ['복수의 맹세: 이 전투에서 아군이 쓰러질 때마다 공격 +6% (최대 +30%)', { dmg: 0.2, hp: 0.1, avenge: 0.06 }],
-  ] },
-  heroStandard: { name: '장수의 기치', group: 'special', who: '출전 장수 공훈 합', unit: '', measure: 'merit', at: [2, 3, 4], counts: anyone, steps: [
-    ['장수 체력 +20%', { hp: 0.2 }],
-    ['장수 공격 +20%, 기술 대기시간 −15%', { hp: 0.2, dmg: 0.2, heroCd: -0.15 }],
-    ['기술 대기시간 −15%, 전투마다 한 번 쓰러질 피해를 버팀', { hp: 0.2, dmg: 0.2, heroCd: -0.3, hold: 0.2 }],
-  ] },
-  fewElite: { name: '소수 정예', group: 'special', who: '출전 정원의 빈 자리', unit: '자리', measure: 'empty', at: [2, 3, 4], counts: anyone, steps: [
-    ['출전 병사 체력 +20%, 공격 +10%', { hp: 0.2, dmg: 0.1 }],
-    ['출전 병사 체력 +10%, 공격 +15%', { hp: 0.3, dmg: 0.25 }],
-    ['빈 자리 1개당 공격·체력 +5% 추가, 일당백: 붙어 있는 적 1명당 받는 피해 −8% (최대 −40%)', { hp: 0.3, dmg: 0.25, perEmpty: 0.05, crowdCut: 0.08 }],
-  ] },
+  // ---- 교전 방식 ----
+  firstStrike: doc('melee', '선제 강타', ...grow(
+    ['맞붙은 뒤 첫 공격 피해 +30%', { firstHit: 0.3 }],
+    ['맞붙은 뒤 첫 공격 피해 +60%', { firstHit: 0.6 }],
+    ['적을 쓰러뜨리면 다음 공격도 첫 공격으로 친다', { firstAgain: true }])),
+  brawl: doc('melee', '난전', ...grow(
+    ['같은 적을 이어 때릴 때마다 피해 +5% (최대 +25%)', { duel: 0.05 }],
+    ['같은 적을 이어 때릴 때마다 피해 +10% (최대 +50%)', { duel: 0.1 }],
+    ['적이 쓰러져도 쌓인 피해의 절반을 다음 적에게 이어 간다', { duelKeep: true }])),
+  aimedShot: doc('ranged', '조준 사격', ...grow(
+    ['멈춰 있는 1초마다 원거리 피해 +7% (최대 +21%)', { aim: 0.07 }],
+    ['멈춰 있는 1초마다 원거리 피해 +12% (최대 +36%)', { aim: 0.12 }],
+    ['3초 멈춘 뒤에 쏘면 빗나가지 않는다', { aimSure: true }])),
+  runShot: doc('ranged', '기동 사격', ...grow(
+    ['자리를 옮긴 뒤 3초 동안 원거리 피해 +20%', { runShot: 0.2 }],
+    ['자리를 옮긴 뒤 3초 동안 원거리 피해 +40%', { runShot: 0.4 }],
+    ['자리를 옮기면 첫 사격이 바로 나간다 (6초마다)', { runQuick: true }])),
+  // ---- 병종 ----
+  forcedMarch: doc('infantry', '강행군', ...grow(
+    ['적에게 다가가는 동안 이동 +8%, 받는 화살 피해 −15%', { march: { speed: 0.08, arrow: 0.15 } }],
+    ['적에게 다가가는 동안 이동 +15%, 받는 화살 피해 −25%', { march: { speed: 0.15, arrow: 0.25 } }],
+    ['다가간 뒤에도 효과가 3초 남는다', { march: { speed: 0.15, arrow: 0.25, last: true } }])),
+  holdGround: doc('infantry', '진지 사수', ...grow(
+    ['2초 넘게 자리를 지키면 받는 피해 −12%', { hold: { cut: 0.12 } }],
+    ['2초 넘게 자리를 지키면 받는 피해 −22%, 밀려나지 않음', { hold: { cut: 0.22, firm: true } }],
+    ['자리를 지키는 동안 기절·둔화가 절반만 이어진다', { hold: { cut: 0.22, firm: true, steady: true } }])),
+  farLine: doc('archer', '원거리 배치', ...grow(
+    ['사거리 +1, 이동 −8%', { range: 1, speed: -0.08 }],
+    ['사거리 +2, 이동 −8%', { range: 2, speed: -0.08 }],
+    ['가까이 붙은 적이 없으면 받는 화살 피해 −30%', { calmArrow: 0.3 }])),
+  nearLine: doc('archer', '전진 배치', ...grow(
+    ['이동 +10%, 받는 근접 피해 −15%, 사거리 −0.5', { speed: 0.1, meleeTaken: 0.15, range: -0.5 }],
+    ['이동 +18%, 받는 근접 피해 −25%, 사거리 −0.5', { speed: 0.18, meleeTaken: 0.25, range: -0.5 }],
+    ['근접 공격을 받으면 2초간 이동 +35% (8초마다)', { slip: true }])),
+  lightHorse: doc('cavalry', '경기병', ...grow(
+    ['이동 +10%, 받는 피해 +5%', { speed: 0.1, taken: 0.05 }],
+    ['이동 +18%, 받는 피해 +5%', { speed: 0.18, taken: 0.05 }],
+    ['적을 쓰러뜨리면 3초간 이동 +25%', { killSpeed: 0.25 }])),
+  heavyHorse: doc('cavalry', '중기병', ...grow(
+    ['받는 피해 −10%, 이동 −5%', { taken: -0.1, speed: -0.05 }],
+    ['받는 피해 −18%, 이동 −5%', { taken: -0.18, speed: -0.05 }],
+    ['적 셋 이상에게 둘러싸이면 받는 피해 −15% 추가', { crowdCut: 0.15 }])),
+  // ---- 무기 ----
+  riposte: doc('sword', '받아치기', ...grow(
+    ['근접 공격을 받으면 20% 확률로 반격 (피해 60%)', { riposte: 0.2 }],
+    ['근접 공격을 받으면 35% 확률로 반격 (피해 60%)', { riposte: 0.35 }],
+    ['반격한 뒤 1.5초간 회피 +20', { riposteEva: 20 }])),
+  vitalStrike: doc('sword', '급소 노리기', ...grow(
+    ['측면·후방 공격 피해 +20%', { flank: 0.2 }],
+    ['측면·후방 공격 피해 +40%', { flank: 0.4 }],
+    ['측면·후방 공격이 방어를 절반 무시한다', { flankPierce: 0.5 }])),
+  horseBane: doc('spear', '대기병창', ...grow(
+    ['기병에게 피해 +40%, 막아 낸 돌격 기병이 0.5초 더 기절', { vsMounted: 0.4, braceStun: 0.5 }],
+    ['기병에게 피해 +80%, 막아 낸 돌격 기병이 1초 더 기절', { vsMounted: 0.8, braceStun: 1 }],
+    ['돌격을 막으면 한 번 더 찌른다', { braceTwice: true }])),
+  pikeThrough: doc('spear', '관통창', ...grow(
+    ['찌르기가 바로 뒤 적까지 관통 (피해 40%)', { spearPierce: 0.4 }],
+    ['찌르기가 바로 뒤 적까지 관통 (피해 70%)', { spearPierce: 0.7 }],
+    ['뒤의 적 둘까지 관통한다', { spearDeep: true }])),
+  shieldSplit: doc('axe', '방패 부수기', ...grow(
+    ['방패 든 적에게 피해 +30%', { shieldDmg: 0.3 }],
+    ['방패 든 적에게 피해 +50%', { shieldDmg: 0.5 }],
+    ['같은 적을 3번 맞히면 방패가 깨진다: 1초 경직, 받는 피해 +30%', { shatter: 3 }])),
+  execution: doc('axe', '처형', ...grow(
+    ['체력 40% 이하인 적에게 피해 +40%', { finish: 0.4 }],
+    ['체력 40% 이하인 적에게 피해 +80%', { finish: 0.8 }],
+    ['처형으로 쓰러뜨리면 다음 공격이 바로 나간다', { finishAgain: true }])),
+  armorCrush: doc('mace', '갑옷 분쇄', ...grow(
+    ['맞은 적의 방어 −1, 최대 −3 (5초)', { sunder: 3 }],
+    ['맞은 적의 방어 −1, 최대 −5 (5초)', { sunder: 5 }],
+    ['방어가 모두 깎인 적에게 피해 +20%', { sunderBare: 0.2 }])),
+  subdue: doc('mace', '제압', ...grow(
+    ['기절 +0.2초 (같은 적에게 3초마다)', { stunAdd: 0.2 }],
+    ['기절 +0.4초 (같은 적에게 3초마다)', { stunAdd: 0.4 }],
+    ['기절이 풀린 적의 이동이 1.5초간 절반', { stunSlow: 1.5 }])),
+  wideSwing: doc('great', '휩쓸기', ...grow(
+    ['휘두르는 범위 +15%', { sweep: 0.15 }],
+    ['휘두르는 범위 +30%, 한 번에 적 1명 더 맞힘', { sweep: 0.3, cleaveAdd: 1 }],
+    ['한 번에 셋 이상 맞히면 다음 공격이 바로 나간다', { cleaveReset: 3 }])),
+  overhead: doc('great', '내려찍기', ...grow(
+    ['노린 적에게 피해 +30%, 옆 적에게 가는 피해 절반', { mainDmg: 0.3, sideCut: 0.5 }],
+    ['노린 적에게 피해 +55%·방어 관통 +20%, 옆 적에게 가는 피해 절반', { mainDmg: 0.55, mainPierce: 0.2, sideCut: 0.5 }],
+    ['노린 적을 0.5초 기절시킨다 (4초마다)', { mainStun: 0.5 }])),
+  strongBow: doc('bow', '강궁', ...grow(
+    ['화살이 바로 뒤 적까지 관통 (피해 40%), 방어 관통 +10%, 공격 간격 +5%', { shotThrough: 0.4, shotPierce: 0.1, shotCd: 0.05 }],
+    ['화살이 바로 뒤 적까지 관통 (피해 60%), 방어 관통 +25%, 공격 간격 +5%', { shotThrough: 0.6, shotPierce: 0.25, shotCd: 0.05 }],
+    ['맞은 적의 이동이 0.7초간 절반', { shotSlow: 0.7 }])),
+  rapidShot: doc('bow', '속사', ...grow(
+    ['공격 간격 −15%, 화살 피해 −8%', { shotCd: -0.15, shotDmg: -0.08 }],
+    ['공격 간격 −25%, 화살 피해 −8%', { shotCd: -0.25, shotDmg: -0.08 }],
+    ['25% 확률로 한 발 더 쏜다', { extraShot: 0.25 }])),
+  piercingBolt: doc('xbow', '관통 볼트', ...grow(
+    ['방어 관통 +15%, 볼트가 바로 뒤 적까지 관통 (피해 25%)', { shotPierce: 0.15, shotThrough: 0.25 }],
+    ['방어 관통 +30%, 볼트가 바로 뒤 적까지 관통 (피해 40%)', { shotPierce: 0.3, shotThrough: 0.4 }],
+    ['방패의 화살 막기를 절반 무시한다', { shieldThrough: 0.5 }])),
+  quickLoad: doc('xbow', '빠른 장전', ...grow(
+    ['장전 시간 −12%', { shotCd: -0.12 }],
+    ['장전 시간 −22%', { shotCd: -0.22 }],
+    ['적을 쓰러뜨리면 바로 장전한다', { reload: true }])),
+  sparing: doc('throw', '아껴 던지기', ...grow(
+    ['던질 무기 +1, 10% 확률로 줄지 않음', { ammo: 1, saveThrow: 0.1 }],
+    ['던질 무기 +2, 20% 확률로 줄지 않음', { ammo: 2, saveThrow: 0.2 }],
+    ['맞붙지 않는 동안 10초마다 1개를 되찾는다', { regain: 10 }])),
+  throwAll: doc('throw', '몰아 던지기', ...grow(
+    ['처음 3번은 던지는 간격 −40%·피해 +25%, 던질 무기 −1', { opening: { n: 3, cd: 0.4, dmg: 0.25 }, ammo: -1 }],
+    ['처음 4번은 던지는 간격 −40%·피해 +45%, 던질 무기 −1', { opening: { n: 4, cd: 0.4, dmg: 0.45 }, ammo: -1 }],
+    ['다 던지면 5초간 이동 +30%, 첫 근접 공격이 0.5초 기절', { dryRush: true }])),
+  shockCharge: doc('mount', '충격 돌격', ...grow(
+    ['돌격 피해 +25%', { chargeDmg: 0.25 }],
+    ['돌격 피해 +50%', { chargeDmg: 0.5 }],
+    ['돌격에 맞은 적과 바로 옆 적이 1초 기절', { chargeStun: 1 }])),
+  chainCharge: doc('mount', '연속 돌격', ...grow(
+    ['돌격에 필요한 거리 −20%', { runMul: 1 / 0.8 }],
+    ['돌격에 필요한 거리 −40%', { runMul: 1 / 0.6 }],
+    ['돌격으로 쓰러뜨리면 멈추지 않고 이어 돌격한다', { chain: true }])),
+  // ---- 방패: only against what comes at its front ----
+  ironWall: doc('shield', '철벽', ...grow(
+    ['정면에서 받은 근접 피해의 15%를 되돌림', { thorns: 0.15 }],
+    ['정면에서 받은 근접 피해의 30%를 되돌림', { thorns: 0.3 }],
+    ['정면에서 맞은 화살 피해도 20% 되돌린다', { arrowThorns: 0.2 }])),
+  shieldBash: doc('shield', '방패 치기', ...grow(
+    ['정면에서 맞은 뒤 다음 근접 공격이 0.3초 기절 (8초마다)', { bash: { stun: 0.3, every: 8 } }],
+    ['정면에서 맞은 뒤 다음 근접 공격이 0.5초 기절 (6초마다)', { bash: { stun: 0.5, every: 6 } }],
+    ['그 공격에 맞은 적의 방어가 2초간 절반이 된다', { bash: { stun: 0.5, every: 6, open: true } }])),
 };
-/** Taken out of the doctrines (2026-12-29): 전사자의 맹세 goes to a relic, 장수의 기치 to the heroes as 부대장. Kept for old saves. */
-export const RETIRED_DOCTRINES: DoctrineId[] = ['fallenOath', 'heroStandard'];
-/** Doctrines folded into another: an old save's word for it reads as the one it became (초원의 기수 → 돌며 쏘기). */
-const MERGED_DOCTRINES: Record<string, DoctrineId> = { steppeRider: 'ringShot' };
-/** A list from a save, in today's doctrines: the folded ones renamed, none twice, none unknown. */
-export const mendDoctrines = (list: readonly string[]): DoctrineId[] => [...new Set(list.map((d) => MERGED_DOCTRINES[d] ?? d))].filter((d): d is DoctrineId => d in DOCTRINES);
-export const DOCTRINE_LIST = (Object.keys(DOCTRINES) as DoctrineId[]).filter((d) => !RETIRED_DOCTRINES.includes(d));
+export const DOCTRINE_LIST = Object.keys(DOCTRINES) as DoctrineId[];
+/** The two ways of a subject. */
+export const pairOf = (t: DocTarget) => DOCTRINE_LIST.filter((d) => DOCTRINES[d].target === t);
+/** The other way of the same subject: gone from the run once this one is taken. */
+export const opposite = (id: DoctrineId): DoctrineId => pairOf(DOCTRINES[id].target).find((d) => d !== id)!;
+export const isDoctrine = (id: string): id is DoctrineId => id in DOCTRINES;
+/** A list from a save, in today's doctrines: none unknown, none twice, never both of a pair (the first stays). */
+export function mendDoctrines(list: readonly string[]): DoctrineId[] {
+  const out: DoctrineId[] = [];
+  for (const d of list) if (isDoctrine(d) && !out.includes(d) && !out.includes(opposite(d))) out.push(d);
+  return out;
+}
+/** What a doctrine does at a step, told whole. */
+export const stepLine = (id: DoctrineId, tier: number) => tier < 3 ? DOCTRINES[id].steps[Math.max(0, tier - 1)][0] : `${DOCTRINES[id].steps[1][0]} · ${DOCTRINES[id].steps[2][0]}`;
 /** Tests that weigh other numbers turn the doctrines off (they are on in every fight by default). */
 export const DOCTRINE_TEST = { off: false };
 
-/** 교리 묶음: chosen at the start of a run, the role doctrines it knows (each boss may add one more). The people's doctrines
- *  (출신 교리) are not in them: those follow the peoples picked before the voyage and are always known. */
-export type BundleId = 'line' | 'strike' | 'volley' | 'crush' | 'veteran' | 'union';
-export const DOCTRINE_BUNDLES: Record<BundleId, { name: string; note: string; docs: DoctrineId[] }> = {
-  line: { name: '굳건한 전열', note: '방패와 창으로 버티고 쇠뇌로 친다', docs: ['shieldWall', 'spearForest', 'boltLine'] },
-  strike: { name: '기동 타격', note: '기병이 들이치고 궁기병과 습격병이 휘젓는다', docs: ['cavalryCharge', 'ringShot', 'raidBand'] },
-  volley: { name: '화살비 진지', note: '활과 투창으로 다가오기 전에 줄인다', docs: ['arrowRain', 'javelinStorm', 'boltLine'] },
-  // 해금 묶음: offered once every doctrine in it is opened by its deed
-  crush: { name: '분쇄 돌격', note: '철퇴와 도끼로 방패째 부순다', docs: ['maceMarch', 'axeBand', 'greatBlades'] },
-  veteran: { name: '노병과 신병', note: '적은 수로 키우고 오래 살린다', docs: ['veteranPath', 'recruitDrill', 'fewElite'] },
-  union: { name: '연합군', note: '여러 출신을 섞어 한 깃발 아래 싸운다', docs: ['unionBanner', 'exileNobles', 'shieldWall'] },
-};
-/** 유물 재분류 (0.309.0): what were a soldier kind's relics are its doctrine's awakening now: the third step gives them, to its soldiers. */
-export const DOC_GRANTS: Partial<Record<DoctrineId, [RelicId, string][]>> = {
-  cavalryCharge: [['horseshoe', '돌격한 기병 곁 보병 이동 +25%']],
-  arrowRain: [['royalBow', '멈춰 쏘면 피해 +25%'], ['pitch', '10% 불화살']],
-  ringShot: [['steppeBanner', '근접 공격받으면 2초간 이동 +35%'], ['khanBow', '20% 확률로 적 둔화'], ['lastArrows', '마지막 화살 3발 피해 2배']],
-  shieldWall: [['helm', '맞은 화살 피해 30% 되돌림'], ['gateShield', '체력 절반 아래 받는 피해 −35%']],
-  spearForest: [['spearOrder', '돌격을 막으면 5초간 받는 피해 −30%'], ['whitePikes', '곁의 아군 공격 +20%']],
-  javelinStorm: [['throwBelt', '다 던지면 한 번 2개 다시 얻음'], ['sandDrum', '다 던진 뒤 이동·근접 +20%']],
-  boltLine: [['siegeXbow', '맞은 적이 3초간 받는 피해 +20%']],
-  maceMarch: [['hammer', '기절한 적에게 근접 피해 +30%']],
-  greatBlades: [['battleSheath', '근접 처치 후 3초간 공격 간격 −25%']],
-};
-for (const [d, gs] of Object.entries(DOC_GRANTS) as [DoctrineId, [RelicId, string][]][]) {
-  const s = DOCTRINES[d].steps[2];
-  s[1] = { ...s[1], grant: gs.map(([r]) => r) };
-  s[0] = `${s[0]}, ${gs.map(([, line]) => line).join(', ')}`;
-}
-export const BUNDLE_LIST = Object.keys(DOCTRINE_BUNDLES) as BundleId[];
-/** Every bundle a player may be offered: the three first ones, and each whose doctrines are all opened. */
-export const bundlesOpen = () => BUNDLE_LIST.filter((b) => DOCTRINE_BUNDLES[b].docs.every((d) => isOpen(d)));
-/** How well a bundle suits a start: its doctrines counted over the kinds the start can reach (the soldiers and what they promote to;
- *  a starting 징집병 counts for nothing yet, its line does). Each kind counted once. */
-export function bundleFit(b: BundleId, reach: readonly UnitKind[]) {
-  const ks = [...new Set(reach)];
-  return DOCTRINE_BUNDLES[b].docs.reduce((n, d) => n + doctrineCount(d, ks), 0);
-}
-/** The three bundles of a run: all if three or fewer are open; else the best-suited one and two by chance. */
-export function bundleOffer(reach: readonly UnitKind[], roll: () => number, open = bundlesOpen()): BundleId[] {
-  if (open.length <= 3) return [...open];
-  const best = [...open].sort((a, b) => bundleFit(b, reach) - bundleFit(a, reach) || BUNDLE_LIST.indexOf(a) - BUNDLE_LIST.indexOf(b))[0];
-  const rest = open.filter((b) => b !== best), out = [best];
-  while (out.length < 3) out.push(rest.splice(Math.floor(roll() * rest.length), 1)[0]);
-  return out.sort((a, b) => BUNDLE_LIST.indexOf(a) - BUNDLE_LIST.indexOf(b));
-}
-/** 출신 교리: a people's own, known in every run. */
-export const peopleDoctrine = (d: DoctrineId) => DOCTRINES[d].group === 'people' && !!DOCTRINES[d].origin;
-/** The doctrines a run knows: the people's, those of its bundle and those its bosses added (set), the awakened; no set
- *  (a save from before the bundles): every one open. */
-export const runDoctrines = (set: readonly DoctrineId[] | undefined, open: readonly DoctrineId[], awake: readonly DoctrineId[] = []) =>
-  set ? DOCTRINE_LIST.filter((d) => (peopleDoctrine(d) && open.includes(d)) || set.includes(d) || awake.includes(d)) : DOCTRINE_LIST.filter((d) => open.includes(d) || awake.includes(d));
-/** 상호 엄호: with two such doctrines on, their soldiers cover one another while they stand this near, whatever squad each is of. */
-export const COVER = { reach: 3, cut: 0.35 } as const;
-export function coverPairs(ids: DoctrineId[]) {
-  const roles = (['shieldWall','spearForest','arrowRain','boltLine'] as const).filter(id => ids.includes(id));
-  return roles.length >= 2 && (roles.includes('spearForest') || roles.includes('shieldWall')) ? roles : [];
-}
 /** A doctrine at work in the army sent in: its step, how many it counted, and whether its third step waits on 각성. */
 export interface ActiveDoc { id: DoctrineId; tier: number; n: number; capped?: boolean }
-/** Of the open doctrines, those the soldiers sent in turn on, all squads counted together, each at its step; the third only once awakened. */
-export function activeDoctrines(kinds: UnitKind[], open: readonly DoctrineId[], awake: readonly DoctrineId[], ctx: DoctrineCtx = {}): ActiveDoc[] {
-  if (!kinds.length) return [];
+/** Of the known doctrines, those the soldiers sent in turn on, all squads counted together, each at its step; the third only once awakened. */
+export function activeDoctrines(kinds: UnitKind[], known: readonly DoctrineId[], awake: readonly DoctrineId[]): ActiveDoc[] {
   const out: ActiveDoc[] = [];
-  for (const id of open) {
-    if (RETIRED_DOCTRINES.includes(id)) continue;
-    const n = doctrineCount(id, kinds, ctx), t = doctrineTier(n, id);
+  for (const id of known) {
+    const n = doctrineCount(id, kinds), t = doctrineTier(n, id);
     if (!t) continue;
     const tier = awake.includes(id) ? t : Math.min(2, t);
     out.push({ id, tier, n, ...(t > tier ? { capped: true } : {}) });
   }
   return out;
 }
-/** The later catalog: each opened by its deed (deeds.ts), for every run after. */
-export const LOCKED_DOCTRINES: DoctrineId[] = ['maceMarch', 'greatBlades', 'axeBand', 'veteranPath', 'recruitDrill', 'exileNobles', 'unionBanner', 'fallenOath', 'heroStandard', 'fewElite'];
-/** Open from the first run. */
-export const BASE_DOCTRINES: DoctrineId[] = DOCTRINE_LIST.filter((d) => !LOCKED_DOCTRINES.includes(d));
-const opened = new Set<DoctrineId>();
-/** A deed done (read from the player's records at start, or just now): its doctrine is offered from then on. */
-export const openDoctrine = (id: DoctrineId) => { opened.add(id); };
-export const isOpen = (id: DoctrineId) => !LOCKED_DOCTRINES.includes(id) || opened.has(id);
-export const openDoctrines = () => DOCTRINE_LIST.filter(isOpen);
-
+export const stepsAt = (id: DoctrineId): readonly number[] => WIDE_TARGETS.includes(DOCTRINES[id].target) ? DOCTRINE.wideAt : DOCTRINE.at;
 /** The step reached by this many of its soldiers (0: none yet). */
-export const stepsAt = (id: DoctrineId) => DOCTRINES[id].at ?? DOCTRINE.at;
-export const doctrineTier = (n: number, id?: DoctrineId) => (id ? stepsAt(id) : DOCTRINE.at).filter((x) => n >= x).length;
-/** Of these kinds (the soldiers sent into a fight), how many a doctrine counts; or what it measures instead. */
-export function doctrineCount(id: DoctrineId, kinds: UnitKind[], ctx: DoctrineCtx = {}) {
-  switch (DOCTRINES[id].measure) {
-    case 'origins': { // 연합의 깃발: a people counts once this many of it are sent
-      const by = new Map<Origin, number>();
-      for (const k of kinds) { const o = UNITS[k].origin; if (o) by.set(o, (by.get(o) ?? 0) + 1); }
-      return [...by.values()].filter((n) => n >= DOC_RULE.unionEach).length;
-    }
-    case 'lost': return ctx.lost ?? 0;
-    case 'merit': return ctx.merit ?? 0;
-    case 'empty': return Math.max(0, ctx.empty ?? 0);
-    default: return kinds.filter((k) => DOCTRINES[id].counts(k)).length;
-  }
-}
-/** How near to whole: the share of the last step's count already there. */
-export const doctrineNear = (id: DoctrineId, kinds: UnitKind[], ctx: DoctrineCtx = {}) => Math.min(1, doctrineCount(id, kinds, ctx) / stepsAt(id)[stepsAt(id).length - 1]);
-/** The word after a doctrine's count: 명, 종, 자리. */
-export const countUnit = (id: DoctrineId) => DOCTRINES[id].unit ?? '명';
+export const doctrineTier = (n: number, id: DoctrineId) => stepsAt(id).filter((x) => n >= x).length;
+/** Of these kinds (the soldiers sent into a fight), how many a doctrine counts. */
+export const doctrineCount = (id: DoctrineId, kinds: readonly UnitKind[]) => kinds.filter((k) => DOCTRINES[id].counts(k)).length;
 
-/** A boss's two doctrines: the one this muster is nearest to completing, and one drawn from the rest (none of those held). */
-export function doctrineOffer(kinds: UnitKind[], held: DoctrineId[], open: DoctrineId[], roll: () => number, ctx: DoctrineCtx = {}): DoctrineId[] {
-  const pool = open.filter((d) => !held.includes(d));
-  if (!pool.length) return [];
-  const best = [...pool].sort((a, b) => doctrineNear(b, kinds, ctx) - doctrineNear(a, kinds, ctx) || a.localeCompare(b))[0];
-  const rest = pool.filter((d) => d !== best), out = [best];
-  while (rest.length && out.length < 3) out.push(rest.splice(Math.floor(roll() * rest.length), 1)[0]); // the fitting one and two by chance
+/** 시작 뭉치: three bundles of three, one taken at the start. In each: a 교전 방식 or 병종 doctrine, a 무기 or 방패 one the same soldier
+ *  would also follow, and one more; three different subjects, each with a soldier this run can raise (reach). One bundle at least
+ *  opens on what the starters already are. No two bundles share two doctrines. */
+export const START_BUNDLES = 3;
+export function bundleOffer(reach: readonly UnitKind[], starters: readonly UnitKind[], roll: () => number): DoctrineId[][] {
+  const pick = <T,>(l: readonly T[]) => l[Math.floor(roll() * l.length)];
+  const can = TARGET_LIST.filter((t) => reach.some((k) => targetsOf(k).includes(t)));
+  const ways = can.filter((t) => TARGETS[t].group === 'stance' || TARGETS[t].group === 'body');
+  const arms = can.filter((t) => TARGETS[t].group === 'weapon' || TARGETS[t].group === 'shield');
+  const ready = ways.filter((t) => starters.some((k) => targetsOf(k).includes(t)));
+  let out: DoctrineId[][] = [];
+  for (let turn = 0; turn < 60; turn++) {
+    const firsts = [pick(ready.length ? ready : ways)];
+    while (firsts.length < Math.min(START_BUNDLES, ways.length)) firsts.push(pick(ways.filter((t) => !firsts.includes(t))));
+    out = firsts.map((first) => {
+      const arm = pick(arms.filter((t) => reach.some((k) => { const own = targetsOf(k); return own.includes(first) && own.includes(t); })));
+      const third = pick(can.filter((t) => t !== first && t !== arm));
+      return [first, arm, third].map((t) => pick(pairOf(t)));
+    });
+    if (out.every((a, i) => out.slice(i + 1).every((b) => a.filter((d) => b.includes(d)).length < 2))) break;
+  }
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(roll() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } // the sure one is not always the first
   return out;
-}
-
-const MUL = new Set(['dmg', 'rangedDmg', 'throwDmg', 'shieldDmg', 'stunMul', 'stunnedDmg', 'sweep', 'xp', 'heroCd', 'chargeDmg', 'vsMounted', 'lowHpDmg', 'slowedDmg', 'taken', 'formTaken', 'arrowTaken', 'cd', 'speed', 'hp']);
-const CHANCE = new Set(['pierce', 'extraShot', 'thorns']); // shares of one: 1 − (1 − a)(1 − b)
-const FLAT = new Set(['def', 'eva', 'range', 'ammo']); // plain amounts, added
-/** Two or three steps on one soldier, all at work: the percents multiplied ((1 + a)(1 + b) − 1, so the cuts close in on nothing more
- *  slowly than added), the chances joined, the plain amounts added, the times and counts the longest; every rule kept. */
-export function mergeFx(list: DoctrineFx[]): DoctrineFx {
-  const out: Record<string, unknown> = {};
-  for (const f of list) for (const [k, v] of Object.entries(f)) {
-    const was = out[k];
-    if (Array.isArray(v)) { out[k] = [...((was as unknown[]) ?? []), ...v]; continue; }
-    if (typeof v !== 'number') { if (v === true) out[k] = true; else if (!was) out[k] = v; continue; }
-    const w = was as number | undefined;
-    out[k] = w === undefined ? v : MUL.has(k) ? (1 + w) * (1 + v) - 1 : CHANCE.has(k) ? 1 - (1 - w) * (1 - v) : FLAT.has(k) ? w + v : k === 'runMul' ? w * v : Math.max(w, v);
-  }
-  const m = out as DoctrineFx;
-  if (m.taken !== undefined) m.taken = Math.max(-0.6, m.taken);
-  return m;
 }
