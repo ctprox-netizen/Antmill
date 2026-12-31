@@ -646,13 +646,13 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.322.0 교리 단위 변경: 교리를 부대별이 아니라 출전 전체로 센다(`activeDoctrines`, `musterDoctrines`; 직군 3·6·9, 부족 4·7·10). 초원의 기수는 돌며 쏘기에 합침(`mendDoctrines`). 규칙: docs/BUILD_SYSTEMS_RULES.md 1장.
 - 0.322.0 상반 교리 30개: `doctrine.ts` 전면 교체(대상 15개 × 2, `targetsOf`·`opposite`·`bundleOffer`), 효과는 `battle.ts` `docBlow`(조건부 피해, 합계 +100%까지)·`docAt`·`docLeaves`·`docTick`(`u.docSt`). 저장: `docSwap`(예전 교리 원정은 뭉치 다시 고르기, `takeSwap`). `deeds.ts` 삭제. 비교 도구 `tools/doctrine-pairs.ts`, 문서 표 `tools/doctrine-table.ts`. 위에 적힌 예전 교리·묶음·해금·`DOC_GRANTS` 설명은 지난 기록이다.
 - 0.323.0 새 4티어 3종: `siegeArbalest`(`through`), `shadowBlade`(`flank`·`killRush`), `nomadEliteHorseBow`(`breakaway`). 모델은 figure.ts의 `kit`(siege·shade·rider), 외부 에셋 없음. 승급하면 ★은 지운다(`promote`).
-- (미배포) 기준 측정(`tools/campaign-sim.ts`, 자동 진행, 승천 없음): 지휘 규칙(부상병 빼기+창병 저지)은 자동과 승률 차이가 없고 손실만 4~5%p 준다. 1~3장 완주(부족당 24회, 자동/지휘): 섞은 부대 8/8, 습지 6/3, 산악 4/4, 유목 2/2, 해안 0/1, 숲 0/0. 같은 인원 10명 한 병종 대 섞음(전장 30개): 3티어 26종 중 11종, 4티어 16종 중 9종이 모든 부족을 섞은 부대보다 많이 이긴다. 세 기준(지휘 +15%p, 부족 차이 15%p 이내, 한 병종이 혼성을 못 이김) 모두 미달.
-- (미배포) 글 줄이기: 화면 제목·그림·숫자를 되풀이하던 안내(`evb-tag`, `evn-hint`, `evb-lead`, `bench-how`, 설정 선택지 밑 설명, 퇴각 메뉴·전투 버튼의 '꺼짐', 빈 칸의 '없음')를 지웠다. 필요한 설명은 `title`에 남겼다. 부상 회복 단추는 부상자가 있을 때만 나온다.
-- (미배포) 마을 모집 공개: `hireBoard`가 `army.rand` 대신 시드·장·위치의 자기 주사위를 쓴다(보는 순서와 무관). 지도 마을 카드에 병종·인원·값(`mapHires`), 전문 병종은 금테. `keepSpecialist`가 현지 줄의 앞 `HIRE.open`칸에 `isSpecialist` 한 명을 보장(1장 신병 비율 85→74%). 장비 진열도 자기 주사위(`stockWares`)라, 방문 전 '장비 없음'으로 나오던 「지도 제작자」가 실제 장비를 보여 줌.
-- (미배포) 산악 망치: `hammerer`·`armorBreaker`가 양손도끼 모형을 쓰던 것을 `warhammer`+`maul`(block·beak)로. 초상은 망치 머리가 보이게 조금 물러남. 외부 에셋 없음.
-- (미배포) 개발자 모드 도감: 유물·장비 전부 공개(`codexSeen`, 발견 기록은 그대로), 검은왕관 수비군 단추는 개발 원정이 아니어도 보임.
-- (미배포) 기존판 0.246.12의 전리품 수정을 일반 전투 전리품·보스 교리까지 넓힘(`showVillage`가 `spoilsDue`를 봄).
-- (미배포) 부족마다 12종: `marshPike`·`repeater`·`javelineer`를 `RETIRED_KINDS`로. 병종 자료·모델·★은 이전 저장을 위해 남긴다.
+- (0.323.1) 기준 측정(`tools/campaign-sim.ts`, 자동 진행, 승천 없음): 지휘 규칙(부상병 빼기+창병 저지)은 자동과 승률 차이가 없고 손실만 4~5%p 준다. 1~3장 완주(부족당 24회, 자동/지휘): 섞은 부대 8/8, 습지 6/3, 산악 4/4, 유목 2/2, 해안 0/1, 숲 0/0. 같은 인원 10명 한 병종 대 섞음(전장 30개): 3티어 26종 중 11종, 4티어 16종 중 9종이 모든 부족을 섞은 부대보다 많이 이긴다. 세 기준(지휘 +15%p, 부족 차이 15%p 이내, 한 병종이 혼성을 못 이김) 모두 미달.
+- (0.323.1) 글 줄이기: 화면 제목·그림·숫자를 되풀이하던 안내(`evb-tag`, `evn-hint`, `evb-lead`, `bench-how`, 설정 선택지 밑 설명, 퇴각 메뉴·전투 버튼의 '꺼짐', 빈 칸의 '없음')를 지웠다. 필요한 설명은 `title`에 남겼다. 부상 회복 단추는 부상자가 있을 때만 나온다.
+- (0.323.1) 마을 모집 공개: `hireBoard`가 `army.rand` 대신 시드·장·위치의 자기 주사위를 쓴다(보는 순서와 무관). 지도 마을 카드에 병종·인원·값(`mapHires`), 전문 병종은 금테. `keepSpecialist`가 현지 줄의 앞 `HIRE.open`칸에 `isSpecialist` 한 명을 보장(1장 신병 비율 85→74%). 장비 진열도 자기 주사위(`stockWares`)라, 방문 전 '장비 없음'으로 나오던 「지도 제작자」가 실제 장비를 보여 줌.
+- (0.323.1) 산악 망치: `hammerer`·`armorBreaker`가 양손도끼 모형을 쓰던 것을 `warhammer`+`maul`(block·beak)로. 초상은 망치 머리가 보이게 조금 물러남. 외부 에셋 없음.
+- (0.323.1) 개발자 모드 도감: 유물·장비 전부 공개(`codexSeen`, 발견 기록은 그대로), 검은왕관 수비군 단추는 개발 원정이 아니어도 보임.
+- (0.323.1) 기존판 0.246.12의 전리품 수정을 일반 전투 전리품·보스 교리까지 넓힘(`showVillage`가 `spoilsDue`를 봄).
+- (0.323.1) 부족마다 12종: `marshPike`·`repeater`·`javelineer`를 `RETIRED_KINDS`로. 병종 자료·모델·★은 이전 저장을 위해 남긴다.
 - 0.323.0 병종 트리·대표 능력치: `PROMOTIONS`를 확정 트리대로(창기병은 창병, 궁기병은 단궁병, 검활병은 습격병 아래), `nomadGuard`·`nomadEliteBow`는 `RETIRED_KINDS`(새 승급·무작위 편성에서 빠지고 옛 저장에만 남음). `slowHit`(다리 걸기) 추가: 장병기 수호병에 맞은 적 1초 이동 절반, 장수·보스 제외. 원정 세력 선택 화면의 대표도 새 지정으로. 수치와 측정은 UNIT_BALANCE_RULES.md의 대표 조정 기록, 도구는 tools/unit-index.ts.
 - 0.300.0 개편 시험판 분리: `next` 브랜치 = 윈도우 무설치판만(`Isles_next_portable.exe`, 릴리스 `next-v버전` 시험판, 앱 식별자 `…isles-next`, 저장 `문서\ISLES_next`, 업데이트는 next-v 릴리스만). 웹판과 기존판(`main`, `Isles_portable.exe`, `app-v`)은 그대로.
 - 0.246.9: 망루 사다리 — 사다리 위 한 걸음은 줄을 따라 먼저 계산하고 그 점으로 칸을 정함(중간 이탈 없음), 사다리 칸에 옆에서 들어오면 발치로 돌아가서 탐, 정원 초과 처리는 모든 명령·장수에 적용하고 빈 자리가 없으면 발치 뒤로 물러남. 이동 표시·선택 원은 망루 발판 높이에.
