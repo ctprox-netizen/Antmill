@@ -240,3 +240,25 @@ test('장수: every hero is built from its own look, and its outline differs fro
     assert.ok(!own.equals(plain), `${d.name} looks like any other ${d.kind}`);
   }
 });
+test('a blow never jumps the body to a pose, pushes it the way it came, and a lighter man goes farther', () => {
+  const lean = (dir: { x: number; z: number }, mass: number) => {
+    const f = new Figure('conscript'); for (let i = 0; i < 20; i++) f.update(1 / 60, false);
+    const body = f.root.children[0], rest = { x: body.rotation.x, z: body.rotation.z }; let last = body.rotation.x, jump = 0, x = 0, z = 0;
+    f.hurt(true, false, dir, mass);
+    for (let i = 0; i < 90; i++) { f.update(1 / 60, false); jump = Math.max(jump, Math.abs(body.rotation.x - last)); last = body.rotation.x; if (Math.abs(body.rotation.x - rest.x) > Math.abs(x)) x = body.rotation.x - rest.x; if (Math.abs(body.rotation.z - rest.z) > Math.abs(z)) z = body.rotation.z - rest.z; }
+    const end = Math.abs(body.rotation.x - rest.x); f.dispose(); return { x, z, jump, end };
+  };
+  const back = lean({ x: 0, z: -1 }, 1), front = lean({ x: 0, z: 1 }, 1), side = lean({ x: 1, z: 0 }, 1), heavy = lean({ x: 0, z: -1 }, 4);
+  assert.ok(back.x < -0.15 && front.x > 0.15 && side.z < -0.15, JSON.stringify({ back, front, side }));
+  assert.ok(back.jump < 0.12 && back.end < 0.06, JSON.stringify(back));
+  assert.ok(Math.abs(heavy.x) < Math.abs(back.x) * 0.8);
+});
+test('the fallen lie the way they were pushed', () => {
+  for (const d of [{ x: 0, z: -1 }, { x: 0, z: 1 }, { x: 1, z: 0 }]) {
+    const f = new Figure('conscript'); f.update(.016, false); f.fall(false, d, 1);
+    for (let i = 0; i < 90; i++) f.update(1 / 60, false);
+    const body = f.root.children[0], e = body.matrix.compose(body.position, body.quaternion, body.scale).elements; // its own up, now along the ground
+    const l = Math.hypot(e[4], e[5], e[6]); assert.ok((e[4] * d.x + e[6] * d.z) / l > 0.99, `${e[4]} ${e[5]} ${e[6]}`);
+    f.dispose();
+  }
+});

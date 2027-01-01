@@ -1695,6 +1695,13 @@ const ease = (k: number) => k * k * (3 - 2 * k);
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
 
 /** One unit's body: put `root` in the scene, call `update` every frame. */
+/** A struck body: a weight on a spring. The blow sets it moving, it gives, and comes back: nothing ever jumps to a pose.
+ *  k, c: the spring and its damping; top: the fastest it can be set moving (radians a second); most: the farthest it leans. */
+const SWAY = { k: 150, c: 13, top: 6.5, most: 0.5, heavy: 5.2, light: 2.8, shot: 1.5, block: 1.6, step: 0.36 };
+/** A falling body: it topples about its feet, slowly at first and then faster, and hardly bounces. */
+const TOPPLE = { g: 17, bounce: 0.2 };
+/** Which way a blow pushes, in the figure's own frame (z ahead, x to its left). */
+export type Push = { x: number; z: number };
 const LUNGE = { time: 0.32, reach: 0.18 };
 const CAPE_TOP = 0.825; // where a cape hangs from, in body units
 /** Small things a soldier does while it waits: plant the spear, rest the blade on the shoulder, settle the shield,
@@ -1808,13 +1815,17 @@ export class Figure {
   private lastAttackMove: Move | null = null;
   private t = 0;
   private flash = 0;
-  private knock = 0; // how far a blow has shoved the body back, settling to 0
+  /** How far the body leans from upright (toward its own x and z) and how fast that is changing. */
+  private sway = { x: 0, z: 0, vx: 0, vz: 0 };
+  /** The lean its own walking asks for: into a start, back against a stop (set by the view). */
+  drive = { x: 0, z: 0 };
+  private step = -1; // seconds into the step a heavy blow forces, or -1
+  private hitDir: Push = { x: 0, z: -1 }; // the way the last blow pushed it
+  private biteT = 0; // seconds its own weapon still hangs in what it struck
   /** 0.244: the walk keeps time with the ground actually covered (1 = the usual pace), so feet do not skate. */
   stepRate = 1;
   get down() { return this.fell >= 0; }
-  /** 0.244: how it goes down: back (default), front (onto the knees and face) or side. */
-  private fallStyle: 'back' | 'front' | 'side' = 'back';
-  private recoil = 0; // 0.244: the upper body thrown back by a blow, settling to 0
+  private topple = { a: 0, v: 0 }; // falling: the angle from upright and its speed
   private hitSide = 0; // -1/1: side of the last impact in the figure's local space
   private lunge = -1; // seconds into a step in with a blow, or -1
   private fell = -1; // seconds since falling, or -1
@@ -2201,25 +2212,45 @@ export class Figure {
   shoot(contact = false) { this.commitAttack(true, contact); }
   get attackStyle(): Move | null { return this.move; }
   /** Took a blow: flash, get shoved back, and flinch or (with a shield) brace behind it. */
+  private push(d: Push, v: number) {
+    const w = this.sway, l = Math.hypot(d.x, d.z) || 1;
+    w.vx += (d.x / l) * v; w.vz += (d.z / l) * v;
+    const f = Math.hypot(w.vx, w.vz);
+    if (f > SWAY.top) { w.vx *= SWAY.top / f; w.vz *= SWAY.top / f; }
+  }
+  /** One step of the body's weight on its spring. */
+  private settleSway(dt: number) {
+    const w = this.sway;
+    for (let left = Math.min(dt, 0.25); left > 1e-6; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120);
+      w.vx += (-SWAY.k * (w.x - this.drive.x) - SWAY.c * w.vx) * h; w.vz += (-SWAY.k * (w.z - this.drive.z) - SWAY.c * w.vz) * h;
+      w.x += w.vx * h; w.z += w.vz * h;
+      const far = Math.hypot(w.x, w.z);
+      if (far > SWAY.most) { w.x *= SWAY.most / far; w.z *= SWAY.most / far; }
+    }
+  }
   /** A nearby collision rattles the line without applying damage or a gameplay stun. */
-  jolt() { this.knock = Math.max(this.knock, 0.045); }
-  hurt(heavy: boolean, ranged = false, side = 0) {
+  jolt() { const a = this.life * 7 + this.seed * 5; this.push({ x: Math.sin(a), z: Math.cos(a) }, 0.9); }
+  /** Took a blow: pushed the way it came, by its weight; or (with a shield) braced behind it. */
+  hurt(heavy: boolean, ranged = false, dir: Push = { x: 0, z: -1 }, mass = 1) {
     this.flash = ranged ? 0.72 : 1;
-    this.knock = Math.max(this.knock, heavy ? 0.24 : ranged ? 0.06 : 0.12);
-    this.recoil = Math.max(this.recoil, heavy ? 0.34 : ranged ? 0.12 : 0.2);
-    this.hitSide = Math.sign(side);
+    this.hitDir = dir;
+    this.hitSide = Math.abs(dir.x) > 0.25 ? -Math.sign(dir.x) : 0;
+    this.push(dir, (heavy ? SWAY.heavy : ranged ? SWAY.shot : SWAY.light) / Math.sqrt(mass));
+    if (heavy && this.step < 0) this.step = 0;
     // Shield users sometimes catch the blow on the shield; heavy hits can still break their stance.
     if (this.busy <= 0 || heavy) this.play(!ranged && this.shield && !heavy && Math.random() < 0.72 ? 'guard' : 'hit');
   }
-  /** 0.244 방패 방어: a blow caught on the shield — the shield arm jars back and the body gives half a step. */
-  block() {
+  /** 0.244 방패 방어: a blow caught on the shield: the shield arm gives first, the body after it. */
+  block(dir: Push = { x: 0, z: -1 }) {
     if (this.fell >= 0 || !this.shield) return false;
-    this.knock = Math.max(this.knock, 0.09); this.recoil = Math.max(this.recoil, 0.1); this.flash = Math.max(this.flash, 0.2);
+    this.hitDir = dir;
+    this.push(dir, SWAY.block); this.flash = Math.max(this.flash, 0.2);
     if (this.busy <= 0) this.play('guard');
     return true;
   }
-  /** 0.244 기병 충돌: thrown hard back by a horse's weight (more than any blow on foot). */
-  shove(k: number) { this.knock = Math.max(this.knock, k); this.recoil = Math.max(this.recoil, Math.min(0.5, k * 1.3)); }
+  /** Its own blow went home: the weapon hangs in what it struck for a moment before it comes free. */
+  bite(seconds: number) { if (this.isAttackMove(this.move)) this.biteT = Math.max(this.biteT, seconds); }
   /** A near miss prompts an occasional quick lean-and-step, never a gameplay dodge or invulnerability. */
   evade() {
     if (this.fell >= 0 || this.busy > 0 || Math.random() > 0.38) return;
@@ -2331,7 +2362,7 @@ export class Figure {
     const face = s.greatShield ? '#6b5434' : s.shield === 'rect' ? '#2a2b30' : s.shield === 'buckler' ? '#8a5a32' : s.trim;
     const size = (s.shield === 'buckler' ? 0.34 : s.shield === 'tower' ? (s.greatShield ? 0.94 : 0.72) : s.shield === 'rect' ? 0.66 : 0.56) * s.size;
     this.dropShield();
-    this.flash = 1; this.knock = Math.max(this.knock, 0.3);
+    this.flash = 1; this.push(this.hitDir, SWAY.heavy);
     this.play('hit');
     return { at, face, rim: s.metal ?? STEEL, boss: s.gold ? GOLD : STEEL, size };
   }
@@ -2388,7 +2419,13 @@ export class Figure {
     }
   }
 
-  fall(crumble = false, style: 'back' | 'front' | 'side' = 'back') { this.fallStyle = style; this.fell = 0; this.move = null; this.preparing = false; this.contactFrame = false; this.crumble = crumble; this.flash = 1; }
+  /** Down: pushed over the way the blow sent it (`force` 0 to 3: how hard). `crumble`: a heap of bones instead. */
+  fall(crumble = false, dir: Push = { x: 0, z: -1 }, force = 1) {
+    const l = Math.hypot(dir.x, dir.z) || 1;
+    this.hitDir = { x: dir.x / l, z: dir.z / l };
+    this.topple = { a: 0.06, v: 0.9 + 1.5 * Math.min(3, force) };
+    this.fell = 0; this.move = null; this.preparing = false; this.contactFrame = false; this.crumble = crumble; this.flash = 1;
+  }
   climb() { this.rise = 0; }
 
   /** Follow rung progress, so pausing on the ladder also freezes the stride. */
@@ -2481,9 +2518,7 @@ export class Figure {
     const glow = HIT_GLOW.on ? this.flash : 0; // a soft red, not a white blink (설정: 타격 표시)
     this.solid.emissive.setRGB(glow * 0.28, glow * 0.04, glow * 0.03);
     this.cloth.emissive.setRGB(glow * 0.28, glow * 0.04, glow * 0.03);
-    this.knock *= Math.exp(-dt * 7);
-    body.position.z -= this.knock;
-    this.recoil *= Math.exp(-dt * 8);
+    this.settleSway(dt);
     if (this.lunge >= 0) {
       this.lunge += dt;
       if (this.lunge < LUNGE.time) body.position.z += Math.sin((Math.PI * this.lunge) / LUNGE.time) * LUNGE.reach;
@@ -2498,34 +2533,36 @@ export class Figure {
         sy = 1 - 0.8 * k; sxz = 1 + 0.35 * k;
         body.rotation.z = 0.4 * k;
       } else {
-        // A short loss of balance before the body reaches the ground gives deaths weight.
         const drop = ease(clamp01(this.fell / 0.5));
-        body.rotation.z = 0.12 * Math.sin(this.seed) * drop;
-        if (this.legsAt.length) this.legsAt.forEach(({ leg }, i) => { leg.rotation.x = (i ? -0.28 : 0.38) * drop; leg.rotation.z = (i ? -1 : 1) * 0.12 * drop; });
         if (this.horse) { // the horse goes down on its side and throws the rider
           const k = ease(clamp01(this.fell / 0.5));
           this.horse.rotation.z = (Math.PI / 2) * k;
           this.horse.position.x = -0.25 * k;
           body.position.set(0.5 * k, seat * (1 - k), -0.3 * k);
         }
-        if (this.fallStyle === 'front' && !this.horse) { // 0.244: onto the knees first, then forward onto the face
-          const knees = ease(clamp01(this.fell / 0.28)), over = ease(clamp01((this.fell - 0.22) / 0.45));
-          body.position.y -= 0.16 * knees;
-          body.rotation.x = 0.35 * knees + (Math.PI / 2 - 0.35) * over;
-          if (this.legsAt.length) this.legsAt.forEach(({ leg }) => { leg.rotation.x = -1.1 * knees * (1 - over * 0.6); });
-        } else if (this.fallStyle === 'side' && !this.horse) { // 0.244: spun half round by the blow and down on the side
-          const k2 = ease(clamp01(this.fell / 0.45)), dir = Math.sin(this.seed * 3.7) < 0 ? -1 : 1;
-          body.rotation.y += 0.7 * dir * k2;
-          body.rotation.z = (Math.PI / 2) * dir * k2;
-          body.rotation.x = -0.2 * k2;
-        } else body.rotation.x = -(Math.PI / 2) * ease(clamp01(this.fell / 0.5));
-        body.position.y += 0.12 * Math.sin(Math.PI * clamp01(this.fell / 0.5)); // a little bounce as it goes down
-        armR.rotation.x = -0.72 * drop;
-        armL.rotation.x = -0.58 * drop;
-        armR.rotation.z = 0.18 * Math.sin(this.seed);
-        armL.rotation.z = -0.18 * Math.sin(this.seed);
-        const k = ease(clamp01(this.fell / 0.5));
-        if (head) { head.rotation.x = 0.5 * k; head.rotation.z = 0.35 * k * Math.sign(Math.sin(this.seed)); }
+        const k = drop;
+        if (!this.horse) { // over about its feet, like anything tall pushed off its balance
+          const t = this.topple, d = this.hitDir, flat = Math.PI / 2;
+          for (let left = Math.min(dt, 0.25); left > 1e-6; left -= 1 / 120) {
+            const h = Math.min(left, 1 / 120);
+            t.v += TOPPLE.g * Math.sin(Math.max(0.06, t.a)) * h; t.a += t.v * h;
+            if (t.a >= flat) { t.a = flat; t.v = t.v > 1.5 ? -t.v * TOPPLE.bounce : 0; }
+          }
+          const s = Math.sin(t.a), r1 = Math.sin(this.seed * 3.7), r2 = Math.sin(this.seed * 5.3), give = Math.sin(Math.PI * clamp01(this.fell / 0.45));
+          body.quaternion.setFromAxisAngle(new THREE.Vector3(d.z, 0, -d.x), t.a).multiply(new THREE.Quaternion().setFromAxisAngle(ARM_AXIS, 0.6 * r1 * s)); // no two turn quite alike on the way down
+          body.position.y += 0.1 * size * s - 0.07 * size * give; // the knees give first; lying, it rests on the ground, not half in it
+          // the limbs hang back behind the fall, then drop where they are
+          const lag = Math.max(-0.9, Math.min(0.9, t.v * 0.13));
+          this.legsAt.forEach(({ leg }, i) => { leg.rotation.x = 0.5 * give * (i ? 0.7 : 1) + 0.3 * (i ? r2 : r1) * s; leg.rotation.z = (i ? -1 : 1) * 0.14 * s; });
+          armR.rotation.x = d.z * lag - 0.25 * s; armL.rotation.x = d.z * lag - 0.2 * s;
+          armR.rotation.z = -d.x * lag + (0.45 + 0.25 * r1) * s; armL.rotation.z = -d.x * lag - (0.45 + 0.25 * r2) * s;
+          if (head) { head.rotation.x = -d.z * lag * 0.5 + 0.2 * s; head.rotation.z = d.x * lag * 0.5 + 0.3 * r2 * s; }
+        } else {
+          body.rotation.x = -(Math.PI / 2) * k;
+          body.position.y += 0.12 * Math.sin(Math.PI * clamp01(this.fell / 0.5));
+          armR.rotation.x = -0.72 * drop; armL.rotation.x = -0.58 * drop;
+          if (head) { head.rotation.x = 0.5 * k; head.rotation.z = 0.35 * k * Math.sign(Math.sin(this.seed)); }
+        }
         if (hh) hh.rotation.x = 0.6 * k;
       }
       if ((this.spec.weapon === 'swordbow' || this.spec.horseMelee) && this.citadelBlade) this.poseSwordbow(false);
@@ -2690,7 +2727,8 @@ export class Figure {
       if (!this.preparing && !this.contactFrame && this.move) {
         const len = this.moveLength(this.move) / this.tempo;
         // after the blow lands: follow through and recover at the striker's own pace, not in a blink
-        this.t += this.isAttackMove(this.move) && this.attackGap > 0 && this.t >= .48 * len ? dt * (.52 * len) / this.recoveryFor(this.move) : dt;
+        const held = this.biteT > 0 ? 0.15 : 1; this.biteT = Math.max(0, this.biteT - dt);
+        this.t += held * (this.isAttackMove(this.move) && this.attackGap > 0 && this.t >= .48 * len ? dt * (.52 * len) / this.recoveryFor(this.move) : dt);
         if (this.couch && this.move === 'lanceCouch') this.t = Math.min(this.t, 0.4 * len); // held down behind the lance for the whole ride
       }
       this.contactFrame = false;
@@ -2987,14 +3025,14 @@ export class Figure {
           break;
         }
         case 'hit': {
-          const recoil = 1 - ease(k);
-          body.rotation.x -= (this.move === 'hit' ? 0.24 : 0) * recoil;
-          body.rotation.z += this.hitSide * 0.22 * recoil + 0.08 * recoil * Math.sin(this.seed);
+          const recoil = k < 0.25 ? ease(k / 0.25) : 1 - ease((k - 0.25) / 0.75), d = this.hitDir; // it gives, then gathers itself
+          body.rotation.x += d.z * 0.1 * recoil;
+          body.rotation.z -= d.x * 0.1 * recoil;
           body.rotation.y += this.hitSide * 0.12 * recoil;
-          sy *= 1 - 0.025 * recoil;
+          body.position.y -= 0.02 * recoil;
           armR.rotation.z -= this.hitSide * 0.16 * recoil;
           armL.rotation.z += this.hitSide * 0.12 * recoil;
-          if (head) { head.rotation.x -= 0.3 * recoil; head.rotation.z += this.hitSide * 0.2 * recoil; }
+          if (head) { head.rotation.x += d.z * 0.12 * recoil; head.rotation.z -= d.x * 0.1 * recoil; }
           if (hh) hh.rotation.x -= 0.35 * recoil;
           break;
         }
@@ -3084,6 +3122,17 @@ export class Figure {
       }
       if (k >= 1 || (this.retreatingPose && k <= 0)) { this.move = null; this.preparing = this.retreatingPose = false; }
     }
+    const w = this.sway;
+    { // what hangs from the body comes after it
+      const ax = THREE.MathUtils.clamp(w.vz * 0.05, -0.3, 0.3), az = THREE.MathUtils.clamp(-w.vx * 0.05, -0.3, 0.3);
+      armR.rotation.x += ax; armL.rotation.x += ax; armR.rotation.z += az; armL.rotation.z += az;
+    }
+    if (this.step >= 0) { // a heavy blow: a foot goes out the way it was pushed, the other after it
+      this.step += dt;
+      const d = this.hitDir;
+      this.legsAt.forEach(({ leg }, i) => { const q = Math.sin(Math.PI * clamp01((this.step - i * 0.12) / (SWAY.step - 0.12))); leg.rotation.x -= d.z * 0.5 * q; leg.rotation.z += d.x * 0.35 * q; });
+      if (this.step >= SWAY.step) this.step = -1;
+    }
     if (this.horse) this.horse.position.z = body.position.z - at.z * size; // the horse goes with the rider's lunge, knock and thrust
     if (!this.sculpted) {
       // A shoulder may reach a little but cannot be pulled away from the torso.
@@ -3116,7 +3165,11 @@ export class Figure {
       head.rotation.x = THREE.MathUtils.clamp(head.rotation.x, -.28, .28);
       head.rotation.z = THREE.MathUtils.clamp(head.rotation.z, -.16, .16);
     }
-    if (this.recoil > 0.004) { body.rotation.x -= this.recoil * 0.8; body.rotation.z -= this.recoil * 0.35 * this.hitSide; } // 0.244: the blow throws the upper body back and away
+    { // leaning about its feet; a rider only from the saddle up, and less
+      const k = this.horse ? 0.5 : 1;
+      body.rotation.x += w.z * k; body.rotation.z -= w.x * k;
+      if (head) { head.rotation.x -= THREE.MathUtils.clamp(w.vz * 0.035, -0.16, 0.16); head.rotation.z += THREE.MathUtils.clamp(w.vx * 0.035, -0.16, 0.16); } // the head is the last to follow
+    }
     body.scale.set(size * sxz, size * sy, size * sxz);
     if (this.pavise) this.posePavise(dt, size);
     if (this.wall || this.wallK > 0) this.poseWall(dt);

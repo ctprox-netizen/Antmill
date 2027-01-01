@@ -19,3 +19,12 @@ export function unitDoubleClick(first: UnitClick | null, second: UnitClick): boo
 }
 /** A right click that follows a drawn line at once, where the line ended, is the button bouncing, not a new order. */
 export const lineBounce = (end: { x: number; y: number; at: number }, x: number, y: number, now: number) => now - end.at < 220 && Math.hypot(x - end.x, y - end.y) < 40;
+
+/** 땅 우클릭: 'fight' goes fighting what it meets (twice quickly: goes regardless); 'move' goes regardless, as in StarCraft (A to fight on the way). */
+export type GroundClick = 'fight' | 'move';
+export const groundClickOf = (v: string | null): GroundClick => (v === 'move' ? 'move' : 'fight');
+/** Does this order on the ground fight on the way? An aimed order (A, M) says so itself. In 'move', two quick clicks fight too, but not in the app. */
+export function groundFights(style: GroundClick, doubled: boolean, aimed?: 'attack' | 'move', app = false) {
+  if (aimed) return aimed === 'attack';
+  return style === 'fight' ? !doubled : doubled && !app;
+}

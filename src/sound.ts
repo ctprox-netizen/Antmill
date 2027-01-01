@@ -2,9 +2,11 @@
 // The menus' are short recorded clicks and knocks (public/assets/sfx), loaded once the first tap wakes the audio.
 // The browser only lets sound start after a tap or key, so the audio context waits for the first one.
 import type { BattleEvent, Battle } from './battle.ts';
-import { UNITS, type Realm } from './data.ts';
+import { foeKinds, UNITS, type Realm, type UnitKind } from './data.ts';
 import { weaponOf } from './figure.ts';
 
+/** The dead fall to bones; men fall as men. */
+const DEAD = new Set<UnitKind>(foeKinds('dead'));
 const KEY = 'isles-mute';
 const VOL_KEY = 'isles-vol';
 /** Settings volumes: master, title music, regional map music, UI and battle. 0 to 1. */
@@ -47,7 +49,11 @@ export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | '
 const UI_SOUNDS: UiSound[] = ['click', 'open', 'close', 'ok', 'cancel', 'error', 'tab', 'item'];
 const UI_VOL = 0.8; // the clips are evened to one quiet level; this keeps them under the battle
 /** The battle's recorded sounds and how many takes of each (b-<name><n>.mp3): one take is picked at random each time. */
-const BATTLE: Record<string, number> = { sword: 2, spear: 3, great: 3, bow: 1, throw: 2, gallop: 1, cry: 3 };
+const BATTLE: Record<string, number> = { sword: 6, spear: 5, great: 6, bow: 3, xbow: 5, throw: 4, hit: 6, heavy: 6, block: 6, break: 3, fall: 6, gallop: 3, cry: 3 };
+/** The takes that say a blow went home: they have their own share of BUSY, so a cloud of swings never silences them. */
+const STRUCK = new Set(['hit', 'heavy', 'block', 'break', 'fall']);
+/** How loud each is played (the takes are evened to one level, three times the older war cries'). */
+const TAKE_VOL = { swing: 0.28, shot: 0.3, bolt: 0.2, hit: 0.34, heavy: 0.5, block: 0.32, break: 0.5, fall: 0.36, charge: 0.34, hooves: 0.13 };
 /** 진형 명령 음성 (v-form-<formation>.mp3): one voice at a time, the same line not again till it has finished. */
 const VOICE_FORMS = ['base', 'square'] as const;
 const VOICE_VOL = 0.9, VOICE_GAP = 0.15; // the clips are evened to one level a little over the battle; a short rest after each
@@ -75,7 +81,7 @@ export class Sound {
   private takes = new Map<string, AudioBuffer[]>();
   private voices = new Map<string, AudioBuffer>();
   private voice: { src: AudioBufferSourceNode; name: string; until: number } | null = null;
-  private playing = 0; // recorded battle sounds sounding now: never more than BUSY at once
+  private playing = [0, 0]; // recorded swings and shots, and blows, sounding now: never more than BUSY of either at once
   /** When a menu sound last played (ms): the catch-all press sound keeps quiet when a more particular one has just played. */
   uiAt = -1;
   muted = localStorage.getItem(KEY) === '1';
@@ -129,14 +135,15 @@ export class Sound {
   private take(name: string, vol: number, spread = 0.08) {
     const list = this.takes.get(name);
     if (!list?.length) return false;
-    if ((name !== 'cry' && this.playing >= BUSY) || !this.ready(`take-${name}`, TAKE_GAP)) return true; // held back, but not to be stood in for by the made-up one
+    const lane = STRUCK.has(name) ? 1 : 0;
+    if ((name !== 'cry' && this.playing[lane] >= BUSY) || !this.ready(`take-${name}`, TAKE_GAP)) return true; // held back, but not to be stood in for by the made-up one
     const c = this.ctx!, src = c.createBufferSource(), g = c.createGain();
     src.buffer = list[Math.floor(Math.random() * list.length)];
     src.playbackRate.value = 1 + (Math.random() * 2 - 1) * spread;
     g.gain.value = vol;
     src.connect(g).connect(this.bus.battle!);
-    this.playing++;
-    src.onended = () => { this.playing--; };
+    this.playing[lane]++;
+    src.onended = () => { this.playing[lane]--; };
     src.start();
     return true;
   }
@@ -352,7 +359,7 @@ export class Sound {
   swing(heavy = false, weapon = '') {
     if (!this.ready('swing', 0.15)) return;
     const name = heavy || GREAT.has(weapon) ? 'great' : THRUST.has(weapon) ? 'spear' : 'sword';
-    if (!this.take(name, 0.9)) this.hiss(heavy ? 0.32 : 0.18, heavy ? 500 : 1400, 1.2, heavy ? 0.35 : 0.18, 'bandpass', heavy ? 180 : 600);
+    if (!this.take(name, TAKE_VOL.swing)) this.hiss(heavy ? 0.32 : 0.18, heavy ? 500 : 1400, 1.2, heavy ? 0.35 : 0.18, 'bandpass', heavy ? 180 : 600);
   }
   /** 함포 사격: a far gun's thump, then the shot landing: a deep crack and earth thrown up */
   cannon() {
@@ -367,19 +374,23 @@ export class Sound {
   /** 묘지 정화: the dread deepens — the funeral bell, lower */
   dread() { this.bell(82, 0.2, 3.6); this.hiss(2.2, 220, 0.7, 0.06, 'lowpass', 90, 0.1); }
   hit(heavy = false) {
-    if (!this.ready('hit', 0.05)) return;
+    if (!this.ready('hit', 0.05) || this.take(heavy ? 'heavy' : 'hit', heavy ? TAKE_VOL.heavy : TAKE_VOL.hit)) return;
     this.hiss(heavy ? 0.18 : 0.09, heavy ? 300 : 900, 0.8, heavy ? 0.45 : 0.22, 'lowpass');
     if (heavy) this.tone('triangle', 160, 60, 0.18, 0.25);
   }
   shoot(crossbow = false, weapon = '') {
     if (!this.ready('shoot', 0.15)) return;
-    if (BOWS.has(weapon) && this.take('bow', 0.9)) return;
-    if (THROWN.has(weapon) && this.take('throw', 0.9)) return;
+    if (BOWS.has(weapon) && this.take('bow', TAKE_VOL.shot)) return;
+    if (crossbow && this.take('xbow', TAKE_VOL.bolt)) return;
+    if (THROWN.has(weapon) && this.take('throw', TAKE_VOL.shot)) return;
     this.tone('triangle', crossbow ? 420 : 300, crossbow ? 200 : 160, crossbow ? 0.08 : 0.12, 0.18); // the string
     this.hiss(0.22, 3000, 1, 0.08, 'bandpass', 1200, 0.02); // the shaft through the air
   }
+  /** A blow caught on a shield. */
+  block() { if (this.ready('block', 0.08)) this.take('block', TAKE_VOL.block); }
   bones() { if (this.ready('bones', 0.08)) for (let i = 0; i < 3; i++) this.hiss(0.05, 2200 + Math.random() * 1500, 6, 0.16, 'bandpass', undefined, i * 0.045); }
-  fallAlly() { if (this.ready('fall', 0.1)) this.hiss(0.3, 250, 0.7, 0.3, 'lowpass', 90); }
+  /** A man down, ours or theirs. */
+  fallMan() { if (this.ready('fall', 0.1) && !this.take('fall', TAKE_VOL.fall)) this.hiss(0.3, 250, 0.7, 0.3, 'lowpass', 90); }
   rise() { if (this.ready('rise', 0.4)) this.hiss(0.6, 200, 0.5, 0.2, 'lowpass', 600); }
   drum() { if (this.ready('drum', 1)) for (let i = 0; i < 3; i++) this.tone('sine', 90, 45, 0.35, 0.5, i * 0.42); }
   /** 황금사자: a bright fanfare as the knights ride in */
@@ -425,13 +436,13 @@ export class Sound {
   horn() { if (this.ready('horn', 1)) { this.tone('sawtooth', 110, 104, 1.6, 0.16, 0, 1.5); this.tone('sawtooth', 165, 156, 1.6, 0.08, 0.02, 1.5); } }
   sweep() { if (this.ready('sweep', 0.3)) { this.hiss(0.45, 700, 1, 0.5, 'bandpass', 150); this.tone('triangle', 120, 50, 0.3, 0.3, 0.1); } }
   windup() { if (this.ready('windup', 0.3)) this.hiss(0.8, 200, 2, 0.12, 'bandpass', 900); }
-  gallop() { if (this.ready('gallop', 0.5) && !this.take('gallop', 1, 0.04)) for (let i = 0; i < 6; i++) this.tone('sine', 120, 60, 0.08, 0.3, i * 0.13); }
+  gallop() { if (this.ready('gallop', 0.5) && !this.take('gallop', TAKE_VOL.charge, 0.04)) for (let i = 0; i < 6; i++) this.tone('sine', 120, 60, 0.08, 0.3, i * 0.13); }
   /** 말발굽: while any rider is on the move, the recorded hoofbeats roll under the fight, quieter than a charge. */
   hooves(b: Battle) {
     if (!this.ctx || this.muted) return;
     const clip = this.takes.get('gallop')?.[0];
     if (!clip || !b.units.some((u) => !u.fallen && UNITS[u.kind].mounted && b.t - (u.movedAt ?? -9) < 0.2)) return;
-    if (this.ready('hooves', clip.duration * 0.92)) this.take('gallop', 0.35, 0.06);
+    if (this.ready('hooves', clip.duration * 0.92)) this.take('gallop', TAKE_VOL.hooves, 0.06);
   }
   /** A war cry as a formation is taken: one of three, at random. */
   /** A formation called out: its own voice line if there is one, else the war cry. A line still sounding is not cut off by the same line again; another line takes its place. */
@@ -451,7 +462,7 @@ export class Sound {
   cry() { this.uiAt = performance.now(); if (this.ready('cry', 1.2)) this.take('cry', 0.7, 0.03); }
   clank() { if (this.ready('clank', 0.2)) { this.tone('square', 900, 700, 0.12, 0.08); this.tone('triangle', 1300, 1100, 0.2, 0.08, 0.01); } }
   /** 방패 체력: one shield's boards giving way (shorter and lighter than a boss's rage). */
-  splinter() { if (this.ready('splinter', 0.25)) { this.hiss(0.16, 900, 0.7, 0.3, 'bandpass', 260); this.clank(); } }
+  splinter() { if (this.ready('splinter', 0.25) && !this.take('break', TAKE_VOL.break)) { this.hiss(0.16, 900, 0.7, 0.3, 'bandpass', 260); this.clank(); } }
   shatter() { if (this.ready('shatter', 0.5)) { this.hiss(0.4, 400, 0.6, 0.45, 'lowpass', 120); this.bones(); } }
   perk() { if (this.ready('perk', 0.3)) this.tone('triangle', 660, 880, 0.15, 0.1); }
   /** A sealed find opening: a rattle, then a rising shimmer, brighter for a better find. */
@@ -469,7 +480,8 @@ export class Sound {
       case 'attack': this.swing(!!u && (u.kind === 'general' || !!UNITS[u.kind].cleave), u ? (UNITS[u.kind].origin === 'citadel' ? 'greatsword' : weaponOf(u.kind)) : ''); break;
       case 'shoot': this.shoot(!!u && XBOWS.has(u.kind), u ? weaponOf(u.kind) : ''); break;
       case 'hit': this.hit(e.dmg >= 20 && !e.ranged); break;
-      case 'fall': if (u?.side === 'enemy') this.bones(); else this.fallAlly(); break;
+      case 'fall': if (u && DEAD.has(u.kind)) this.bones(); else this.fallMan(); break;
+      case 'miss': { const by = b.units.find((x) => x.id === e.by); if (u && by && UNITS[u.kind].shield && !u.shattered && !UNITS[by.kind].ranged && Math.hypot(by.x - u.x, by.z - u.z) < 2.6) this.block(); break; } // caught on the shield
       case 'rise': if (u?.landAt !== undefined) break; // 상륙: no earth hissing loose
         if (b.realm === 'white') this.marchDrum(); else if (b.realm === 'lion') this.trumpet(); else if (b.realm === 'wolf') this.gallop();
         else if (b.realm === 'bandits') this.banditWhistle(); else if (b.realm === 'south') this.desertBells(); else if (b.realm === 'west') this.ironMarch(); else if (b.realm === 'dead') this.deadRise(); else this.rise(); break; // each host its own entrance

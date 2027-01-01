@@ -12,7 +12,7 @@ import { throneFor, throneHost, startThroneBattle, stepThroneBattle, throneStatu
 import { convoyFor, convoyHost, convoyCarts, convoyProgress, startConvoyBattle, stepConvoyBattle } from './chapter4Convoy.ts';
 import { clashFor, clashHost, startClashBattle, stepClashBattle, armyAlong, legionPeople, COMMANDER_NAME } from './chapter4Clash.ts';
 import { PATCH_NOTES } from './patchnotes';
-import { foeBreak, foeRuleBane, CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, RELIC_POOL, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
+import { foeBreak, foeKinds, foeRuleBane, CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, RELIC_POOL, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
   commanderOf, startHeroes, HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
@@ -54,7 +54,7 @@ import { playStory } from './story.ts';
 import { escapeHost, escapeIsland, escapeMap, escapeMapHint, escapeRoute, type EscapeBattle } from './escapeTutorial.ts';
 import { guidePoint, guideTarget, TutorialPointer, type GuideGesture } from './tutorialPointer.ts';
 import { sail, type Isle } from './voyage.ts';
-import { lineBounce, mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
+import { groundClickOf, groundFights, type GroundClick, lineBounce, mouseReleaseAction, primaryPress, unitDoubleClick, type UnitClick } from './battleInput.ts';
 import { wholeMapViewBox, visibleRoutePaths } from './mapLayout.ts';
 import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction, noteDismissal, readHistory, type Member } from './runHistory.ts';
 import { showRunHistory } from './runHistoryView.ts';
@@ -831,6 +831,17 @@ for (const b of $('cursor-size-pick').querySelectorAll<HTMLElement>('button')) b
   try { localStorage.setItem('isles-cursor-size', String(size)); } catch { /* this visit only */ }
   applyCursorSize(size); cursorSizePick();
 };
+let groundClick: GroundClick = groundClickOf(localStorage.getItem('isles-ground-click')); // 땅 우클릭
+const groundPick = () => {
+  for (const b of $('ground-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.ground === groundClick));
+  for (const n of document.querySelectorAll<HTMLElement>('[data-ground-help]')) n.hidden = n.dataset.groundHelp !== groundClick;
+};
+for (const b of $('ground-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
+  groundClick = groundClickOf(b.dataset.ground ?? null);
+  try { localStorage.setItem('isles-ground-click', groundClick); } catch { /* this visit only */ }
+  groundPick();
+};
+groundPick();
 const glowPick = () => { for (const b of $('glow-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String((b.dataset.glow === 'on') === HIT_GLOW.on)); };
 for (const b of $('glow-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
   HIT_GLOW.on = b.dataset.glow === 'on';
@@ -1027,7 +1038,7 @@ let settingsPaused = false;
 function openSettings() {
   saveInfo();
   if (!$('settings').hidden) return;
-  handPick(); minimapPick(); cursorSizePick(); glowPick(); winPick(); alwaysConfineInput.checked = alwaysConfine;
+  handPick(); minimapPick(); cursorSizePick(); groundPick(); glowPick(); winPick(); alwaysConfineInput.checked = alwaysConfine;
   keyCapture = null; renderKeyBinds();
   renderDeveloperSetting();
   settingsPaused = paused;
@@ -1407,7 +1418,7 @@ const codexSeen = <T extends Record<string, number>>(seen: T, all: readonly stri
 /** 적 세력 플레이어블 shown at all: 승천 3 won once (or 개발자 모드); before it nothing tells of it. */
 const foesShown = () => developerUnlocked || foeSlots(clearedLevel()) > 0;
 let foeAsAlly = false; // 적군 병종: the same realm's button pressed again shows its host as the army would raise it (적 세력 플레이어블)
-const treeKinds = (r: Realm): UnitKind[] => { const t = FOE_TREES[r]; return [t.zero, t.root, ...t.lines.flat(), ...t.specials, t.boss]; };
+const treeKinds = foeKinds;
 const DEAD: UnitKind[] = treeKinds('dead');
 const RAIDERS: UnitKind[] = treeKinds('north');
 /** Every foe kind. */
@@ -6283,7 +6294,7 @@ canvas.addEventListener('pointerup', (e) => {
         lineCommand(p.sx, p.sy, e.clientX, e.clientY, later); lineEnd = { x: e.clientX, y: e.clientY, at: e.timeStamp };
         break;
       case 'command':
-        if (fighting && view.selected.size && !lineBounce(lineEnd, e.clientX, e.clientY, e.timeStamp)) command(e.clientX, e.clientY, undefined, later);
+        if (fighting && view.selected.size && !lineBounce(lineEnd, e.clientX, e.clientY, e.timeStamp)) command(e.clientX, e.clientY, undefined, later, e.timeStamp);
         break;
       case 'box': boxSelect(p.sx, p.sy, e.clientX, e.clientY, later); break;
       case 'select': selectAt(e.clientX, e.clientY, later ? 'toggle' : same ? 'kind' : 'one'); break;
@@ -6367,13 +6378,12 @@ function foeAt(x: number, y: number, reach = coarse ? 40 : 26) {
   return foe;
 }
 
-/** Order the selection to a screen point: attack the foe there, else walk there, hitting only what is in reach on the way.
- *  The same spot again straight away makes it an 어택 땅: they stop to fight what they meet, then walk on. False if it is off the island. */
+/** Order the selection to a screen point: attack the foe there, else go there, fighting on the way or not as 설정의 땅 우클릭 says
+ *  (`groundFights`). The same spot again straight away is the other kind. False if it is off the island. */
 let lastGround = { x: 0, y: 0, t: -1e9 };
 type Aim = 'attack' | 'move';
-// Two quick orders on the same spot make the second one 공격 이동; the Windows app leaves that to the A key alone
 const inApp = '__TAURI_INTERNALS__' in window;
-function command(x: number, y: number, mode?: Aim, later = false) {
+function command(x: number, y: number, mode?: Aim, later = false, now = performance.now()) { // now: when it was pressed, not when a slow frame got to it
   const foe = mode === 'move' ? null : foeAt(x, y);
   if (later) { // Shift: 명령 예약 — taken up once what they are doing now is done
     const ids = [...view.selected];
@@ -6381,8 +6391,8 @@ function command(x: number, y: number, mode?: Aim, later = false) {
     else {
       const hit = view.pick(x, y);
       if (!hit) return false;
-      queueOrder(battle, ids, { kind: mode === 'attack' ? 'amove' : 'move', at: hit });
-      view.showMarker(hit.x, hit.z, undefined, mode !== 'attack', terrainNote(hit.x, hit.z));
+      queueOrder(battle, ids, { kind: groundFights(groundClick, false, mode, inApp) ? 'amove' : 'move', at: hit });
+      view.showMarker(hit.x, hit.z, undefined, !groundFights(groundClick, false, mode, inApp), terrainNote(hit.x, hit.z));
     }
     lastGround.t = -1e9;
     ripple(x, y, foe ? 'foe' : 'later');
@@ -6394,8 +6404,9 @@ function command(x: number, y: number, mode?: Aim, later = false) {
     const hit = view.pick(x, y);
     if (!hit) return false;
     clearQueue(battle, [...view.selected]);
-    const now = performance.now(), fight = mode === 'attack' || (!mode && !inApp && now - lastGround.t < 350 && Math.hypot(x - lastGround.x, y - lastGround.y) < 40);
-    lastGround = fight || mode ? { x, y, t: -1e9 } : { x, y, t: now };
+    const again = !mode && now - lastGround.t < 350 && Math.hypot(x - lastGround.x, y - lastGround.y) < 40;
+    const fight = groundFights(groundClick, again, mode, inApp);
+    lastGround = mode || (again && groundClick === 'move') ? { x, y, t: -1e9 } : { x, y, t: now }; // clicked on and on: it stays 강제 이동
     order(battle, [...view.selected], hit, false, fight);
     view.showMarker(hit.x, hit.z, undefined, !fight, terrainNote(hit.x, hit.z));
     view.showOrderPath();
@@ -6978,7 +6989,7 @@ function frame(now: number) {
     if (bossCine) { $('hud').classList.add('cinematic'); document.body.classList.add('boss-cine'); document.body.append(bossSkip); }
     else { document.body.classList.remove('boss-cine'); bossSkip.remove(); if (!landingPlaying && !marchPlaying && !tourPlaying) $('hud').classList.remove('cinematic'); }
   }
-  const scale = (!fighting || paused || escapeHold || view.showing ? 0 : boxing || dragging ? BATTLE.slowMo : 1) * BATTLE.tempo * held * view.finisherScale; // 보스 입장: the fight holds still
+  const scale = (!fighting || paused || escapeHold || view.showing ? 0 : dragging ? BATTLE.slowMo : 1) * BATTLE.tempo * held * view.finisherScale; // 보스 입장: the fight holds still
   if (demo) { // the title screen's battle: no toasts or results; a fresh one a little after it ends
     step(battle, real * BATTLE.tempo * held);
     view.orbit(real * 0.12);

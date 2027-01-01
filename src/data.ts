@@ -2343,3 +2343,6 @@ export const baseOf = (k: UnitKind): UnitKind => UNITS[k]?.base ?? k;
     u.hp = Math.round(u.hp * m); u.dmg = Math.max(1, Math.round(u.dmg * m * 2) / 2);
   }
 }
+
+/** Every kind a foe realm fields, its boss with them. */
+export const foeKinds = (r: Realm): UnitKind[] => { const t = FOE_TREES[r]; return [t.zero, t.root, ...t.lines.flat(), ...t.specials, t.boss]; };

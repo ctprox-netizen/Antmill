@@ -5,7 +5,7 @@ import { boltFor } from './boltQueue.ts';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { TRAIT_FX, ISLE_MOVES, isIsleBoss, type WoundId, BATTLE, CLASH, STREET, THRONE, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
+import { TRAIT_FX, ISLE_MOVES, isIsleBoss, type WoundId, BATTLE, foeKinds, MASS, CLASH, STREET, THRONE, DIRECT_FIRE, CROSSBOW_SHOTS, GENERAL, bossKit, BOSS_SAY, BOSS_OWN, BOSS_EPITHET, GOAL, MODE, PERKS, RAID, REALMS, UNITS, type Realm, type UnitKind } from './data.ts';
 import { Figure, setUnitModel } from './figure.ts';
 import { coastFor } from './chapter4Enemies.ts';
 import { convoyFor, type Chapter4Convoy } from './chapter4Convoy.ts';
@@ -84,7 +84,8 @@ interface UnitView {
   groundSample?: { x: number; z: number; tile: Tile; height: number }; // static terrain, reused when standing still
   speed: number; // smoothed ground speed, so a shove doesn't flick the run animation on and off
   running: boolean;
-  lastBlow?: 'horse' | 'shot' | 'thrust' | 'cut'; // 0.244: what last struck it, for how it falls
+  glide?: { vx: number; vz: number; x: number; z: number }; // the drawn figure's own speed, and where it was last drawn: it gathers way and loses it
+  blow?: { x: number; z: number; force: number }; // which way the last blow sent it (world), and how hard, for how it falls
   fallV?: number; // falling speed, when it went over an edge
   drop?: { t: number; yaw: number; up: number }; // 굴러떨어짐: time since it went over, the way it faces (its back to the fall), how far it has got up
   body?: Body; // thrown by the killing blow: flies, bounces, rolls to a stop, lies a while, then goes
@@ -105,9 +106,13 @@ const SELECTED = new THREE.Color('#ffd45c');
 const DANGER_RING = new THREE.Color('#ff8a2a'); // 위험 병사
 /** 히트스톱 (seconds): a crushing blow, a body sent flying this far; and the least gap between two holds. */
 /** A thrown body: gravity, how much of a bounce comes back, how fast rolling dies away on the ground; when it falls apart, sinks and goes (seconds at rest). */
-const BODY = { g: 14, bounce: 0.35, roll: 3.2, crumbleAt: 1.2, sinkAt: 3.5, goneAt: 5, sinkDepth: 0.45 };
+const BODY = { g: 14, bounce: 0.35, roll: 3.2, slide: 5, crumbleAt: 1.2, sinkAt: 3.5, goneAt: 5, sinkDepth: 0.45 };
 interface Body { pos: THREE.Vector3; vel: THREE.Vector3; ang: THREE.Vector3; rest: number; homer: boolean; crumbled: boolean; corners: THREE.Vector3[] }
 // Keep the impact readable without repeatedly freezing the whole battle.
+/** How the drawn figure follows the unit: how closely, how far its speeding up and slowing down leans it, and the most it leans. */
+const GLIDE = { w: 21, lean: 0.009, most: 0.13 };
+/** The dead fall to bones; men fall as men. */
+const BONES = new Set<UnitKind>(foeKinds('dead'));
 const HITSTOP = { heavy: 0.025, kill: 0.045, homer: 0.065, killFly: 1.2, gap: 0.65 };
 
 const BIG_BARS = matchMedia('(min-width:1100px) and (min-height:650px) and (pointer:fine)');
@@ -1782,7 +1787,18 @@ diffuseColor *= texture2D(map, wuv);
         const go = Math.min(far, dt * (u.side === 'enemy' ? DASH.pulled : DASH.rush) * Math.max(1, far / 4));
         v.sx += ((u.x - v.sx) / far) * go; v.sz += ((u.z - v.sz) / far) * go;
       } else {
-        v.dashing = false; const k = Math.min(1, dt * 12); v.sx += (u.x - v.sx) * k; v.sz += (u.z - v.sz) * k; }
+        v.dashing = false;
+        const m = v.glide ??= { vx: 0, vz: 0, x: v.sx, z: v.sz };
+        if (m.x !== v.sx || m.z !== v.sz) m.vx = m.vz = 0; // set down by something else since
+        if (dt > 0) { // a start and a stop take a moment, and lean the body
+          const e = Math.exp(-GLIDE.w * dt), px = v.sx - u.x, pz = v.sz - u.z, tx = (m.vx + GLIDE.w * px) * dt, tz = (m.vz + GLIDE.w * pz) * dt;
+          const vx = (m.vx - GLIDE.w * tx) * e, vz = (m.vz - GLIDE.w * tz) * e;
+          const lean = this.inFrame(v, (vx - m.vx) / dt, (vz - m.vz) / dt), l = Math.hypot(lean.x, lean.z) * GLIDE.lean, f = l > GLIDE.most ? GLIDE.most / l : 1;
+          v.fig.drive.x = lean.x * GLIDE.lean * f; v.fig.drive.z = lean.z * GLIDE.lean * f;
+          m.vx = vx; m.vz = vz; v.sx = u.x + (px + tx) * e; v.sz = u.z + (pz + tz) * e;
+        }
+        m.x = v.sx; m.z = v.sz;
+      }
       const sh = this.entry?.id === u.id ? this.entry : null;
       if (sh) { // 보스 입장: it walks the last steps in while all else holds still
         const k = THREE.MathUtils.smoothstep((sh.t - 0.25) / 1.9, 0, 1);
@@ -2638,16 +2654,18 @@ diffuseColor *= texture2D(map, wuv);
   }
 
 
+  /** A direction on the ground as the figure itself has it (z ahead). */
+  private inFrame(v: UnitView, x: number, z: number) { const c = Math.cos(v.root.rotation.y), s = Math.sin(v.root.rotation.y); return { x: x * c - z * s, z: x * s + z * c }; }
   /** Throw a fallen body away from where its killer stood: a random share of `fly` in the air, the rest rolling, a random spin. */
   private throwBody(v: UnitView, fly: number, homer: boolean) {
     const u = v.unit, R = Math.random;
     const dir = new THREE.Vector3(u.x - v.root.position.x, 0, u.z - v.root.position.z); // the battle has already moved it to where it lands
     if (dir.lengthSq() < 0.0025) dir.set(-Math.sin(u.facing), 0, -Math.cos(u.facing)); // straight back from its foe
-    dir.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), (R() - 0.5) * 0.6);
+    dir.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), (R() - 0.5) * (homer ? 0.6 : 0.25));
     const dist = fly * (0.6 + 0.8 * R());
-    const vy = homer ? 6.5 + 2 * R() : 1.6 + 1.1 * Math.min(fly, 2) * (0.7 + 0.6 * R());
-    const air = (2 * vy) / BODY.g, vh = (dist * 0.7) / air;
-    const ang = new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).normalize().multiplyScalar(homer ? 10 + 6 * R() : 2 + 2.5 * Math.min(fly, 2) * R());
+    const vy = homer ? 6.5 + 2 * R() : 0.7 + 0.5 * Math.min(fly, 2); // an ordinary blow barely lifts it: knocked off its feet and along the ground
+    const air = (2 * vy) / BODY.g, vh = homer ? (dist * 0.7) / air : Math.min(6, dist / (air + 1 / BODY.slide));
+    const ang = homer ? new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).normalize().multiplyScalar(10 + 6 * R()) : new THREE.Vector3(0, (R() - 0.5) * 3, 0); // the figure itself topples; the throw only slews it round
     // its corners, upright, about its feet: whichever way it turns, the lowest of them is what meets the ground
     const q = v.root.quaternion.clone(), at = v.root.position.clone();
     v.root.quaternion.identity(); v.root.position.set(0, 0, 0); v.root.updateMatrixWorld(true);
@@ -2683,14 +2701,14 @@ diffuseColor *= texture2D(map, wuv);
         p.pos.y = g;
         if (p.vel.y < -1.5) { // a bounce: it loses most of its height and some of its run and spin
           if (p.vel.y < -4) this.burst(p.pos.clone().setY(g + 0.1), p.homer ? '#ede6d6' : '#cdbf9a', p.homer ? 8 : 4, 1.4, null, 0.08, 0.8, g);
-          p.vel.y = -p.vel.y * BODY.bounce; p.vel.x *= 0.7; p.vel.z *= 0.7; p.ang.multiplyScalar(0.6);
+          p.vel.y = -p.vel.y * (p.homer ? BODY.bounce : 0.12); p.vel.x *= 0.7; p.vel.z *= 0.7; p.ang.multiplyScalar(0.6);
         } else { p.vel.y = 0; ground = true; }
       }
       if (ground) { // rolling: the run dies away, and the spin follows the roll
-        const k = Math.exp(-BODY.roll * h);
+        const k = Math.exp(-(p.homer ? BODY.roll : BODY.slide) * h);
         p.vel.x *= k; p.vel.z *= k;
         const roll = new THREE.Vector3(p.vel.z, 0, -p.vel.x).multiplyScalar(1 / 0.25);
-        p.ang.lerp(roll, 1 - Math.exp(-6 * h));
+        if (p.homer) p.ang.lerp(roll, 1 - Math.exp(-6 * h)); else p.ang.multiplyScalar(k); // a man slides to a stop; only one sent sailing goes head over heels
         if (Math.hypot(p.vel.x, p.vel.z) < 0.12) { p.rest = 0; break; }
       }
       const w = p.ang.length();
@@ -2821,10 +2839,12 @@ diffuseColor *= texture2D(map, wuv);
         const mounted = !!attacker && (!!attacker.charge || !!attacker.mounted || by?.kind === 'lancer');
         const heavy = !e.ranged && (e.dmg >= BATTLE.heavyHit || mounted);
         const shieldClash = !!defender.shield && !e.ranged;
-        const side = by ? (by.x - v.unit.x) * Math.cos(v.root.rotation.y) - (by.z - v.unit.z) * Math.sin(v.root.rotation.y) : 0;
-        v.fig.hurt(heavy, e.ranged, side);
-        v.lastBlow = by ? (mounted && !e.ranged ? 'horse' : e.ranged ? 'shot' : /spear|pike|lance|halberd|glaive|phalanx|Pike/i.test(by.kind) ? 'thrust' : 'cut') : undefined;
-        if (mounted && !e.ranged && by) { v.fig.shove(0.38); this.units.get(by.id)?.fig.jolt(); } // 0.244 기병 충돌: the man thrown back, the horse checked
+        const wx = by ? v.unit.x - by.x : -Math.sin(v.root.rotation.y), wz = by ? v.unit.z - by.z : -Math.cos(v.root.rotation.y);
+        const charge = mounted && !e.ranged;
+        v.fig.hurt(heavy, e.ranged, this.inFrame(v, wx, wz), (MASS[v.unit.kind] ?? 1) * (charge ? 0.6 : 1)); // 기병 충돌: a horse's weight behind it
+        v.blow = { x: wx, z: wz, force: charge ? 2.4 : heavy ? 1.6 : e.ranged ? 0.5 : 0.9 };
+        const striker = by && !e.ranged ? this.units.get(by.id) : undefined;
+        if (charge) striker?.fig.jolt(); else striker?.fig.bite(heavy ? 0.09 : 0.05);
         const at = v.root.position.clone().setY(v.y + (e.ranged ? 0.52 : 0.45));
         const away = by ? new THREE.Vector3(v.unit.x - by.x, 0, v.unit.z - by.z).normalize() : new THREE.Vector3();
         if (by) at.addScaledVector(away, -0.15);
@@ -2854,15 +2874,16 @@ diffuseColor *= texture2D(map, wuv);
         if (this.holdForBolt(e, undefined, v.unit.id, 0)) break;
         const enemy = v.unit.side === 'enemy';
         const fly = e.fly ?? 0;
-        if (v.sea) { v.fig.fall(false); break; } // into the sea: limp, no heap of bones
+        const d = v.blow ? this.inFrame(v, v.blow.x, v.blow.z) : undefined, force = v.blow?.force;
+        if (v.sea) { v.fig.fall(false, d, force); break; } // into the sea: limp, no heap of bones
         if (fly > 0.05) { // thrown: it goes down limp now and falls apart only once it has come to rest
-          v.fig.fall(false);
+          v.fig.fall(false, d, 1 + Math.min(2, fly));
           this.throwBody(v, fly, !!e.homer);
-        } else v.fig.fall(enemy, v.lastBlow === 'thrust' || v.lastBlow === 'shot' ? 'front' : v.lastBlow === 'cut' && (v.unit.id % 3 === 0) ? 'side' : 'back'); // 0.244: a thrust or an arrow folds it forward, a cut can spin it down sideways
+        } else v.fig.fall(BONES.has(v.unit.kind), d, force);
         if (e.homer) { this.hitstop(HITSTOP.homer); this.shake = Math.max(this.shake, 0.16); }
         else if (enemy && fly >= HITSTOP.killFly) { this.hitstop(HITSTOP.kill); this.shake = Math.max(this.shake, 0.08); }
         const at = v.root.position.clone().setY(v.y + 0.4);
-        if (enemy) this.burst(at, '#ede6d6', 10, 2.0, null, 0.09, 1.6, v.y); // the skeleton falls apart into bones
+        if (BONES.has(v.unit.kind)) this.burst(at, '#ede6d6', 10, 2.0, null, 0.09, 1.6, v.y); // the skeleton falls apart into bones
         else this.burst(at.setY(v.y + 0.05), '#cdbf9a', 6, 1.0, null, 0.08, 0.6, v.y);
         break;
       }
@@ -3093,7 +3114,7 @@ diffuseColor *= texture2D(map, wuv);
       case 'miss': {
         if (!v) break;
         const mby = b.units.find((u) => u.id === e.by), meleeBlow = !!mby && !UNITS[mby.kind].ranged && Math.hypot(mby.x - v.unit.x, mby.z - v.unit.z) < 2.6;
-        const blocked = meleeBlow && !!UNITS[v.unit.kind].shield && v.fig.block(); // 0.244 방패 방어: caught on the shield, with a jolt, sparks and a clang
+        const blocked = meleeBlow && !!UNITS[v.unit.kind].shield && v.fig.block(mby && this.inFrame(v, v.unit.x - mby.x, v.unit.z - mby.z)); // 0.244 방패 방어: caught on the shield, with a jolt, sparks and a clang
         if (blocked && mby) {
           const away = new THREE.Vector3(v.unit.x - mby.x, 0, v.unit.z - mby.z).normalize();
           const at = v.root.position.clone().setY(v.y + 0.45).addScaledVector(away, -0.22);
