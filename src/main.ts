@@ -60,7 +60,7 @@ import { beginHistory, syncHistory, recordAttempt, archiveHistory, historyAction
 import { showRunHistory } from './runHistoryView.ts';
 import { runSummaryCard } from './runSummary.ts';
 import { roleOf } from './roles.ts';
-import { whyLine, nextMove, newTally, type LossContext } from './battleWhy.ts';
+import { lossFacts, nextMove, newTally, type LossContext } from './battleWhy.ts';
 import { TIPS, tipsSeen, markTip, resetTips, tipsOff, setTipsOff, type TipId } from './firstTips.ts';
 import { openUnitHistory } from './unitHistory.ts';
 import { RosterDrag } from './rosterDrag.ts';
@@ -6021,21 +6021,22 @@ function finish(won: boolean) {
     // 등장 애니메이션이 가끔 첫 장면(투명)에서 멈춰 보이는 일이 있어, 끝날 시간이 지나면 최종 상태로 고정
     clearTimeout(settleTimer); settleTimer = setTimeout(() => body.classList.add('settled'), 900);
   };
-  // 전투 후 한 줄: the largest cause of our losses (or what won it), from where the damage came
   const fieldAllies = battle.units.filter((u) => u.side === 'ally');
   // 원칙 8: a loss told against this army — who fought, who waited at camp, how many came at them
   const ownField = fieldAllies.filter((u) => !u.hero && !u.legion && !u.merc), outIds = new Set(ownField.map((u) => u.armyId));
   const lossCtx: LossContext | undefined = won || !army ? undefined : { field: ownField.map((u) => u.kind), bench: army.soldiers.filter((s) => !outIds.has(s.id)).map((s) => s.kind),
     ours: fieldAllies.filter((u) => !u.legion).length, foes: battle.units.filter((u) => u.side === 'enemy').length };
   const goalLost = !!(battle.shrine && battle.shrine.hp <= 0), lostShare = fieldAllies.length ? fieldAllies.filter((u) => u.fallen).length / fieldAllies.length : 0;
-  const why = won ? null : whyLine(battle.tally ?? newTally(), lostShare, goalLost, lossCtx); // a loss alone is explained; a win tells only what came of it
-  const nextLine = lossCtx && !(goalLost && lostShare < 0.5) ? nextMove(battle.tally ?? newTally(), lossCtx) : null;
-  const whyEl: HTMLElement[] = [...(why ? [el('p', { className: `why ${why.tone}` }, el('b', {}, '패배 분석'), el('span', {}, why.text))] : []),
-    ...(nextLine ? [el('p', { className: 'why next' }, el('b', {}, '다음 대응'), el('span', {}, nextLine))] : [])];
+  // a loss alone is explained, in figures; the objective lost with the army standing is its own answer
+  const tally = battle.tally ?? newTally(), goalOnly = goalLost && lostShare < 0.5;
+  const facts = lossCtx && !goalOnly ? lossFacts(tally, lossCtx) : [], nextLine = won ? null : goalOnly ? '지킬 곳 가까이에 병력 두기' : lossCtx ? nextMove(tally, lossCtx) : null;
+  const whyEl: HTMLElement[] = [...(facts.length ? [el('div', { className: 'loss-facts' }, ...facts.map((f) => el('div', {},
+      ...(f.foe ? [el('img', { src: portrait(f.foe), alt: '' })] : []), el('b', {}, f.n), el('small', {}, f.label))))] : []),
+    ...(nextLine ? [el('p', { className: 'loss-next' }, el('b', {}, '다음엔'), nextLine)] : [])];
   const tabbed = (head: string, ...kids: Node[]) => page(head, ...damageTabs(battle, kids)); // 결과 · 가한 피해 · 받은 피해
   steps.push(() => {
     if (!won) return tabbed(battle.shrine && battle.shrine.hp <= 0 ? (battle.mode === 'escort' ? '수레 파괴' : '성당 함락') : '패배',
-      el('p', { className: 'lost' }, runOver ? '재도전을 모두 썼습니다. 원정이 여기서 끝났습니다.' : beforeFight ? `병력은 싸움 전 그대로 남는다${retriesLeft(army) < Infinity ? ` · 재도전 1회 사용, 남은 재도전 ${retriesLeft(army)}회${retriesLeft(army) ? '' : ' (다음에 지면 원정 종료)'}` : ''}` : '원정이 끝났다'), ...whyEl);
+      el('p', { className: 'lost' }, runOver ? '재도전을 모두 썼습니다. 원정이 여기서 끝났습니다.' : beforeFight ? `병력 손실 없음${retriesLeft(army) < Infinity ? ` · 재도전 ${retriesLeft(army)}회 남음${retriesLeft(army) ? '' : ' (다음에 지면 원정 종료)'}` : ''}` : '원정이 끝났다'), ...whyEl);
     const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
     const prize = (cls: string, art: string, n: string, label: string) =>
       el('div', { className: `prize ${cls}` }, el('span', { className: 'art', innerHTML: art }), el('b', {}, n), el('small', {}, label));

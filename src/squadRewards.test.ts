@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { takeGrant, takeMen, grantable, newArmy, settle, doctrinePreview, takeDoctrine, lootOffer, takeLoot, bossDoctrineOffer } from './army.ts';
 import { addUnitAt, hurt, result, startBattle, step } from './battle.ts';
 import { makeIsland } from './island.ts';
-import { newTally, recordDamage, whyLine, nextMove } from './battleWhy.ts';
+import { newTally, recordDamage, lossFacts, nextMove } from './battleWhy.ts';
 import { RELIC_POOL, realmsForChapter, type UnitKind } from './data.ts';
 import { DOCTRINES, type DoctrineId } from './doctrine.ts';
 
@@ -94,9 +94,8 @@ test('후방 기병 피해의 시간과 피격 병종은 피해 유형과 별도
   recordDamage(t,{kind:'lancer'},'hunter',false,'rear',30,37.5);
   recordDamage(t,{kind:'conscript'},'hunter',false,'front',10,38);
   assert.equal(t.taken.cavalry,30);
-  const line=whyLine(t,1,false,ctx)!.text;
-  assert.match(line,/측후방 피해 75%.*37초/); assert.doesNotMatch(line,/둘러싸/);
-  assert.match(nextMove(t,ctx)!,/창병.*측후방/);
+  assert.deepEqual(lossFacts(t,ctx).slice(0,2).map(f=>f.n+' '+f.label),['75% 기병 피해','75% 측후방 피해']); assert.equal(t.exposure!.first,37.5);
+  assert.match(nextMove(t,ctx)!,/창병.*옆에/);
 });
 
 test('장수 장비가 남은 저장: 망토·투구는 유물로, 갈고리칼은 금화로, 병사 장비는 보관함으로', async () => {

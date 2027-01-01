@@ -1368,7 +1368,7 @@ export const NOBLE_COMPANY = { chance: 0.30, bulk: 5, bulkCost: 900, partial: 2,
 /** 중간 목표: one step of every chapter holds these three, one of each; whichever way is taken, one of them is fought. */
 export type GoalKind = 'seal' | 'hunt' | 'hold';
 export const GOALS: Record<GoalKind, { name: string; icon: string; note: string; reward: string }> = {
-  seal: { name: '무덤 봉인', icon: '✚', note: '무덤 위에 서서 모두 봉인', reward: '금 +30' },
+  seal: { name: '무덤 봉인', icon: '✚', note: '무덤 위에 서서 모두 봉인. 봉인하면 남은 적이 튀어나옴', reward: '금 +30' },
   hunt: { name: '주술사 사냥', icon: '◎', note: '창병이 지키는 숨은 주술사 3명과 남은 적 모두 처치(건드리면 적이 몰려옴). 쓰러뜨린 주술사의 무덤에선 망자가 더 나오지 않음', reward: '금 +40' },
   hold: { name: '거점 사수', icon: '♜', note: '성당을 지켜라', reward: '금 +30, 경험치 보너스' },
 };

@@ -988,6 +988,8 @@ function goalStep(b: Battle) {
     if (pace && (b.seals![i] += b.dt! * pace) >= GOAL.sealTime) {
       b.events.push({ type: 'sealed', grave: i });
       // 하나를 풀면 남은 곳의 무리가 되찾으러 몰려온다: 처음에 다 쏟아지는 대신 풀 때마다 싸움이 온다
+      // 무덤: shut, it gives up at once its share of the host still below, so standing on the graves never skips the fight
+      if (!fixed && (b.sealLeft ?? 0) > 0) sealRise(b, i, Math.ceil(b.sealLeft! / (graves.filter((_, k) => b.seals![k] < GOAL.sealTime).length + 1)));
       if (fixed && (b.sealLeft ?? 0) > 0) { b.sealSurge = true; b.nextBatch = Math.min(b.nextBatch ?? 0, b.t + GOAL.sealSurgeDelay); }
     }
   });
@@ -1006,24 +1008,26 @@ function goalStep(b: Battle) {
   const free = open.filter((i) => !held(i)), spent = (b.sealLeft ?? 0) <= 0;
   const surge = !!b.sealSurge; b.sealSurge = false;
   const from = spent ? (free.length ? [free[b.sealTurn % free.length]] : []) : free.length ? free : surge ? open : [];
-  for (const i of from) {
-    const t = graves[i], crew: Unit[] = [];
-    for (let k = 0, n = first ? GOAL.sealFirst + (fixed ? 0 : Math.floor(b.n / 4)) : surge ? GOAL.sealSurge + Math.floor(b.n / 6) : GOAL.sealBatch; k < n; k++) {
-      if (fixed && (b.sealLeft ?? 0) <= 0) break;
-      const [kind, tier] = b.pool!.shift()!;
-      b.pool!.push([kind, tier]);
-      const u = addUnit(b, 'enemy', kind, t, false, 0, foePower(kind, tier));
-      u.tier = tier;
-      if ((b.sealLeft = (b.sealLeft ?? 0) - 1) < 0) u.summoned = true;
-      place(b, u, u.x + Math.cos(k * 2.4) * 0.4, u.z + Math.sin(k * 2.4) * 0.4);
-      u.rising = inlandRealm(b.realm) ? entryTime(b, kind) : 1.2;
-      if (inlandRealm(b.realm)) { u.entryAt=i; crew.push(u); }
-      u.facing = Math.atan2(c.x - u.x, c.z - u.z);
-      b.events.push({ type: 'rise', id: u.id });
-    }
-    if (crew.length >= 2) { const p=toWorld(t); formBand(b, 20000+(b.sealTurn??0)*10+i, crew, Math.atan2(c.x-p.x,c.z-p.z)); }
-    for(const u of crew)startLandWalk(b,u);
+  for (const i of from) sealRise(b, i, first ? GOAL.sealFirst + (fixed ? 0 : Math.floor(b.n / 4)) : surge ? GOAL.sealSurge + Math.floor(b.n / 6) : GOAL.sealBatch);
+}
+/** n of the goal island's host come up at grave i (a fixed host: no more than there are). */
+function sealRise(b: Battle, i: number, n: number) {
+  const t = b.island.graves[i], c = toWorld(b.island.camp), crew: Unit[] = [], fixed = sealHostFixed(b);
+  for (let k = 0; k < n; k++) {
+    if (fixed && (b.sealLeft ?? 0) <= 0) break;
+    const [kind, tier] = b.pool!.shift()!;
+    b.pool!.push([kind, tier]);
+    const u = addUnit(b, 'enemy', kind, t, false, 0, foePower(kind, tier));
+    u.tier = tier;
+    if ((b.sealLeft = (b.sealLeft ?? 0) - 1) < 0) u.summoned = true;
+    place(b, u, u.x + Math.cos(k * 2.4) * 0.4, u.z + Math.sin(k * 2.4) * 0.4);
+    u.rising = inlandRealm(b.realm) ? entryTime(b, kind) : 1.2;
+    if (inlandRealm(b.realm)) { u.entryAt=i; crew.push(u); }
+    u.facing = Math.atan2(c.x - u.x, c.z - u.z);
+    b.events.push({ type: 'rise', id: u.id });
   }
+  if (crew.length >= 2) { const p=toWorld(t); formBand(b, 20000+(b.sealTurn??0)*10+i, crew, Math.atan2(c.x-p.x,c.z-p.z)); }
+  for(const u of crew)startLandWalk(b,u);
 }
 
 /** Rough fighting worth of one unit: health times blows, a little more behind armour. */
