@@ -1744,7 +1744,7 @@ function autoPick(b: Battle, u: Unit): Unit | null {
   for (const o of b.units) {
     if (!alive(o) || o.side !== 'enemy' || o.rising > 0) continue;
     if (a && d2(o, a) > STANCE.anchorLeash && d2(u, o) > STANCE.selfGuard) continue;
-    if ((u.noWay?.[o.id] ?? 0) > b.t && !inReach(u, o, b)) continue; // no way to it found lately (behind a barricade, up on a wall)
+    if (outOfHorseReach(u, o) || (u.noWay?.[o.id] ?? 0) > b.t && !inReach(u, o, b)) continue; // no way to it found lately (behind a barricade, up on a wall)
     if (!n || d2(u, o) < d2(u, n)) n = o;
   }
   return n;
@@ -2747,6 +2747,7 @@ function act(b: Battle, u: Unit, dt: number) {
     else if (d2(u, r.foe) > reach(u, r.foe)) { u.foe = r.foe; moveTo(b, u, r.foe, dt * GENERAL.escortPace); return; }
     else { u.foe = r.foe; u.rushWith = undefined; }
   }
+  if (u.side === 'enemy' && u.tile.watch && offTower(b, u)) { const p = towerFoot(b, u, u.tile); if (p) { u.perch = null; u.foe = null; return moveTo(b, u, p, dt); } } // only horsemen left against it: it comes down to them
   if (towerWatch(b, u, dt)) return; // 망루 수비: the tower's wave keeps its square under it
   if (u.band !== undefined && bandMarch(b, u, dt)) return; // 북방: still in its square
   if (baseOf(u.kind) === 'shaman') callUp(b, u);
@@ -3210,7 +3211,7 @@ function look(b: Battle, u: Unit) {
   const near = st.ranged || marching ? null : hops(b, u.tile, Math.ceil(aggro / 2));
   let best: Unit | null = null, bd = Infinity;
   for (const o of b.units) {
-    if (!alive(o) || o.side === u.side || o.rising > 0) continue;
+    if (!alive(o) || o.side === u.side || o.rising > 0 || outOfHorseReach(u, o)) continue;
     const d = d2(u, o);
     const manualOnly = u.side === 'ally' && !u.target && !u.march
       && (!!u.hold || keepsRange(u) || (UNITS[u.kind].mounted && UNITS[u.kind].charge));
@@ -3230,7 +3231,7 @@ function look(b: Battle, u: Unit) {
   // Skip the target just abandoned while it remains beyond this enemy's attack reach plus a small margin.
   if (!best && u.side === 'enemy') {
     for (const o of b.units) if (alive(o) && o.side === 'ally' && (!u.roam || (o.rising <= 0 && d2(u, o) <= u.roam.sight))
-      && !(u.lostFoe === o && d2(u, o) > reach(u, o) + 1)
+      && !(u.lostFoe === o && d2(u, o) > reach(u, o) + 1) && !outOfHorseReach(u, o)
       && (!best || d2(u, o) < d2(u, best))) best = o;
   }
   // stay on the current foe unless someone else is clearly closer (the margin stops it flipping between two)
@@ -3307,6 +3308,7 @@ function perchStep(b: Battle, u: Unit, dt: number): boolean {
     u.perch = w; u.perchSince = b.t; b.perchSent = (b.perchSent ?? 0) + 1;
   }
   const w = u.perch; if (!w) return false;
+  if (offTower(b, u)) { u.perch = null; return false; } // 기병은 오르지 않는다
   const fire = b.units.find((o) => alive(o) && o.side !== u.side && inReach(u, o, b));
   if (u.tile === w) { if (!u.perchedAt) { u.perchedAt = b.t; holdTower(b, u, w); } if (fire) { u.foe = fire; strike(b, u, fire); } else u.foe = null; return true; }
   if (b.t - (u.perchSince ?? b.t) > 30) { u.perch = null; return false; }
@@ -3541,7 +3543,18 @@ function straightWay(b: Battle, u: Unit, p: { x: number; z: number }) {
  *  every PATH.recheck), so the line drawn is the line walked, bar shoving and stepping round trees. */
 /** 공성: the stone stairs down the back of the wall are the Crown's own way up to its posts; the army and the coalition go no
  *  further than the wall's walk till the gate is broken (the way into the yard is through it). */
-const barred = (b: Battle, u: Unit) => (b.clash && !b.clash.breached && u.side === 'ally' ? (t: Tile) => !!t.stair : undefined);
+const barred = (b: Battle, u: Unit) => (b.clash && !b.clash.breached && u.side === 'ally' ? (t: Tile) => !!t.stair
+  : watchOf(b) && (UNITS[u.kind].mounted || u.side === 'enemy') ? (t: Tile) => !!t.watch && offTower(b, u) : undefined);
+/** 망루: no horse goes up its ladder; nor does a foe once only lances and swords on horseback are left to come at it (they could never reach it there). */
+const offTower = (b: Battle, u: Unit) => !!UNITS[u.kind].mounted || u.side === 'enemy' && !b.units.some((o) => o.side === 'ally' && alive(o) && (!UNITS[o.kind].mounted || UNITS[o.kind].ranged));
+/** One up a watchtower, to a lance or a sword on horseback below it. */
+const outOfHorseReach = (u: Unit, o: Unit) => !!o.tile.watch && o.tile !== u.tile && !!UNITS[u.kind].mounted && !UNITS[u.kind].ranged;
+/** The open ground at a tower's foot nearest this unit: as near as one kept off its top can come to it. */
+function towerFoot(b: Battle, u: Unit, w: Tile): { x: number; z: number } | null {
+  let best: { x: number; z: number } | null = null;
+  for (const n of neighbours(w)) { const t = b.island.tiles.get(key(n)); if (!t || t.wall || t.ladder || t.h !== (w.watchBase ?? t.h)) continue; const p = toWorld(t); if (!best || d2(u, p) < d2(u, best)) best = p; }
+  return best;
+}
 export function plannedWay(b: Battle, u: Unit, to: { x: number; z: number }): { x: number; z: number }[] {
   const goal = tileAt(b, to.x, to.z);
   const me = { x: u.x, z: u.z, tile: u.tile } as Unit;
@@ -3621,7 +3634,8 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
     u.runTryAt=b.t;
     if (u.tile.ramp >= 0) resetMountedRun(u);
   }
-  const goal = tileAt(b, to.x, to.z);
+  let goal = tileAt(b, to.x, to.z);
+  if (goal?.watch && goal !== u.tile && offTower(b, u)) { to = towerFoot(b, u, goal) ?? to; goal = tileAt(b, to.x, to.z); } // 망루: kept off its top, it goes to the foot
   let aim = to, detour = false;
   if (goal && goal !== u.tile && !linked(u.tile, goal)) {
     const k = key(goal);
@@ -4003,7 +4017,7 @@ function towerRoom(b: Battle, members: Unit[], w = watchOf(b)) {
   const up = members.filter((u) => u.post && tileAt(b, u.post.x, u.post.z) === w);
   if (!up.length) return;
   const others = b.units.filter((o) => alive(o) && o.tile === w && !members.includes(o)).length;
-  const keep = new Set([...up.filter((u) => u.tile === w), ...up.filter((u) => u.tile !== w)].slice(0, Math.max(0, FEATURE.towerCap - others)));
+  const keep = new Set([...up.filter((u) => u.tile === w), ...up.filter((u) => u.tile !== w && !UNITS[u.kind].mounted)].slice(0, Math.max(0, FEATURE.towerCap - others)));
   const left = up.filter((u) => !keep.has(u));
   if (!left.length) return;
   footOf(b, w, left);
@@ -4037,7 +4051,7 @@ function towerFull(b: Battle, u: Unit) {
   if (u.side !== 'ally' || !u.post) return; // (0.246.9: any order up, not a march's alone: the rest stood on the rungs for good)
   const w = watchOf(b);
   if (!w || u.tile === w || tileAt(b, u.post.x, u.post.z) !== w) return;
-  if (b.units.filter((o) => alive(o) && o.tile === w).length < FEATURE.towerCap) return;
+  if (!UNITS[u.kind].mounted && b.units.filter((o) => alive(o) && o.tile === w).length < FEATURE.towerCap) return;
   footOf(b, w, [u]);
 }
 
@@ -5446,12 +5460,13 @@ function breakRank(b: Battle, o: Unit, by: Unit) {
   b.events.push({ type: 'counter', id: o.id, word: '대열 붕괴!' });
 }
 
-/** A fall: when a leader (or a banner, a horn) goes down its band breaks its march, and the men near it lose their heads a moment. */
+/** A fall: when a leader (or a banner, a horn) goes down its band breaks its march, and those near it that came with it lose their heads a moment
+ *  (never a marked one of the hunt: it keeps its own post, under nobody). */
 function fell(b: Battle, o: Unit, by: Unit) {
   if (o.side === 'ally' || by.side !== 'ally') return;
   if (o.leader && o.band !== undefined) breakBand(b, o.band);
   if (!(o.leader || o.captain || UNITS[o.kind].herald)) return;
-  const men = b.units.filter((x) => x.side === 'enemy' && alive(x) && !x.gen && x.rising <= 0 && d2(x, o) <= BATTLE.leadReach);
+  const men = b.units.filter((x) => x.side === 'enemy' && alive(x) && !x.gen && !x.marked && x.wave === o.wave && x.rising <= 0 && d2(x, o) <= BATTLE.leadReach);
   for (const x of men) { x.stun = Math.max(x.stun, BATTLE.leadStun); x.openTill = b.t + BATTLE.leadStun; }
   if (men.length) b.events.push({ type: 'counter', id: men[0].id, word: '지휘관 전사!' });
 }

@@ -2303,10 +2303,11 @@ test('대열 붕괴: a foe held in front and struck from behind reels with its r
 test('지휘관 전사: the men near a fallen leader stand lost a moment', () => {
   const b = startBattle(makeIsland(3), start('coast', 1, 3), 3);
   run(b, 40, (x) => { if (x.units.some((u) => u.leader && !u.fallen && u.rising <= 0)) x.phase = 'over'; });
-  const chief = b.units.find((u) => u.leader && !u.fallen && u.rising <= 0)!, mate = b.units.find((u) => u.side === 'enemy' && u !== chief && !u.fallen)!;
+  const chief = b.units.find((u) => u.leader && !u.fallen && u.rising <= 0)!, mate = b.units.find((u) => u.side === 'enemy' && u !== chief && !u.fallen && u.wave === chief.wave)!;
   assert.ok(chief && mate); Object.assign(mate, { x: chief.x + 1, z: chief.z, tile: chief.tile, rising: 0, stun: 0 });
+  const prey = { ...mate, id: 99991, marked: true }, other = { ...mate, id: 99992, wave: 77 }; b.units.push(prey, other);
   hurt(b, chief, 1e5, b.units.find((u) => u.side === 'ally')!, false);
-  assert.ok(chief.fallen && mate.stun >= BATTLE.leadStun);
+  assert.ok(chief.fallen && mate.stun >= BATTLE.leadStun); assert.equal(other.stun, 0, 'nor those of another wave'); assert.equal(prey.stun, 0, 'a marked one of the hunt is nobody\'s man');
 });
 test('방패 대응병: 첫 전투를 지나면 모든 세력이 데려온다', () => {
   for (const realm of Object.keys(BREAKER) as (keyof typeof BREAKER)[]) { let n = 0, all = 0; for (let s = 1; s <= 12; s++) for (const k of hostFor('plain', 5, s, false, false, undefined, realm).waves.flat()) { all++; if (foeBreak(k) > 1) n++; } assert.ok(n / all >= 0.08, `${realm} ${n}/${all}`); }

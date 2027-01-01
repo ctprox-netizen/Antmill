@@ -17,7 +17,7 @@ import { makeContinentalBattlefield, makeIsland, northGround, type Island } from
 import {
   commanderOf, startHeroes, HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
   heroFace, settle, takeLoot, type Loot, capsOf, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
-  SQUADS, armyDoctrines, musterDoctrines, takeSwap, docAhead, doctrinePreview, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, squadsOpen, fitSquads, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment, gearTaker,
+  SQUADS, armyDoctrines, musterDoctrines, takeSwap, docAhead, doctrinePreview, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, squadsOpen, fitSquads, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment, gearTaker, campHealPct,
   hireBoard, isSpecialist, hireSlot, slotBlock, slotCost, menOf, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
@@ -3516,15 +3516,14 @@ function showStop(p: Place, said = '') {
   if (p.event === 'merchant' || p.event === 'ruins') return relicStop(p, said);
   if (p.type === 'camp') {
     $('village-title').textContent = p.title ?? '야영지';
-    const heal = { t: `부상 회복 ${recoveryPct(CAMP.healChance * campMul(army))}`, c: 'g' as const };
     bookStop({ art: `assets/${realmArt('camp-night')}.webp`, kicker: `${REALMS[realmOf(army.route)].name} · 휴식`, line: '불가에 모여 숨을 고른다', text: '',
-      lead: '모두 휴식: 부상 회복 기회', go: '진행',
+      lead: `✚ 부상자마다 ${recoveryPct(CAMP.healChance * campMul(army))} 회복`, go: '진행',
       cards: p.stock <= 0 ? null : (() => {
         const drill = drillPick(army), nurse = nursePick(army);
         return [
-          { ic: 'promote', title: '모닥불 곁에서 집중 훈련', chips: [{ t: drill ? `${soldierLabel(drill)} 바로 승급 가능` : '승급할 병사 없음', c: drill ? 'g' : 'n' }, heal], block: drill ? null : '훈련으로 승급시킬 병사가 없습니다' },
-          { ic: 'sack', title: '주변 보급품 정리', chips: [{ t: `금 +${Math.round(CAMP.forageGold * campMul(army) * rewardMul(army.route.chapter))}`, c: 'g' }, heal] },
-          { ic: 'pray', title: '부상자 간호', chips: [{ t: nurse ? `${'perks' in nurse ? nurse.name : soldierLabel(nurse)} 완치` : '부상자 없음', c: nurse ? 'g' : 'n' }, heal], block: nurse ? null : '간호할 부상자가 없습니다' },
+          { ic: 'promote', title: '모닥불 곁에서 집중 훈련', chips: [{ t: drill ? `${soldierLabel(drill)} 바로 승급 가능` : '승급할 병사 없음', c: drill ? 'g' : 'n' }], block: drill ? null : '훈련으로 승급시킬 병사가 없습니다' },
+          { ic: 'sack', title: '주변 보급품 정리', chips: [{ t: `금 +${Math.round(CAMP.forageGold * campMul(army) * rewardMul(army.route.chapter))}`, c: 'g' }] },
+          { ic: 'pray', title: '부상자 간호', chips: [{ t: nurse ? `${'perks' in nurse ? nurse.name : soldierLabel(nurse)} 완치` : '부상자 없음', c: nurse ? 'g' : 'n' }], block: nurse ? null : '간호할 부상자가 없습니다' },
         ] as BookCard[];
       })(),
       onGo: (action) => {
@@ -4273,7 +4272,7 @@ function storyStop(p: Place, said: string) {
   });
   const text = sc && !done ? (typeof sc.text === 'string' ? sc.text : sc.text(army, p)) : ev.text;
   bookStop({ art, kicker: `${realmName} · ${ev.head ?? ev.name}`, line: (!done && sc?.line) || ev.line || ev.name, text: done ? text : '',
-    lead: '', leadNode: done ? undefined : camp || !hurtCount() ? storyNarr(p, text) : el('div', {}, storyNarr(p, text), el('small', { className: 'evb-rest' }, `✚ 부상자 ${MEETING.heal}명 회복`)),
+    lead: '', leadNode: done ? undefined : !hurtCount() ? storyNarr(p, text) : el('div', {}, storyNarr(p, text), el('small', { className: 'evb-rest' }, camp ? `✚ 부상자마다 ${campHealPct(army)}% 회복` : `✚ 부상자 ${MEETING.heal}명 회복`)),
     resultNode: done && p.storyLast ? resultView(p.storyLast) : undefined, go: '결정', cards,
     onGo: (i) => {
       const had = army.relics.length;

@@ -2,8 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeContinentalBattlefield, makeIsland, linked } from './island.ts';
 import { addFeatures } from './features.ts';
-import { dist, key, neighbours, toWorld } from './hex.ts';
+import { dist, key, neighbours, TILE, toWorld } from './hex.ts';
 import type { Island, Tile } from './island.ts';
+import { addUnitAt, startBattle, step, order } from './battle.ts';
+import { newArmy } from './army.ts';
+import type { UnitKind } from './data.ts';
 
 const fields = ['plain', 'meadow', 'forest', 'openfield'] as const;
 const maps = (): Island[] => [
@@ -44,4 +47,28 @@ test('1~3장 구조물: a low wall runs whole with one way through; a tower has 
     }
     for (const t of ts) if (t.low || t.watch) { const p = toWorld(t), c = toWorld(isl.camp); assert.ok(Math.hypot(p.x - c.x, p.z - c.z) > 2, 'a work on the camp'); }
   }
+});
+
+test('망루: 기병은 오르지 못하고 밑으로 가며, 근접 기병만 남으면 위의 적이 내려온다', () => {
+  const go = (kinds: UnitKind[]) => {
+    for (let s = 1; ; s++) {
+      const b = startBattle(addFeatures(makeIsland(s, 'plain'), s), newArmy(1, kinds, s), s), w = [...b.island.tiles.values()].find((t) => t.watch);
+      assert.ok(s < 80, 'no field with a watchtower');
+      if (!w) continue;
+      b.waves = b.waves.map(() => []); b.nextWave = 1e9;
+      for (const u of b.units) if (u.side === 'enemy') u.fallen = true;
+      return { b, w, top: toWorld(w) };
+    }
+  };
+  const { b, w, top } = go(['lancer', 'hunter']), rider = b.units.find((u) => u.kind === 'lancer')!, bow = b.units.find((u) => u.kind === 'hunter')!;
+  for (const u of b.units) if (u !== rider && u !== bow) u.fallen = true;
+  const g = toWorld(b.island.graves[0]), keep = addUnitAt(b, 'enemy', 'skeleton', g.x, g.z); keep.stun = 1e9; keep.hp = keep.maxHp = 1e9; // the fight goes on
+  order(b, [rider.id, bow.id], top);
+  let rode = false; for (let i = 0; i < 1200; i++) { step(b, 0.05); rode ||= rider.tile === w; }
+  assert.equal(bow.tile, w, 'the bowman climbs'); assert.ok(!rode, 'the horse never'); assert.ok(Math.hypot(rider.x - top.x, rider.z - top.z) < TILE * 4, 'it waits at the foot');
+  const { b: c, w: cw, top: ct } = go(['lancer']), foe = addUnitAt(c, 'enemy', 'archerSkel', ct.x, ct.z); foe.tile = cw; foe.perch = cw; foe.hp = foe.maxHp = 1e9;
+  for (const u of c.units) if (u.side === 'ally' && u.kind !== 'lancer') u.fallen = true;
+  for (const u of c.units) if (u.side === 'ally') u.hp = u.maxHp = 1e9;
+  let down = false; for (let i = 0; i < 600 && !down; i++) { step(c, 0.05); down = !foe.tile.watch && !foe.tile.ladder; }
+  assert.ok(down, 'it comes down to the horsemen');
 });
