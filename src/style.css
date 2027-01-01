@@ -10089,3 +10089,12 @@ body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
 #settings .key-bind { padding: 4px 9px; }
 #settings-tabs button { min-width: 0; white-space: nowrap; }
 @media (max-width: 560px) { #settings .key-binds-list { grid-template-columns: 1fr 1fr; } }
+/* 해금: what a chapter boss's first fall opens, pictures and names alone (the note is in the title) */
+.pool-dialog .game-confirm-actions { margin-top: 14px; }
+.pool-dialog .pool-head { margin: 8px 0 6px; font-size: 14px; color: #f3d48c; }
+.pool-dialog .pool-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pool-dialog .pool-card { width: 112px; padding: 8px 4px; display: grid; justify-items: center; gap: 6px; border: 1px solid #7a5b32; border-radius: 6px; background: #0004; }
+.pool-dialog .pool-card .art { width: 52px; height: 52px; display: grid; place-items: center; }
+.pool-dialog .pool-card .art > * { width: 100%; height: 100%; object-fit: contain; }
+.pool-dialog .pool-card b { font-size: 13px; color: #fff0cc; white-space: nowrap; }
+.doc-lock { margin-left: 8px; font-size: 12px; color: #d9c49a; }

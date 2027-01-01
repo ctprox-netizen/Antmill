@@ -1,4 +1,5 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
+import { doctrineOpen, relicOpen } from './unlocks.ts';
 import { hasSkill } from './skills.ts';
 import { activeDoctrines, doctrineCount, isDoctrine, mendDoctrines, opposite, stepsAt, DOCTRINES, DOCTRINE_LIST, type DoctrineId, roleOf, mauls } from './doctrine.ts';
 import { BOSS_MEN, playKind, RETIRED_KINDS, BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
@@ -51,6 +52,7 @@ export interface Army {
   docSwap?: { awake: number; add: number }; // a run saved under the doctrines of old: new ones found for it once, as many as it had
   contract?: UnitKind[]; // 계약 용병단: the company hired for the next plain fight
   guideNamed?: boolean; guideWounded?: boolean; // 입문: the run's first name and first wound have come (each once, sure to)
+  pool?: number; // 해금: how many chapter bosses have opened the relics and doctrines it can be offered (unlocks.ts); none: all of them
   guide?: GuideStep[]; // 입문 해금 (0단계): the systems opened so far this run; absent, every system is open
   prisoners?: Soldier[]; // 옛 저장의 포로 부대 (0.312.0 이전): fixEquipment moves them into soldiers
 }
@@ -702,7 +704,7 @@ function tierOf(army: Army, odds: number[]): RelicTier {
 /** A relic of that tier the army has not got (and is not in `not`); a nearby tier if that one has run out; null if none are left. */
 function draw(army: Army, tier: RelicTier, not: RelicId[] = []): RelicId | null {
   for (const t of [tier, tier - 1, tier + 1, tier - 2, tier + 2]) {
-    const pool = RELIC_POOL.filter((r) => RELICS[r].tier === t && !owns(army, r) && !not.includes(r));
+    const pool = RELIC_POOL.filter((r) => relicOpen(r, army.pool) && RELICS[r].tier === t && !owns(army, r) && !not.includes(r));
     if (pool.length) return pool[Math.floor(army.rand() * pool.length)];
   }
   return null;
@@ -768,7 +770,7 @@ export function offer(army: Army, n: number, odds: number[], fit = false): Relic
   if (fit && out.length && !out.some((r) => fits(army, r) && RELICS[r].fit !== 'hero')) {
     // swap the commonest card for one that suits the soldiers, of the same tier if there is one
     const i = out.reduce((lo, r, j) => (RELICS[r].tier < RELICS[out[lo]].tier ? j : lo), 0);
-    const ok = (r: RelicId) => !owns(army, r) && !out.includes(r) && fits(army, r) && RELICS[r].fit !== 'hero';
+    const ok = (r: RelicId) => relicOpen(r, army.pool) && !owns(army, r) && !out.includes(r) && fits(army, r) && RELICS[r].fit !== 'hero';
     const same = RELIC_POOL.filter((r) => ok(r) && RELICS[r].tier === RELICS[out[i]].tier);
     const any = RELIC_POOL.filter((r) => ok(r) && RELICS[r].tier <= RELICS[out[i]].tier);
     const pool = same.length ? same : any.length ? any : RELIC_POOL.filter((r) => ok(r) && !RELICS[r].boss); // 유물 정리 left some kinds no common relic: one of a higher tier then
@@ -903,6 +905,13 @@ export function buyEquipment(army: Army, id: EquipmentId): boolean {
 /** 장비 칸: a soldier of GEAR_TIER and up, or one 숙련 (★). Heroes wear none. */
 export const gearSlot = (x: Soldier | Hero) => !('perks' in x) && ((UNITS[x.kind].tier ?? 1) >= GEAR_TIER || !!x.star);
 export function equipEquipment(army: Army, soldierId: number, id: EquipmentId): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier||equipmentCount(army,id)<1||!canWear(soldier.kind,id)||!gearSlot(soldier))return false; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)-1; if(stock[id]<=0)delete stock[id]; if(soldier.equipment)stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; soldier.equipment=id; return true; }
+/** 장비 우클릭: who takes a piece by itself — the highest tier among those who can wear it and wear nothing; of equals one going
+ *  into the fight, then one unhurt, then the more seasoned. */
+export function gearTaker(army: Army, id: EquipmentId): Soldier | undefined {
+  const rank = (s: Soldier) => [UNITS[s.kind].tier ?? 1, squadOf(s) > 0 ? 1 : 0, s.hurt ? 0 : 1, s.xp];
+  return army.soldiers.filter((s) => !s.equipment && gearSlot(s) && canWear(s.kind, id))
+    .sort((a, b) => { const x = rank(a), y = rank(b), i = x.findIndex((v, k) => v !== y[k]); return i < 0 ? 0 : y[i] - x[i]; })[0];
+}
 /** Whether a soldier or hero of this kind can wear a piece: a piece made for one kind of soldier fits only that kind. */
 export function canWear(kind: UnitKind, id: EquipmentId): boolean { return fitsKind(kind, gearFit(id)); }
 /** Whether a kind is of a gear class (방패병, 창병, ...): what 전용 장비 it may wear. */
@@ -1266,7 +1275,7 @@ export function doctrinePreview(army: Army, id: DoctrineId) {
 /** What could still be added: neither known nor shut out by its opposite, and with a soldier this run can raise. */
 function additions(army: Army): DoctrineId[] {
   const reach = runReach(army);
-  return DOCTRINE_LIST.filter((d) => docIsNew(army, d) && reach.some((k) => DOCTRINES[d].counts(k)));
+  return DOCTRINE_LIST.filter((d) => doctrineOpen(d, army.pool) && docIsNew(army, d) && reach.some((k) => DOCTRINES[d].counts(k)));
 }
 const shuffled = <T,>(army: Army, l: readonly T[]) => { const out = [...l]; for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(army.rand() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; };
 /** The one that suits these men best: how near its first step they are, times the mean tier of those it counts (two of 4티어 outweigh

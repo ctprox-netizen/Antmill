@@ -17,7 +17,7 @@ import { makeContinentalBattlefield, makeIsland, northGround, type Island } from
 import {
   commanderOf, startHeroes, HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
   heroFace, settle, takeLoot, type Loot, capsOf, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
-  SQUADS, armyDoctrines, musterDoctrines, takeSwap, docAhead, doctrinePreview, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, squadsOpen, fitSquads, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment,
+  SQUADS, armyDoctrines, musterDoctrines, takeSwap, docAhead, doctrinePreview, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, squadsOpen, fitSquads, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment, gearTaker,
   hireBoard, isSpecialist, hireSlot, slotBlock, slotCost, menOf, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
@@ -49,7 +49,7 @@ import { HIT_GLOW } from './figure.ts';
 import { addFeatures } from './features.ts';
 import { LANGS, lang, setLang, initI18n } from './i18n.ts';
 import { hasSaveFile, mirrorNow, mirrorSoon, restoreFromFile, exportSave, exportBugFile, unpackSave, applySave, openSaveFolder, ago } from './saveFile.ts';
-import { FOE_UNLOCK, foeBossKills, foeSlots, forgetFoeBosses, noteFoeBoss, openPeoples, unlockedFoes } from './unlocks.ts';
+import { FOE_UNLOCK, foeBossKills, foeSlots, forgetFoeBosses, noteFoeBoss, openPeoples, unlockedFoes, poolStage, notePool, opensAt, relicOpen, doctrineOpen, RELIC_OPEN_AT, DOCTRINE_OPEN_AT } from './unlocks.ts';
 import { playStory } from './story.ts';
 import { escapeHost, escapeIsland, escapeMap, escapeMapHint, escapeRoute, type EscapeBattle } from './escapeTutorial.ts';
 import { guidePoint, guideTarget, TutorialPointer, type GuideGesture } from './tutorialPointer.ts';
@@ -430,13 +430,34 @@ function showGuide(step: GuideStep) {
   document.body.append(overlay);
   sfx.ui('item'); ok.focus();
 }
+/** 해금: the chapter whose boss has just fallen for the first time; its window comes up on the next calm screen. */
+let poolNews = 0;
+function showPool(stage: number) {
+  const { relics, doctrines } = opensAt(stage);
+  const overlay = el('div', { className: 'game-confirm-overlay tip-overlay guide-overlay' });
+  const ok = el('button', { type: 'button', className: 'primary game-confirm-accept' }, '확인');
+  const card = (svg: string, name: string, note: string, cls: string) => { const art = el('i', { className: 'art' }); art.innerHTML = svg; return el('div', { className: `pool-card ${cls}`, title: note }, art, el('b', {}, name)); };
+  const row = (name: string, cards: HTMLElement[]) => cards.length ? [el('h3', { className: 'pool-head' }, name), el('div', { className: 'pool-cards' }, ...cards)] : [];
+  overlay.append(el('section', { className: 'game-confirm-dialog run-perk-dialog pool-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '새로 열림' },
+    el('small', { className: 'game-confirm-kicker' }, `${stage}장 보스 첫 처치`), el('h2', {}, '🔓 새로 열림'),
+    ...row('교리', doctrines.map((d) => card(DOCTRINE_ART[d], DOCTRINES[d].name, DOCTRINES[d].who, 'doc'))),
+    ...row('유물', relics.map((r) => card(RELIC_ART[r], RELICS[r].name, RELICS[r].note, 'rel'))),
+    el('div', { className: 'game-confirm-actions' }, ok)));
+  const shown = performance.now();
+  ok.onclick = () => { if (performance.now() - shown <= TIP_HOLD_MS) return; overlay.remove(); flushTips(); };
+  document.body.append(overlay);
+  sfx.learned(); ok.focus();
+}
+/** The same on a run's closing page, where no calm screen follows. */
+const poolLine = () => { const at = poolNews; poolNews = 0; if (!at) return []; const { relics, doctrines } = opensAt(at); return [el('div', { className: 'run-clear-message' }, el('b', {}, `🔓 ${[...doctrines.map((d) => DOCTRINES[d].name), ...relics.map((r) => RELICS[r].name)].join(' · ')} 해금`))]; };
 const TIP_HOLD_MS = 600; // 첫 안내·해금 안내: 뜬 직후 이만큼은 버튼도 받지 않는다
 let tipTimer = 0;
 function flushTips() {
   clearTimeout(tipTimer);
   tipTimer = window.setTimeout(() => {
-    if ((!tipQueue.length && !guideQueue.length) || fighting || !['map', 'village', 'setup', 'begin'].includes(runScreen)) return;
+    if ((!tipQueue.length && !guideQueue.length && !poolNews) || fighting || !['map', 'village', 'setup', 'begin'].includes(runScreen)) return;
     if (document.querySelector('.game-confirm-overlay, .tip-overlay, .story') || !$('end').hidden) return;
+    if (poolNews) { const at = poolNews; poolNews = 0; showPool(at); return; }
     if (guideQueue.length) { showGuide(guideQueue.shift()!); return; }
     const id = tipQueue.shift()!, t = TIPS[id];
     markTip(localStorage, id);
@@ -633,7 +654,7 @@ async function endVoyageAt3() {
   await playStory('home');
   const next = $<HTMLButtonElement>('next'), again = $<HTMLButtonElement>('again');
   $('end-title').textContent = '여정을 마무리했습니다';
-  $('end-body').replaceChildren(el('div', { className: 'run-clear-message' }, el('b', {}, '원정 클리어'), el('p', {}, '정착할 땅을 찾아 긴 여정을 마무리했다.')), ...newPeoplesLine(),
+  $('end-body').replaceChildren(el('div', { className: 'run-clear-message' }, el('b', {}, '원정 클리어'), el('p', {}, '정착할 땅을 찾아 긴 여정을 마무리했다.')), ...newPeoplesLine(), ...poolLine(),
     el('p', { className: 'sub' }, `섬 ${army.island - 1}곳 · 장수 ${army.heroes.length}명 · 병사 ${army.soldiers.length}명`));
   next.hidden = true; again.hidden = false; again.innerHTML = '새로 시작';
   show('end');
@@ -1596,7 +1617,7 @@ function renderCodex() {
           const n = seen[r] ?? 0, d = RELICS[r];
           const art = el('div', { className: 'art' }); art.innerHTML = RELIC_ART[r];
           return el('div', { className: `book t${t}${n ? '' : ' unseen'}` }, art, el('div', {},
-            el('b', {}, n ? d.name : '???'), el('p', {}, n ? d.note : '미발견'), ...(n ? termNote(d.note) : []),
+            el('b', {}, n ? d.name : '???'), el('p', {}, n ? d.note : !developerUnlocked && !relicOpen(r, poolNow()) ? `🔒 ${RELIC_OPEN_AT[r]}장 보스` : '미발견'), ...(n ? termNote(d.note) : []),
             ...(n && d.cost ? [el('p', { className: 'cost' }, `대신 ${d.cost}`)] : [])));
         })];
     }));
@@ -1604,13 +1625,14 @@ function renderCodex() {
     // 교리: every subject with its two opposite ways side by side, each step with the number of the mustered it opens at
     $('codex-hint').textContent = '대상마다 반대되는 교리 둘 중 하나만 · 출전한 병사 전체를 세어 단계가 오름 · 효과는 해당 병사에게만 적용';
     $('codex-body').className = 'codex relic-book doctrine-book';
+    const pool = poolNow();
     const about = { stance: '언제 강한가', body: '어떻게 움직이고 버티나', weapon: '맞히면 무슨 일이 생기나', shield: '정면에서 맞으면 무슨 일이 생기나' };
     $('codex-body').replaceChildren(...(['stance', 'body', 'weapon', 'shield'] as const).flatMap((g) => [
       el('h3', {}, el('span', { className: 'rar rar-doc' }, `${DOC_GROUP_NAME[g]} 교리 `), el('small', {}, `${about[g]} · 3단계는 각성 필요`)),
       ...TARGET_LIST.filter((t) => TARGETS[t].group === g).flatMap(pairOf).map((d) => {
         const D = DOCTRINES[d], at = stepsAt(d), art = el('div', { className: 'art' }); art.innerHTML = DOCTRINE_ART[d];
         return el('div', { className: 'book t4 doc-book' }, art, el('div', {},
-          el('b', {}, D.name), el('span', { className: 'fit-tag' }, D.who), el('small', { className: 'doc-versus' }, `↔ ${DOCTRINES[opposite(d)].name}`),
+          el('b', {}, D.name), ...(!developerUnlocked && !doctrineOpen(d, pool) ? [el('span', { className: 'doc-lock' }, `🔒 ${DOCTRINE_OPEN_AT[D.target]}장 보스`)] : []), el('span', { className: 'fit-tag' }, D.who), el('small', { className: 'doc-versus' }, `↔ ${DOCTRINES[opposite(d)].name}`),
           el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${i + 1}단계 · ${at[i]}명`), ' ', line)))));
       })]));
   } else if (codexTab === 'equipment') {
@@ -2284,6 +2306,8 @@ const clearedLevel = () => {
     return best;
   } catch { return 0; }
 };
+/** 해금: how many chapter bosses have fallen on this device; runs played before this was kept count by the chapter they reached. */
+const poolNow = () => { let far = 0; try { for (const h of readHistory(localStorage)) far = Math.max(far, ...Object.keys(h.chapters).map(Number)); } catch { /* none kept */ } return poolStage(localStorage, clearedLevel(), far); };
 const openLevel = () => Math.min(MAX_LEVEL, Math.max(1, clearedLevel() + 1));
 let newPeoples: Origin[] = []; // opened by the run just cleared, told on its closing page
 const newPeoplesLine = () => newPeoples.map((o) => el('div', { className: 'run-clear-message' }, el('b', {}, `🔓 ${ORIGINS[o].name} 해금`)));
@@ -2366,6 +2390,7 @@ function startNewMap(level = 1, peoples: Origin[] = PEOPLES) {
   runSeed = newRunSeed();
   army = newArmy(1, [], runSeed, undefined, peoples);
   army.level = level;
+  if (!developerUnlocked && poolNow() < 3) army.pool = poolNow(); // 해금: only what the bosses beaten so far have opened
   // 입문 해금: a first run, or one asked to again; a run that ended before every system was open goes on from there next time
   if (level === 0 && !developerUnlocked) { const seen = guideSeen(); if (guideReplay()) army.guide = []; else if (!hasPlayed() || (seen && seen.length < GUIDE_STEPS.length)) army.guide = seen ?? []; }
   if (asc(level, 3)) army.gold = ASC.startGold; // 빈 주머니
@@ -2626,10 +2651,11 @@ $('go').onclick = () => {
   if (prep.step < prepSteps().length - 1) { prep.step++; renderPrep(); return; }
   if (!prepReady()) return;
   const dev = !!army.developerMode, route = army.route;
-  const level = army.level ?? 1, guide = army.guide, peoples = army.peoples;
+  const level = army.level ?? 1, guide = army.guide, peoples = army.peoples, pool = army.pool;
   army = newArmy(dev ? prep.hero : null, prep.kinds, runSeed, heroFace(prep.hero), peoples); // the five peoples picked before the voyage (a foe people among them) stay the run's
   army.level = level; army.route = route; // the level chosen and its route (마지막 관문) carry over to the army made here
   if (guide) army.guide = guide; // 입문 해금
+  if (pool !== undefined && !dev) army.pool = pool;
   if (asc(level, 3)) army.gold = ASC.startGold; // 빈 주머니
   if (dev) enableDeveloperArmy(army);
   else beginHistory(army);
@@ -4637,8 +4663,14 @@ function renderGearShelf() {
     const ic = el('span', { className: `equipment-icon tier-${item.tier}`, ariaHidden: 'true' });
     ic.style.backgroundImage = equipArt(id);
     const it = tipped(el('div', { className: `gear-shelf-item tier-${item.tier}` }, ic, el('b', {}, item.name), ...(stock[id]! > 1 ? [el('small', {}, `×${stock[id]}`)] : [])),
-      () => [...gearTipBody(id).slice(0, 2), el('p', { className: 'tip-price' }, '병사 카드로 끌어다 놓으면 착용')]);
+      () => [...gearTipBody(id).slice(0, 2), el('p', { className: 'tip-price' }, '우클릭: 자동 착용 · 끌기: 병사 선택')]);
     rosterDrag.source(it,'gear',id);
+    it.oncontextmenu = (e) => { // 우클릭: 맨몸인 병사 가운데 티어가 가장 높은 이가 바로 착용
+      e.preventDefault(); $('relic-tip').hidden = true;
+      const s = gearTaker(army, id);
+      if (!s || !equipEquipment(army, s.id, id)) { sfx.ui('error'); toast('착용할 병사 없음'); return; }
+      sfx.ui('item'); toast(`${soldierLabel(s)} 착용`); keep(); renderSetup();
+    };
     list.append(it);
   }
   fitGearShelf(list);
@@ -6014,6 +6046,11 @@ function finish(won: boolean) {
   const readyBefore = new Set(army.soldiers.filter((x) => promotions(x).length));
   if (won && battle.boss && !practiceStage) beatBosses(battle.units.filter((u) => u.side === 'enemy' && u.gen).map((u) => u.kind)); // 보스 패턴 안내: this one is known now
   const rep = settle(army, res, battle.boss, battle.elite, battle.goal, storyFight);
+  if (won && completedPlace?.type === 'boss' && army.route.chapter <= 3 && !army.developerMode && !practiceStage && !tutorial) { // 해금: the next chapter draws on what this boss opens
+    const at = army.route.chapter;
+    if (poolNow() < at) { notePool(localStorage, at); poolNews = at; }
+    if (army.pool !== undefined && army.pool < at) army.pool = at;
+  }
   if (practiceStage || tutorial) army.loot = undefined; // the lessons teach the spoils on their own path
   const firstName = rep.firstName;
   if (firstName) setTimeout(() => { void showFirstName(firstName); }, 700); // over the result, once it has come up
@@ -6082,7 +6119,7 @@ function finish(won: boolean) {
         ...(completedPlace?.coastAssault ? [el('div',{className:'run-clear-message'},el('b',{},'해안 관문을 돌파했습니다.'),el('p',{},'해안 교두보나 연합 마을에서 숨을 고른 뒤 숲길로 공성 자재를 호송하세요.'))] : []),
         ...(completedPlace?.street ? [el('div',{className:'run-clear-message'},el('b',{},'왕궁 광장을 장악했습니다.'),el('p',{},(freedJoin ? `해방한 포로 ${freedJoin}명이 대기 병사로 합류했습니다. ` : '') + '마지막 야영에서 정비한 뒤 왕궁 결전에 나서세요.'))] : []),
         ...(cartsHome !== null ? [el('div',{className:'run-clear-message'},el('b',{},`수레 ${cartsHome}/${CONVOY.carts}대가 성벽 아래에 도착했습니다.`),el('p',{},cartsHome ? `공성전의 첫 충차 ${cartsHome}대가 더 많은 병력으로 출발하고, 충차가 ${cartsHome * CLASH.cartRamSooner}초 더 자주 옵니다.` : '자재는 모두 잃었지만 길은 열렸습니다.'))] : []),
-        ...(completedPlace?.throne ? [el('div',{className:'run-clear-message'},el('b',{},'검은왕관의 왕을 쓰러뜨렸습니다.'),el('p',{},'왕좌 없는 바다의 긴 원정이 끝났습니다.')), ...newPeoplesLine()] : []),
+        ...(completedPlace?.throne ? [el('div',{className:'run-clear-message'},el('b',{},'검은왕관의 왕을 쓰러뜨렸습니다.'),el('p',{},'왕좌 없는 바다의 긴 원정이 끝났습니다.')), ...newPeoplesLine(), ...poolLine()] : []),
         ...(completedPlace?.clash ? [el('div',{className:'run-clear-message'},el('b',{},'왕도 성문을 돌파했습니다.'),el('p',{},'성문 안 거점에서 정비한 뒤 왕도 시가전으로 진입하세요.'))] : []),
         ...(army.route.chapter === 3 && completedPlace?.type === 'boss' ? [el('div', { className: 'run-clear-message' }, el('b', {}, '제3장을 돌파했습니다.'), el('p', {}, '전리품을 고른 뒤, 여정을 마무리할지 옛 왕도로 향할지 정합니다.'))] : []),
         ...(done ? [line('up', `섬 ${army.island - 1}곳 · 장수 ${army.heroes.length}명 · 병사 ${army.soldiers.length}명`)] : []),
