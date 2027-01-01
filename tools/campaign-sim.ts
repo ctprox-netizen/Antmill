@@ -21,6 +21,7 @@ const mid = (us: { x: number; z: number }[]) => ({ x: us.reduce((n, u) => n + u.
 
 // ---------- 지휘 ----------
 /** auto 전부 위임. still 명령 없음. 글자: D 진영에서 받아치기(위임 안 함), F 집중 사격, A 전군 집중, W 다친 병사 빼기, S 창병으로 돌격 막기, C 기병으로 적 사수 치기, L 진형 위임, G 근접병 셋 중 하나를 적 뒤로 돌려 치기(본대가 수로 버틸 때만), P 모여 서서 적을 기다렸다가 부딪히면 풀어 싸우기, H 방패·창 근접병은 적이 오면 위치 사수.
+ *  K 등 치기와 지휘관 저격: 지휘 이득을 잴 때 쓴다. G와 함께 켜지 말 것(같은 시계와 별동대를 써서 K가 돌지 않는다).
  *  모든 방식이 임무(봉인·호송)는 똑같이 1부대로 한다. 명령은 0.75초마다 두 번까지. */
 const PILOTS: Record<string, string> = { auto: '', still: 'X', cmd: E.CMD ?? 'WS', F: 'F', W: 'W', S: 'S', C: 'C', D: 'D', DFW: 'DFW', DFWSC: 'DFWSC', FW: 'FW', FWSC: 'FWSC' };
 export function fight(b: Battle, pilot: string, max = 420): { orders: number; time: number; timeout: boolean } {

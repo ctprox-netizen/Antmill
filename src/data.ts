@@ -596,7 +596,7 @@ export const BATTLE = {
   horseSettle: 0.5, // within this of where it is going it may simply step there (no circling round the very spot)
   // 배후 공격: a foe held from the front and struck from behind reels, it alone; once per foe in this many seconds
   routStun: 2.5, routEvery: 5, routTake: 2,
-  leadEscort: 3, leadStun: 3, leadReach: 6, // 지휘관: its fall leaves the men it led standing where they are this long, this near it
+  leadEscort: 3, leadStun: 3, leadReach: 14, // 지휘관: its fall leaves the men of its own wave standing where they are this long, this near it (near enough all of them)
   arcNoticeEach: 8, arcNoticeGap: 1.5, // 측면!/후방!: once per foe in this many seconds, and no two calls closer than this on the whole field
   braceShove: 1.8, // how far a stopped rider is thrown back off the spear
   braceCooldown: 3, // seconds before the same spear can stop another charge: one spearman no longer holds off a whole troop of horse
@@ -671,7 +671,7 @@ export const FOES = {
   // smooth instead of in steps (the growth step past the chapter's goal row made 2장 9·10칸 a cliff, 3장 opened too soft)
   curveTier: 0.5, // ...of a row's lift above 1, this share comes as soldiers one tier up instead of more of them
   curve: {
-    1: [1, 0.95, 1, 1, 1.1, 1.13, 1.15, 0.92, 1, 1, 1, 1],
+    1: [1, 0.95, 1, 1, 1.1, 1.13, 1.15, 0.82, 1, 1, 1, 1],
     2: [0.8, 0.88, 0.9, 0.92, 0.92, 0.94, 0.95, 0.8, 1, 1, 1, 1], // 0.321.3: 10줄 지도에 맞춤. 2장 첫 칸을 낮추고(전사 32→12%), 빈칸(4·8칸)이던 1을 메움
     3: [1, 1.08, 1.06, 1.04, 1.04, 1.0, 0.95, 0.9, 1, 1, 1, 1],
   } as Record<number, number[]>,
@@ -680,7 +680,7 @@ export const FOES = {
   // the first rows of 1장 stay gentle, then it climbs steadily to the end. Rows between the marks are interpolated.
   press: {
     1: [[0, 1], [3, 1.03], [6, 1.2], [9, 1.35], [11, 1.35]],
-    2: [[0, 1.08], [5, 1.14], [7, 1.17], [9, 1.17], [11, 1.17]], // 2·3장: lower than before, as the host now holds more high tiers and opens where the last chapter ended
+    2: [[0, 1.0], [5, 1.06], [7, 1.11], [9, 1.11], [11, 1.11]], // 2·3장: lower than before, as the host now holds more high tiers and opens where the last chapter ended
     3: [[0, 1.12], [5, 1.18], [9, 1.22], [11, 1.22]],
     4: [[0, 1.75], [5, 1.85], [7, 1.8], [9, 1.62], [11, 1.62]],
   } as Record<number, [number, number][]>,
@@ -1345,7 +1345,7 @@ export const ROUTE = {
   campShare: 0.06, eventShare: 0.25, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 0.8, bossCrowdLater: 0.8, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
-  bossCrowdRealm: { bandits: 0.7, pirates: 0.6, north: 0.35, south: 0.9, west: 0.4, white: 0.4, lion: 0.55, wolf: 0.55 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
+  bossCrowdRealm: { bandits: 0.7, pirates: 0.6, north: 0.3, south: 0.78, west: 0.35, white: 0.4, lion: 0.55, wolf: 0.55 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
 /** 진형: the shape a group is ordered into, and whether it keeps it in the fight (밀집·산개: battle.ts ranksPick); no effect on how hard anyone fights. Each soldier and hero keeps its own. */

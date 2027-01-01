@@ -1,6 +1,6 @@
 # Isles
 
-Mobile-first (landscape) web game: low-poly 3D island defence with a roguelike run, where every soldier is hired, levelled and lost one by one, and fights as an individual.
+Windows portable game (Tauri; web and mobile are dropped, 2027-01-01): low-poly 3D island defence with a roguelike run, where every soldier is hired, levelled and lost one by one, and fights as an individual.
 UI text is Korean.
 
 게임 설계 작업은 [게임 디자인 헌장](docs/GAME_DESIGN_PILLARS.md)부터 읽는다. 헌장에 연결된 계통별 설계 규칙과 밸런스 기준을 따르고, [기존 설계 기록](docs/design.md)은 구현 배경을 확인할 때 참고한다.

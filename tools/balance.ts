@@ -1,6 +1,9 @@
 // 빠른 밸런스 확인 (1분 안): npm run balance
 //   다섯 부족이 같은 전투를 싸운다: 1장 후반·2장 중반·3장 초반의 정해진 전장과 적, 정해진 편성. 바뀌는 것은 병종 수치뿐이라 적은 판으로 차이가 보인다.
 //   npm run balance            지금 수치를 재고, 저장해 둔 기준과 비교한다
+//   기준은 저장소에 있다(tools/balance-base*.json): 전투에 닿는 수정은 그때마다 아래 둘을 기준과 비교하고, 받아들인 값은 SAVE=1로 함께 커밋한다
+//     npm run balance        전부 위임
+//     PILOT=K npm run balance  본대는 위임하고 등 치기·지휘관 저격
 //   SAVE=1 npm run balance     지금 결과를 기준으로 저장한다 (수치를 고치기 전에 한 번)
 //   PILOT=WS                   위임 대신 그 지휘 규칙으로 (글자는 campaign-sim.ts), FROM=파일 비교할 기준, TO=파일 저장할 곳
 //   WAY=hold …none             총대장의 지휘 방식만 바꿔 (COMMANDS의 이름)
@@ -15,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Origin, UnitKind } from '../src/data.ts';
 
-const E = process.env, N = Number(E.N ?? 12), FILE = E.FROM ?? 'node_modules/.cache/balance.json';
+const E = process.env, N = Number(E.N ?? 12), FILE = E.FROM ?? (E.PILOT ? `tools/balance-base-${E.PILOT}.json` : 'tools/balance-base.json');
 const NAME: Record<string, string> = { coast: '해안', mountain: '산악', forest: '숲', wetland: '습지', nomad: '사막' };
 const TRIBES = (E.OF?.split(',') ?? Object.keys(NAME)) as Origin[];
 const STAGES: { name: string; ch: number; rows: number[]; mix: number[] }[] = [ // mix: 티어마다 비중
