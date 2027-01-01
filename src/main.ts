@@ -6138,7 +6138,7 @@ function finish(won: boolean) {
   const tabbed = (head: string, ...kids: Node[]) => page(head, ...damageTabs(battle, kids)); // 결과 · 가한 피해 · 받은 피해
   steps.push(() => {
     if (!won) return tabbed(battle.shrine && battle.shrine.hp <= 0 ? (battle.mode === 'escort' ? '수레 파괴' : '성당 함락') : '패배',
-      el('p', { className: 'lost' }, runOver ? '재도전을 모두 썼습니다. 원정이 여기서 끝났습니다.' : beforeFight ? `병력 손실 없음${retriesLeft(army) < Infinity ? ` · 재도전 ${retriesLeft(army)}회 남음${retriesLeft(army) ? '' : ' (다음에 지면 원정 종료)'}` : ''}` : '원정이 끝났다'), ...whyEl);
+      el('p', { className: 'lost' }, runOver ? '재도전을 모두 썼습니다. 원정이 여기서 끝났습니다.' : beforeFight ? `재도전하면 전투 전 부대로 다시 싸웁니다${retriesLeft(army) < Infinity ? ` · 재도전 ${retriesLeft(army)}회 남음${retriesLeft(army) ? '' : ' (다음에 지면 원정 종료)'}` : ''}` : '원정이 끝났다'), ...whyEl);
     const kills = [...res.kills.values(), ...res.heroKills.values()].reduce((a, b) => a + b, 0);
     const prize = (cls: string, art: string, n: string, label: string) =>
       el('div', { className: `prize ${cls}` }, el('span', { className: 'art', innerHTML: art }), el('b', {}, n), el('small', {}, label));
