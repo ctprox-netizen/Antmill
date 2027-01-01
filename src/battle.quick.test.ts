@@ -891,7 +891,7 @@ test('무빙 샷: a mounted archer on a move order keeps riding and shoots what 
 
 test('directional combat preserves armour, weakens shield protection laterally and bypasses it from behind',()=>{
   const b=startBattle(makeContinentalBattlefield(23,'openfield'),newArmy(1,['swordsman'],23),23);
-  b.nextWave=Infinity;
+  b.nextWave=Infinity; b.cmd=undefined;
   for(const t of b.island.tiles.values())Object.assign(t,{h:0,ramp:-1,wall:false,tree:false,rock:false,mud:false});
   const holder=b.units.find(u=>u.kind==='swordsman')!;
   const attacker:Unit={...holder,id:99021,side:'enemy',kind:'swordsman',hero:false,perks:undefined,gearShield:undefined,gearDef:undefined};

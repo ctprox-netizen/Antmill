@@ -1,7 +1,7 @@
 // 장수 명부: 레벨 없이 지휘 방식 하나와 개성 하나를 가진 고정된 인물들.
 // 공용 장수는 어느 마을에서든, 지역 장수는 그 지역 마을에서만 고용할 수 있다. 시작 장수는 공용 장수 중에서 뽑는다.
 // 번호 1~5는 예전 장수(바르크·엘린·카이·미라·로탄)와 같아서, 예전 저장의 장수가 그대로 이어진다.
-import { BATTLE, type HeroKind, type Realm } from './data.ts'; // read only when asked: data.ts may load after this
+import type { HeroKind, Realm } from './data.ts';
 
 export interface HeroTrait { name: string; note: string }
 export type HeroKey = 'rena' | 'drek' | 'elin' | 'gunter' | 'mira' | 'oswin' | 'bran' | 'ulric' | 'kai' | 'rowena' | 'rothan' | 'hedwig' | 'barak' | 'sigrid' | 'kasim' | 'laila' | 'marcel' | 'odo' | 'urs' | 'bern' | 'guillaume' | 'nessa' | 'magda' | 'isabel' | 'thorfinn' | 'leopold' | 'matilda' | 'bayar' | 'sorkhan' | 'nico' | 'hagen';
@@ -295,10 +295,10 @@ export const heroBody = (id: number): HeroBody | undefined => { const d = heroDe
 export type CommandId = 'hold' | 'pincer' | 'focus' | 'breach' | 'rotate' | 'ranks' | 'ground' | 'hunt' | 'mercy' | 'hamper';
 /** What each way gives and costs. A pair: plain, and at 공훈 1. The damage is added to what the doctrines add, under their one cap. */
 export const COMMAND_FX = {
-  hold: { cut: [0, 0.05], slow: 0.1 },
+  hold: { cut: [0.15, 0.22], under: 0.5, slow: 0.1 },
   pincer: { gain: [0.2, 0.3], cost: 0.03, reach: 2.2 },
   focus: { gain: [0.15, 0.22], cost: 0.05 },
-  breach: { speed: [0.15, 0.22], arrow: [0.2, 0.3], hold: 0.5 },
+  breach: { speed: [0.15, 0.22], arrow: [0.2, 0.3], take: 0.05 },
   rotate: { speed: [0.35, 0.5], from: 3, last: 3, every: 8, hp: 0.03 },
   ranks: { def: [2, 3], beside: 1.3, two: 2, alone: 2.6, take: 0.1 },
   ground: { mul: [1.5, 1.8], cost: 1.5 },
@@ -309,10 +309,10 @@ export const COMMAND_FX = {
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 /** The words of each way, from the numbers above: at: 0 plain, 1 at 공훈 1. */
 export const COMMANDS: Record<CommandId, { name: string; gain: (at: 0 | 1) => string; cost: string }> = {
-  hold: { name: '버티기', gain: (at) => at ? `「위치 사수」 명령 중 근접 보병 모두 정면·옆 피해 -${pct(BATTLE.holdCut + COMMAND_FX.hold.cut[1])}` : `「위치 사수」 명령 중 방패·창이 없는 근접 보병도 정면·옆 피해 -${pct(BATTLE.holdCut)}`, cost: `이동 -${pct(COMMAND_FX.hold.slow)}` },
+  hold: { name: '버티기', gain: (at) => `체력 ${pct(COMMAND_FX.hold.under)} 아래인 아군은 받는 피해 -${pct(COMMAND_FX.hold.cut[at])}`, cost: `이동 -${pct(COMMAND_FX.hold.slow)}` },
   pincer: { name: '협공', gain: (at) => `다른 아군과 붙은 적의 옆·뒤를 근접으로 치면 피해 +${pct(COMMAND_FX.pincer.gain[at])}`, cost: `정면 근접 피해 -${pct(COMMAND_FX.pincer.cost)}` },
   focus: { name: '집중', gain: (at) => `공격 명령을 내린 적에게 피해 +${pct(COMMAND_FX.focus.gain[at])}`, cost: `다른 적에게 -${pct(COMMAND_FX.focus.cost)}` },
-  breach: { name: '강습', gain: (at) => `공격 이동 중 이동 +${pct(COMMAND_FX.breach.speed[at])}, 화살 피해 -${pct(COMMAND_FX.breach.arrow[at])}`, cost: '「위치 사수」 피해 감소 절반' },
+  breach: { name: '강습', gain: (at) => `공격 이동 중 이동 +${pct(COMMAND_FX.breach.speed[at])}, 화살 피해 -${pct(COMMAND_FX.breach.arrow[at])}`, cost: `근접으로 받는 피해 +${pct(COMMAND_FX.breach.take)}` },
   rotate: { name: '교대', gain: (at) => `적 곁에서 이동 명령으로 물러나면 3초간 이동 +${pct(COMMAND_FX.rotate.speed[at])}`, cost: `최대 체력 -${pct(COMMAND_FX.rotate.hp)}` },
   ranks: { name: '대열', gain: (at) => `진형을 잡고 바로 옆에 아군 둘이면 방어 +${COMMAND_FX.ranks.def[at]}`, cost: `혼자 떨어지면 받는 피해 +${pct(COMMAND_FX.ranks.take)}` },
   ground: { name: '지형', gain: (at) => `높은 곳 피해·나무 엄폐 이점 ${COMMAND_FX.ground.mul[at]}배`, cost: `낮은 곳 불이익 ${COMMAND_FX.ground.cost}배` },

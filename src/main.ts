@@ -2012,7 +2012,6 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   $(into).querySelector('.model')!.append(preview.canvas);
   preview.refresh();
   const box = $(into).querySelector<HTMLElement>('.stats')!;
-  if (into === 'begin-stage') box.scrollTop = 0;
   if (!p) return box.replaceChildren(el('p', { className: 'hint' }, '목록에서 병사를 고르세요'));
   const h = 'hero' in p ? p.hero : null;
   const kind = h ? h.kind : (p as { kind: UnitKind }).kind;
@@ -2402,8 +2401,8 @@ function startNewMap(level = 1, peoples: Origin[] = PEOPLES) {
   }); // 1장: all three peoples drawn by the reels; 개발자 모드도 항해·스토리를 보고 리본을 본다
 }
 /** 원정 준비: the leader (one of three, no redraw), the three soldiers (picked from the run's peoples' recruits) and the doctrine
- *  bundle (one of three), all on the one screen. Offers are seeded by the run, so going back to the map and in again shows the same. */
-let prep: { heroes: number[]; hero: number; kinds: UnitKind[]; bundles: DoctrineId[][]; bundle: number | null } = { heroes: [], hero: 0, kinds: [], bundles: [], bundle: null };
+ *  bundle (one of three), the leader first, then the men and the doctrines side by side. Offers are seeded by the run, so going back to the map and in again shows the same. */
+let prep: { heroes: number[]; hero: number; kinds: UnitKind[]; bundles: DoctrineId[][]; bundle: number | null; step: number } = { heroes: [], hero: 0, kinds: [], bundles: [], bundle: null, step: 0 };
 const prepRecruits = () => [...new Set(routePeoples(army.route).map((o) => ORIGINS[o].recruit))];
 /** 시작 뭉치: three, drawn by the run's seed from what its peoples can raise; each opens on what this many starters already are. */
 const startBundles = (seed: number) => { const recruits = prepRecruits(); return bundleOffer(reachOf(recruits), recruits, rng(seed * 31 + 5)); };
@@ -2413,53 +2412,53 @@ function showBegin() {
   fighting = false;
   const r = rng(runSeed * 29 + 11), pool = COMMON_HEROES.map((d) => d.id), heroes: number[] = [];
   while (heroes.length < 3 && pool.length) heroes.push(...pool.splice(Math.floor(r() * pool.length), 1));
-  prep = { heroes, hero: heroes[0], kinds: Array.from({ length: CAMPAIGN.startSoldiers }, (_, i) => prepRecruits()[i % prepRecruits().length]), bundles: startBundles(runSeed), bundle: null };
-  $('begin-title').textContent = `원정 준비 · ${army.route.rows[pendingStartRow][pendingStartCol]?.field ? fieldName(army.route.rows[pendingStartRow][pendingStartCol].field!) : '선택한 거점'} 지역 ${inlandRealm(realmOf(army.route)) ? '진입' : '상륙'}`;
+  prep = { heroes, hero: heroes[0], kinds: Array.from({ length: CAMPAIGN.startSoldiers }, (_, i) => prepRecruits()[i % prepRecruits().length]), bundles: startBundles(runSeed), bundle: null, step: 0 };
   $('begin-hint').textContent = '';
-  $('go').textContent = army.developerMode ? '부대 확정 · 이동' : '부대 확정 · 전투 시작';
   $('reroll').hidden = true;
   renderPrep();
-  stage('begin-stage', { hero: prepHero(prep.hero) });
   show('begin');
 }
 const prepHero = (id: number): Hero => ({ ...HERO_POOL.find((x) => x.id === id)!, ...heroFace(id), perks: [] });
 const pressed = (b: HTMLElement, on: boolean) => { b.setAttribute('aria-pressed', String(on)); return b; };
+/** The questions in turn: 장수, then 병사 with 교리 under them, as each is picked by the other (no 교리 in 입문 before its step: one is given then). */
+const prepSteps = () => ['hero', 'men'] as const;
 function renderPrep() {
-  const sec = (title: string, side: Node | null, kid: Node) => el('section', { className: 'prep-sec' }, el('h3', {}, el('b', {}, title), ...(side ? [side] : [])), kid);
-  // 장수: three, one taken; his way of fighting told on the card itself
-  const heroRow = el('div', { className: 'prep-row' }, ...prep.heroes.map((id) => {
-    const d = heroDef(id)!, h = prepHero(id), c = COMMANDS[COMMAND_OF[d.key]];
-    return pressed(el('button', { type: 'button', className: 'prep-card prep-hero', onclick: () => { prep.hero = id; sfx.ui('ok'); renderPrep(); stage('begin-stage', { hero: h }); } },
-      el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(id), 256), alt: '' }),
-      el('span', { className: 'pc-head' }, el('b', {}, d.name), el('em', {}, c.name)),
-      el('span', { className: 'pc-text' }, c.gain(0), el('i', {}, c.cost))), prep.hero === id);
-  }));
-  // 병사: a card pressed puts one in a seat (all full: in place of another kind), a seat pressed empties it; what each grows into under its name
-  const face = (k: UnitKind) => portrait(k, 0, UNITS[k].mounted ? 2.4 : 3.3, 0, 256);
-  const seats = el('span', { className: 'prep-seats' }, ...Array.from({ length: CAMPAIGN.startSoldiers }, (_, i) => { const k = prep.kinds[i];
-    return k ? el('button', { type: 'button', className: 'prep-seat', title: `${UNITS[k].name} 빼기`, ariaLabel: `${UNITS[k].name} 빼기`, onclick: () => { prep.kinds.splice(i, 1); renderPrep(); } }, el('img', { src: face(k), alt: '' })) : el('span', { className: 'prep-seat empty' }); }));
-  const addKind = (k: UnitKind) => {
-    if (prep.kinds.length >= CAMPAIGN.startSoldiers) { const at = prep.kinds.findIndex((x) => x !== k); if (at < 0) return; prep.kinds.splice(at, 1); }
-    prep.kinds.push(k); prep.kinds.sort((a, b) => prepRecruits().indexOf(a) - prepRecruits().indexOf(b));
-    sfx.ui('ok'); renderPrep(); stage('begin-stage', { kind: k });
-  };
-  const soldierRow = el('div', { className: 'prep-row' }, ...prepRecruits().map((k) => { const n = prep.kinds.filter((x) => x === k).length;
-    return pressed(el('button', { type: 'button', className: 'prep-card prep-soldier', onclick: () => addKind(k) },
-      el('img', { src: face(k), alt: '' }), el('span', { className: 'pc-head' }, el('b', {}, UNITS[k].name)),
-      el('span', { className: 'pc-next' }, ...(PROMOTIONS[k] ?? []).map((x) => el('img', { src: face(x), alt: UNITS[x].name, title: UNITS[x].name }))),
-      ...(n ? [el('strong', { className: 'pc-n' }, `×${n}`)] : [])), n > 0); }));
-  // 교리 뭉치: one of three (not in 입문 before its doctrine step: one is given then)
-  const bundleRow = el('div', { className: 'prep-row' }, ...prep.bundles.map((docs, i) => bundleCard(docs, prep.bundle === i, () => { prep.bundle = i; sfx.ui('ok'); renderPrep(); }, prep.kinds)));
-  $('draw').className = 'draw prep';
-  $('draw').replaceChildren(
-    sec('장수', null, heroRow),
-    sec('병사', seats, soldierRow),
-    ...(prepBundled() ? [sec('교리', el('span', { className: 'prep-legend doc-pips' }, el('i', { className: 'now' }), '지금', el('i', { className: 'later' }), '승급하면'), bundleRow)] : []));
-  const short = CAMPAIGN.startSoldiers - prep.kinds.length, go = $<HTMLButtonElement>('go');
-  go.disabled = !prepReady();
-  go.textContent = short ? `병사 ${short}명 더 고르기` : prepBundled() && prep.bundle === null ? '교리 고르기' : army.developerMode ? '부대 확정 · 이동' : '출발'; // what is still to be picked, on the button itself
+  const steps = prepSteps(), step = steps[prep.step], face = (k: UnitKind) => portrait(k, 0, UNITS[k].mounted ? 2.4 : 3.3, 0, 512);
+  const pick = (set: () => void) => () => { set(); sfx.ui('ok'); renderPrep(); };
+  const card = (cls: string, on: boolean, onclick: () => void, ...kids: Node[]) => pressed(el('button', { type: 'button', className: `prep-card ${cls}`, onclick }, ...kids), on);
+  let title = '', cards: Node[] = [], above: Node[] = [], under: Node[] = [], say: Node[] = []; // say: the words of the one picked, and of no other
+  if (step === 'hero') {
+    title = '장수를 고르세요';
+    cards = prep.heroes.map((id) => { const d = heroDef(id)!;
+      return card('prep-hero', prep.hero === id, pick(() => { prep.hero = id; }), el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(id), 512), alt: '' }), el('b', {}, d.name), el('em', {}, COMMANDS[COMMAND_OF[heroDef(id)!.key]].name)); });
+    const c = COMMANDS[COMMAND_OF[heroDef(prep.hero)!.key]];
+    say = [el('p', {}, c.gain(0)), el('p', { className: 'cost' }, c.cost)];
+  } else {
+    title = prepBundled() ? '병사와 교리를 고르세요' : `병사 ${CAMPAIGN.startSoldiers}명을 고르세요`;
+    // a card pressed puts one in a seat (all full: in place of another kind), a seat pressed empties it
+    above = [el('div', { className: 'prep-seats' }, ...Array.from({ length: CAMPAIGN.startSoldiers }, (_, i) => { const k = prep.kinds[i];
+      return k ? el('button', { type: 'button', className: 'prep-seat', title: '빼기', ariaLabel: `${UNITS[k].name} 빼기`, onclick: pick(() => { prep.kinds.splice(i, 1); }) }, el('img', { src: face(k), alt: '' })) : el('span', { className: 'prep-seat empty' }); }))];
+    cards = prepRecruits().map((k) => { const n = prep.kinds.filter((x) => x === k).length;
+      return card('prep-soldier', n > 0, pick(() => {
+        if (prep.kinds.length >= CAMPAIGN.startSoldiers) { const at = prep.kinds.findIndex((x) => x !== k); if (at < 0) return; prep.kinds.splice(at, 1); }
+        prep.kinds.push(k); prep.kinds.sort((a, b) => prepRecruits().indexOf(a) - prepRecruits().indexOf(b));
+      }), el('img', { src: face(k), alt: '' }), el('b', {}, UNITS[k].name),
+        el('span', { className: 'pc-next' }, el('i', {}, '▲'), ...(PROMOTIONS[k] ?? []).map((x) => el('img', { src: face(x), alt: UNITS[x].name, title: UNITS[x].name }))),
+        ...(n ? [el('strong', { className: 'pc-n' }, `×${n}`)] : [])); });
+    if (prepBundled()) under = [el('div', { className: 'prep-legend doc-pips' }, el('i', { className: 'now' }), '지금', el('i', { className: 'later' }), '승급하면'),
+      el('div', { className: 'prep-row' }, ...prep.bundles.map((docs, i) => bundleCard(docs, prep.bundle === i, pick(() => { prep.bundle = i; }), prep.kinds, true)))]; // its dots follow the men above
+    if (prepBundled() && prep.bundle !== null) say = prep.bundles[prep.bundle].map((d) => el('p', {}, el('b', {}, DOCTRINES[d].name), ' ', DOCTRINES[d].steps[0][0]));
+  }
+  $('begin-title').textContent = title;
+  $('draw').className = `draw prep step-${step}${under.length ? ' with-docs' : ''}`;
+  $('draw').replaceChildren(...above, el('div', { className: 'prep-row' }, ...cards), ...under, el('div', { className: 'prep-say' }, ...say),
+    el('div', { className: 'prep-dots', ariaLabel: `${prep.step + 1}/${steps.length}` }, ...steps.map((_, i) => el('i', { className: i === prep.step ? 'on' : '' }))));
+  const go = $<HTMLButtonElement>('go'), last = prep.step === steps.length - 1;
+  go.disabled = last && !prepReady();
+  go.textContent = !last ? '다음' : army.developerMode ? '부대 확정 · 이동' : '출발';
+  $('begin-back').textContent = prep.step ? '이전' : '지도로';
 }
-$('begin-back').onclick = () => { pendingStartCol = -1; showMap(); };
+$('begin-back').onclick = () => { if (prep.step) { prep.step--; renderPrep(); return; } pendingStartCol = -1; showMap(); };
 /** How many of the picked soldiers a bundle's doctrines count. */
 const bundleNow = (docs: DoctrineId[]) => docs.reduce((n, d) => n + doctrineCount(d, prep.kinds), 0);
 /** A dot for each soldier a doctrine's first step asks for: ● there now, ◆ one of these men once promoted that way, ○ still to be found. */
@@ -2468,10 +2467,10 @@ function docPips(d: DoctrineId, a: ReturnType<typeof docAhead>) {
 }
 const docAheadLine = (a: ReturnType<typeof docAhead>) => a.later ? [el('p', { className: 'tip-ahead' }, `◆ 승급 +${a.later}명: ${a.by.map((k) => UNITS[k].name).join(', ')}`)] : [];
 /** A bundle as a card: its three doctrines, who each counts, and the opposite it shuts out; a hover tells the steps. */
-function bundleCard(docs: DoctrineId[], on: boolean, onclick: () => void, kinds: UnitKind[] = []) {
+function bundleCard(docs: DoctrineId[], on: boolean, onclick: () => void, kinds: UnitKind[] = [], brief = false) {
   return pressed(el('button', { type: 'button', className: 'prep-card prep-bundle', onclick }, ...docs.map((d) => {
     const D = DOCTRINES[d], a = docAhead(d, kinds), art = el('i', { className: 'pb-art' }); art.innerHTML = DOCTRINE_ART[d];
-    return tipped(el('span', { className: `pb-doc${a.now + a.later ? '' : ' far'}` }, art, el('span', { className: 'pb-copy' }, el('span', { className: 'pb-top' }, el('b', {}, D.name), docPips(d, a)), el('span', { className: 'pc-text' }, D.steps[0][0]))),
+    return tipped(el('span', { className: `pb-doc${a.now + a.later ? '' : ' far'}` }, art, el('span', { className: 'pb-copy' }, el('span', { className: 'pb-top' }, el('b', {}, D.name), docPips(d, a)), ...(brief ? [] : [el('span', { className: 'pc-text' }, D.steps[0][0])]))),
       () => [el('b', {}, D.name), el('p', { className: 'tip-who' }, `${DOC_GROUP_NAME[D.group]} · ${D.who}`), ...docAheadLine(a), el('ol', { className: 'tip-steps' }, ...D.steps.map(([line], i) => el('li', {}, el('em', {}, `${stepsAt(d)[i]}명${i === 2 ? '·각성' : ''}`), ' ', line))), el('p', { className: 'tip-who' }, `이번 원정에 안 나옴: ${DOCTRINES[opposite(d)].name}`)]);
   })), on);
 }
@@ -2647,7 +2646,9 @@ function revealPeoples(chapter: number, ally: Origin | null, drawn: Origin[]): P
   });
 }
 $('go').onclick = () => {
-  if (pendingStartCol < 0 || !prepReady()) return;
+  if (pendingStartCol < 0) return;
+  if (prep.step < prepSteps().length - 1) { prep.step++; renderPrep(); return; }
+  if (!prepReady()) return;
   const dev = !!army.developerMode, route = army.route;
   const level = army.level ?? 1, guide = army.guide, peoples = army.peoples;
   army = newArmy(prep.hero, prep.kinds, runSeed, heroFace(prep.hero), peoples); // the five peoples picked before the voyage (a foe people among them) stay the run's
@@ -5024,7 +5025,7 @@ function renderCards() {
     el('button', { className: 'uc form-btn', id: 'form-btn', onclick: () => formMenu() }, el('b', { className: 'fi' }, '◇'), el('span', { className: 'nm' }, '진형'), el('small', {}, '고른 유닛')),
     ...(guideOpen(army, 'delegate') ? [] : [el('i', { id: 'auto-btn', hidden: true }, el('small'))]), // 입문 해금: shut till its step (a stub keeps the HUD's lookups whole)
     ...(!guideOpen(army, 'delegate') ? [] : [el('button', { className: 'uc hold-btn auto-btn', id: 'auto-btn', title: `위임 (${keysOf(keyMap, 'delegate')}, Alt+숫자, 부대 카드 우클릭): 부대 단위로만(숫자 키로 부대 전체 선택). 누를 때마다 꺼짐 → 진형 위임 → 돌진 위임. 위임 중에도 명령할 수 있고, 마치면 다시 부대로 돌아갑니다. 진형 위임은 대열을 갖춘 채 발맞춰 전진하고, 대열에 다가온 적만 상대합니다. 돌진 위임은 각자 가장 가까운 적에게 달려갑니다. 어느 쪽이든 병종에 맞게 싸웁니다. 투창병은 물러섰다 던지고, 궁기병은 돌며 쏘고, 기병은 들이받고 빠졌다 다시 돌격합니다. 이동·공격 명령은 그대로 먹히고, 끝나면 다시 스스로 싸웁니다. 싸울 적이 없으면 제자리를 지키며, 목표 지점(깃발·무덤·수레)에는 스스로 가지 않습니다. 부대 단위로 다음 전투에도 이어집니다`, onclick: () => toggleAuto() }, el('b', { className: 'fi' }, '⚙'), el('span', { className: 'nm' }, '위임'), el('small', {}))]),
-    el('button', { className: 'uc hold-btn', id: 'hold-btn', title: `위치 사수 (${keysOf(keyMap, 'hold')}): 제자리에서 싸움. 방패·창병은 정면·측면 피해 -${BATTLE.holdCut * 100}%`, onclick: (e: MouseEvent) => toggleHold(false, e.shiftKey) }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {})));
+    el('button', { className: 'uc hold-btn', id: 'hold-btn', title: `위치 사수 (${keysOf(keyMap, 'hold')}): 제자리에서 싸움`, onclick: (e: MouseEvent) => toggleHold(false, e.shiftKey) }, el('b', { className: 'fi' }, cmdPic('hold')), el('span', { className: 'nm' }, '위치 사수'), el('small', {})));
   // the heroes in this fight, top left: face, name and level, health; a tap picks that hero
   $('hero-panel').replaceChildren(...allies.filter((u) => u.hero).map((u) => {
     const h = army.heroes.find((x) => x.id === u.armyId)!;
@@ -6536,9 +6537,7 @@ function toggleHold(onlyOn = false, later = false) { // onlyOn: the H key only e
   const on = onlyOn || selectedHold() !== true;
   clearQueue(battle, ids); holdGround(battle, ids, on);
   updateHud();
-  const all = battle.cmd?.way === 'hold' && !battle.cmd.down; // 총대장 버티기: every man on foot
-  const wall = battle.units.some((u) => ids.includes(u.id) && (holdsLine(u.kind) || all && !UNITS[u.kind].ranged && !UNITS[u.kind].mounted));
-  toast(on ? `${ids.length}명 위치 사수${wall ? ` · ${all ? '근접 보병' : '방패·창'} 피해 -${BATTLE.holdCut * (battle.cmd?.way === 'breach' && !battle.cmd.down ? COMMAND_FX.breach.hold : 1) * 100}%` : ''}` : `${ids.length}명 사수 해제`);
+  toast(on ? `${ids.length}명 위치 사수` : `${ids.length}명 사수 해제`);
 }
 /** The 진형 shared by every selected ally still standing, or null if none is selected or they differ. */
 function selectedForm(): Formation | null {

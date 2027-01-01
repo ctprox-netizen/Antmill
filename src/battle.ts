@@ -1954,8 +1954,6 @@ const alliesNear = (b: Battle, u: Unit, r: number) => b.units.filter((x) => aliv
 const stillFor = (b: Battle, u: Unit, s: number) => b.t - (u.movedAt ?? -99) >= s;
 /** Kinds that hold a line: with a shield or a spear, on foot, not a shooter. */
 export const holdsLine = (k: UnitKind) => (UNITS[k].shield !== undefined || !!UNITS[k].antiCharge) && !UNITS[k].ranged && !UNITS[k].mounted;
-/** 위치 사수 set: told by hand to hold, a shieldbearer or spearman on foot, and stood there a moment. */
-export const dugIn = (b: Battle, u: Unit) => u.side === 'ally' && !!u.hold && (holdsLine(u.kind) || !!cmd(b, u, 'hold') && !UNITS[u.kind].ranged && !UNITS[u.kind].mounted) && stillFor(b, u, BATTLE.holdAfter);
 /** Big game for 고래잡이: riders, the heavy, the bosses and captains. */
 const bigFoe = (o: Unit) => !!UNITS[o.kind].mounted || massOf(o) >= 1.5 || !!o.gen || !!o.captain;
 const SHIELD_KIT = ['shield', 'guard', 'wall', 'shieldWall', 'bigWall', 'pavise', 'cover'] as const;
@@ -5564,7 +5562,8 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (!ranged && has(o, 'spearWall')) dmg *= 0.8;
   if (!ranged && !plain && by.side !== o.side && shielded(o)) { const d = dmg; dmg *= directionalGuard(arc, shieldMelee(o.kind)); kept += d - dmg; } // 방패 막기: every shield turns some of a blow up close
   if ((o.standUntil ?? 0) > b.t) dmg = 0; // 최후의 저항: nothing gets through
-  if (dugIn(b, o) && arc !== 'rear') dmg *= 1 - BATTLE.holdCut * (cmd(b, o, 'breach')?.hold ?? 1) - (cmd(b, o, 'hold') ? cv(b, COMMAND_FX.hold.cut) : 0); // 위치 사수
+  if (!ranged && !plain && cmd(b, o, 'breach')) dmg *= 1 + COMMAND_FX.breach.take; // 강습: the price of pressing on
+  if (o.hp < o.maxHp * COMMAND_FX.hold.under && cmd(b, o, 'hold')) dmg *= 1 - cv(b, COMMAND_FX.hold.cut); // 버티기: the hurt stand longer
   if (has(o, 'guardian') || has(o, 'unyielding')) dmg *= has(o, 'guardian') ? 1.1 : 1.15; // the price of guarding others, of fighting on
   if ((o.braceUntil ?? 0) > b.t) dmg *= 0.5;
   dmg *= (o.hTake ?? 1) * ((o.hGuardUntil ?? 0) > b.t ? 1 - (o.hGuardCut ?? 0) : 1); // 성문지기, 도발 일격, 광전

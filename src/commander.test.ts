@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { commanderOf, joinHero, newArmy } from './army.ts';
 import { makeIsland } from './island.ts';
-import { addUnitAt, defOf, dugIn, hurt, order, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
+import { addUnitAt, defOf, hurt, order, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
 import { COMMANDS, COMMAND_FX, COMMAND_OF, HERO_DEFS, type CommandId, type HeroKey } from './heroes.ts';
 import { UNITS, type UnitKind } from './data.ts';
 
@@ -59,14 +59,16 @@ test('총대장이 쓰러지면 그 전투 동안 지휘 방식이 꺼진다', (
   tick(b); assert.ok((x.hMove ?? 1) === 1);
 });
 
-test('버티기: 방패 없는 근접병도 위치 사수 효과를 받고, 궁수와 용병은 받지 않는다', () => {
-  const { b, at } = field('elin');
-  const s = at('axeman', 1, 0, 'ally'), bow = at('hunter', -1, 0, 'ally'), m = at('axeman', 0, 2, 'ally'); m.merc = true as never;
-  for (const u of [s, bow, m]) { u.hold = true; u.movedAt = -99; }
-  b.t = 10;
-  assert.deepEqual([s, bow, m].map((u) => dugIn(b, u)), [true, false, false]);
-  const plain = field(null), p = plain.at('axeman', 1, 0, 'ally'); p.hold = true; p.movedAt = -99; plain.b.t = 10;
-  assert.equal(dugIn(plain.b, p), false);
+test('버티기: 다친 아군이 덜 맞고, 강습: 근접 피해를 더 받는다', () => {
+  const took = (k: HeroKey | null, hp: number, ranged = false) => {
+    const { b, at } = field(k), u = at('axeman', 1, 0, 'ally'), e = at('conscript', 1, 1);
+    if (!k) b.cmd = undefined;
+    u.maxHp = 1e6; u.hp = 1e6 * hp; u.eva = 0; const was = u.hp; hurt(b, u, 100, e, ranged); return was - u.hp;
+  };
+  near(took('elin', 0.4) / took(null, 0.4), 1 - COMMAND_FX.hold.cut[0], '절반 아래');
+  near(took('elin', 0.9) / took(null, 0.9), 1, '멀쩡하면 그대로');
+  near(took('bran', 0.9) / took(null, 0.9), 1 + COMMAND_FX.breach.take, '강습 근접');
+  near(took('bran', 0.9, true) / took(null, 0.9, true), 1, '강습 화살');
 });
 
 /** What one blow deals under a command, over what it deals without one (same dice). */

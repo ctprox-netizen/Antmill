@@ -469,7 +469,7 @@ function plainTraits(army: Army) { for (const s of army.soldiers) { s.traits = [
 function duel(a: UnitKind, e: UnitKind, gap: number, seed = 5, field: 'coast' | 'openfield' = 'coast') {
   const army = plainTraits(start('coast', 1, seed));
   const b = startBattle(makeIsland(seed, field), army, seed);
-  quiet(b);
+  quiet(b); b.cmd = undefined; // plain blows: no 총대장's way in them
   const [me] = b.units.filter((u) => !u.hero);
   for (const u of b.units) if (u !== me) u.fallen = true;
   Object.assign(me, { kind: a, hp: UNITS[a].hp, maxHp: UNITS[a].hp, ammo: UNITS[a].ammo, arrows: UNITS[a].quiver, post: null, cd: 0 });
@@ -1634,21 +1634,17 @@ test('위치 사수 keeps a soldier where it stands, and any move or attack orde
   assert.equal(me.hold, false, 'an attack order lifts it too');
 });
 
-test('위치 사수: a held shieldbearer or spearman takes half from the front, all of it from behind, and others gain nothing', () => {
-  const taken = (kind: UnitKind, hold: boolean, behind = false) => {
+test('위치 사수 is an order and nothing more: a held soldier takes just what it would take anyway', () => {
+  const taken = (kind: UnitKind, hold: boolean) => {
     const { b, me, foe } = duel(kind, 'skeleton', 1, 41, 'openfield');
     centreDuel(b, me, foe);
     me.maxHp = me.hp = 1e6; foe.maxHp = foe.hp = 1e6; me.eva = 0; me.stun = 1e9; foe.stun = 1e9;
     if (hold) holdGround(b, [me.id], true);
     for (let i = 0; i < 30; i++) step(b, 0.05);
-    me.facing = Math.atan2(foe.x - me.x, foe.z - me.z) + (behind ? Math.PI : 0);
+    me.facing = Math.atan2(foe.x - me.x, foe.z - me.z);
     const was = me.hp; hurt(b, me, 100, foe, false); return was - me.hp;
   };
-  for (const k of ['swordsman', 'spearman'] as UnitKind[]) {
-    assert.ok(Math.abs(taken(k, true) / taken(k, false) - (1 - BATTLE.holdCut)) < 0.01, k);
-    assert.ok(Math.abs(taken(k, true, true) / taken(k, false, true) - 1) < 0.01, `${k} behind`);
-  }
-  assert.ok(Math.abs(taken('woodsman', true) / taken('woodsman', false) - 1) < 0.01);
+  for (const k of ['swordsman', 'spearman', 'woodsman'] as UnitKind[]) assert.ok(Math.abs(taken(k, true) / taken(k, false) - 1) < 0.01, k);
 });
 
 test('a slinger out of stones walks in and fights hand to hand instead of standing off', () => {
