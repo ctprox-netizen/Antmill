@@ -1405,10 +1405,9 @@ test('부대: a new soldier joins 1부대, moves on 1→2→3→대기→1, and 
   army.gold = 1000;
   while (army.soldiers.length < 6 && hire(army, village('coast')));
   const [a, c] = army.soldiers;
-  assert.equal(squadsOpen(army), 2, '부대 칸: two to begin with');
-  c.squad = 3; assert.equal(startBattle(makeIsland(4), army, 4).units.find((u) => u.armyId === c.id && !u.hero)!.squad, 2, 'a closed squad fights in the last open one');
-  fitSquads(army); assert.equal(c.squad, 2); delete c.squad;
-  army.route.chapter = 2; assert.equal(squadsOpen(army), 3, 'a bigger muster opens a third');
+  assert.equal(squadsOpen(army), 3, '부대 칸: three from the start');
+  c.squad = 4; assert.equal(startBattle(makeIsland(4), army, 4).units.find((u) => u.armyId === c.id && !u.hero)!.squad, 3, 'a closed squad fights in the last open one');
+  fitSquads(army); assert.equal(c.squad, 3); delete c.squad;
   const open = squadsOpen(army); assert.ok(open <= SQUADS);
   assert.equal(squadOf(a), 1);
   nextSquad(a, open); assert.equal(squadOf(a), 2);

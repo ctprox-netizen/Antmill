@@ -1273,8 +1273,8 @@ export const capsAt = (chapter: number, row: number) => {
   return { army: CAMPAIGN.armySize + grown(GROWTH.army, n), muster: CAMPAIGN.muster + grown(GROWTH.muster, n) };
 };
 export const foeGrowth = (n: number) => 1 + grown(GROWTH.foes, n);
-/** 부대 칸: how many squads a muster this big may form (2 at 7, 3 at 9–11, 4 from 13). */
-export const squadSlots = (muster: number) => muster >= 13 ? 4 : muster >= 9 ? 3 : 2;
+/** 부대 칸: how many squads a muster this big may form (3, and 4 from 13). */
+export const squadSlots = (muster: number) => muster >= 13 ? 4 : 3; // three from the start: doctrines count the whole muster, so a squad is only a hand to lead by
 /** 출전: the same on every kind of ground (0.324.0): it only ever goes up as the campaign goes on. */
 export const musterFor = (_f: Field, chapter = 1, row = -1) => capsAt(chapter, row).muster;
 export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]); // fractional: rounded per field
@@ -1953,7 +1953,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   boots: { tier: 1, name: '가죽 장화', note: '체력이 절반 아래인 아군 이동 +25%', fit: null },
   marchMap: { tier: 1, name: '행군 지도', note: '야영지 효과 +50%', fit: null },
   shell: { tier: 1, name: '순례자의 조가비', note: '갈림길에서 얻는 금·경험치 +30%', fit: null },
-  cloak: { tier: 1, name: '장수의 망토', note: '총대장이 적 3칸 안에서 이동 명령으로 물러나면 3초간 아군 전원 이동 +30% (재사용 12초)', fit: null },
+  cloak: { tier: 1, name: '장수의 망토', note: '총대장이 쓰러져도 총대장 효과 유지', fit: null },
   pitch: { tier: 1, name: '송진 항아리', note: '활·쇠뇌 공격이 10% 확률로 불을 붙임 (투척 제외), 모든 불 2초 더', fit: 'ranged' },
   javQuiver: { tier: 1, name: '가죽 투창 통', note: '투척 능력 아군 던질 무기 +1', fit: 'thrown' },
   helm: { tier: 1, name: '되받는 방패', note: '방패 든 아군이 화살을 맞으면 그 피해의 30%를 쏜 적에게 돌려준다', fit: 'shield' },

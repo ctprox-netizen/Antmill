@@ -6073,7 +6073,7 @@ function paintFieldMap(cv: HTMLCanvasElement, b: Battle, yaw: number, size: numb
   const labels: (() => void)[] = []; // the words go on last, over everything
   const label = (x: number, y: number, text: string, col: string, up = hexR * 1.25) => labels.push(() => {
     c.save(); c.translate(x, y); c.rotate(-yaw);
-    c.font = `800 ${Math.max(12, Math.round(size / 52))}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
+    c.font = `800 ${Math.max(12, Math.round(size / 52))}px 'Noto Sans KR', 'Malgun Gothic', sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
     c.lineWidth = 3.5; c.strokeStyle = 'rgba(30,18,8,.9)'; c.strokeText(text, 0, -up); c.fillStyle = col; c.fillText(text, 0, -up);
     c.restore();
   });

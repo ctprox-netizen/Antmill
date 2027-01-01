@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DOC_RULE, DOCTRINES, DOCTRINE_LIST, TARGET_LIST, TARGETS, activeDoctrines, bundleOffer, doctrineCount, doctrineTier, mendDoctrines, opposite, pairOf, stepsAt, targetsOf, weaponOf, type DoctrineId } from './doctrine.ts';
-import { armyDoctrines, bossDoctrineOffer, docIsNew, fixEquipment, lootOffer, newArmy, reachOf, runReach, takeBundle, takeDoctrine, takeSwap } from './army.ts';
+import { armyDoctrines, docAhead, bossDoctrineOffer, docIsNew, fixEquipment, lootOffer, newArmy, reachOf, runReach, takeBundle, takeDoctrine, takeSwap } from './army.ts';
 import { makeIsland } from './island.ts';
 import { addUnitAt, hitChance, hurt, kitOf, startBattle, step, strikeFor, type Battle, type Unit } from './battle.ts';
 import { ORIGINS, PEOPLES, UNITS, type UnitKind } from './data.ts';
@@ -54,6 +54,14 @@ test('출전한 병사 전체를 부대와 상관없이 세고, 대기는 세지
   a.soldiers.slice(0, 4).forEach((s) => { s.squad = 0; });
   assert.deepEqual(activeDoctrines(a.soldiers.filter((s) => s.squad).map((s) => s.kind), armyDoctrines(a), a.doctrines).map((d) => d.tier), [1, 1]);
   assert.equal(doctrineCount('ironWall', ['shieldbearer', 'pikeman', 'hunter']), 1);
+});
+
+test('교리의 장래: 지금 세는 병사와, 승급하면 세는 병사를 따로 센다', () => {
+  const men = ['conscript', 'conscript', 'conscript'] as UnitKind[];
+  const x = docAhead('quickLoad', men); assert.deepEqual([x.now, x.later], [0, 3]);
+  assert.ok(x.by.length && x.by.every((k) => DOCTRINES.quickLoad.counts(k)));
+  const m = docAhead('firstStrike', men); assert.deepEqual([m.now, m.later, m.by], [3, 0, []]);
+  assert.deepEqual(docAhead('quickLoad', ['knight']), { now: 0, later: 0, by: [] }, '갈 수 없는 길은 세지 않는다');
 });
 
 test('시작 뭉치: 어떤 부족 조합에서도 규칙을 지키고 꽝이 없다', () => {

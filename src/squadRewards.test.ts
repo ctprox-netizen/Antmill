@@ -1,12 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { takeGrant, takeMen, grantable, newArmy, settle, doctrinePreview, takeDoctrine, takeBundle, lootOffer, takeLoot, bossDoctrineOffer } from './army.ts';
-import { addUnitAt, hurt, order, result, startBattle } from './battle.ts';
+import { addUnitAt, hurt, result, startBattle, step } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { newTally, recordDamage, whyLine, nextMove } from './battleWhy.ts';
 import { RELIC_POOL, realmsForChapter, type UnitKind } from './data.ts';
 import { DOCTRINES, type DoctrineId } from './doctrine.ts';
-import { toWorld } from './hex.ts';
 
 const LINE: DoctrineId[] = ['holdGround','pikeThrough','quickLoad'];
 const win = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), fallen: [], fallenHeroes: [] };
@@ -78,15 +77,16 @@ function scene(relic: 'cloak'|'crownHelm') {
   return {b,h,x,bow,other,e};
 }
 
-test('망토와 투구는 아군 전원에게 닿는 유물: 총대장이 물러나면 이동, 근접 처치면 기절 해제', () => {
+test('투구는 근접 처치면 아군 전원의 기절을 풀고, 망토는 총대장이 쓰러져도 그 효과를 남긴다', () => {
   const c=scene('crownHelm');
   c.x.stun=c.other.stun=2;
   hurt(c.b,c.e,999,c.h,false);
   assert.equal(c.x.stun,0); assert.equal(c.other.stun,0);
-  const r=scene('cloak');
-  const to=[...r.b.island.tiles.values()].map(toWorld).find(p=>p.x<r.h.x-2)!;
-  order(r.b,[r.h.id],to);
-  assert.equal(r.x.retreatUntil,r.b.t+3); assert.equal(r.other.retreatUntil,r.b.t+3);
+  for (const keep of [true,false]) {
+    const r=scene('cloak'); if (!keep) r.b.relics.clear();
+    r.h.hp=0; r.h.fallen=true; step(r.b,0.05);
+    assert.equal(!!r.b.cmd!.down,!keep,'망토가 있으면 총대장 효과가 남는다');
+  }
 });
 
 test('후방 기병 피해의 시간과 피격 병종은 피해 유형과 별도로 기록한다', () => {

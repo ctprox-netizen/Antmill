@@ -1225,6 +1225,19 @@ export function reachOf(kinds: readonly UnitKind[]): UnitKind[] {
   while (todo.length) { const k = todo.pop()!; if (out.has(k)) continue; out.add(k); todo.push(...(PROMOTIONS[k] ?? [])); }
   return [...out];
 }
+/** 교리의 장래: of these soldiers, how many a doctrine counts now, how many more it would once promoted the right way, and the first
+ *  kinds on that way it counts. */
+export function docAhead(id: DoctrineId, kinds: readonly UnitKind[]): { now: number; later: number; by: UnitKind[] } {
+  const counts = DOCTRINES[id].counts, tier = (k: UnitKind) => UNITS[k].tier ?? 1, by = new Set<UnitKind>();
+  let now = 0, later = 0;
+  for (const k of kinds) {
+    if (counts(k)) { now++; continue; }
+    const to = reachOf([k]).filter((x) => counts(x)), first = Math.min(...to.map(tier));
+    if (to.length) later++;
+    for (const x of to) if (tier(x) === first) by.add(x);
+  }
+  return { now, later, by: [...by] };
+}
 /** The kinds this run can put in the field: what it has, and what its peoples' recruits become. */
 export const runReach = (army: Army) => reachOf([...routePeoples(army.route).map((o) => ORIGINS[o].recruit), ...army.soldiers.map((s) => s.kind)]);
 /** The bundle of an old save, once picked: as many awakened (those nearest their third step first) and added as it had. */

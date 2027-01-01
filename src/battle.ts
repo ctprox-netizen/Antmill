@@ -21,7 +21,6 @@ export interface Unit {
   ranks?: Ranks; // 진형: the body it was ordered with
   mauledAt?: number; // 족장의 철퇴: last stunned by it
   spared?: boolean; slipUntil?: number; slipReady?: number; // 구호, 교대
-  retreatUntil?: number; // 장수의 망토
   docSt?: DocState; // 교리: what its doctrines remember of this fight
   sunder?: { n: number; until: number }; openUntil?: number; docStunAt?: number; // 갑옷 분쇄, 방패 치기, 제압: what they left on a foe
   docIn?: true; // among those the doctrines counted when the fight began
@@ -308,7 +307,7 @@ export interface Battle {
   boss: boolean;
   elite: boolean; // more of the dead, a tier higher: they hold a prisoner
   bands?: Record<number, { formed: boolean; leader: number; dir: number; until: number; held: number; ids?: number[]; volleyAt?: number; screen?: boolean; signal?: boolean; routed?: boolean }>; // 북방: each wave's square, while it holds; ids: who stood in it (백십자 morale); volleyAt: 사막 일제 투척; screen: 푸른늑대 위장 후퇴; signal: 황금사자 기사 선돌격
-  cmd?: { way: CommandId; id: number; strong: boolean; down?: boolean; spared?: number }; // 총대장: whose way of fighting is every ally's; down: he fell
+  cmd?: { way: CommandId; id: number; strong: boolean; down?: boolean; kept?: boolean; spared?: number }; // 총대장: whose way of fighting is every ally's; down: he fell
   captain: number; // an elite band's leader: its place in the last wave, or -1
   waves: UnitKind[][];
   tiers: number[][]; // the tier of each in waves
@@ -356,7 +355,7 @@ export interface Battle {
   mercs?: { kinds: UnitKind[]; arrived?: boolean; routed?: boolean; ids?: number[]; home?: { x: number; z: number } }; mercThink?: number; // 계약 용병단: who comes, and how it went
   lineFoe?: Record<number, number>; autoGroups?: number;
   lineThink?: number; lineDest?: Record<number, { x: number; z: number }>; // 진형 위임: when the squads next look about, where each was last sent
-  cloakReady?: number; helmReady?: number; // 장수의 망토, 정복자의 투구
+  helmReady?: number; // 정복자의 투구
   felled?: { kind: UnitKind; tier: number }[]; // 포로 징집: the host's foes put down so far (a summoned foe, a general, a captain and a marked shaman never)
   sealLeft?: number; // 무덤 봉인: how many of the scouted host are still to come; those after are summoned
   nextBatch?: number;
@@ -1464,16 +1463,6 @@ function nearestActiveEnemy(b: Battle, u: Unit): Unit | undefined {
   return near;
 }
 
-function coverRetreat(b: Battle, members: Unit[]) {
-  for (const h of members) {
-    if (h.id !== b.cmd?.id || !rel(b, 'cloak') || (b.cloakReady ?? 0) > b.t ||
-        !b.units.some((e) => e.side === 'enemy' && alive(e) && d2(h,e) <= 3 && withdrawing(h,e))) continue;
-    b.cloakReady = b.t + 12;
-    for (const x of b.units) if (alive(x) && x.side === 'ally') x.retreatUntil = b.t + 3;
-    b.events.push({ type: 'counter', id: h.id, word: '퇴로 확보' });
-  }
-}
-
 /** Send some allies to a point on the island, in formation: melee in front facing the threat, heroes next, shooters behind. */
 export function order(b: Battle, ids: number[], c: { x: number; z: number }, instant = false, fight = false, patrol = false, keep = false) {
   let to = tileAt(b, c.x, c.z);
@@ -1545,7 +1534,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
     if (instant) { resetMountedRun(u); u.x = u.post!.x; u.z = u.post!.z; u.tile = tileAt(b, u.x, u.z)!; u.facing = Math.atan2(fx, fz); }
   }
   if (!instant) joinRanks(members);
-  if (!instant && !fight && !patrol) { coverRetreat(b, members); slipAway(b, members); }
+  if (!instant && !fight && !patrol) slipAway(b, members);
 }
 
 /** 선 대형: the allies spread along a line drawn on the ground, from a to c, facing away from it toward the nearer foe.
@@ -1595,7 +1584,7 @@ export function lineOrder(b: Battle, ids: number[], a: { x: number; z: number },
     u.lineFace = Math.atan2(fx, fz);
   }
   joinRanks(members);
-  if (!fight) { coverRetreat(b, members); slipAway(b, members); }
+  if (!fight) slipAway(b, members);
 }
 
 /** 선 대형 + 진형: the spots of a formation laid along a line of length L, as offsets from the line's middle
@@ -1931,7 +1920,8 @@ function cmdField(b: Battle, on: (x: Unit) => Unit) {
   const c = b.cmd;
   if (!c || c.down) return;
   const lead = b.units.find((u) => u.id === c.id);
-  if (!lead || !alive(lead)) { c.down = true; b.events.push({ type: 'command', down: true }); return; }
+  if (lead && !alive(lead) && rel(b, 'cloak')) { if (!c.kept) { c.kept = true; b.events.push({ type: 'relic', relic: 'cloak' }); } } // 장수의 망토: his way of fighting outlives him
+  else if (!lead || !alive(lead)) { c.down = true; b.events.push({ type: 'command', down: true }); return; }
   const hold = COMMAND_FX.hold, br = COMMAND_FX.breach, rk = COMMAND_FX.ranks;
   if (c.way === 'hold') { for (const x of b.units) if (cmd(b, x, 'hold')) on(x).hMove! *= 1 - hold.slow; }
   else if (c.way === 'breach') { for (const x of b.units) if (x.amove && cmd(b, x, 'breach')) { // 강행군 with it: the better of the two, never both
@@ -2461,7 +2451,6 @@ const relU = (b: Battle, _u: Unit, r: RelicId) => rel(b, r);
 function relicPace(b: Battle, u: Unit) {
   if (u.side !== 'ally') return wolfBannerPace(b, u);
   let m = rel(b, 'boots') && u.hp < u.maxHp * 0.5 ? 1.25 : 1; // 가죽 장화: the hurt get away
-  if ((u.retreatUntil ?? 0) > b.t && u.march && !u.amove) m *= 1.3;
   if ((u.hornUntil ?? 0) > b.t) m *= 1.25; // 기병대 나팔
   if (u.ammo !== undefined && u.ammo <= 0 && relU(b, u, 'sandDrum')) m *= 1.2; // 모래 군주의 전고: thrown dry, lighter on the feet
   if ((u.windUntil ?? 0) > b.t) m *= 1.35; // 초원의 바람 깃발
