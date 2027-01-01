@@ -914,8 +914,8 @@ test('a struck shaman cannot raise for a while, and those it raised fall with it
 
 test('the map tells what mostly rises on a field, only kinds already risen that far in, and what beats each', () => {
   for (const f of FIELD_LIST) assert.ok(lineup(f, 1).length >= 1);
-  assert.deepEqual(lineup('pass', 1), ['돌격(창)']);
-  assert.deepEqual(lineup('pass', 9), ['방패(도끼·기병)', '궁수(기병·방패)']);
+  assert.deepEqual(lineup('pass', 1), ['돌격(돌격 저지)']);
+  assert.deepEqual(lineup('pass', 9), ['방패(방패 깨기)', '궁수(돌격)']);
 });
 
 test('정찰: the host a place sends is fixed before the fight, the fight brings exactly it, and islands lean different ways', () => {
