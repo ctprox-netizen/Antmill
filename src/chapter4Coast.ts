@@ -9,7 +9,7 @@ export const CHAPTER4_COAST_RULES = {
   deployedSoldiers: 20,
   firstLine: 16, reserve: 14, objectiveGuard: 2,
   captureSeconds: 3, captainPower: 4, beaconHp: 200, beaconNear: 3.5 /* a man sent this near it strikes at it */, reserveNear: 4, // the beacon down, nobody is called up: each of the reserve fights only once the army is this near him
-  foePower: 1.5, // every defender's strength, on top of its own (the first fight of the last chapter: no walkover)
+  foePower: 1.42, // every defender's strength, on top of its own (the first fight of the last chapter: no walkover)
   targetSeconds: [90, 140] as const, // tuning target, not a time limit
 } as const;
 export interface Chapter4Coast {

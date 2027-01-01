@@ -55,7 +55,7 @@ test('new cultures have complete reachable promotion trees and renderable animat
   }
 });
 
-import { codexOriginOrder, finalKind, MASTERY, DIRECT_FIRE, CROSSBOW_SHOTS, CLASH, STREET, COUNTERS, type Origin } from './data.ts';
+import { codexOriginOrder, finalKind, MASTERY, DIRECT_FIRE, CROSSBOW_SHOTS, CLASH, STREET, type Origin } from './data.ts';
 import { startClashBattle, stepClashBattle, legionKindsOf, legionPeople } from './chapter4Clash.ts';
 import { startStreetBattle, stepStreetBattle } from './chapter4Street.ts';
 import { hasSwordSwap, selfSteered, readyStats, tileAt } from './battle.ts';
@@ -158,13 +158,11 @@ test('new culture codex entries, mastery, attack counters, swaps and crossbow re
       if(st.ammo!==undefined) {
         assert.ok(DIRECT_FIRE.has(k)); assert.ok(hasSwordSwap(k));
         assert.ok(skillsOf(k).some(s=>s.key==='throw'));
-        assert.ok(COUNTERS.crownMace!.hits(k));
       }
       if(st.mounted && st.ranged) assert.ok(hasSwordSwap(k));
     }
   }
   assert.ok(CROSSBOW_SHOTS.has('marshCrossbow'));
-  assert.ok(COUNTERS.crownPike!.hits('nomadBow'));
   const army=newArmy(1,['marshCrossbow','marshCrossbow'],17);
   assert.ok(fits(army,'crank'));
   const normal=readyStats([],'marshCrossbow'), boosted=readyStats(['crank','siegeXbow'],'marshCrossbow');
@@ -225,8 +223,6 @@ test('five culture balance: projectile subclasses, mass, mace and mastery match 
   for (const [k0, st] of Object.entries(UNITS)) if (st.origin === 'wetland' || st.origin === 'nomad') assert.ok(MASS[k0 as UnitKind]! > 0, k0);
   assert.ok(MASS.nomadCamel! > MASS.nomadHorseBow!);
   assert.ok(MASS.marshTowerShield! > MASS.marshPike!);
-  for (const k of ['paviseGuard', 'crossbow', 'marshCrossbow', 'nomadEliteJav'] as const) assert.ok(COUNTERS.crownMace!.hits(k), k);
-  assert.ok(!COUNTERS.crownMace!.hits('repeater'));
   for (const k of ['marshMace','marshVeteranMace','marshGuard','retainer','oathshield','oathguard'] as const) {
     assert.ok(MACE_KINDS.has(k)); assert.ok(UNITS[k].stunHit! > 0);
     assert.ok(skillsOf(k).some(s => s.key === 'stunHit'));

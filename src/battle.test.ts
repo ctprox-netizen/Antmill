@@ -8,7 +8,7 @@ import { makeContinentalBattlefield, linked, makeIsland, propAt, steps } from '.
 import { lootOffer, takeLoot, startHeroes, drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, squadsOpen, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { TACTICS, BREAKER, foeBreak, foeBane, shieldMelee, RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { TACTICS, BREAKER, foeBreak, weakTo, strongTo, shieldMelee, RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
@@ -548,7 +548,7 @@ test('branch rules: 방어력 comes off every blow but a floor gets through, bol
   foe.tier = 1;
   assert.equal(took(me, as(foe, 'archerSkel'), true), (10 - 3) * 0.6, 'shield reduces the arrow, 방어력 still counts');
   assert.equal(took(me, as(foe, 'skeleton'), false), Math.round((10 - 3) * shieldMelee('swordsman') * 1e6) / 1e6, 'the shield turns some of a blow up close');
-  assert.equal(took(as(foe, 'armoredSkel'), as(me, 'crossbow'), true), 10 * COUNTERS.armoredSkel!.mul - 5 * 0.5, 'a bolt goes through half the 방어력 (and is the bane of armour)');
+  assert.equal(took(as(foe, 'armoredSkel'), as(me, 'crossbow'), true), 10 - 5 * 0.5, 'a bolt goes through half the 방어력');
   assert.equal(took(foe, as(me, 'skirmisher'), false), 10 - 5, 'a small blade meets it all');
   assert.equal(took(foe, me, false, 4), 4 * BATTLE.defFloor, 'a blow smaller than the 방어력 still does a little');
   const plain = took(foe, me, false);
@@ -932,17 +932,17 @@ test('정찰: the host a place sends is fixed before the fight, the fight brings
   assert.ok(new Set([...Array(30)].map((_, s) => lead(s))).size >= 4, 'many leads on one field');
 });
 
-test('상성: a bane hits its dead harder, the dead hit their prey harder, others plainly', () => {
+test('상성은 능력에서만: no kind strikes another harder for what it is, either side', () => {
   const { b, me, foe } = duel('spearman', 'charger', 1);
-  me.facing=Math.atan2(foe.x-me.x,foe.z-me.z);foe.facing=Math.atan2(me.x-foe.x,me.z-foe.z); // isolate frontal armour/counter math
+  me.facing=Math.atan2(foe.x-me.x,foe.z-me.z);foe.facing=Math.atan2(me.x-foe.x,me.z-foe.z); // isolate frontal armour maths
   const took = (o: Unit, by: Unit, ranged: boolean) => { const hp = o.hp; hurt(b, o, 10, by, ranged); return Math.round((hp - o.hp) * 1e6) / 1e6; };
   const as = (u: Unit, k: UnitKind) => { u.kind = k; return u; };
   foe.tier = 1;
-  assert.equal(took(as(foe, 'charger'), as(me, 'spearman'), false), 10 * COUNTERS.charger!.mul - 1, 'a spear on a charger');
-  assert.equal(took(foe, as(me, 'swordsman'), false), 10 - 1, 'a sword on a charger: plain');
-  assert.equal(took(as(me, 'crossbow'), as(foe, 'charger'), false), 10 * COUNTERS.charger!.preyMul!, 'a charger on a shooter');
-  assert.equal(took(as(me, 'lancer'), as(foe, 'spearSkel'), false), 10 * COUNTERS.spearSkel!.preyMul! - 3, 'a dead spear on a rider');
-  assert.equal(took(as(foe, 'shaman'), as(me, 'lancer'), false), 10 * COUNTERS.shaman!.mul, 'a rider on a shaman');
+  assert.equal(took(as(foe, 'charger'), as(me, 'spearman'), false), 10 - 1, 'a spear on a charger standing still');
+  assert.equal(took(as(foe, 'pirateDeckhand'), as(me, 'hunter'), true), took(as(foe, 'pirateDeckhand'), as(me, 'swordsman'), false), 'an arrow on a man with no shield');
+  assert.equal(took(as(me, 'crossbow'), as(foe, 'charger'), false), 10, 'a charger on a shooter');
+  assert.equal(took(as(me, 'lancer'), as(foe, 'spearSkel'), false), 10 - 3, 'a dead spear on a rider');
+  assert.equal(took(as(foe, 'shaman'), as(me, 'lancer'), false), 10 - (UNITS.shaman.def ?? 0), 'a rider on a shaman');
 });
 
 test('장수 명부: 31 fixed heroes, 14 common, 1 for each first-chapter realm, 1-3 for each later realm, every one with a story and a 개성', () => {
@@ -2305,16 +2305,29 @@ test('지휘관 전사: the men near a fallen leader stand lost a moment', () =>
   run(b, 40, (x) => { if (x.units.some((u) => u.leader && !u.fallen && u.rising <= 0)) x.phase = 'over'; });
   const chief = b.units.find((u) => u.leader && !u.fallen && u.rising <= 0)!, mate = b.units.find((u) => u.side === 'enemy' && u !== chief && !u.fallen && u.wave === chief.wave)!;
   assert.ok(chief && mate); Object.assign(mate, { x: chief.x + 1, z: chief.z, tile: chief.tile, rising: 0, stun: 0 });
-  const prey = { ...mate, id: 99991, marked: true }, other = { ...mate, id: 99992, wave: 77 }; b.units.push(prey, other);
+  const prey = { ...mate, id: 99991, marked: true }, other = { ...mate, id: 99992, cameWith: 77 }; b.units.push(prey, other);
   hurt(b, chief, 1e5, b.units.find((u) => u.side === 'ally')!, false);
-  assert.ok(chief.fallen && mate.stun >= BATTLE.leadStun); assert.equal(other.stun, 0, 'nor those of another wave'); assert.equal(prey.stun, 0, 'a marked one of the hunt is nobody\'s man');
+  assert.ok(chief.fallen && mate.stun >= BATTLE.leadStun); assert.equal(other.stun, 0, 'nor those who came in by another way or at another time'); assert.equal(prey.stun, 0, 'a marked one of the hunt is nobody\'s man');
+});
+test('봉쇄: 진입 지점마다 따로 나온 무리라, 한 곳의 지휘관이 쓰러져도 다른 곳의 적은 멈추지 않는다', () => {
+  for (const realm of ['dead', 'bandits', 'north', 'white'] as Realm[]) {
+    const army = newArmy(1, Array(8).fill('conscript'), 5); army.route.realm = realm; army.route.chapter = realm === 'white' ? 3 : realm === 'north' ? 2 : 1;
+    const b = startBattle(makeIsland(5, 'openfield'), army, 5, false, false, 'seal');
+    run(b, 12, () => {});
+    const foes = b.units.filter((u) => u.side === 'enemy' && !u.fallen), ways = new Set(foes.map((u) => u.cameWith));
+    assert.ok(foes.length && foes.every((u) => u.cameWith !== undefined) && ways.size >= 2, `${realm}: ${foes.length} foes, ${ways.size} bands`);
+    const chief = foes[0]; for (const u of foes) { u.rising = 0; u.stun = 0; } chief.leader = true;
+    for (const u of foes) { u.x = chief.x; u.z = chief.z; }
+    hurt(b, chief, 1e6, b.units.find((u) => u.side === 'ally')!, false, true);
+    for (const u of foes) if (u !== chief) assert.equal(u.stun > 0, u.cameWith === chief.cameWith, realm);
+  }
 });
 test('방패 대응병: 첫 전투를 지나면 모든 세력이 데려온다', () => {
   for (const realm of Object.keys(BREAKER) as (keyof typeof BREAKER)[]) { let n = 0, all = 0; for (let s = 1; s <= 12; s++) for (const k of hostFor('plain', 5, s, false, false, undefined, realm).waves.flat()) { all++; if (foeBreak(k) > 1) n++; } assert.ok(n / all >= 0.08, `${realm} ${n}/${all}`); }
 });
-test('원정의 적에게도 석궁·투척은 중갑에 강하다 (쏠 때만), 활은 누구에게도 더 세지 않다', () => {
-  assert.ok(foeBane('huscarl', 'arbalest', true) > 1); assert.equal(foeBane('pirateDeckhand', 'hunter', true), 1); assert.equal(foeBane('spearSkel', 'longbow', true), 1); // a bow strikes nobody harder
-  assert.equal(foeBane('skeleton', 'hunter', false), 1); assert.equal(foeBane('shieldSkel', 'hunter', true), 1); assert.equal(foeBane('axeman', 'hunter', true), 1);
+test('약점과 강점은 능력에서 나온다: 돌격 저지, 방패, 방패 깨기, 관통', () => {
+  assert.deepEqual(weakTo('horseScout')[0], '돌격 저지'); assert.ok(weakTo('swordsman').includes('방패 깨기')); assert.ok(weakTo('armoredSkel').includes('관통')); assert.deepEqual(weakTo('axeman'), []);
+  assert.ok(strongTo('spearman').includes('돌격')); assert.ok(strongTo('swordsman').includes('화살')); assert.ok(strongTo('axeman').includes('방패')); assert.ok(strongTo('crossbow').includes('갑옷'));
 });
 
 test('기습: a raider goes round the front, touching nobody, to the shooter behind it and strikes him harder; the rest meet the front', () => {

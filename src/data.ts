@@ -153,8 +153,8 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   marshMace: { stunHit: 0.2, name: '습지 철퇴방패병', origin:'wetland', tier:2, hp: 93, dmg: 10, cooldown:1.3, range:MELEE, speed:1.95, def:3, shield:.62,pierce:.2, note:'철퇴에 맞은 적 0.2초 경직, 화살·투척 피해 -38%' },
   marshVeteranMace: { stunHit: 0.25, name: '습지 중철퇴병', origin:'wetland', tier:3, hp: 117, dmg: 13.6, cooldown:1.4, range:MELEE, speed:1.85, def:5, shield:.56,pierce:.35, note:'철퇴에 맞은 적 0.25초 경직, 방어력 35% 무시, 화살·투척 피해 -44%' },
   marshGuard: { stunHit: 0.35, name: '습지 철갑수호병', origin:'wetland', tier:4, hp: 158, dmg: 15, cooldown:1.45, range:MELEE, speed:1.75, def:6, shield:.5,pierce:.4, note:'철퇴에 맞은 적 0.35초 경직, 방어력 40% 무시, 화살·투척 피해 -50%' },
-  marshTowerShield: { name: '습지 거목방패병', origin:'wetland', tier:4, hp:178, dmg:13, cooldown:1.4, range:MELEE+.35, speed:1.45, def:6, shield:.6, antiCharge:true, bigWall:true, note:'거목 방벽: 1초 멈춰 서면 자신 화살 피해 -60%, 가까운 아군 화살 피해 -50%' },
-  marshSpearShield: { name: '습지 방패창병', origin:'wetland', tier:3, hp:132, dmg:12, cooldown:1.3, range:MELEE+.35, speed:1.9, def:4, shield:.55,antiCharge:true, note:'방패를 든 창병, 돌격 저지, 화살·투척 피해 -45%' },
+  marshTowerShield: { name: '습지 거목방패병', origin:'wetland', tier:4, hp:178, dmg:16, cooldown:1.4, range:MELEE+.35, speed:1.45, def:6, shield:.6, antiCharge:true, bigWall:true, note:'거목 방벽: 1초 멈춰 서면 자신 화살 피해 -60%, 가까운 아군 화살 피해 -50%' },
+  marshSpearShield: { name: '습지 방패창병', origin:'wetland', tier:3, hp:132, dmg:13, cooldown:1.3, range:MELEE+.35, speed:1.9, def:4, shield:.55,antiCharge:true, note:'방패를 든 창병, 돌격 저지, 화살·투척 피해 -45%' },
   marshSling: { name: '습지 투석병', origin:'wetland', tier:2, hp:78, dmg:15, cooldown:1.7, range:5.5, speed:2.3, def:1, ranged:true,ammo:6,closeIn:1.4,acc:78,melee:{dmg:10,cooldown:1.15}, note:'돌 6회, 사거리 5.5, 다 던지거나 적이 붙으면 근접 무기' },
   marshVeteranSling: { name: '습지 숙련투석병', origin:'wetland', tier:3, hp:104, dmg:19.5, cooldown:1.85, range:6.5, speed:2.2, def:2, ranged:true,ammo:8,throwStun:.4,closeIn:1.4,acc:84,melee:{dmg:13,cooldown:1.1}, note:'돌 8발, 지속 견제·경직 0.4초' },
   marshCrossbow: { name: '습지 사냥쇠뇌병', origin:'wetland', tier:3, hp:101, dmg:26.5, cooldown:2.7, range:8, speed:2.1, def:2, ranged:true,acc:88,pierce:.55, note:'방어력 55% 무시하는 쇠뇌, 장전 2.7초' },
@@ -587,7 +587,7 @@ export const BATTLE = {
   chargeCall: 7, // a rider at full gallop this close to the foe it rides at is called out as charging
   slopeSlow: 0.5, // riders on a ramp move this much slower
   chargeStun: 1.5, // ...unless it runs into a spearman
-  spearVsChargeMul: 2,
+  spearVsChargeMul: 3, // 돌격 저지: what a set spear does to the charge it stops (2 → 3 in 0.335.0, with every 상성 bonus gone)
   horseTurnRadius: 1.4, // 선회: the tightest circle a horse turns at full speed (a slower horse turns tighter)
   horseMinTurn: 0.9, // radians a second it can always turn, even at a walk: still an arc, never a spin on the spot
   horseMinPace: 0.35, // the share of its speed it slows to for a turn of a right angle or more
@@ -596,7 +596,7 @@ export const BATTLE = {
   horseSettle: 0.5, // within this of where it is going it may simply step there (no circling round the very spot)
   // 배후 공격: a foe held from the front and struck from behind reels, it alone; once per foe in this many seconds
   routStun: 2.5, routEvery: 5, routTake: 2,
-  leadEscort: 3, leadStun: 3, leadReach: 14, // 지휘관: its fall leaves the men of its own wave standing where they are this long, this near it (near enough all of them)
+  leadEscort: 3, leadStun: 3, leadReach: 14, // 지휘관: its fall leaves the men who came in with it standing where they are this long, this near it (near enough all of them)
   arcNoticeEach: 8, arcNoticeGap: 1.5, // 측면!/후방!: once per foe in this many seconds, and no two calls closer than this on the whole field
   braceShove: 1.8, // how far a stopped rider is thrown back off the spear
   braceCooldown: 3, // seconds before the same spear can stop another charge: one spearman no longer holds off a whole troop of horse
@@ -663,7 +663,7 @@ export const FOES = {
   count: 0.8, // more bodies reach the field; later islands also gain stronger tiers
   // 난이도 단계 (승천은 2단계부터 이어 붙인다): every foe's health and damage at each level, and the generals' (kept a little stronger so they still test)
   levelMight: [0.84, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92] as readonly number[], levelBossMight: [0.9, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95] as readonly number[], // 1단계 eased 8% (bosses 5%); every 승천 keeps its step over it
-  might: 1.33, // health and damage of every one of the dead but the general (0.217.1: 1.15 → 1.12, a touch easier)
+  might: 1.3, // health and damage of every one of the dead but the general (0.217.1: 1.15 → 1.12, a touch easier)
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
   // later chapters: the host is sized and tiered as if on island laterFrom + laterStep per step of the chapter, and hits harder
   laterFrom: 6.8, laterStep: 0.2, laterMight: 1.03, laterChapter: 1, // 2장 opens where 1장 ended (it used to fall back to 1장 5칸), 3장 where 2장 ended
@@ -911,149 +911,30 @@ export const SHORT: Partial<Record<UnitKind, string>> = {
 /** What a field's dead mostly are on the nth island, by the field's own table: its two biggest shares already risen. */
 export const lineup = (field: Field, n: number, realm: Realm = 'dead') =>
   (Object.entries(fieldMix(realm, field)) as [UnitKind, number][])
-    .filter(([k]) => n >= (WAVES.from[k] ?? 1)).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => (BANE[k] ? `${SHORT[k]}(${BANE[k]})` : SHORT[k])); // one with no bane set shows its name alone (it once read '(undefined)')
+    .filter(([k]) => n >= (WAVES.from[k] ?? 1)).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => (weakTo(k).length ? `${SHORT[k]}(${weakTo(k)[0]})` : SHORT[k])); // one with no bane set shows its name alone (it once read '(undefined)')
 
-// 상성 groups of the army (heroes included)
-const isSpear = (k: UnitKind) => !!UNITS[k].antiCharge;
-const isAxe = (k: UnitKind) => !!UNITS[k].shieldBreak;
-const isRider = (k: UnitKind) => !!UNITS[k].mounted;
-const isBolt = (k: UnitKind) => (CROSSBOW_SHOTS.has(k) && k !== 'repeater') || UNITS[k].ammo !== undefined; // heavy shot: bolts, javelins, axes
-const isBow = (k: UnitKind) => ['hunter','longbow','marksman','swordbow','horseArcher','heroBow','repeater','nomadBow','nomadComposite','nomadEliteBow','nomadHorseBow','nomadEliteHorseBow'].includes(k); // quick shot: bows and the repeater
-const isShooter = (k: UnitKind) => !!UNITS[k].ranged && !k.startsWith('hero');
-/**
- * 상성: each of the dead has its bane, whose blows on it count `mul` times; some have a prey, whom their own blows
- * on count `preyMul` times. Shields against arrows, axes breaking shields and spears against a charge work on top.
- */
-export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKind) => boolean; mul?: number /* none: the axe, whose gift is the shield it breaks (shieldBreak) */; prey?: string; preys?: (k: UnitKind) => boolean; preyMul?: number }>> = {
-  crownShield: { bane:'도끼', hits:isAxe },
-  crownPike: { bane:'활', hits:isBow, mul:1.5 },
-  crownCrossbow: { bane:'기병', hits:isRider, mul:1.8 },
-  crownMace: { bane:'석궁·투척', hits:isBolt, mul:1.8 },
-  crownHeavy: { bane:'도끼', hits:isAxe },
-  crownKnight: { bane:'창', hits:isSpear, mul:2, prey:'원거리', preys:isShooter, preyMul:1.6 },
-  crownGuard: { bane:'도끼', hits:isAxe, prey:'기병', preys:isRider, preyMul:1.6 },
-  // 1장 도적단·해적단 (0.321.6): their banes, by each one's own note and the 정예 전술's advice, as the dead's are set
-  banditThug: { bane: '기병', hits: isRider, mul: 1.5 },
-  banditRaider: { bane: '활', hits: isBow },
-  banditKnife: { bane: '창', hits: isSpear, mul: 1.8 },
-  banditArcher: { bane: '기병·방패', hits: isRider, mul: 1.8 },
-  banditShield: { bane: '도끼', hits: isAxe },
-  banditAssassin: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.4 },
-  banditAxe: { bane: '활', hits: isBow },
-  banditHunter: { bane: '기병·방패', hits: isRider, mul: 1.6 },
-  banditDeserter: { bane: '석궁·투척', hits: isBolt, mul: 2 },
-  banditBlade: { bane: '창', hits: isSpear, mul: 1.6, prey: '원거리', preys: isShooter, preyMul: 1.4 },
-  banditRavenXbow: { bane: '기병·방패', hits: isRider, mul: 1.6 },
-  pirateSwab: { bane: '기병', hits: isRider, mul: 1.5 },
-  pirateDeckhand: { bane: '활', hits: isBow },
-  pirateCutlass: { bane: '창', hits: isSpear, mul: 2 },
-  pirateShield: { bane: '도끼', hits: isAxe },
-  pirateHarpoon: { bane: '기병·방패', hits: isRider, mul: 1.8 },
-  pirateCrossbow: { bane: '기병·방패', hits: isRider, mul: 1.8 },
-  pirateTwins: { bane: '창', hits: isSpear, mul: 1.8 },
-  pirateBoarder: { bane: '창', hits: isSpear, mul: 1.8 },
-  pirateDuelist: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
-  pirateMarksman: { bane: '기병·방패', hits: isRider, mul: 1.6 },
-  pirateBoatswain: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
-  charger: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
-  shieldSkel: { bane: '도끼·기병', hits: isRider, mul: 1.6 },
-  archerSkel: { bane: '기병·방패', hits: isRider, mul: 1.8 },
-  armoredSkel: { bane: '석궁·투척', hits: isBolt, mul: 2.2 },
-  spearSkel: { bane: '활·연노', hits: isBow, prey: '기병', preys: isRider, preyMul: 2 },
-  shaman: { bane: '기병', hits: isRider, mul: 2 },
-  boneKnight: { bane: '석궁·투척', hits: isBolt, mul: 2 },
-  pikeSkel: { bane: '활·연노', hits: isBow, prey: '기병', preys: isRider, preyMul: 2 },
-  halberdSkel: { bane: '활·연노', hits: isBow, prey: '기병', preys: isRider, preyMul: 2 },
-  bowSkel: { bane: '기병·방패', hits: isRider, mul: 1.8 },
-  wraithArcher: { bane: '기병·방패', hits: isRider, mul: 1.6 },
-  ghoul: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
-  boneRider: { bane: '창', hits: isSpear, mul: 2.2 },
-  shieldRaider: { bane: '도끼', hits: isAxe },
-  berserkRaider: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.4 },
-  javelinRaider: { bane: '기병', hits: isRider, mul: 1.8 },
-  bowRaider: { bane: '기병', hits: isRider, mul: 1.8 },
-  spearRaider: { bane: '도끼', hits: isAxe, prey: '기병', preys: isRider, preyMul: 2 },
-  frostShield: { bane: '석궁·투척', hits: isBolt, mul: 1.8, prey: '기병', preys: isRider, preyMul: 1.6 },
-  warmonger: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.4 },
-  bloodBreaker: { bane: '창', hits: isSpear, mul: 1.6 },
-  stormJavelin: { bane: '기병', hits: isRider, mul: 1.6 },
-  huscarl: { bane: '석궁·투척', hits: isBolt, mul: 2 },
-  hornblower: { bane: '활', hits: isBow },
-  boneHusk: { bane: '기병', hits: isRider, mul: 1.5 },
-  thrall: { bane: '기병', hits: isRider, mul: 1.5 },
-  sandSlave: { bane: '기병', hits: isRider, mul: 1.5 },
-  serf: { bane: '기병', hits: isRider, mul: 1.5 },
-  sandLevy: { bane: '기병', hits: isRider, mul: 1.6 },
-  scimitar: { bane: '창', hits: isSpear, mul: 1.8 },
-  twinScimitar: { bane: '창', hits: isSpear, mul: 1.8 },
-  gladiator: { bane: '석궁·투척', hits: isBolt, mul: 1.6 },
-  javScout: { bane: '기병', hits: isRider, mul: 2 },
-  sandJavelin: { bane: '기병', hits: isRider, mul: 1.8 },
-  heatJavelin: { bane: '기병', hits: isRider, mul: 1.6 },
-  horseScout: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.5 },
-  horseRaider: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
-  desertCavalry: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
-  sandGuard: { bane: '도끼', hits: isAxe },
-  warDrummer: { bane: '활', hits: isBow },
-  ironLevy: { bane: '활', hits: isBow },
-  ironShield: { bane: '도끼', hits: isAxe },
-  heavyShield: { bane: '도끼', hits: isAxe },
-  royalGuard: { bane: '도끼', hits: isAxe, prey: '기병', preys: isRider, preyMul: 1.6 },
-  maceman: { bane: '활', hits: isBow },
-  heavyMace: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
-  crusher: { bane: '석궁·투척', hits: isBolt, mul: 1.6 },
-  ironXbow: { bane: '기병', hits: isRider, mul: 2 },
-  heavyXbow: { bane: '기병', hits: isRider, mul: 1.8 },
-  ironPiercer: { bane: '기병', hits: isRider, mul: 1.6 },
-  executioner: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
-  standardBearer: { bane: '활', hits: isBow },
-  lionPeasant: { bane: '기병', hits: isRider, mul: 1.5 }, lionMilitia: { bane: '도끼', hits: isAxe },
-  lionSword: { bane: '도끼', hits: isAxe }, lionManAtArms: { bane: '석궁·투척', hits: isBolt, mul: 1.8 }, lionRoyalGuard: { bane: '석궁·투척', hits: isBolt, mul: 1.6 },
-  lionSquire: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.5 }, lionKnight: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, lionHeavyHorse: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.6 },
-  lionBow: { bane: '기병', hits: isRider, mul: 2 }, lionLongbow: { bane: '기병', hits: isRider, mul: 1.8 }, lionRoyalBow: { bane: '기병', hits: isRider, mul: 1.6 },
-  lionBanner: { bane: '활', hits: isBow }, lionHoundmaster: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, lionHound: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.4 },
-  wolfHerder: { bane: '기병', hits: isRider, mul: 1.5 }, wolfWarrior: { bane: '활', hits: isBow },
-  wolfHorseBow: { bane: '기병', hits: isRider, mul: 2 }, wolfVetHorseBow: { bane: '기병', hits: isRider, mul: 1.8 }, wolfGuardHorseBow: { bane: '기병', hits: isRider, mul: 1.6 },
-  wolfLightHorse: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.5 }, wolfLancer: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, wolfEliteLancer: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.6 },
-  wolfSaber: { bane: '창', hits: isSpear, mul: 1.8 }, wolfHorseSword: { bane: '창', hits: isSpear, mul: 2 }, wolfBladeRider: { bane: '창', hits: isSpear, mul: 2 }, wolfCataphract: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
-  wolfBanner: { bane: '활', hits: isBow }, wolfLasso: { bane: '활', hits: isBow },
-  whiteServant: { bane: '기병', hits: isRider, mul: 1.4 }, whiteRecruit: { bane: '활', hits: isBow },
-  whiteSpear: { bane: '활', hits: isBow }, whitePike: { bane: '활', hits: isBow }, whiteVeteranPike: { bane: '활', hits: isBow },
-  whiteAxe: { bane: '활', hits: isBow }, whiteHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.5 }, whiteVeteranHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.4 },
-  whiteXbow: { bane: '기병', hits: isRider, mul: 1.7 }, whitePavise: { bane: '기병', hits: isRider, mul: 1.6 }, whiteVeteranXbow: { bane: '기병', hits: isRider, mul: 1.5 }, whiteGreatsword: { bane: '석궁·투척', hits: isBolt, mul: 1.5 }, whiteBanner: { bane: '활', hits: isBow },
-};
 /** 중갑: 방어력 6, or 4 for one of the second tier or with no shield to hide behind. */
 export const heavyKind = (k: UnitKind) => (UNITS[k].def ?? 0) >= (UNITS[k].tier === 2 || UNITS[k].shield === undefined ? 4 : 6);
-/**
- * 상성 of every kind, the army's own too: theirs by what they are, as the foes' are set above. Between two of the army's kinds it
- * tells only in a 모의 전투 (Battle.even) and in tools/counter-check.ts; the army's blows on the foe keep the table above.
- */
-export function counterOf(k: UnitKind): (typeof COUNTERS)[UnitKind] {
-  const u = UNITS[k], base = k.replace(/^p_/, '') as UnitKind;
-  if (COUNTERS[base]) return COUNTERS[base];
-  if (!u.tier || k.startsWith('hero') || k === 'crownKing') return undefined;
-  if (u.mounted && !u.ranged) return { bane: '창', hits: isSpear, mul: 1.6, prey: '원거리', preys: isShooter };
-  if (u.ranged) return { bane: '기병', hits: (x) => isRider(x) && !isShooter(x), mul: 1.6 };
-  if (u.shield !== undefined && heavyKind(k)) return { bane: '도끼·석궁·투척', hits: (x) => isBolt(x) && !isAxe(x), mul: 2 };
-  if (u.shield !== undefined) return { bane: '도끼', hits: isAxe }; // the axe's gift is the shield it breaks
-  if ((u.eva ?? 0) >= 17) return { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter }; // 경보병
-  if (heavyKind(k)) return { bane: '석궁·투척', hits: isBolt, mul: 2 }; // 중갑
-  return { bane: '활', hits: isBow }; // 방패 없는 보병
+/** 상성은 능력에서만 나온다 (0.335.0): no kind strikes another harder for what it is. What tells is what each can do: a set spear stops
+ *  a charge (antiCharge), a shield turns arrows and wears under an axe (shield, shieldBreak), a bolt goes through armour (pierce), a
+ *  charge rides shooters down. These name, from the abilities alone, what a kind fears and what it is good against. */
+export function weakTo(k: UnitKind): string[] {
+  const u = UNITS[k], out: string[] = [];
+  if (u.charge || u.mounted && !u.ranged) out.push('돌격 저지');
+  if (u.shield !== undefined && u.shield < 1) out.push('방패 깨기');
+  if (heavyKind(k)) out.push('관통');
+  if (u.ranged && !u.mounted) out.push('돌격');
+  return out;
 }
-/** 원정의 적에게도 같은 상성: besides the bane of its own line, a foe answers to the army's common rule: a bolt or a thrown weapon
- *  for heavy armour. A bow strikes nobody harder: it is best on foot with no shield only because nothing turns its arrows there. What an ally of kind `by` does to it, the strongest that applies (1: nothing). */
-export const FOE_RULE = { bolt: 2 };
-export function foeRuleBane(k: UnitKind): string | undefined {
-  const u = UNITS[k]; if (u.ranged || u.mounted || k.startsWith('hero') || (PEOPLES as string[]).includes(u.origin as string)) return undefined;
-  return heavyKind(k) ? '석궁·투척' : u.shield === undefined ? '활' : undefined;
+export function strongTo(k: UnitKind): string[] {
+  const u = UNITS[k], out: string[] = [];
+  if (u.antiCharge) out.push('돌격');
+  if (u.shield !== undefined && u.shield < 1) out.push('화살');
+  if (foeBreak(k) > 1) out.push('방패');
+  if ((u.pierce ?? 0) >= 0.3) out.push('갑옷');
+  if (u.charge) out.push('사수');
+  return out;
 }
-export function foeBane(k: UnitKind, by: UnitKind, ranged: boolean): number {
-  const c = COUNTERS[k], own = c?.mul && c.hits(by) ? c.mul : 1, r = ranged ? foeRuleBane(k) : undefined;
-  return Math.max(own, r && r !== '활' && isBolt(by) ? FOE_RULE.bolt : 1);
-}
-/** What a foe's card and a place's forecast name as its weakness: never the bow, which strikes nobody harder. */
-export const shownBane = (bane: string): string[] => bane.split('·').filter((w) => w !== '활' && w !== '연노');
-const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entries(COUNTERS).map(([k, c]) => [k, shownBane(c!.bane).join('·')]));
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 /** 무대: who the army fights in a chapter. The first chapter is always the dead; each later one is drawn from LATER_REALMS. */
@@ -2335,7 +2216,6 @@ export const baseOf = (k: UnitKind): UnitKind => UNITS[k]?.base ?? k;
     const p = playKind(k);
     if (MASS[k] !== undefined) MASS[p] = MASS[k];
     if (SHORT[k] !== undefined) SHORT[p] = SHORT[k];
-    if (COUNTERS[k]) COUNTERS[p] = COUNTERS[k];
   }
 }
 /** The promotion floors (each step a clear rise) and the faces' cut lift the upper tiers back to the islanders' level;

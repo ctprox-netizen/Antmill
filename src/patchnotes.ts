@@ -2,6 +2,13 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.335.0', d: '2027-01-01', items: [
+    '병종끼리 붙던 상성 추가 피해 전부 제거. 상성은 돌격 저지·방패·방패 깨기·관통 같은 능력으로만 결정.',
+    '돌격 저지의 반격 피해 2배에서 3배로 상향.',
+    '적의 약점·강함 표시를 능력 기준으로 변경.',
+    '습지 거목방패병과 방패창병의 공격력 상향, 적 전체의 힘 소폭 하향.',
+    '봉쇄 전투에서 지휘관 하나가 쓰러지면 맵의 적 전체가 기절하던 문제 수정. 같은 진입 지점에서 함께 나온 무리에만 적용.',
+  ] },
   { v: '0.334.1', d: '2027-01-01', items: [
     '활이 방패 없는 병사에게 주던 추가 피해 제거.',
     '사막 궁병과 숲 단궁병의 공격력 소폭 상향.',

@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, DOCTRINE_TEST, DOC_RULE, doctrineCount, activeDoctrines, roleOf, mauls, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, recordDamage, type Tally } from './battleWhy.ts';
-import { SHIELD, counterOf, shieldSize, shieldHp, shieldMelee, DRUM, SQUAD_MAKE, TRAIT_FX, squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, THROUGH, KILL_RUSH, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeBreak, foeBane, BREAKER, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
+import { SHIELD, shieldSize, shieldHp, shieldMelee, DRUM, SQUAD_MAKE, TRAIT_FX, squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, THROUGH, KILL_RUSH, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeBreak, BREAKER, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
 const BOSS_OWN_SKIP = new Set<UnitKind>(['varkan', 'roque']); // 섬 보스는 능력치를 직접 맞췄다
 import { soldierMods } from './traits.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -44,6 +44,7 @@ export interface Unit {
   pure?: boolean; mixed?: boolean; // 순혈·혼성 군기: its squad is of one role alone, or of three roles or more
   look?: number; // a hero's colour (HERO_LOOKS)
   leader?: boolean; // a wave commander: death dazes nearby wave members
+  cameWith?: number; // the men who came in together, at one time by one way: a leader's fall dazes these alone
   rearGroup?: number; // the actual entry group a commander follows, separate from other landings
   wave?: number; // the dead: which wave it rose with
   marked?: boolean; // 주술사 사냥: one of the shamans to hunt
@@ -756,7 +757,7 @@ function setMode(b: Battle, mode: BattleMode) {
     let shapeMin = Infinity; for (let i = 0; i < 72; i++) shapeMin = Math.min(shapeMin, shapeRaw((i * Math.PI) / 36));
     const shape = (a: number) => shapeRaw(a) / shapeMin; // never pulled in tighter than the round camp: the ranks still fit
     const all = b.waves.flatMap((w, i) => w.map((k, j) => ({ k, tier: b.tiers[i][j] })));
-    const units = all.map(({ k, tier }) => { const u = addUnit(b, 'enemy', k, fort, false, 0, foePower(k, tier) * FOES.might); u.tier = tier; return u; });
+    const units = all.map(({ k, tier }) => { const u = addUnit(b, 'enemy', k, fort, false, 0, foePower(k, tier) * FOES.might); u.tier = tier; u.cameWith = 0; return u; }); // the camp's garrison is one company
     const chief = units.length >= 2 ? units.reduce((a, u) => (u.tier * 1e3 + u.maxHp > a.tier * 1e3 + a.maxHp ? u : a)) : null;
     if (chief) chief.leader = true;
     // rings round the flag, as many as the host needs: bows on the inner ones, blades outside them, each ring a pace and more apart
@@ -1007,13 +1008,13 @@ function goalStep(b: Battle) {
 }
 /** n of the goal island's host come up at grave i (a fixed host: no more than there are). */
 function sealRise(b: Battle, i: number, n: number) {
-  const t = b.island.graves[i], c = toWorld(b.island.camp), crew: Unit[] = [], fixed = sealHostFixed(b);
+  const t = b.island.graves[i], c = toWorld(b.island.camp), crew: Unit[] = [], fixed = sealHostFixed(b), together = 2000000 + b.nextId;
   for (let k = 0; k < n; k++) {
     if (fixed && (b.sealLeft ?? 0) <= 0) break;
     const [kind, tier] = b.pool!.shift()!;
     b.pool!.push([kind, tier]);
     const u = addUnit(b, 'enemy', kind, t, false, 0, foePower(kind, tier));
-    u.tier = tier;
+    u.tier = tier; u.cameWith = together;
     if ((b.sealLeft = (b.sealLeft ?? 0) - 1) < 0) u.summoned = true;
     place(b, u, u.x + Math.cos(k * 2.4) * 0.4, u.z + Math.sin(k * 2.4) * 0.4);
     u.rising = inlandRealm(b.realm) ? entryTime(b, kind) : 1.2;
@@ -1360,7 +1361,7 @@ function rise(b: Battle) {
     if (inland) u.entryAt = at;
     if (boats) u.landAt = at;
     u.facing = Math.atan2(c.x - u.x, c.z - u.z);
-    u.wave = b.wave; u.rearGroup = b.wave * 100 + at;
+    u.wave = b.wave; u.cameWith = u.rearGroup = b.wave * 100 + at;
     b.events.push({ type: 'rise', id: u.id });
   });
   // 적 전술: the wave's heaviest fighters swing wide; its quickest run for the shooters
@@ -5113,7 +5114,7 @@ function horn(b: Battle, u: Unit, ships = false) {
   (ships ? bossKit(u.kind).shipCrew : REALMS[b.realm].guards).forEach((named, i) => {
     const kind = foeAt(named, G.hornTier, b.rand);
     const n = addUnit(b, 'enemy', kind, g, false, 0, foePower(kind, G.hornTier) * FOES.might);
-    n.tier = G.hornTier; n.rearGroup=rearGroup; n.summoned = true;
+    n.tier = G.hornTier; n.cameWith=n.rearGroup=rearGroup; n.summoned = true;
     place(b, n, n.x + Math.cos(i * 2.4) * 0.4, n.z + Math.sin(i * 2.4) * 0.4);
     n.rising = inland ? 1.4 : sea ? RAID.sail + i * RAID.disembark + (n.wade = wadeFor(b, b.island.graves.indexOf(g))) : 1.2;
     if (inland) n.entryAt = b.island.graves.indexOf(g);
@@ -5272,12 +5273,6 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   if (!plain && !ranged && by.side !== o.side) {
     if (pikeRankSupported(b,by,o)) dmg *= PIKE_RANK.front;
     if (pikeRankSupported(b,o,by)) dmg *= PIKE_RANK.take;
-  }
-  if (!plain && by.side !== o.side) { // 상성 (COUNTERS): a bane's blow on the dead it beats, the dead's blow on its prey
-    const bane = b.even ? counterOf(o.kind) : undefined, hunter = b.even ? counterOf(by.kind) : by.side === 'enemy' ? COUNTERS[by.kind] : undefined;
-    const beat = b.even ? (bane?.mul && bane.hits(by.kind) ? bane.mul : 1) : by.side === 'ally' ? foeBane(o.kind, by.kind, ranged) : 1;
-    if (beat > 1) { dmg *= beat; b.events.push({ type: 'counter', id: o.id, word: '상성!' }); }
-    if (hunter?.preys?.(o.kind)) dmg *= hunter.preyMul ?? 1;
   }
   if (by.raider && !by.raidStruck && !plain && !ranged && UNITS[o.kind].ranged && o.side !== by.side) { dmg *= TACTICS.raidHit; by.raidStruck = true; } // 기습: his first blow on what he came for
   if (!plain && (o.openTill ?? 0) > b.t) dmg *= BATTLE.routTake; // 배후 공격: caught out of its guard
@@ -5528,7 +5523,8 @@ function fell(b: Battle, o: Unit, by: Unit) {
   if (o.side === 'ally' || by.side !== 'ally') return;
   if (o.leader && o.band !== undefined) breakBand(b, o.band);
   if (!(o.leader || o.captain || UNITS[o.kind].herald)) return;
-  const men = b.units.filter((x) => x.side === 'enemy' && alive(x) && !x.gen && !x.marked && x.wave === o.wave && x.rising <= 0 && d2(x, o) <= BATTLE.leadReach);
+  if (o.cameWith === undefined) return;
+  const men = b.units.filter((x) => x.side === 'enemy' && alive(x) && !x.gen && !x.marked && x.cameWith === o.cameWith && x.rising <= 0 && d2(x, o) <= BATTLE.leadReach);
   for (const x of men) { x.stun = Math.max(x.stun, BATTLE.leadStun); x.openTill = b.t + BATTLE.leadStun; }
   if (men.length) b.events.push({ type: 'counter', id: men[0].id, word: '지휘관 전사!' });
 }

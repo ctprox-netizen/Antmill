@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { UNITS, SHIELD, shieldSize, shieldHp, shieldMelee, type UnitKind, PEOPLES, counterOf } from './data.ts';
+import { UNITS, SHIELD, shieldSize, shieldHp, shieldMelee, type UnitKind } from './data.ts';
 import { newArmy } from './army.ts';
 import { HERO_DEFS } from './heroes.ts';
 import { startBattle, addUnitAt, hitChance, hurt, kitOf, type Battle, type Unit } from './battle.ts';
@@ -103,14 +103,8 @@ test('모의 전투: 두 편이 같은 수치로 싸운다', () => {
   assert.equal(e.maxHp, a.maxHp); assert.equal(e.power, a.power); assert.equal(hitChance(b, a, e, false), hitChance(b, e, a, false));
 });
 
-test('상성: 모든 정규 병종에 약한 상대가 있고, 모의 전투에서만 아군 병종끼리 배율이 붙는다', () => {
-  const own = (Object.keys(UNITS) as UnitKind[]).filter((k) => (PEOPLES as string[]).includes(UNITS[k].origin as string) && UNITS[k].tier! > 1);
-  for (const k of own) assert.ok(counterOf(k)?.bane, `${k}: no bane`);
-  assert.equal(counterOf('swordsman')!.mul, undefined, '도끼는 방패병에게 추가 피해가 없다');
-  assert.ok(counterOf('axeman')!.hits('hunter') && counterOf('hammerer')!.hits('arbalest') && counterOf('bladedancer')!.hits('pikeman') && counterOf('lancer')!.hits('pikeman') && counterOf('longbow')!.hits('lancer'));
+test('모의 전투에서도 병종 이름으로 붙는 추가 피해는 없다', () => {
   const b = startBattle(makeIsland(3), newArmy(HERO_DEFS[0].id, ['conscript'], 3), 3), c = b.units[0];
-  const shot = (by: UnitKind, at: UnitKind) => { const a = addUnitAt(b, 'ally', by, c.x, c.z), e = addUnitAt(b, 'enemy', at, c.x + 1, c.z), hp = e.hp; hurt(b, e, 10, a, true); return hp - e.hp; };
-  const bow = shot('hunter', 'axeman'), bolt = shot('arbalest', 'hammerer'); b.even = true;
-  assert.equal(shot('hunter', 'axeman'), bow, '활은 방패 없는 병사에게도 추가 피해가 없다');
-  assert.ok(shot('arbalest', 'hammerer') > bolt * 1.5, '석궁 > 중갑');
+  const blow = (by: UnitKind, at: UnitKind) => { const a = addUnitAt(b, 'ally', by, c.x, c.z), e = addUnitAt(b, 'enemy', at, c.x + 1, c.z), hp = e.hp; hurt(b, e, 10, a, !!UNITS[by].ranged); return hp - e.hp; };
+  for (const [by, at] of [['hunter', 'axeman'], ['arbalest', 'hammerer'], ['pikeman', 'lancer']] as [UnitKind, UnitKind][]) { b.even = false; const plain = blow(by, at); b.even = true; assert.ok(Math.abs(blow(by, at) - plain) < 1e-6, `${by} > ${at}`); }
 });
