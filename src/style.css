@@ -9302,7 +9302,7 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #end .loss-facts { display: flex; gap: 6px; margin: 10px 0 8px; }
 #end .loss-facts > div { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 10px 4px 9px; border: 1px solid #a3502c; border-radius: 6px; background: #45200f; overflow: hidden; }
 #end .loss-facts b { position: relative; font-size: 23px; line-height: 1.1; color: #ffb59a; text-shadow: 0 1px 3px #000; }
-#end .loss-facts small { position: relative; font-size: 12px; line-height: 1.25; font-weight: 700; color: #f3e2bd; text-align: center; word-break: keep-all; text-wrap: balance; text-shadow: 0 1px 3px #000; }
+#end .loss-facts small { position: relative; font-size: 14px; line-height: 1.25; font-weight: 700; color: #f3e2bd; text-align: center; word-break: keep-all; text-wrap: balance; text-shadow: 0 1px 3px #000; }
 #end .loss-facts img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: .38; }
 #end .loss-next { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 6px; padding: 9px 12px; border: 1px solid #b59a62; border-radius: 6px; background: #2a2418; color: #f3e2bd; font-size: 14.5px; font-weight: 700; word-break: keep-all; text-wrap: balance; }
 #end .loss-next b { flex: none; color: #f0c860; font-size: 13px; }
@@ -9927,7 +9927,7 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 #village.elite-spoils .spoil-ico.grant .art { overflow: hidden; }
 #village.elite-spoils .spoil-ico.grant .art img { width: 76%; height: 76%; }
 #village.elite-spoils .spoil-ico:not(.grant) .art img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
-@media (min-width: 1200px) and (min-height: 700px) { .game-confirm-dialog.legend-pick-dialog:has(.grant-ways) { width: 880px; max-width: 94vw; } .legend-pick-dialog:has(.grant-ways) .legend-picks { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .legend-pick-dialog:has(.grant-ways) .legend-pick b { font-size: 16px; } .legend-pick-dialog:has(.grant-ways) .legend-pick small { font-size: 14px; } }
+@media (min-width: 1200px) and (min-height: 700px) { .game-confirm-dialog.legend-pick-dialog:has(.grant-ways) { width: 880px; max-width: 94vw; } .legend-pick-dialog:has(.grant-ways) .legend-picks { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .legend-pick-dialog:has(.grant-ways) .legend-picks:not(.grant-ways) { max-height: min(48vh, 384px); } .legend-pick-dialog:has(.grant-ways) .legend-pick b { font-size: 16px; } .legend-pick-dialog:has(.grant-ways) .legend-pick small { font-size: 14px; } }
 .legend-pick-dialog .grant-ways { max-height: none; border-top: 1px solid #8d6a3c88; padding-top: 10px; }
 .legend-pick-dialog .grant-ways:empty { display: none; }
 @media (max-height: 500px) {
@@ -10135,3 +10135,6 @@ body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
 .slot .slot-xp u { display: block; height: 100%; background: linear-gradient(#ffe48a, #e0a32c); text-decoration: none; }
 .slot .slot-xp.full { box-shadow: 0 0 0 1px #ffe08a, 0 0 6px #ffcf4a99; }
 .slot.has-xp .face i { padding-bottom: 10px; }
+.legend-pick .pick-xp { width: 84%; height: 7px; margin-top: 3px; border-radius: 4px; background: #0b0603; box-shadow: 0 0 0 1px #a98b5a99; overflow: hidden; }
+.legend-pick .pick-xp u { display: block; height: 100%; background: linear-gradient(#ffe48a, #e0a32c); }
+.legend-pick .pick-xp.full { box-shadow: 0 0 0 1px #ffe08a, 0 0 6px #ffcf4a99; }

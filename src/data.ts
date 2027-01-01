@@ -582,7 +582,7 @@ export const BATTLE = {
   chargeGrace: 0.3, // briefly blocked while still trying to move; no distance gained in this interval
   wheelPass: 7.5, // 2.5 hexes beyond the target
   wheelStuck: 3, // give up on an obstructed manoeuvre (no nearer for this long), fight, and retry: not a long stand at a wall or the rim
-  wheelRetry: 3,
+  wheelRetry: 3, wheelRoom: 0.5, wheelBack: 5, // 위임한 기병: ground kept over the run itself to turn in, and how long it holds to the man it rides back at
   wheelTimeout: 8,
   chargeCall: 7, // a rider at full gallop this close to the foe it rides at is called out as charging
   slopeSlow: 0.5, // riders on a ramp move this much slower

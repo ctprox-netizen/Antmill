@@ -201,6 +201,7 @@ export interface Unit {
   maceHits?: number; // 족장의 철퇴: the hero's blows, every third stuns
   wheelUntil?: number; // deadline for a cavalry pass/turn manoeuvre
   wheelPhase?: 'pass' | 'turn'; wheelX?: number; wheelZ?: number; wheelTarget?: number; // explicit charge-through and flank-turn waypoints
+  wheelMark?: number; wheelMarkTill?: number; // 위임한 기병: whom it comes back at, far enough off for a full run, kept till it gets there
   wheelRetryAt?: number; wheelProgressAt?: number; wheelGap?: number;
   kiteCheck?: { x: number; z: number; t: number }; kiteInward?: number; /* 궁기병: where it was a moment ago, and till when it rides back toward the middle (stuck at the field's edge) */ kiteX?: number; kiteZ?: number; kiteUntil?: number; kiteTarget?: number; kiteDir?: number; backUntil?: number; backFrom?: { x: number; z: number }; // horse archer: a short-lived orbit point, refreshed as it rides round its mark
   star?: boolean; // 숙련 ★ (MASTERY)
@@ -2811,7 +2812,7 @@ function act(b: Battle, u: Unit, dt: number) {
     look(b, u);
     if (u.autoLine && !u.hold && !(u.target && alive(u.target)) && !((u.tauntUntil ?? 0) > b.t)) u.foe = linePick(b, u); // 진형 위임: only what comes up to the ranks, or a bowman's mark in range
     else if (inRanks(b, u)) u.foe = ranksPick(b, u); // 진형: only what comes up to the ranks
-    else if (u.auto && !u.march && !u.hold && !(u.target && alive(u.target)) && !((u.tauntUntil ?? 0) > b.t)) u.foe = autoPick(b, u); // 부대 AI: the whole field, or what comes near what it keeps
+    else if (u.auto && !u.march && !u.hold && !(u.target && alive(u.target)) && !((u.tauntUntil ?? 0) > b.t)) u.foe = comingBack(b, u) ?? autoPick(b, u); // 부대 AI: the whole field, or what comes near what it keeps
   }
 
   // A drawn sword fights the nearest close threat; explicit attack and move orders still take priority.
@@ -3449,10 +3450,19 @@ function wheelLane(b:Battle,u:Unit,from:{x:number;z:number},to:{x:number;z:numbe
     const x=from.x+(to.x-from.x)*i/n,z=from.z+(to.z-from.z)*i/n,t=tileAt(b,x,z);
     if(!t||t.wall||t.ramp>=0||t.h!==u.tile.h||!clearOfCliffs(b,t,x,z)||(offRim&&i===n&&edgeMist(b,t)))return false; // offRim: nor end at the rim's mist, where it would only stand // nor end out in the rim's mist, where it would only stand
     if(solidsNear(b,x,z).some(s=>Math.hypot(s.x-x,s.z-z)<s.r+BATTLE.unitRadius))return false;
-    if(units&&b.units.some(o=>o!==u&&o!==ignore&&alive(o)&&o.rising<=0&&Math.hypot(o.x-x,o.z-z)<BATTLE.unitRadius*2+.08))return false;
+    if(units&&b.units.some(o=>o!==u&&o!==ignore&&alive(o)&&o.rising<=0&&!(ownWheel(b,u)&&(o.side===u.side||d2(o,u)<1.6))&&Math.hypot(o.x-x,o.z-z)<BATTLE.unitRadius*2+.08))return false;
   }
   return true;
 }
+/** The player's riders handed over (and both sides of a mock fight): they ride out to where no foe is near, and back at one far enough off for a full run. */
+const ownWheel=(b:Battle,u:Unit)=>u.side==='ally'||!!b.hunt;
+/** Whom to ride back at: the nearest with room for a full run and open ground to him, else nobody. */
+function wheelMark(b:Battle,u:Unit):Unit|null {
+  const need=BATTLE.chargeRun/(u.docFx?.runMul??1)+rangeOf(u)+1;
+  return b.units.filter(o=>alive(o)&&o.side!==u.side&&o.rising<=0&&o.tile.h===u.tile.h&&d2(u,o)>=need&&d2(u,o)<=need+8)
+    .sort((p,q)=>d2(u,p)-d2(u,q)).slice(0,6).find(o=>wheelLane(b,u,u,o,o,false))??null;
+}
+const comingBack=(b:Battle,u:Unit)=>(u.wheelMarkTill??0)>b.t?b.units.find(o=>o.id===u.wheelMark&&alive(o)&&o.side!==u.side)??null:null;
 function wheelPoint(b:Battle,u:Unit,o:Unit,pass:boolean) {
   const dx=o.x-u.x,dz=o.z-u.z,heading=Math.atan2(dx,dz);
   const side=u.id%2?1:-1;
@@ -3467,7 +3477,17 @@ function wheelPoint(b:Battle,u:Unit,o:Unit,pass:boolean) {
   }
   // Pick a flat staging point beyond the minimum run plus attack reach. A
   // sideways option is allowed, but the route back must also be flat.
-  const distance=BATTLE.chargeRun/(u.docFx?.runMul??1)+rangeOf(u)+BATTLE.unitRadius+1.5;
+  const distance=BATTLE.chargeRun/(u.docFx?.runMul??1)+rangeOf(u)+BATTLE.unitRadius+(ownWheel(b,u)?BATTLE.wheelRoom:1.5);
+  if(ownWheel(b,u)) { // the emptiest place to gather speed from: far from every foe, not only from the one it struck
+    let best:{x:number;z:number}|null=null,most=-Infinity;
+    for(let k=0;k<12;k++){
+      const a=heading+Math.PI+(k%2?1:-1)*Math.ceil(k/2)*.5,p={x:u.x+Math.sin(a)*distance,z:u.z+Math.cos(a)*distance};
+      if(!wheelLane(b,u,u,p,o,true,true))continue;
+      const room=Math.min(distance+2,...b.units.filter(e=>e.side!==u.side&&alive(e)&&e.rising<=0).map(e=>d2(e,p)))-k*.15;
+      if(room>most){most=room;best=p;}
+    }
+    if(best)return best;
+  }
   for(const offRim of [true,false]) for(const turn of [0,side*.5,-side*.5,side*1,-side*1,side*1.55,-side*1.55,side*2.2,-side*2.2]){ // a turn off the rim first, else any
     const a=heading+Math.PI+turn,p={x:o.x+Math.sin(a)*distance,z:o.z+Math.cos(a)*distance};
     if(wheelLane(b,u,u,p,o,true,offRim)&&wheelLane(b,u,p,o,o,false))return p;
@@ -3475,7 +3495,7 @@ function wheelPoint(b:Battle,u:Unit,o:Unit,pass:boolean) {
   return null;
 }
 function setEnemyWheel(b:Battle,u:Unit,o:Unit,phase:'pass'|'turn',p:{x:number;z:number}){
-  u.wheelPhase=phase;u.wheelX=p.x;u.wheelZ=p.z;u.wheelTarget=o.id;
+  u.wheelMarkTill=0;u.wheelPhase=phase;u.wheelX=p.x;u.wheelZ=p.z;u.wheelTarget=o.id;
   u.wheelUntil=b.t+BATTLE.wheelTimeout;u.wheelProgressAt=b.t;u.wheelGap=d2(u,p);
   u.route=null;u.engagedFoe=undefined;u.lostFoe=undefined;resetMountedRun(u);
 }
@@ -3490,7 +3510,7 @@ export const wheels = (kind: UnitKind) => { const st = UNITS[kind]; return !!st.
 const wheelsNow = (u: Unit) => wheels(u.kind) || (!!UNITS[u.kind].mounted && UNITS[u.kind].quiver !== undefined && !!u.citadelSword);
 function beginEnemyWheel(b:Battle,u:Unit,o:Unit,charged:boolean){
   if(!aiSteered(b,u)||u.wheelPhase||(u.wheelRetryAt??0)>b.t||u.tile.ramp>=0||u.stun>0||u.home||((u.leader||u.captain)&&commandEscorts(b,u).length))return;
-  const pass=charged?wheelPoint(b,u,o,true):null;
+  const pass=charged&&!ownWheel(b,u)?wheelPoint(b,u,o,true):null; // the army's own turn straight out: measured, riding through first only keeps them away longer
   if(pass){setEnemyWheel(b,u,o,'pass',pass);u.meleeRecoveryUntil=b.t;return;}
   const turn=wheelPoint(b,u,o,false);
   if(turn){setEnemyWheel(b,u,o,'turn',turn);return;}
@@ -3511,7 +3531,9 @@ function enemyWheel(b:Battle,u:Unit,dt:number):boolean {
     // Choose a fresh nearby target on re-entry; never pursue the previously
     // wounded, withdrawing soldier indefinitely.
     endEnemyWheel(b,u,false);
-    u.foe=nearestActiveEnemy(b,u)??null;
+    const mark=ownWheel(b,u)?wheelMark(b,u):null,near=nearestActiveEnemy(b,u);
+    if(mark){u.wheelMark=mark.id;u.wheelMarkTill=b.t+BATTLE.wheelBack;}
+    u.foe=mark??near??null;
     return false;
   }
   if(gap<(u.wheelGap??Infinity)-.12){u.wheelGap=gap;u.wheelProgressAt=b.t;}

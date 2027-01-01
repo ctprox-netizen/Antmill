@@ -90,11 +90,11 @@ test('투구는 근접 처치면 아군 전원의 기절을 풀고, 망토는 �
 });
 
 test('후방 기병 피해의 시간과 피격 병종은 피해 유형과 별도로 기록한다', () => {
-  const t=newTally(), ctx={field:['pikeman'] as UnitKind[],bench:[],ours:2,foes:2};
+  const t=newTally(), ctx={field:['pikeman'] as UnitKind[],bench:[],ours:2,foes:2,cap:9,ready:0};
   recordDamage(t,{kind:'lancer'},'hunter',false,'rear',30,37.5);
   recordDamage(t,{kind:'conscript'},'hunter',false,'front',10,38);
   assert.equal(t.taken.cavalry,30);
-  assert.deepEqual(lossFacts(t,ctx).slice(0,2).map(f=>f.n+' '+f.label),['75% 기병 피해','75% 측후방 피해']); assert.equal(t.exposure!.first,37.5);
+  assert.deepEqual(lossFacts(t,ctx).slice(0,2).map(f=>f.n+' '+f.label),['75% 기병에 맞은 피해','75% 옆·뒤에서 맞은 피해']); assert.equal(t.exposure!.first,37.5);
   assert.match(nextMove(t,ctx)!,/창병.*옆에/);
 });
 

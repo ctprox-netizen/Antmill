@@ -45,7 +45,7 @@ const share = (m: Partial<Record<string, number>>) => {
 };
 
 /** What each kind of blow is called on the report. */
-const BLOW: Record<HitKind, string> = { arrow: '화살 피해', throw: '투척 피해', cavalry: '기병 피해', heavy: '철퇴·도끼 피해', flank: '측후방 피해', boss: '적 장수 피해', melee: '근접 피해' };
+const BLOW: Record<HitKind, string> = { arrow: '화살에 맞은 피해', throw: '투척에 맞은 피해', cavalry: '기병에 맞은 피해', heavy: '철퇴·도끼에 맞은 피해', flank: '옆·뒤에서 맞은 피해', boss: '적 장수에게 맞은 피해', melee: '근접전에서 맞은 피해' };
 /** A real shield-bearer: arrows do no more than 60% (a conscript's buckler does not count). */
 const shielded = (k: UnitKind) => !UNITS[k].ranged && (UNITS[k].shield ?? 1) <= 0.6;
 /** What answers each kind of blow, looked for in the player's own army. */
@@ -61,7 +61,7 @@ const counted = (kinds: UnitKind[]) => {
   return [...n].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, c]) => `${UNITS[k].name} ${c}명`).join('·');
 };
 /** The fight as the player can take it apart: who fought, who waited, how many they faced. */
-export interface LossContext { field: UnitKind[]; bench: UnitKind[]; ours: number; foes: number }
+export interface LossContext { field: UnitKind[]; bench: UnitKind[]; ours: number; foes: number; /** how many may go out, and how many of those out could be promoted */ cap: number; ready: number }
 /** 다음 대응: what this army, as it stands, can do against what beat it. */
 export function nextMove(t: Tally, ctx: LossContext): string | null {
   const hurt = share(t.taken);
@@ -76,12 +76,14 @@ export function nextMove(t: Tally, ctx: LossContext): string | null {
   }
   if (c) {
     const out = ctx.field.filter(c.has), wait = ctx.bench.filter(c.has);
-    if (wait.length > out.length) return `대기 중인 ${counted(wait)} 출전, ${c.tip}`;
+    if (wait.length > out.length) return `대기 중인 ${counted(wait)}${ctx.field.length >= ctx.cap ? '으로 교체' : ' 출전'}, ${c.tip}`;
     if (out.length) return `${counted(out)}, ${c.tip}`;
     return c.none;
   }
   if (OTHER[k]) return OTHER[k]!;
-  return ctx.bench.length ? `병사 승급, 대기 중인 ${ctx.bench.length}명도 출전` : '병사 승급, 마을에서 모집';
+  const room = Math.min(ctx.cap - ctx.field.length, ctx.bench.length); // only what can really be done: nothing to say is said as nothing
+  if (room > 0) return `${room}명 더 출전 가능`;
+  return ctx.ready ? `승급 가능한 병사 ${ctx.ready}명 승급` : null;
 }
 
 /** 원칙 8 패배 원인 납득: a loss as a few numbers, each a figure and a word or two — the blow that hurt most, how much came from the
@@ -92,6 +94,6 @@ export function lossFacts(t: Tally, ctx: LossContext): LossFact[] {
   if (!hurt) return [];
   return [{ n: `${hurt.key === 'flank' && side ? side : hurt.p}%`, label: BLOW[hurt.key as HitKind] },
     ...(side >= 20 && hurt.key !== 'flank' ? [{ n: `${side}%`, label: BLOW.flank }] : []),
-    ...(foe && foe.p >= 20 && UNITS[foe.key as UnitKind] ? [{ n: `${foe.p}%`, label: UNITS[foe.key as UnitKind].name, foe: foe.key as UnitKind }] : []),
-    ...(odds >= 1.4 ? [{ n: `${odds.toFixed(1)}배`, label: '적의 수' }] : [])];
+    ...(foe && foe.p >= 20 && UNITS[foe.key as UnitKind] ? [{ n: `${foe.p}%`, label: `${UNITS[foe.key as UnitKind].name}에게 맞은 피해`, foe: foe.key as UnitKind }] : []),
+    ...(odds >= 1.4 ? [{ n: `${ctx.ours} : ${ctx.foes}`, label: '아군 : 적 수' }] : [])];
 }

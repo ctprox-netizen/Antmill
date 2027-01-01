@@ -3309,13 +3309,15 @@ function grantDialog(list: Soldier[], done: (s: Soldier, to: UnitKind) => void, 
     el('img', { src: portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.3), alt: '' }), el('b', {}, name), ...sub.map((x) => el('small', {}, x)));
   const only = (tiles: HTMLElement[], on: HTMLElement | null) => tiles.forEach((c) => c.classList.toggle('on', c === on));
   const cards = list.map((s) => {
-    const b: HTMLElement = tile(s.kind, soldierLabel(s), [`${s.name ? `${UNITS[s.kind].name} · ` : ''}${UNITS[s.kind].tier ?? 1}티어`, `전투 ${s.history?.battles ?? 0} · 처치 ${s.history?.kills ?? 0}`], () => {
+    const b: HTMLElement = tile(s.kind, soldierLabel(s), [`${s.name ? `${UNITS[s.kind].name} · ` : ''}${UNITS[s.kind].tier ?? 1}티어`], () => {
       sel = s; only(cards, b);
       const kinds = PROMOTIONS[s.kind] ?? [];
       const outs: HTMLElement[] = kinds.map((k) => { const c: HTMLElement = tile(k, UNITS[k].name, [`${UNITS[k].tier ?? 1}티어`, UNITS[k].note ?? ''], () => { to = k; only(outs, c); go.disabled = false; }); return c; });
       to = kinds.length === 1 ? kinds[0] : null; if (to) only(outs, outs[0]);
       go.disabled = !to; ways.replaceChildren(...outs);
     });
+    const xp = xpOf(s); // his own is kept: the dearer his step, and the less he has of it, the more this saves
+    b.append(el('span', { className: `pick-xp${xp.share >= 1 ? ' full' : ''}` }, el('u', { style: `width:${xp.share * 100}%` })), el('small', {}, `경험치 ${s.xp} / ${xp.need}`));
     return b;
   });
   overlay.append(el('section', { className: 'game-confirm-dialog legend-pick-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '특별 승급' },
@@ -6124,13 +6126,14 @@ function finish(won: boolean) {
   // 원칙 8: a loss told against this army — who fought, who waited at camp, how many came at them
   const ownField = fieldAllies.filter((u) => !u.hero && !u.legion && !u.merc), outIds = new Set(ownField.map((u) => u.armyId));
   const lossCtx: LossContext | undefined = won || !army ? undefined : { field: ownField.map((u) => u.kind), bench: army.soldiers.filter((s) => !outIds.has(s.id)).map((s) => s.kind),
+    cap: musterFor(completedPlace?.field ?? 'coast', army.route.chapter, army.route.row), ready: army.soldiers.filter((s) => outIds.has(s.id) && promotions(s).length).length,
     ours: fieldAllies.filter((u) => !u.legion).length, foes: battle.units.filter((u) => u.side === 'enemy').length };
   const goalLost = !!(battle.shrine && battle.shrine.hp <= 0), lostShare = fieldAllies.length ? fieldAllies.filter((u) => u.fallen).length / fieldAllies.length : 0;
   // a loss alone is explained, in figures; the objective lost with the army standing is its own answer
   const tally = battle.tally ?? newTally(), goalOnly = goalLost && lostShare < 0.5;
   const facts = lossCtx && !goalOnly ? lossFacts(tally, lossCtx) : [], nextLine = won ? null : goalOnly ? '지킬 곳 가까이에 병력 두기' : lossCtx ? nextMove(tally, lossCtx) : null;
   const whyEl: HTMLElement[] = [...(facts.length ? [el('div', { className: 'loss-facts' }, ...facts.map((f) => el('div', {},
-      ...(f.foe ? [el('img', { src: portrait(f.foe), alt: '' })] : []), el('b', {}, f.n), el('small', {}, f.label))))] : []),
+      ...(f.foe ? [el('img', { src: portrait(f.foe), alt: '' })] : []), el('small', {}, f.label), el('b', {}, f.n))))] : []),
     ...(nextLine ? [el('p', { className: 'loss-next' }, el('b', {}, '다음엔'), nextLine)] : [])];
   const tabbed = (head: string, ...kids: Node[]) => page(head, ...damageTabs(battle, kids)); // 결과 · 가한 피해 · 받은 피해
   steps.push(() => {

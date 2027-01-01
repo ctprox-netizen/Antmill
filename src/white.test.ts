@@ -123,3 +123,18 @@ test('a skirmish (모의 전투 자동): our riders wheel and come round again a
   assert.ok(auto.wheeled, 'in a skirmish it wheels');
   assert.ok(auto.kills >= 2, 'and still cuts them down');
 });
+test('위임한 기병: 보병이 적을 붙잡는 동안 빠졌다가 도움닫기를 하고 다시 돌격한다', async () => {
+  const { newArmy } = await import('./army.ts'); const { makeContinentalBattlefield } = await import('./island.ts'); const { toWorld } = await import('./hex.ts');
+  const { startBattle, addUnitAt, step, setAuto } = await import('./battle.ts');
+  let charges = 0, blows = 0;
+  for (const seed of [1, 3, 5, 7]) {
+    const b = startBattle(makeContinentalBattlefield(seed, 'openfield'), newArmy(1, ['lancer', 'swordsman', 'swordsman', 'swordsman', 'pikeman'], seed), seed); b.nextWave = Infinity;
+    for (const u of b.units) if (u.hero) u.fallen = true; else u.hp = u.maxHp = 1e5;
+    const lan = b.units.find((u) => u.kind === 'lancer')!, far = (p: { x: number; z: number }) => Math.hypot(p.x - lan.x, p.z - lan.z);
+    const spots = [...b.island.tiles.values()].filter((t) => t.h === lan.tile.h && t.ramp < 0 && !t.wall).map((t) => toWorld(t)).filter((p) => far(p) > 8).sort((p, q) => far(p) - far(q));
+    for (const p of spots.slice(0, 6)) { const e = addUnitAt(b, 'enemy', 'skeleton', p.x, p.z); e.hp = e.maxHp = 1e5; }
+    setAuto(b, b.units.filter((u) => u.side === 'ally' && !u.hero).map((u) => u.id), true, true);
+    for (let t = 0; t < 40; t += 0.05) { step(b, 0.05); for (const e of b.events) if (e.type === 'attack' && e.id === lan.id) { blows++; if ((e as { charge?: boolean }).charge) charges++; } b.events.length = 0; }
+  }
+  assert.ok(charges >= 8 && charges >= blows / 2, `공격 ${blows}번 중 돌격 ${charges}번`);
+});
