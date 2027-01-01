@@ -1268,9 +1268,9 @@ export type Field = 'coast' | 'plain' | 'openfield' | 'meadow' | 'pass' | 'fores
 export const FIELDS: Record<Field, { name: string; note: string; trees: number; crowd?: number; mix: Partial<Record<UnitKind, number>> }> = {
   coast: { name: '해안', note: '언덕과 해안. 고지 확보', trees: 0.12,
     mix: { charger: 0.25, shieldSkel: 0.2, archerSkel: 0.15, armoredSkel: 0.12, spearSkel: 0.1, shaman: 0.04 } },
-  plain: { name: '평원', note: '넓고 평탄한 땅. 기병 돌격에 유리', trees: 0.04, crowd: 1.05,
-    mix: { charger: 0.45, shieldSkel: 0.1, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.04 } },
-  openfield: { name: '대초원', note: '언덕 없는 완전한 개활지. 기병 최적', trees: 0.01, crowd: 1.1,
+  plain: { name: '평원', note: '넓고 평탄한 땅. 기병 돌격에 유리', trees: 0.04,
+    mix: { charger: 0.48, shieldSkel: 0.1, archerSkel: 0.15, armoredSkel: 0.12, spearSkel: 0.1, shaman: 0.04 } },
+  openfield: { name: '대초원', note: '언덕 없는 완전한 개활지. 기병 최적', trees: 0.01,
     mix: { charger: 0.4, shieldSkel: 0.12, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.064 } },
   meadow: { name: '구릉 초원', note: '완만한 낮은 구릉과 넓은 초지', trees: 0.08, crowd: 1.05,
     mix: { charger: 0.3, shieldSkel: 0.15, archerSkel: 0.15, armoredSkel: 0.15, spearSkel: 0.1, shaman: 0.064 } },
@@ -1286,13 +1286,14 @@ export const FIELDS: Record<Field, { name: string; note: string; trees: number; 
 export const FIELD_LIST = Object.keys(FIELDS) as Field[];
 /** 세력별 지형 비중: each realm's battles lean toward the ground of its concept (the dead and the north keep an even draw). */
 export const REALM_FIELDS: Partial<Record<Realm, Partial<Record<Field, number>>>> = {
-  bandits: { forest: 3, meadow: 2, pass: 2, town: 1.5, marsh: 1, plain: 1, coast: 1, openfield: 0.3 }, // 숲·골짜기·약탈당한 마을
-  pirates: { coast: 4, town: 2, marsh: 1.5, meadow: 1, plain: 1, forest: 1, pass: 1, openfield: 0.3 }, // 포구·항구·갯벌
+  dead: { coast: 1, plain: 2, openfield: 1.5, meadow: 1, pass: 1, forest: 1, marsh: 1, town: 1 }, // 옛 싸움터의 벌판
+  bandits: { forest: 3, meadow: 2, pass: 2, town: 1.5, marsh: 1, plain: 2.5, coast: 1, openfield: 2 }, // 숲·골짜기·약탈당한 마을, 벌목지와 불탄 밭
+  pirates: { coast: 4, town: 2, marsh: 1.5, meadow: 1, plain: 2.5, forest: 1, pass: 1, openfield: 2 }, // 포구·항구·갯벌
   south: { pass: 3, openfield: 2, plain: 2, coast: 2, meadow: 1, forest: 1, marsh: 0.5, town: 1 }, // 협곡·사막 평원·바위 언덕
   west: { plain: 3, meadow: 2, town: 2, forest: 1, marsh: 1, coast: 1.5, pass: 1.5, openfield: 0.5 }, // 잿빛 평원과 성읍
-  white: { pass: 3, coast: 3, forest: 2, meadow: 1, town: 1, plain: 0.5, marsh: 0.5, openfield: 0 }, // 산길·바위 산록·침엽수림
-  lion: { plain: 2, meadow: 2, town: 2, forest: 2, marsh: 0.5, coast: 1.5, pass: 1, openfield: 0.3 }, // 왕령의 들판·성읍·숲
-  wolf: { openfield: 1, meadow: 3, plain: 2, marsh: 0.5, forest: 1.5, coast: 1.5, pass: 1.5, town: 0.5 }, // 구릉 초원·강가
+  white: { pass: 3, coast: 3, forest: 2, meadow: 1, town: 1, plain: 1.5, marsh: 0.5, openfield: 1 }, // 산길·바위 산록·침엽수림
+  lion: { plain: 3, meadow: 2, town: 2, forest: 2, marsh: 0.5, coast: 1.5, pass: 1, openfield: 0.8 }, // 왕령의 들판·성읍·숲
+  wolf: { openfield: 2, meadow: 3, plain: 2, marsh: 0.5, forest: 1.5, coast: 1.5, pass: 1.5, town: 0.5 }, // 구릉 초원·강가
 };
 export const fieldFor = (realm: Realm, roll: number): Field => {
   const w = REALM_FIELDS[realm];
@@ -2213,9 +2214,10 @@ export const CLASH = {
   wallAt: 0.6, // how far up the ridge the wall stands (share of its length)
   towerOff: 7.5, // how far out from the gate each tower stands, across the ridge (world units)
   towerKinds: ['crownHeavy', 'crownShield', 'crownCrossbow', 'crownPike', 'crownCrossbow', 'crownMace', 'crownHeavy', 'crownShield'] as UnitKind[], // each tower's garrison
-  ladderPace: 0.95, // climbing the scaling ladders only
+  ladderPace: 0.75, // on the rungs, of his walking pace, measured along the ladder itself (up or down)
   ladderKinds: ['crownShield', 'crownPike'] as UnitKind[], // at the head of each ladder, on the tower
-  towerPower: 1.4, // a tower's own men (its top, its ladders' heads) this much stronger than the rest
+  towerPower: 1, // a tower's own men (its top, its ladders' heads) this much stronger than the rest
+  wallSight: 7, // a blade on the wall goes for whoever has come up onto it this near his post, then back to it
   takeReach: 4.5, // a tower is taken with every man of it on the wall this near its middle down
   wallKind: 'crownCrossbow' as UnitKind, wallEvery: 2, // one on every other stretch of the wall's walk facing out
   yardKinds: ['crownShield', 'crownHeavy', 'crownPike', 'crownShield', 'crownMace', 'crownHeavy', 'crownPike', 'crownShield'] as UnitKind[], // in the yard behind the gate

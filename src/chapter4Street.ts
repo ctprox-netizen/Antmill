@@ -7,7 +7,7 @@
 // enough; then the coalition comes up into it and leaves some of its men to hold it. The Crown does not let go: now and then it
 // comes out of the houses of the district last taken for its banner, and stood on long enough with no one to stop it, the banner
 // is the Crown's again. The palace square's banner is taken once its captain is down: won.
-import { addUnitAt, hurt, order, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
+import { strikeWorks, addUnitAt, hurt, order, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
 import { type Army, type Soldier } from './army.ts';
 import { CLASH, STREET, UNITS, type UnitKind } from './data.ts';
 import { fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -61,7 +61,23 @@ export interface Chapter4Street {
   laneAt: (i: number, n: number, r: number) => P; // district i's lane n, this far out
 }
 
+/** The town as it stands: laid out (layOut) with the palace square at the screen's eleven o'clock, then turned over left to right, so it
+ *  stands at one o'clock, the way 왕궁 결전 then climbs; the army comes in at the bottom right and goes round by the left. */
 export function makeChapter4Street(seed = 617): Chapter4Street {
+  const m = layOut(seed), over = <T extends P>(p: T): T => ({ ...p, x: -p.x });
+  const all = [...m.island.tiles.values()];
+  for (const t of all) t.q = -t.q - t.r;
+  m.island.tiles = new Map(all.map((t) => [key(t), t]));
+  const palace = { ...over(m.palace), yaw: -m.palace.yaw };
+  m.island.gate = { x: palace.x, z: palace.z };
+  m.island.houses = m.island.houses?.map(over);
+  return { ...m, palace, bars: m.bars.map((b) => ({ ...b, at: over(b.at), dir: over(b.dir) })), prisons: m.prisons.map((p) => ({ ...p, at: over(p.at) })),
+    stores: m.stores.map((p) => ({ ...p, at: over(p.at) })), camps: m.camps.map((p) => ({ ...p, at: over(p.at) })),
+    lots: m.lots.map((l) => ({ ...over(l), face: over(l.face), along: over(l.along) })), houses: m.houses.map((h) => ({ ...over(h), yaw: -h.yaw })),
+    district: (p) => m.district(over(p)), ringAt: (k, a) => over(m.ringAt(k, a)), laneAt: (i, n, r) => over(m.laneAt(i, n, r)) };
+}
+
+function layOut(seed: number): Chapter4Street {
   const random = rng(seed);
   const ringAt = (k: number, a: number) => { const r = ringR(k, a); return { x: Math.cos(a) * r, z: Math.sin(a) * r }; };
   const laneA = (i: number, n: number, r: number) => MID[i] + (n ? 0.36 : -0.36) + 0.07 * Math.sin(r / S * 0.21 + i * 2 + n * 3);
@@ -234,7 +250,7 @@ export function startStreetBattle(army: Army, seed = 617): StreetBattle {
   b.waves = [[]]; b.tiers = [[]]; b.wave = 0; b.nextWave = Infinity; // no ordinary waves: the town holds its own
   const sq = toWorld(map.square);
   b.flag = { ...sq, tile: map.square, held: 0 };
-  const facing = Math.atan2(-1, 1); // toward the gate's quarter, roughly
+  const facing = Math.atan2(1, 1); // toward the gate's quarter, roughly
   const open = (p: P) => { const t = tileAt(b, p.x, p.z); return !!t && !t.wall && !t.rampart; };
   const openNear = (p: P, fallback: P) => { for (const r of [0, 0.7, 1.3, 2]) for (let a = 0; a < 8; a++) { const q = { x: p.x + Math.cos(a * 0.8) * r, z: p.z + Math.sin(a * 0.8) * r }; if (open(q)) return q; } return fallback; };
   const post = (kind: UnitKind, p: P, power = STREET.foePower) => {
@@ -269,7 +285,7 @@ export function startStreetBattle(army: Army, seed = 617): StreetBattle {
     .sort((x, y) => dist(toWorld(x), p) - dist(toWorld(y), p)); const t = list.slice(0, 6).find((o) => o === f || walk(map.island, o, (z) => z === f)); return t ? toWorld(t) : toWorld(f); };
   const last = STREET.districts.length - 1;
   const patrols = STREET.districts.flatMap((d, i) => d.patrols.map((kinds, n) => {
-    const m = MID[i], ring = i === last ? [0, 1, 2, 3].map((j) => { const a = m + (j - 1.5) * 0.4, r = (j % 3 ? 26 : 16) * S; return { x: Math.cos(a) * r, z: Math.sin(a) * r }; })
+    const m = MID[i], ring = i === last ? [0, 1, 2, 3].map((j) => { const a = m + (j - 1.5) * 0.4, r = (j % 3 ? 26 : 16) * S; return { x: -Math.cos(a) * r, z: Math.sin(a) * r }; })
       : n % 2 ? [map.laneAt(i, 0, 14 * S), map.ringAt(0, m), map.laneAt(i, 1, 14 * S), map.laneAt(i, 1, 25 * S), map.ringAt(1, m + 0.15), map.laneAt(i, 0, 25 * S)]
         : [map.laneAt(i, 0, 25 * S), map.ringAt(1, m - 0.15), map.laneAt(i, 1, 25 * S), map.laneAt(i, 1, 34 * S), map.ringAt(2, m), map.laneAt(i, 0, 34 * S)];
     let route = ring.map((p) => reach(p, i));
@@ -322,7 +338,7 @@ function arrive(c: StreetBattle) {
   if (!t || t.wall || t.rampart) return;
   const u = addUnitAt(b, 'ally', kind, p.x, p.z, STREET.legionPower * (CLASH.peoplePower[c.people] ?? 1));
   u.tier = UNITS[kind].tier ?? 1; u.legion = true; u.armyId = -2; u.squad = LEGION_SQUAD; u.post = null;
-  u.facing = Math.atan2(1, -1);
+  u.facing = Math.atan2(-1, -1);
   const st = b.street!, want = st.districts.findIndex((d, i) => i > 0 && d.ours && [...c.garrison].filter(([g, j]) => j === i && living(g)).length < STREET.garrison);
   if (want > 0) c.garrison.set(u, want);
   u.roam = { ...(want > 0 ? st.districts[want] : frontPoint(c)), sight: STREET.sight };
@@ -416,22 +432,8 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
   // each standing barricade, hacked at by every army man close to it (not the coalition)
   for (const i of standing) {
     const bar = st.bars[i], tiles = c.map.barTiles[i].map(toWorld);
-    let blows = 0; const hackers: Unit[] = [];
-    for (const u of b.units) {
-      if (!(own(u) || (u.legion && living(u))) || u.rising > 0) continue;
-      if (dist(u, bar) > 8) continue;
-      if (!(tiles.some((p) => dist(p, u) <= STREET.hackReach) || c.front[i].includes(u.tile))) continue;
-      const ranged = !!UNITS[u.kind].ranged;
-      blows += (ranged ? STREET.hackRanged : STREET.hack) * (u.legion ? STREET.legionHack : 1);
-      hackers.push(u);
-      // and seen at it: turned to the nearest of its spots, a swing (or a shot) every so often, unless busy with a foe
-      if (u.target && living(u.target)) continue;
-      const p = tiles.reduce((m, q) => (dist(q, u) < dist(m, u) ? q : m));
-      u.facing = Math.atan2(p.x - u.x, p.z - u.z);
-      const next = barSwing.get(u) ?? b.t + Math.random() * 0.8;
-      if (b.t >= next) { barSwing.set(u, b.t + (ranged ? 1.8 : 1.1) + Math.random() * 0.3); b.events.push({ type: 'bar', by: u.id, x: p.x, z: p.z, ...(ranged ? { ranged } : {}) }); }
-      else if (!barSwing.has(u)) barSwing.set(u, next);
-    }
+    const { took, at: hackers } = strikeWorks(b, b.units.filter((u) => own(u) || u.legion), tiles,
+      { deep: 1.5, near: STREET.hackReach + 0.6, shot: 5, dmg: (u, ranged) => (ranged ? STREET.hackRanged : STREET.hack) * UNITS[u.kind].cooldown * (u.legion ? STREET.legionHack : 1) }, dt);
     // the men behind it do not stand by: the melee jab over it at whoever hacks within their reach (shooters shoot as ever)
     for (const d of c.defenders[i]) {
       if (!living(d) || !d.guard || UNITS[d.kind].ranged || d.rising > 0) continue;
@@ -443,9 +445,9 @@ export function stepStreetBattle(c: StreetBattle, dt: number) {
       b.events.push({ type: 'bar', by: d.id, x: near.x, z: near.z });
       hurt(b, near, d.power * UNITS[d.kind].dmg * STREET.jab, d, false);
     }
-    if (blows > 0) {
+    if (took > 0) {
       const before = bar.hp;
-      bar.hp = Math.max(0, bar.hp - blows * dt);
+      bar.hp = Math.max(0, bar.hp - took);
       if (Math.floor(before / 8) !== Math.floor(bar.hp / 8)) b.events.push({ type: 'gate', x: bar.x, z: bar.z, broken: false });
       if (bar.hp <= 0) breakBar(c, i);
     }

@@ -78,23 +78,15 @@ test('objective requires uninterrupted uncontested capture; no forced enemy exte
  assert.equal(advanceCoastAssault(initialCoastAssault(),{...at,livingAllies:0}).state.lost,true);
 });
 
-test('sabotage needs consecutive seconds before the breach and delays a single sortie',()=>{
- const tick=(state:ReturnType<typeof initialCoastAssault>,dt:number,clear=true,breach=false)=>
-   advanceCoastAssault(state,{...sample,dt,beaconClear:clear,allyBeyondFirstLine:breach});
- const partial=tick(initialCoastAssault(),2).state;
- assert.equal(tick(partial,1,false).state.beaconHeld,0);
- const missed=tick(partial,.1,true,true);
+test('the beacon struck down before the breach keeps the reserve from being called up',()=>{
+ const tick=(state:ReturnType<typeof initialCoastAssault>,dt:number,down=false,breach=false)=>
+   advanceCoastAssault(state,{...sample,dt,beaconBroken:down,allyBeyondFirstLine:breach});
+ const missed=tick(initialCoastAssault(),.1,false,true);
  assert.ok(missed.releaseReserve);
- assert.equal(tick(missed.state,5).state.beaconBroken,false);
- const ready=tick(partial,1).state;
+ const ready=tick(initialCoastAssault(),1,true).state;
  assert.ok(ready.beaconBroken);
- const wait=tick(ready,60,false).state;
- const breach=tick(wait,.05,false,true);
- assert.equal(breach.state.delayLeft,45);
- assert.equal(breach.releaseReserve,false);
- const almost=tick(breach.state,44.95,false);
- assert.equal(almost.releaseReserve,false);
- const release=tick(almost.state,.05,false);
- assert.ok(release.releaseReserve);
- assert.equal(tick(release.state,1,false,true).releaseReserve,false);
+ const breach=tick(tick(ready,60).state,.05,false,true);
+ assert.ok(breach.state.breached); assert.equal(breach.releaseReserve,false); assert.equal(breach.releaseSupport,false);
+ assert.equal(tick(breach.state,60).releaseReserve,false,'never called up');
+ assert.equal(tick(missed.state,5,true).state.beaconBroken,false,'too late once the gate is through');
 });

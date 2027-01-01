@@ -156,10 +156,11 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
     :[at(D,depth),add(at(D,depth-3),at(L,3)),add(at(D,depth-3),at(U,3))];
   if(mode==='breach')entries[0]=at(D,4); // 진지: well out from the camp (six steps), not on its doorstep
   const fort=mode==='breach'?entries[0]:null;
-  const base: InlandLayout = field==='openfield'?'open':field==='plain'?(rand()<.35?'open':'highland'):field==='meadow'?'rolling':
+  const base: InlandLayout = field==='openfield'?'open':field==='plain'?(rand()<.6?'open':'highland'):field==='meadow'?'rolling':
     field==='pass'?(rand()<.5?'valley':'gorge'):field==='forest'?'woodland':field==='marsh'?'wetland':field==='town'?'village':'foothill';
   const own = boss ? BOSS_LAYOUTS[realm][rand()<BOSS_LAYOUT_LEAD?0:1] : mode!=='breach'&&mode!=='height'&&rand()<REALM_LAYOUT_SHARE ? REALM_LAYOUTS[realm][rand()<.5?0:1] : null;
-  const layout: InlandLayout = own ?? base;
+  const bare = field==='openfield' && !boss; // 대초원: always the open ground it says it is, whoever's realm: nothing standing but at its rim
+  const layout: InlandLayout = bare ? 'open' : own ?? base;
   const angle=dir*Math.PI/3*(-1), ax=Math.cos(angle), az=Math.sin(angle), phase=rand()*Math.PI*2;
   function local(t:Hex){const x=t.q+t.r/2,z=t.r*Math.sqrt(3)/2;return {a:x*ax+z*az,c:-x*az+z*ax};}
   const cells=ring(R);
@@ -211,7 +212,8 @@ export function makeContinentalBattlefield(seed: number, field: Field, mode?: Ba
       :layout==='foothill' ? .22 : layout==='gorge'||layout==='valley' ? .12 : realm==='south'||realm==='wolf' ? .06 : .045;
     if(layout==='hedgerow'&&Math.abs(c)<1.05&&Math.abs(a)<R)road=true; // the royal road through the fields
     const clear=safe||road; // the misty rim keeps its woods and stones too: the field does not end in a bare ring
-    const tree=!clear&&rand()<treeChance*(outer?1.3:1), rock=!clear&&!tree&&rand()<rockChance;
+    const few=layout==='open'&&!outer?(bare?0:.35):1;
+    const tree=!clear&&rand()<treeChance*(outer?1.3:1)*few, rock=!clear&&!tree&&rand()<rockChance*few;
     const wetGround=layout==='wetland'?(bank<3.8?.78:.3):layout==='river'?(bank<1.8&&Math.abs(Math.sin(a*.45+phase))>.28?.92:bank<3?.1:0):layout==='hedgerow'?.04:0;
     const mud=!clear&&!tree&&!rock&&h===0&&rand()<wetGround;
     tiles.set(key(p),{...p,continental:true,h,ramp:-1,coast:false,tree,rock,mud,wall:false,road});
@@ -315,6 +317,7 @@ function cutOutline(island: Island, rand: () => number, local: (t: Hex) => { a: 
   const total = INLAND_SHAPES.reduce((n, [, w]) => n + w, 0);
   let roll = rand() * total, shape: InlandShape = 'round';
   for (const [k, w] of INLAND_SHAPES) { roll -= w; if (roll < 0) { shape = k; break; } }
+  if (island.field === 'openfield' && shape !== 'shore') shape = 'round'; // no lake, spur or rock walls in the way of a charge
   const side = rand() < .5 ? 1 : -1, phase = rand() * Math.PI * 2, R = CONTINENTAL_RADIUS;
   const lake = { a: -1 + rand() * 4, c: side * (2.6 + rand() * 1.4), r: 1.7 + rand() * .9 };
   const wob = (a: number, c: number) => .55 * Math.sin(a * .9 + phase) + .35 * Math.sin(c * 1.3 - phase * .7);

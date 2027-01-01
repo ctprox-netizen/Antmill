@@ -9,7 +9,7 @@
 //  최후의 왕좌: below 30%, back to his throne behind a shield held by four priests at the braziers; it breaks when they are down.
 //  샹들리에: one of the hall's chandeliers marked (orange ring) and brought down on whoever stands under it, the king too.
 // The king down: won.
-import { addUnitAt, hurt, order, place, startBattle, step, tileAt, type Battle, type Unit } from './battle.ts';
+import { addUnitAt, hurt, order, place, startBattle, strikeWorks, step, tileAt, type Battle, type Unit } from './battle.ts';
 import { type Army } from './army.ts';
 import { THRONE, UNITS, type UnitKind } from './data.ts';
 import { LEGION_SQUAD, legionKindsOf, legionPeople } from './chapter4Clash.ts';
@@ -24,9 +24,11 @@ const SIDE = { z0: 12 * K, z1: 33 * K, x0: 17 * K, x1: 24 * K }; // a walled sid
 const STAIR = { z0: 2 * K, z1: 11 * K, main: 6.5 * K, sideIn: 9.6 * K, sideOut: 13 * K }; // the stairs: the broad one in the middle, a narrow one at either side
 const TERRACE = { z0: -3 * K, z1: 2 * K, w: 14 * K };
 const FACADE = { z0: -5.2 * K, z1: -3 * K, door: 1.5 * K }; // the palace front, the great doors across the middle of it
+const DOOR_FACE = [-2, -1, 0, 1, 2].map((x) => ({ x, z: -3.7 }));
 const HALL = { z0: -36 * K, z1: -5.2 * K, w: 12 * K }; // the throne hall
 const TOP = 3; // the terrace's and the hall's level
-const PILLARS = [-13, -19.5, -26, -32.5, -39].flatMap((z) => [-1, 1].flatMap((s) => [{ x: s * 9.5, z }, { x: s * 15, z }])); // two rows a side down the nave
+const PILLARS = [-13, -26, -39].flatMap((z) => [-1, 1].map((s) => ({ x: s * 15, z }))); // along the walls only, clear of the priests: twenty of them hid the fight
+const NAVE_FIRES = [-13, -19.5, -26, -32.5, -39].flatMap((z) => [-1, 1].map((s) => ({ x: s * 5.9, z: z + 3.2 }))); // down the nave
 const BRAZIERS = [{ x: -12.2, z: -22.7 }, { x: 12.2, z: -22.7 }, { x: -12.2, z: -35.7 }, { x: 12.2, z: -35.7 }]; // between the rows: where the priests stand
 const CHANDELIERS = [-15, -24.5, -34].flatMap((z) => [{ x: -4.8, z }, { x: 4.8, z }]);
 const SIDE_DOORS = [{ x: -16.5, z: -16.2 }, { x: 16.5, z: -16.2 }, { x: -16.5, z: -29.2 }, { x: 16.5, z: -29.2 }];
@@ -36,9 +38,10 @@ const DAIS = { z: -44.4, w: 6.75 };
 export interface Chapter4Throne {
   island: Island; camp: Tile;
   doorTiles: Tile[]; doorFront: Tile[]; // the great doors' spots, and the open spots before them on the terrace
+  doorFace: P[]; // the points along their face men strike at
   stairs: { z0: number; z1: number; main: number; sideIn: number; sideOut: number };
   hall: typeof HALL; facade: typeof FACADE; yard: typeof YARD; terrace: typeof TERRACE; side: typeof SIDE; dais: typeof DAIS;
-  pillars: P[]; braziers: P[]; chandeliers: P[]; sideDoors: P[]; seat: P; throneAt: P;
+  pillars: P[]; fires: P[]; braziers: P[]; chandeliers: P[]; sideDoors: P[]; seat: P; throneAt: P;
 }
 
 const levelAt = (z: number) => (z > STAIR.z1 ? 0 : z <= STAIR.z0 ? TOP : Math.min(TOP, Math.max(1, Math.ceil((STAIR.z1 - z) / (3 * K)))));
@@ -74,8 +77,8 @@ export function makeChapter4Throne(seed = 619): Chapter4Throne {
   const doorFront = [...new Set(doorTiles.flatMap((t) => neighbours(t).map((n) => tiles.get(key(n))).filter((o): o is Tile => !!o && !o.wall && toWorld(o).z > FACADE.z1 - 0.1)))];
   const camp = nearestOf(all.filter((t) => !t.wall), { x: 0, z: 30 * K });
   const island: Island = { seed, throne: true, continental: true, relief: 0.75, field: 'plain', tiles, camp, graves: [nearestOf(all.filter((t) => !t.wall), SEAT)], axis: { x: 0, z: -1 }, gate: { x: 0, z: FACADE.z0 } };
-  return { island, camp, doorTiles, doorFront, stairs: STAIR, hall: HALL, facade: FACADE, yard: YARD, terrace: TERRACE, side: SIDE, dais: DAIS,
-    pillars: PILLARS, braziers: BRAZIERS, chandeliers: CHANDELIERS, sideDoors: SIDE_DOORS, seat: SEAT, throneAt: THRONE_AT };
+  return { island, camp, doorTiles, doorFront, doorFace: DOOR_FACE, stairs: STAIR, hall: HALL, facade: FACADE, yard: YARD, terrace: TERRACE, side: SIDE, dais: DAIS,
+    pillars: PILLARS, fires: NAVE_FIRES, braziers: BRAZIERS, chandeliers: CHANDELIERS, sideDoors: SIDE_DOORS, seat: SEAT, throneAt: THRONE_AT };
 }
 
 type Act = { k: 'edict'; wind: number; from: P; to: P; hit: Set<number>; facing: number } | { k: 'chand'; i: number; at: number } | null;
@@ -226,15 +229,11 @@ export function stepThroneBattle(c: ThroneBattle, dt: number) {
   if (hold && living(k)) jump(b, k, hold.x, hold.z);
   if (th.phase === 1) {
     // the great doors, hacked at by every army man at them
-    let blows = 0;
-    const spots = c.map.doorTiles.map(toWorld);
-    for (const u of b.units) {
-      if (!own(u) || u.rising > 0 || dist(u, th.doors) > 7) continue;
-      if (spots.some((p) => dist(p, u) <= THRONE.hackReach) || c.map.doorFront.includes(u.tile)) blows += UNITS[u.kind].ranged ? THRONE.hackRanged : THRONE.hack;
-    }
-    if (blows > 0) {
+    const { took } = strikeWorks(b, b.units.filter(own), c.map.doorFace,
+      { deep: 0, near: THRONE.hackReach + 1.5, shot: 5, dmg: (u, ranged) => (ranged ? THRONE.hackRanged : THRONE.hack) * UNITS[u.kind].cooldown }, dt);
+    if (took > 0) {
       const before = th.doors.hp;
-      th.doors.hp = Math.max(0, th.doors.hp - blows * dt);
+      th.doors.hp = Math.max(0, th.doors.hp - took);
       if (Math.floor(before / 10) !== Math.floor(th.doors.hp / 10)) b.events.push({ type: 'gate', x: th.doors.x, z: th.doors.z, broken: false });
       if (th.doors.hp <= 0) openDoors(c);
     }

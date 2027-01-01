@@ -126,7 +126,7 @@ export function throneWorks(island: Island, map: Chapter4Throne, model: GLTF, ci
       put(still, model, 'wallBallista', { len: 2.6 }, { x: s * (T.w - 1.6), z: T.z0 + 1.8 }, 0);
     }
   }
-  // the hall: two rows of pillars a side, tapestries along the walls, the altars where the priests stand, the throne on its dais
+  // the hall: pillars along the walls, tapestries along the walls, the altars where the priests stand, the throne on its dais
   for (const p of map.pillars) put(still, model, 'pillar', { h: 5.2 }, p, 0, floor);
   for (let z = F.z0 - 4; z > H.z0 + 2; z -= 6.5) for (const s of [-1, 1]) put(still, model, 'tapestry', { h: 3.8 }, { x: s * (H.w - 0.35), z: z - 3.2 }, s > 0 ? -Math.PI / 2 : Math.PI / 2, floor);
   for (const p of map.braziers) put(still, model, 'altar', { h: 1.6 }, p, Math.atan2(-p.x, 0), floor);
@@ -135,7 +135,7 @@ export function throneWorks(island: Island, map: Chapter4Throne, model: GLTF, ci
   // the dais's edge: a step of dark stone across the nave
   const fires: ThroneWorks['fires'] = [];
   const brazier = (p: P, y = groundAt(island, p.x, p.z)) => { put(still, model, 'brazier', { h: 1.4 }, p, 0, y); fires.push({ x: p.x, y: y + 1.32, z: p.z }); };
-  for (const p of map.pillars.filter((p) => Math.abs(p.x) < 12)) brazier({ x: p.x * 0.62, z: p.z + 3.2 }); // down the nave between the pillars
+  for (const p of map.fires) brazier(p); // down the nave
   for (const s of [-1, 1]) { brazier({ x: s * (D.w - 1.2), z: D.z - 1 }); brazier({ x: s * (F.door + 2), z: T.z1 - 0.8 }); brazier({ x: s * 5, z: Y.z1 - 3 }); }
   // the great doors, and what is left of them
   if (!doors.children.length) for (const s of [-1, 1]) put(doors, model, 'greatDoors', { h: 4 }, { x: s * F.door * 0.5, z: (F.z0 + F.z1) / 2 + 0.2 }, Math.PI / 2, floor); // two leaves side by side (no hall set)

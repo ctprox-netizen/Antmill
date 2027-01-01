@@ -1,5 +1,5 @@
 // Independent chapter 4 node 1 adapter, using dedicated Black Crown unit IDs.
-import { addUnitAt, startBattle, step, tileAt, type Battle, type Unit, type Host } from './battle.ts';
+import { addUnitAt, sight, strikeWorks, startBattle, step, tileAt, type Battle, type Unit, type Host } from './battle.ts';
 import { type Army } from './army.ts';
 import { MODE, UNITS, ORIGINS, type Origin, type UnitKind } from './data.ts';
 import { toWorld } from './hex.ts';
@@ -22,6 +22,7 @@ export type CoastEnemyGroup = 'front'|'reserve'|'objective';
 export interface CoastEnemy { unit:Unit; type:CoastEnemyType; group:CoastEnemyGroup; ridge:boolean }
 export interface CoastBattle {
   battle:Battle; map:Chapter4Coast; enemies:CoastEnemy[];
+  beacon:{x:number;z:number;hp:number;max:number}; // 봉화대: struck down, no reserve is called up
   policy:CoastAssaultState; counterattack:boolean;
   captain:Unit; // 수비대장: the battle is won when he falls (0.230.5; before, a 3-second stand on the height)
 }
@@ -94,9 +95,24 @@ export function startCoastBattle(army:Army,seed=401):CoastBattle {
   const capDef=COAST_ENEMY_TYPES.heavy;
   const captain=addUnitAt(b,'enemy',capDef.kind,flag.x,flag.z-.9,capDef.power*CHAPTER4_COAST_RULES.foePower*CHAPTER4_COAST_RULES.captainPower);
   captain.tier=3; captain.captain=true; captain.home={x:captain.x,z:captain.z}; captain.guard=true; captain.guardRole='reserve'; captain.facing=0;
-  const encounter={battle:b,map,enemies,policy:initialCoastAssault(),counterattack:false,captain};
+  const post=toWorld(map.beacon), beacon={x:post.x+1,z:post.z-.5,hp:CHAPTER4_COAST_RULES.beaconHp,max:CHAPTER4_COAST_RULES.beaconHp};
+  (b.props??=[]).push({x:beacon.x,z:beacon.z,r:BEACON_R,kind:'post',turn:0}); // solid while it stands
+  const encounter={battle:b,map,enemies,beacon,policy:initialCoastAssault(),counterattack:false,captain};
   encounters.set(b,encounter);
   return encounter;
+}
+
+const BEACON_R=.8;
+/** 봉화대: every man of the army sent up to it strikes at it, blow by blow, unless a foe is near; a shooter from his own range. */
+function strikeBeacon(coast:CoastBattle,dt:number) {
+  const b=coast.battle, t=coast.beacon;
+  if(t.hp<=0||coast.policy.breached)return;
+  const foes=b.units.filter(u=>u.side==='enemy'&&living(u)&&u.rising<=0), stand={x:t.x,z:t.z,tile:coast.map.beacon};
+  const {took}=strikeWorks(b,b.units.filter(u=>u.side==='ally'),[t],{deep:BEACON_R,near:CHAPTER4_COAST_RULES.beaconNear,shot:12,
+    dmg:u=>UNITS[u.kind].dmg*u.power,
+    keep:(u,ranged)=>foes.some(f=>distance(f,u)<=4)||(ranged?!sight(b,u,stand):u.tile.h!==2)},dt); // the watch first; then from the ridge it stands on
+  t.hp=Math.max(0,t.hp-took);
+  if(t.hp<=0){ b.props=b.props?.filter(o=>o.x!==t.x||o.z!==t.z); (b.notes??=[]).push('봉화대 파괴 · 적 지원군이 오지 않음'); }
 }
 
 /** Use instead of step() for this encounter. Combat is still the real engine,
@@ -118,13 +134,12 @@ export function stepCoastBattle(coast:CoastBattle,dt:number) {
   const allies=b.units.filter(u=>u.side==='ally'&&living(u));
   const frontZ=toWorld(coast.map.firstGate).z;
   const flag=b.flag!;
-  const post=toWorld(coast.map.beacon);
-  const nearBeacon=(u:Unit)=>u.tile.h===2 && distance(u,post)<=CHAPTER4_COAST_RULES.beaconRadius;
+  strikeBeacon(coast,dt);
   const next=advanceCoastAssault(coast.policy,{
     dt,livingAllies:allies.length,
     // A fight on a ridge alone does not alert central reserves.
     livingFirstLine:coast.enemies.filter(m=>m.group==='front'&&(m.ridge||living(m.unit))).length,
-    beaconClear:allies.some(nearBeacon)&&!coast.enemies.some(m=>living(m.unit)&&nearBeacon(m.unit)),
+    beaconBroken:coast.beacon.hp<=0,
     frontUnderAttack:frontHits.length>0,
     allyBeyondFirstLine:allies.some(u=>u.tile.h>=1&&Math.abs(u.tile.q+u.tile.r/2)<=5&&!coast.map.firingLedge.includes(u.tile)&&u.z<frontZ-1.5),
     alliesAtObjective:allies.filter(u=>distance(u,flag)<=MODE.flagReach).length,
@@ -135,6 +150,8 @@ export function stepCoastBattle(coast:CoastBattle,dt:number) {
     for(const m of coast.enemies)if(m.group==='front'&&m.type!=='crossbow'&&living(m.unit))activate(m.unit);
   if(next.releaseReserve)
     for(const m of coast.enemies)if(m.type==='knight'&&living(m.unit))activate(m.unit);
+  if(next.state.beaconBroken)for(const m of coast.enemies) // never called up: roused one by one as the army comes near
+    if((m.type==='heavy'||m.type==='knight')&&m.unit.guard&&living(m.unit)&&allies.some(u=>distance(u,m.unit)<=CHAPTER4_COAST_RULES.reserveNear))activate(m.unit);
   coast.policy=next.state;
   flag.held=0;
   if(!living(coast.captain)&&b.phase==='fight'){
@@ -145,8 +162,6 @@ export function stepCoastBattle(coast:CoastBattle,dt:number) {
 
 export function coastStatus(s:CoastAssaultState) {
   if(s.reserveReleased) return '창기병 출동';
-  if(s.breached) return `창기병 출동까지 ${Math.ceil(s.delayLeft)}초`;
-  if(s.beaconBroken) return `봉화대 파괴 · 돌파 후 창기병 ${CHAPTER4_COAST_RULES.knightDelay}초 지연`;
-  if(s.beaconHeld>0) return `봉화대 파괴 중 ${s.beaconHeld.toFixed(1)}/${CHAPTER4_COAST_RULES.beaconSeconds}초`;
+  if(s.beaconBroken) return '봉화대 파괴 · 지원군 없음';
   return '좌측 사격 고지 · 우측 봉화대';
 }

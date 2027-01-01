@@ -160,11 +160,16 @@ test('clearing the right watch does not signal the center; breach releases infan
  const watch=c.enemies.filter(m=>m.ridge&&m.unit.x>0);
  assert.equal(watch.length,2);
  assert.equal(c.enemies.filter(m=>m.ridge&&m.unit.x<0).length,3);
- move(hero,c.map.beacon);
+ const five=[hero,...c.battle.units.filter(u=>u.side==='ally'&&!u.hero).slice(0,4)];
+ five.forEach(u=>{move(u,c.map.beacon);u.post={x:u.x,z:u.z};});
+ watch.forEach(m=>{m.unit.stun=99;});
  stepCoastBattle(c,.05);
- assert.equal(c.policy.beaconHeld,0);
+ assert.equal(c.beacon.hp,c.beacon.max,'the watch is fought first');
  watch.forEach(m=>down(m.unit));
- for(let i=0;i<62;i++)stepCoastBattle(c,.05);
+ let took=0;
+ for(;took<20&&c.beacon.hp>0;took+=.05)stepCoastBattle(c,.05);
+ assert.ok(took>2&&took<15,`beacon down in ${took.toFixed(1)}s`);
+ stepCoastBattle(c,.05);
  assert.ok(c.policy.beaconBroken);
  assert.equal(c.policy.supportReleased,false);
  assert.equal(c.policy.breached,false);
@@ -173,10 +178,8 @@ test('clearing the right watch does not signal the center; breach releases infan
  assert.ok(c.policy.breached);
  assert.ok(c.enemies.filter(m=>m.type==='pike'&&m.group==='front').every(m=>!m.unit.guard));
  const knights=c.enemies.filter(m=>m.type==='knight');
- assert.ok(knights.every(m=>m.unit.guard));
- c.policy.delayLeft=.05;
- stepCoastBattle(c,.05);
- assert.ok(knights.every(m=>!m.unit.guard));
+ const near=(k:typeof knights[0])=>c.battle.units.some(u=>u.side==='ally'&&!u.fallen&&Math.hypot(u.x-k.unit.x,u.z-k.unit.z)<=4);
+ assert.ok(knights.some(m=>m.unit.guard)&&knights.every(m=>!!m.unit.guard!==near(m)),'only those the army is near');
 });
 
 test('the left shelf provides clear shots at both lines without triggering a breach',async()=>{

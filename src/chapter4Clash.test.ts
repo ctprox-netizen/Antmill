@@ -7,7 +7,7 @@ import {UNITS,ORIGINS,type Origin} from './data.ts';
 import {extendChapter4,makeRoute,routePeoples} from './route.ts';
 import {tileAt} from './battle.ts';
 import {walk,type Tile} from './island.ts';
-import {toWorld} from './hex.ts';
+import {toWorld,key,DIRS} from './hex.ts';
 import {CLASH} from './data.ts';
 
 function army():Army{
@@ -155,8 +155,39 @@ test('marching onto the tower uses the slower climbing pace and clears it on arr
  step(b,.05);
  assert.equal(u.scaling,t);
  const pace=((u.x-foot.x)*(L.head.x-foot.x)+(u.z-foot.z)*(L.head.z-foot.z))/L.run/.05; // up the rungs (the ladder stands square to the wall, aslant the way to the tile it leads onto)
- assert.ok(Math.abs(pace-UNITS[u.kind].speed*CLASH.ladderPace)<.01,String(pace));
- for(let i=0;i<100 && u.tile===t;i++)step(b,.05);
+ assert.ok(Math.abs(pace-UNITS[u.kind].speed*CLASH.ladderPace*L.run/L.len)<.01,String(pace));
+ let climb=.05; for(;climb<8 && u.tile===t;climb+=.05)step(b,.05);
+ assert.ok(climb>2.5&&climb<6,`up the wall in ${climb.toFixed(1)}s`);
  assert.ok(u.tile.rampart);
  assert.equal(u.scaling,undefined);
+});
+
+test('the wall: its blades come at a man who has got up onto it, and go back to their posts once he is down',async()=>{
+ const {UNITS}=await import('./data.ts');
+ const c=startClashBattle(army()),b=c.battle,o=c.map.towers[0],p=toWorld(o);
+ const u=b.units.find(x=>x.side==='ally'&&!x.hero&&!x.legion)!;
+ b.units=[u,...b.units.filter(x=>x.side==='enemy')]; u.hp=u.maxHp=1e6; u.stun=1e9;
+ Object.assign(u,{x:p.x,z:p.z,tile:o}); u.post=null;
+ const near=()=>c.garrisons[0].filter(x=>!x.fallen&&!UNITS[x.kind].ranged&&x.tile.rampart&&Math.hypot(x.x-u.x,x.z-u.z)<2.2).length;
+ const before=near();
+ for(let i=0;i<160;i++){Object.assign(u,{x:p.x,z:p.z,tile:o});c.nextAlly=c.nextFoe=c.nextRam=Infinity;stepClashBattle(c,.05);b.events.length=0;}
+ const at=near(); assert.ok(at>=3&&at>=before,`${before} -> ${at}`);
+ const men=c.garrisons[0].filter(x=>!x.fallen&&x.tile.rampart&&!UNITS[x.kind].ranged); u.fallen=true; b.units.push({...u,id:99999,fallen:false,x:toWorld(c.map.camp).x,z:toWorld(c.map.camp).z,tile:c.map.camp,foe:null});
+ for(let i=0;i<200;i++)stepClashBattle(c,.05);
+ assert.ok(men.every(x=>Math.hypot(x.x-x.home!.x,x.z-x.home!.z)<1.2));
+});
+
+test('the wall: a relief gets up the castle stairs past the man already at his post at the top',async()=>{
+ const {siegeLadder}=await import('./ground.ts');
+ const c=startClashBattle(army()),b=c.battle;
+ const idle=b.units.find(x=>x.side==='ally'&&!x.hero&&!x.legion)!; idle.hp=idle.maxHp=1e6; idle.stun=1e9; // keeps the battle on, far off at the camp
+ const foes=c.garrisons[0].filter(x=>!UNITS[x.kind].ranged);
+ const t=c.map.stairs.find(l=>foes.some(f=>f.tile===b.island.tiles.get(key({q:l.q+DIRS[l.ramp].q,r:l.r+DIRS[l.ramp].r}))))??c.map.stairs[0];
+ const up=b.island.tiles.get(key({q:t.q+DIRS[t.ramp].q,r:t.r+DIRS[t.ramp].r}))!,top=toWorld(up),foot=siegeLadder(b.island,t,true)!.foot;
+ const [stand,relief]=foes;
+ b.units=[stand,relief,idle];
+ Object.assign(stand,{x:top.x,z:top.z,tile:up,home:{x:top.x,z:top.z},foe:null,stun:0,rising:0});
+ Object.assign(relief,{x:foot.x,z:foot.z,tile:t,home:{x:top.x+.6,z:top.z},foe:null,stun:0,rising:0,scaling:undefined});
+ let s=0; for(;s<15&&!relief.tile.rampart;s+=.05){c.nextAlly=c.nextFoe=c.nextRam=Infinity;stepClashBattle(c,.05);b.events.length=0;}
+ assert.ok(relief.tile.rampart,`still below after ${s.toFixed(0)}s`);
 });

@@ -3103,6 +3103,12 @@ function fortResponse(b: Battle, u: Unit, dt: number): boolean {
   const local = b.units.some(o => alive(o) && o.side === 'ally' && d2(home,o) <= MODE.holdReach);
   const fire = (b.clash && b.units.find(o => o.crew !== undefined && alive(o) && inReach(u,o,b))) || b.units.find(o => alive(o) && o.side === 'ally' && inReach(u,o,b)); // 공성: a ram's crew first
   if (fire) { u.foe = fire; strike(b,u,fire); return true; }
+  // 공성: a man up on the wall is gone for, not watched: every blade of the wall with him near its post closes on the nearest
+  if (b.clash && u.tile.rampart && !UNITS[u.kind].ranged) {
+    let near: Unit | null = null;
+    for (const o of b.units) if (alive(o) && o.side === 'ally' && o.tile.rampart && d2(home, o) <= CLASH.wallSight && (!near || d2(u, o) < d2(u, near))) near = o;
+    if (near) { u.foe = near; moveTo(b, u, near, dt); return true; }
+  }
   // Chapter 4 garrison ranks keep their assigned frontage until the adapter releases them.
   if (!u.outpost && (u.kind==='crownShield'||u.kind==='crownPike'||u.kind==='crownCrossbow'||u.kind==='crownGuard'||u.kind==='crownHeavy'||u.kind==='crownKnight')) {
     u.foe=null;
@@ -3702,7 +3708,6 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
   const own = walkSpeed(u), stride = Math.min(own, u.pace && (u.march || u.band !== undefined) ? u.pace : Infinity, ranksPace(b, u)); // a band's or a 진형's march goes at its slowest
   let ladderPace = 1;
   if (u.tile.ladder && !u.tile.stair && u.tile.ramp >= 0) {
-    const dir = DIRS[u.tile.ramp], dw = toWorld(dir);
     if ((goal?.rampart || goal?.watch || u.route?.path[0]?.rampart || u.route?.path[0]?.watch) && u.scaling !== u.tile) {
       // onto the rungs only at the foot: one who came into the ladder's hex from the side walks round to its foot first,
       // instead of being lifted onto the ladder halfway up
@@ -3714,7 +3719,11 @@ function moveTo(b: Battle, u: Unit, to: { x: number; z: number }, dt: number) {
         dx = f.x - u.x; dz = f.z - u.z; d = Math.max(0.01, Math.hypot(dx, dz));
       }
     }
-    if (u.scaling === u.tile && dx*dw.x+dz*dw.z > 0) ladderPace = CLASH.ladderPace;
+  }
+  if (u.tile.ladder && u.tile.ramp >= 0 && (u.scaling === u.tile || u.tile.stair)) { // on the rungs: his pace is along the ladder, not over the ground under it (he was up a wall in one stride)
+    const l = siegeLadder(b.island, u.tile, true);
+    const k = l ? ((u.x - l.foot.x) * (l.head.x - l.foot.x) + (u.z - l.foot.z) * (l.head.z - l.foot.z)) / (l.run * l.run) : 0;
+    if (l && k < 1 && (k > 0.25 || (k > -0.05 && climbing(b, u)))) ladderPace = CLASH.ladderPace * l.run / l.len;
   }
   const v = (u.rootUntil ?? 0) > b.t ? 0 : Math.min(d, (has(u, 'block') ? 0.8 : 1) * (u.hMove ?? 1) * ((u.slowUntil ?? 0) > b.t ? HF.kasim.slow : 1) * ((u.killRushUntil ?? 0) > b.t ? KILL_RUSH.move : 1) * relicPace(b, u) * stride * groundPace * ladderPace * (st.mounted && u.tile.ramp >= 0 && !(u.side === 'ally' && rel(b, 'rope')) ? BATTLE.slopeSlow : 1) * dt);
   // a tree in the way: walk around it instead of into it
@@ -3820,7 +3829,8 @@ const LADDER_GAP = 0.75;
 /** Whether a man's way goes up the ladder onto what it climbs to (a tower top, a rampart), not past it. */
 const climbing = (b: Battle, u: Unit) => {
   const top = (s?: { watch?: boolean; rampart?: boolean } | null) => !!s && (!!s.watch || !!s.rampart);
-  return u.route?.path?.length ? u.route.path.some(top) : !!u.post && top(tileAt(b, u.post.x, u.post.z)); // the way it walks now (after a foe, say), else where it was put
+  const to = u.post ?? u.home; // home: a guard's own post, the top right over him needs no route
+  return u.route?.path?.length ? u.route.path.some(top) : !!to && top(tileAt(b, to.x, to.z)); // the way it walks now (after a foe, say), else where it was put
 };
 function onLadder(b: Battle, u: Unit, t: Tile, px: number, pz: number): [number, number] {
   const l = siegeLadder(b.island, t, true); if (!l) return [px, pz];
@@ -3830,9 +3840,10 @@ function onLadder(b: Battle, u: Unit, t: Tile, px: number, pz: number): [number,
   // up the rungs only for a man whose way goes over the top: one bound past the tower (the field beyond it) climbed back up
   // toward it, and met the men coming down the one ladder, all of them stuck on it for good
   const goesUp = climbing(b, u);
+  // (one standing at his post at the top is not coming down: the wall's own reliefs gave way to him for ever, all of them in a heap at the foot)
   // one man's width of rungs: a climber meeting a man coming down from the top gives way and goes back down to let him off
   const up = b.island.tiles.get(key({ q: t.q + DIRS[t.ramp].q, r: t.r + DIRS[t.ramp].r }));
-  const meets = goesUp && b.units.some((o) => o !== u && alive(o) && o.side === u.side && !climbing(b, o) && (o.tile === up || (o.scaling === t && along(o.x, o.z) > was)));
+  const meets = goesUp && b.units.some((o) => o !== u && alive(o) && o.side === u.side && !climbing(b, o) && ((o.tile === up && !!o.route?.path?.includes(t)) || (o.scaling === t && along(o.x, o.z) > was)));
   if (!goesUp || meets) { // not going up: straight down the rungs to the foot, and free of the ladder's line once there
     if (was <= 0.25) { u.scaling = undefined; return [px, pz]; } // the bottom rungs: off the line, or a step aside drew it back onto it for ever
     const k = Math.max(0, was - stride);
@@ -3848,6 +3859,39 @@ function onLadder(b: Battle, u: Unit, t: Tile, px: number, pz: number): [number,
   const ease = Math.min(1, Math.max(0, k / 0.2)); // how far onto the line: none at the foot, all of it a fifth of the way up
   const ox = px - (l.foot.x + dx * want), oz = pz - (l.foot.z + dz * want);
   return [l.foot.x + dx * k + ox * (1 - ease), l.foot.z + dz * k + oz * (1 - ease)];
+}
+/** 구조물 때리기: how a man of the army goes at a thing that stands in the way (a barricade, the palace doors, the beacon): he
+ *  steps up to it, turns to it and strikes it with his own swing in his own time, and only the blow that lands takes from it.
+ *  Returns what these men's blows take off it now, and who of them is at it. `deep`: from a spot's middle to the face men stand
+ *  at; `near`: how close he must have been sent; `dmg`: what a blow of his takes; `keep`: who has something better to do. */
+export function strikeWorks(b: Battle, men: Unit[], spots: { x: number; z: number }[], o: { deep: number; near: number; shot: number; dmg: (u: Unit, ranged: boolean) => number; keep?: (u: Unit, ranged: boolean) => boolean }, dt: number) {
+  let took = 0; const at: Unit[] = [];
+  const nearest = (p: { x: number; z: number }) => spots.reduce((m, q) => (d2(q, p) < d2(m, p) ? q : m));
+  for (const u of men) {
+    if (!alive(u) || u.rising > 0 || u.stun > 0 || (u.target && alive(u.target))) continue;
+    const p = nearest(u), d = d2(u, p), k = UNITS[u.kind], ranged = !!k.ranged && (u.ammo ?? 1) > 0 && (u.arrows ?? 1) > 0;
+    const to = u.post ?? u;
+    if (d > Math.max(o.near, o.shot) + 2 || d2(to, nearest(to)) > o.near) continue; // passing by, or sent elsewhere
+    if (u.foe && alive(u.foe) && d2(u, u.foe) <= (ranged ? k.range : k.range + 0.6)) continue; // a foe to fight first
+    if (o.keep?.(u, ranged)) continue;
+    const reach = ranged ? Math.min(k.range, o.shot) : o.deep + 0.5 + 0.6 * Math.min(1.2, k.range);
+    if (d > reach) { // a step short: up to its face
+      if (u.hold) continue;
+      const s = (o.deep + (ranged ? 1.6 : 0.4)) / d, q = { x: p.x + (u.x - p.x) * s, z: p.z + (u.z - p.z) * s };
+      if (u.post && !u.march) { if (d2(u.post, q) > 0.3) { u.post.x = q.x; u.post.z = q.z; u.route = null; } } // the same order, moved up (시가전 knows a held man by it)
+      if (!u.march) moveTo(b, u, q, dt);
+      continue;
+    }
+    if (u.march && u.post && d2(u, u.post) > 1.5 && !ranged && d > o.deep + 0.9) continue; // still on his way in
+    at.push(u);
+    u.facing = Math.atan2(p.x - u.x, p.z - u.z); u.atWork = b.t;
+    if (u.cd > 0) continue;
+    u.cd = k.cooldown;
+    if (ranged) { if (u.ammo !== undefined) u.ammo--; if (u.arrows !== undefined) u.arrows--; }
+    took += o.dmg(u, ranged);
+    b.events.push({ type: 'bar', by: u.id, x: p.x, z: p.z, ...(ranged ? { ranged } : {}) });
+  }
+  return { took, at };
 }
 /** Move a unit to a point if it may stand there (on the island, not across a cliff); otherwise slide along the edge. */
 export function place(b: Battle, u: Unit, x: number, z: number) {

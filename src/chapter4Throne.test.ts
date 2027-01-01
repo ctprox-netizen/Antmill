@@ -17,7 +17,9 @@ function army():Army{
 const run=(c:ReturnType<typeof startThroneBattle>,secs:number)=>{ for(let i=0;i<secs*20;i++) stepThroneBattle(c,0.05); };
 /** one army man put on the terrace before the doors, the doors at their last splinter */
 const atDoors=(c:ReturnType<typeof startThroneBattle>)=>{ const b=c.battle, me=b.units.find(u=>u.side==='ally'&&!u.fallen)!, p=toWorld(c.map.doorFront[0]);
-  me.x=p.x; me.z=p.z; me.tile=tileAt(b,p.x,p.z)!; b.throne!.doors.hp=0.01; return me; };
+  me.x=p.x; me.z=p.z; me.tile=tileAt(b,p.x,p.z)!; b.throne!.doors.hp=0.01; me.hp=me.maxHp=1e5; me.rising=0; me.post=null; me.march=false; me.walkIn=undefined;
+  for(const u of b.units) if(u.side==='enemy'&&u!==c.king&&!u.sideshow&&!c.guards.includes(u)) u.fallen=true; // the doors' own watch down: a foe is fought before the doors
+  return me; };
 
 test('the palace: the hall shut behind its great doors till they fall, the side yards walled off from the courtyard',()=>{
   const m=makeChapter4Throne(619), tiles=[...m.island.tiles.values()], seat=tiles.find(t=>{const p=toWorld(t); return Math.hypot(p.x-m.seat.x,p.z-m.seat.z)<1.6&&!t.wall;})!;
@@ -35,14 +37,23 @@ test('the king cannot be hurt before the doors fall; the doors fall to the army 
   hurt(b,c.king,500,c.king); run(c,0.2);
   assert.equal(c.king.hp,c.king.maxHp);
   assert.equal(throneStatus(c).phase,1);
-  atDoors(c); run(c,0.5);
+  atDoors(c); run(c,4);
   assert.equal(throneStatus(c).phase,2);
   assert.ok(b.throne!.doors.broken);
 });
 
+test('the great doors lose strength only to blows seen to land, never to men merely standing near',()=>{
+  const c=startThroneBattle(army(),619), b=c.battle, me=atDoors(c), d=b.throne!.doors; d.hp=d.max; b.events.length=0;
+  let blows=0;
+  for(let i=0;i<200;i++){ const was=d.hp; stepThroneBattle(c,0.05); const hit=b.events.filter(e=>e.type==='bar').length; if(was>d.hp) assert.ok(hit>0); blows+=hit; b.events.length=0; }
+  assert.ok(blows>=3&&d.hp<d.max,`${blows} blows`);
+  me.stun=99; const still=d.hp; for(let i=0;i<60;i++) stepThroneBattle(c,0.05);
+  assert.equal(d.hp,still);
+});
+
 test('at 30% the king takes his throne behind a shield his priests hold; it breaks when they are all down',()=>{
   const c=startThroneBattle(army(),619), b=c.battle;
-  atDoors(c); run(c,0.2); run(c,THRONE.rise+0.5);
+  atDoors(c); run(c,4); run(c,THRONE.rise+0.5);
   assert.equal(throneStatus(c).phase,2);
   c.king.hp=c.king.maxHp*0.29; run(c,0.3);
   const s=throneStatus(c);

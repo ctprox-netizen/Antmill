@@ -12,7 +12,7 @@ import { convoyFor, type Chapter4Convoy } from './chapter4Convoy.ts';
 import { streetFor, STREET_SCALE, type Chapter4Street } from './chapter4Street.ts';
 import { throneFor } from './chapter4Throne.ts';
 import { throneWorks, crownMesh, throneMist, type ThroneWorks } from './throneView.ts';
-import { CHAPTER4_COAST_RULES, type Chapter4Coast } from './chapter4Coast.ts';
+import { type Chapter4Coast } from './chapter4Coast.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Flora, swaying } from './flora.ts';
 import { buildDecor, piece } from './decor.ts';
@@ -129,7 +129,7 @@ export class View {
   /** 북방: each landing's longship, out of sight until its first band sails in (t: seconds into sailing in, or -1). */
   /** 4장 상륙: one boat per 부대, beached below the landing; playLanding() sails them in from the open sea first. */
   private fleet: { g: THREE.Group; crew: number[]; x: number; z: number; bow: number; from: number; sail: number; leave: number; oars?: Oar[]; seats?: THREE.Vector3[]; exit?: { mid: THREE.Vector3; inside: THREE.Vector3; out: THREE.Vector3; rail: number } }[] = [];
-  private coastSignal?: { model: THREE.Object3D; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; solidAt: { x: number; z: number; r: number }; down: boolean };
+  private coastSignal?: { model: THREE.Object3D; down: boolean };
   private wake: Wake | null = null; // 4장 상륙: the foam the boats cut and leave behind them
   private fleetT = -1; private fleetSail = 7; // seconds since the landing began (-1: not sailing); how long a boat takes in
   private waterTex: THREE.CanvasTexture | null = null; // 4장: the sea's ripples, drifting
@@ -453,8 +453,9 @@ export class View {
     if (this.camera.zoom < this.minZoom()) { this.camera.zoom = this.minZoom(); this.camera.updateProjectionMatrix(); } // the window grown or the view turned: still nothing past the walls
     const r = this.reachAt(this.camera.zoom), w = this.walledBox();
     const cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2, lx = Math.max(0, (w.x1 - w.x0) / 2 - r.x), lz = Math.max(0, (w.z1 - w.z0) / 2 - r.z);
-    this.focus.x = THREE.MathUtils.clamp(this.focus.x, cx - lx, cx + lx); this.focus.z = THREE.MathUtils.clamp(this.focus.z, cz - lz, cz + lz);
-    if (this.glideTo) { this.glideTo.x = THREE.MathUtils.clamp(this.glideTo.x, cx - lx, cx + lx); this.glideTo.z = THREE.MathUtils.clamp(this.glideTo.z, cz - lz, cz + lz); }
+    const hall = !!this.b?.island.throne; // 왕궁 결전: as far as the throne itself, which the walls' own limit kept in the screen's corner
+    const x0 = Math.min(cx - lx, hall ? -12 : Infinity), x1 = Math.max(cx + lx, hall ? 12 : -Infinity), z0 = Math.min(cz - lz, hall ? -46 : Infinity), z1 = cz + lz;
+    for (const p of [this.focus, this.glideTo]) if (p) { p.x = THREE.MathUtils.clamp(p.x, x0, x1); p.z = THREE.MathUtils.clamp(p.z, z0, z1); }
   }
   zoom(f: number) { this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * f, this.minZoom(), 5); this.camera.updateProjectionMatrix(); }
 
@@ -643,13 +644,13 @@ export class View {
     w.altars.forEach((a, n) => {
       const on = th.shield && !!th.priests[n]?.alive && !!king && !king.fallen;
       let m = fx.beams[n];
-      if (on && !m) { m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 6, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#b07aff', transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending })); m.userData.noMirror = true; this.world.add(m); fx.beams[n] = m; }
+      if (on && !m) { m = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1, 6, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#8a3aff', transparent: true, opacity: 0.7, depthWrite: false })); m.userData.noMirror = true; this.world.add(m); fx.beams[n] = m; }
       if (!m) return;
       m.visible = on;
       if (!on || !king) return;
-      const to = new THREE.Vector3(king.x, groundAt(b.island, king.x, king.z) + 1.6, king.z), from = new THREE.Vector3(a.x, a.y + 0.3, a.z);
+      const kv = this.units.get(king.id)?.root.position, to = kv ? kv.clone().setY(kv.y + 1.6) : new THREE.Vector3(king.x, groundAt(b.island, king.x, king.z) + 1.6, king.z), pv = this.units.get(th.priests[n].id)?.root.position, from = pv ? pv.clone().setY(pv.y + 1) : new THREE.Vector3(a.x, a.y + 0.3, a.z); // out of the priest himself
       m.position.copy(from); m.lookAt(to); m.scale.set(1, 1, from.distanceTo(to));
-      (m.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.25 * Math.sin(this.clock * 9 + n);
+      (m.material as THREE.MeshBasicMaterial).opacity = 0.75 + 0.2 * Math.sin(this.clock * 9 + n);
     });
     // 최후의 왕좌: every brazier in the hall burns black while the shield stands
     if (th.shield !== fx.dark) {
@@ -1000,7 +1001,7 @@ export class View {
     }
     if (b.island.continental) {
       // Soft banks of ground mist hide the outer entry ranks, while the battlefield remains dry land.
-      if (b.mode !== 'breach' && b.realm !== 'white' && b.realm !== 'lion' && !b.island.coastAssault && !b.island.convoy && !b.island.street) { // 3장: 백십자 and 황금사자 march in in plain sight; the steppe comes out of its own dust
+      if (b.mode !== 'breach' && b.realm !== 'white' && b.realm !== 'lion' && !b.island.coastAssault && !b.island.convoy && !b.island.street && !b.island.throne) { // 3장: 백십자 and 황금사자 march in in plain sight; the steppe comes out of its own dust
         const canvas = document.createElement('canvas'); canvas.width=canvas.height=128;
         const ctx=canvas.getContext('2d');
         if (ctx) {
@@ -1082,19 +1083,11 @@ export class View {
       const coast = coastFor(b);
       if (coast) {
         const post = coast.map.beacon, w = toWorld(post), y = groundAt(b.island,w.x,w.z,post);
-        const r = CHAPTER4_COAST_RULES.beaconRadius;
-        const ring = new THREE.Mesh(new THREE.RingGeometry(r-.12,r,48),
-          new THREE.MeshBasicMaterial({color:0xffb747, side:THREE.DoubleSide}));
-        ring.rotation.x = -Math.PI/2;
-        ring.position.set(w.x,y+.06,w.z);
         const model = lateModels.ch4 ? piece(lateModels.ch4,'beacon',{h:2}) :
           new THREE.Mesh(new THREE.CylinderGeometry(.48,.25,1.8,6),new THREE.MeshStandardMaterial({color:0xb55b22}));
         model.position.set(w.x+1,y+(lateModels.ch4 ? 0 : .9),w.z-.5);
-        this.world.add(model,ring);
-        // the beacon is solid while it stands (its stone foot), and bursts into its pieces when it falls
-        const solidAt = { x: w.x + 1, z: w.z - .5, r: .6, kind: 'post' as const, turn: 0 };
-        (b.props ??= []).push(solidAt);
-        this.coastSignal = {model,ring,solidAt,down:false};
+        this.world.add(model);
+        this.coastSignal = {model,down:false};
       }
       if (lateModels.ch4 && coast) { // the men's ways up the sand from where they climb down, kept clear
         const lanes = this.fleet.flatMap((f) => f.crew.flatMap((id) => { const u = b.units.find((w) => w.id === id); if (!u) return [];
@@ -1621,15 +1614,12 @@ diffuseColor *= texture2D(map, wuv);
       this.coastSignal.model.visible = !s.beaconBroken;
       if (s.beaconBroken && !this.coastSignal.down) { // it falls: in pieces, iron, timber and stone flying off it, and no longer in the way
         const cs = this.coastSignal; cs.down = true;
-        if (b.props) b.props = b.props.filter((o) => o !== cs.solidAt);
         const at = cs.model.position.clone().add(new THREE.Vector3(0, 1.1, 0)), own = b.units.filter((u) => u.side === 'ally' && !u.fallen);
         const near = own.reduce<Unit | null>((m, u) => (!m || Math.hypot(u.x - at.x, u.z - at.z) < Math.hypot(m.x - at.x, m.z - at.z) ? u : m), null);
         const dir = near ? new THREE.Vector3(at.x - near.x, 0, at.z - near.z).normalize() : new THREE.Vector3(1, 0, 0);
         this.shatterBits(at, ['#2f3236', '#2f3236', '#6b4a2e', '#8a5a33', '#7d7a74', '#ff8a2a'], 16, 1.4, dir);
         this.burst(at, '#cdbf9a', 10, 1.6, null, 0.1, 0.8, at.y - 1.1);
       }
-      this.coastSignal.ring.visible = !s.beaconBroken && !s.breached;
-      this.coastSignal.ring.material.color.setHex(s.beaconHeld>0 ? 0x69dcff : 0xffb747);
     }
     if (this.fleetT >= 0) this.fleetFrame(real);
     if (this.intro) this.landingFrame(real);
@@ -1977,8 +1967,13 @@ diffuseColor *= texture2D(map, wuv);
       v.fig.update(sh ? real : dt, (v.running && u.rising <= 0) || landing, fighting && !sh, charging);
 
       if (ladder && climb && climb.k>0 && !v.drop && !u.leap) {
-        // the battle holds a climber to the rails itself (battle.ts onLadder): drawn where it is, at the ladder's height
-        v.root.position.y=climb.y;
+        // the battle holds a climber to the rails itself (battle.ts onLadder): drawn on the near side of the ladder as it stands
+        // there (a wall's leans out from the battle's own line: he hung in the air behind it), up to the top, then in over it
+        const r = LADDER_LINE.get(u.tile) ?? ladder, full = v.y - climb.y + ladder.y0 + (ladder.y1 - ladder.y0) * climb.k, up = Math.min(1, climb.k / 0.88);
+        const topY = ladder.y1 + (climb.k > 0 ? (full - climb.y) / climb.k : 0), y = ladder.y0 + (topY - ladder.y0) * up;
+        const at = (y - r.y0) / (r.y1 - r.y0), rx = r.head.x - r.foot.x, rz = r.head.z - r.foot.z, rl = Math.hypot(rx, rz) || 1;
+        const on = THREE.MathUtils.smoothstep(climb.k, 0, 0.14) * (1 - THREE.MathUtils.smoothstep(climb.k, 0.88, 1));
+        v.root.position.set(THREE.MathUtils.lerp(v.sx, r.foot.x + rx * at - rx / rl * LADDER_STAND, on), y + 0.2 * Math.sin(Math.PI * THREE.MathUtils.clamp((climb.k - 0.84) / 0.16, 0, 1)), THREE.MathUtils.lerp(v.sz, r.foot.z + rz * at - rz / rl * LADDER_STAND, on));
         v.root.rotation.set(0,ladder.yaw,0);
         v.ring.visible=false;
         if(!fighting) v.fig.onLadder(climb.k*ladder.rungs);
@@ -2265,6 +2260,8 @@ diffuseColor *= texture2D(map, wuv);
       const w = cls === 'foe' || cls === 'legion' ? 32 : cls.includes('hero') ? (big ? 76 : 56) : big ? 66 : 46, h = cls === 'foe' || cls === 'legion' ? 7 : big ? 18 : 14;
       placed.push({ id, t, x: ((p.x + 1) / 2) * r.width, y: ((1 - p.y) / 2) * r.height, w, h });
     };
+    const cst = coastFor(b); // 봉화대: its strength over it, while breaking it still tells
+    if (cst && cst.beacon.hp > 0 && !cst.policy.breached) tag('beacon', 'hero shrine', cst.beacon.x, groundAt(b.island, cst.beacon.x, cst.beacon.z, cst.map.beacon) + 2.5, cst.beacon.z, cst.beacon.hp, cst.beacon.max, '봉화대');
     const sh = b.shrine;
     if (sh) tag('shrine', 'hero shrine', sh.x, groundAt(b.island, sh.x, sh.z) + 2.1, sh.z, sh.hp, sh.max, b.mode === 'escort' ? '수레' : REALMS[b.realm].goals?.hold?.count ?? '성당');
     // 오두막: the homes to keep, always marked with a name and their health while they stand
@@ -4316,9 +4313,9 @@ function coastDecor(island: Island, map: Chapter4Coast, units: Unit[], boats: { 
   // each goat path's watch: a breastwork facing down to the beach
   for (const post of map.flankPosts) {
     const w = toWorld(post), side = Math.sign(col(post)) || 1;
-    // Keep the right breastwork clear of the beacon.
+    if (Math.hypot(w.x - toWorld(map.beacon).x, w.z - toWorld(map.beacon).z) < 4) continue; // the beacon stands here, and men fight all round it
     const watch = { rocky: true, near: 0.15, onPath: true, sea: true };
-    for (const [dx, dz] of [[0.95, 1.1], [1.0, 1.7], [0.9, -1.9]]) if (put('breastwork', { len: 1.5 }, { x: w.x + side * dx, z: w.z + dz }, 0.35, side * Math.PI / 2, watch)) break;
+    for (const [dx, dz] of [[0.95, 1.1], [1.0, 1.7], [0.9, -1.9]]) if (put('breastwork', { len: 1.5 }, { x: w.x + side * dx, z: w.z + dz }, 0.35, side * Math.PI / 2, watch)) { for (const k of [-0.45, 0, 0.45]) solidAlways({ x: w.x + side * dx, z: w.z + dz + k }, 0.28); break; } // solid along its length
   }
   // behind each line: stores, spear racks, braziers; banners either side of the stone wall's gap
   const behind = (r: number) => tiles.filter((t) => t.r === r && Math.abs(col(t)) >= 2.5 && Math.abs(col(t)) <= 5);
@@ -4565,6 +4562,9 @@ const wallKit = (kit: GLTF, name: string) => (lateModels.walls ? ownFit(lateMode
 /** 공성·시가전: the height of the wall's walk (and its towers' tops) as drawn over each rampart hex, so a man up there stands
  *  on the stone and not on the hex's lower top, half sunk in it (0.239.0: 0.35 under the walk, 1.5 under a tower's top). */
 const WALK_FLOOR = new WeakMap<Island, Map<Tile, number>>();
+/** Each scaling ladder as drawn, by its tile · how far out from its rails a climber's middle is. */
+const LADDER_LINE = new WeakMap<Tile, { foot: { x: number; z: number }; head: { x: number; z: number }; y0: number; y1: number }>();
+const LADDER_STAND = 0.34;
 function measureWalk(island: Island, group: THREE.Object3D) {
   group.updateMatrixWorld(true);
   const solid: THREE.Object3D[] = []; group.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh) solid.push(o); });
@@ -4723,10 +4723,10 @@ function siegeWorks(island: Island, dir: { x: number; z: number }, town = false,
       const inner = fu > (lines.sOut + lines.sIn) / 2, face = inner ? lines.sIn : lines.sOut, out = inner ? 1 : -1;
       const at = (k: number) => ({ x: wf.ux * (face + out * k) + nx * a, z: wf.uz * (face + out * k) + nz * a });
       y1 = lines.top + lines.lip + 0.9;
-      const lean = Math.max(1.6, (y1 - groundAt(island, at(2).x, at(2).z)) * 0.3);
-      foot = at(lean + 0.45); head = at(0.45); y0 = groundAt(island, foot.x, foot.z);
+      foot = at(1.65); head = at(0.45); y0 = groundAt(island, foot.x, foot.z); // near where the battle's climbers step on
       run = Math.hypot(head.x - foot.x, head.z - foot.z); yaw = Math.atan2(head.x - foot.x, head.z - foot.z);
     }
+    LADDER_LINE.set(t, { foot, head, y0, y1 });
     const len = Math.hypot(run, y1 - y0), rungs = Math.max(6, Math.round(len / 0.4));
     const g = new THREE.Group();
     g.position.set((foot.x + head.x) / 2, (y0 + y1) / 2, (foot.z + head.z) / 2);
@@ -5788,7 +5788,8 @@ const longField = (island?: Island) => !!(island?.clash || island?.convoy || isl
 
 /** 4장 왕도: mist past the town's ragged round edge (chapter4Street's edgeOf). */
 function streetMist(x: number, z: number) {
-  const a = Math.atan2(z, x), edge = 40 * STREET_SCALE * (1 + 0.05 * Math.sin(a * 3 + 1) + 0.035 * Math.sin(a * 7 + 2));
+  const a = Math.atan2(z, -x), // the town is laid out turned over (makeChapter4Street)
+    edge = 40 * STREET_SCALE * (1 + 0.05 * Math.sin(a * 3 + 1) + 0.035 * Math.sin(a * 7 + 2));
   const noise = .35 * Math.sin(x * .47 + z * .18) + .22 * Math.cos(z * .64 - x * .15);
   const t = Math.max(0, Math.min(1, (Math.hypot(x, z) / edge - 0.97 + noise * 0.03) / 0.12));
   return t * t * (3 - 2 * t);

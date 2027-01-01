@@ -8,7 +8,7 @@ export const CHAPTER4_COAST_RULES = {
   retainedSoldiers: 32, // chapter 3 cap retained; heroes separate
   deployedSoldiers: 20,
   firstLine: 16, reserve: 14, objectiveGuard: 2,
-  captureSeconds: 3, captainPower: 4, beaconSeconds: 3, beaconRadius: 2.2, knightDelay: 45,
+  captureSeconds: 3, captainPower: 4, beaconHp: 200, beaconNear: 3.5 /* a man sent this near it strikes at it */, reserveNear: 4, // the beacon down, nobody is called up: each of the reserve fights only once the army is this near him
   foePower: 1.5, // every defender's strength, on top of its own (the first fight of the last chapter: no walkover)
   targetSeconds: [90, 140] as const, // tuning target, not a time limit
 } as const;
@@ -130,37 +130,30 @@ export function makeChapter4Coast(seed = 401): Chapter4Coast {
 // Isolated encounter policy; the eventual combat adapter owns spawning,
 // combat, elapsed-time calculation and detection of units in each zone.
 export interface CoastAssaultState {
-  beaconHeld:number; beaconBroken:boolean; breached:boolean; delayLeft:number;
+  beaconBroken:boolean; breached:boolean;
   supportReleased:boolean; reserveReleased:boolean; heldSeconds:number; won:boolean; lost:boolean;
 }
 export interface CoastAssaultObservation {
   dt:number; livingAllies:number; livingFirstLine:number;
-  beaconClear?:boolean;
+  beaconBroken?:boolean; // struck down
   frontUnderAttack:boolean; allyBeyondFirstLine:boolean; alliesAtObjective:number; enemiesAtObjective:number;
 }
 export const initialCoastAssault = ():CoastAssaultState =>
-  ({beaconHeld:0,beaconBroken:false,breached:false,delayLeft:0,supportReleased:false,reserveReleased:false,heldSeconds:0,won:false,lost:false});
+  ({beaconBroken:false,breached:false,supportReleased:false,reserveReleased:false,heldSeconds:0,won:false,lost:false});
 export function advanceCoastAssault(state:CoastAssaultState,obs:CoastAssaultObservation):
   {state:CoastAssaultState; releaseSupport:boolean; releaseReserve:boolean} {
   if(state.won || state.lost) return {state,releaseSupport:false,releaseReserve:false};
   if(obs.livingAllies<=0) return {state:{...state,lost:true,heldSeconds:0},releaseSupport:false,releaseReserve:false};
   // Heavy infantry reinforce a threatened first gate, but knights wait
   // for an actual breach. Rear crossbows and objective guards never sortie.
-  const releaseSupport=!state.supportReleased &&
+  const beaconBroken = state.beaconBroken || (!state.breached && !!obs.beaconBroken);
+  const releaseSupport=!state.supportReleased && !beaconBroken &&
     (obs.frontUnderAttack || obs.allyBeyondFirstLine || obs.livingFirstLine<CHAPTER4_COAST_RULES.firstLine);
-  // Sabotage closes at the breach. Only the knights wait, even if the army retreats.
-  const dt = Math.max(0, obs.dt);
-  const rules = CHAPTER4_COAST_RULES;
-  const beaconHeld = state.beaconBroken ? rules.beaconSeconds :
-    !state.breached && obs.beaconClear ? Math.min(rules.beaconSeconds, state.beaconHeld + dt) : 0;
-  const beaconBroken = beaconHeld >= rules.beaconSeconds;
   const breached = state.breached || obs.allyBeyondFirstLine;
-  const delayLeft = state.breached ? Math.max(0, state.delayLeft - dt) :
-    breached && beaconBroken ? rules.knightDelay : 0;
-  const releaseReserve = !state.reserveReleased && breached && delayLeft <= 1e-8;
+  const releaseReserve = !state.reserveReleased && breached && !beaconBroken;
   const supportReleased=state.supportReleased||releaseSupport;
   const reserveReleased=state.reserveReleased||releaseReserve;
   const heldSeconds=obs.alliesAtObjective>0 && obs.enemiesAtObjective===0
     ? Math.min(CHAPTER4_COAST_RULES.captureSeconds,state.heldSeconds+Math.max(0,obs.dt)) : 0;
-  return {state:{beaconHeld,beaconBroken,breached,delayLeft,supportReleased,reserveReleased,heldSeconds,won:heldSeconds>=CHAPTER4_COAST_RULES.captureSeconds,lost:false},releaseSupport,releaseReserve};
+  return {state:{beaconBroken,breached,supportReleased,reserveReleased,heldSeconds,won:heldSeconds>=CHAPTER4_COAST_RULES.captureSeconds,lost:false},releaseSupport,releaseReserve};
 }
