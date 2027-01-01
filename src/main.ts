@@ -170,7 +170,7 @@ const devCmd = rc('dev', devAct), marchCmd = rc('marchDone', marchDone);
 let developerUnlocked = false;
 let battle: Battle;
 let paused = false;
-const keyMap: KeyMap = loadKeys(localStorage); // 전투 단축키 (설정 → 조작)
+const keyMap: KeyMap = loadKeys(localStorage); // 전투 단축키 (설정 → 단축키)
 let fighting = false;
 let toastTimer = 0;
 const islandSeed = () => runSeed * 97 + army.island;
@@ -1074,7 +1074,7 @@ $<HTMLFormElement>('developer-pin-form').onsubmit = e => {
   developerUnlocked = true; renderDeveloperSetting(); updateTitleCampaignButtons();
 };
 $('settings-btn').onclick = openSettings;
-// 설정 탭: 조작 · 게임 · 그래픽 · 소리 · 기타; the last one picked is kept for next time
+// 설정 탭: 조작 · 단축키 · 게임 · 그래픽 · 소리 · 기타; the last one picked is kept for next time
 {
   const tabs = [...document.querySelectorAll<HTMLButtonElement>('#settings-tabs [data-tab]')];
   const pick = (t: string) => { $('settings').dataset.tab = t; for (const b of tabs) b.setAttribute('aria-selected', String(b.dataset.tab === t)); try { localStorage.setItem('isles.settingsTab', t); } catch { /* private mode */ } };
