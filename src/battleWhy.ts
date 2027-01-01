@@ -85,7 +85,7 @@ const COUNTER: Partial<Record<HitKind, { has: (k: UnitKind) => boolean; role: st
   heavy: { has: (k) => !!UNITS[k].ranged, role: '사수', tip: '뒤에 두고 적이 다가오기 전에 수를 줄이세요', none: '부대에 사수가 없습니다. 마을에서 사수를 모집해 다가오기 전에 줄이세요.' },
 };
 const OTHER: Partial<Record<HitKind, string>> = {
-  flank: '밀집 방진(F2)으로 병력을 모아, 옆과 뒤를 내주지 마세요.',
+  flank: '밀집 진형(F2)으로 병력을 모아, 옆과 뒤를 내주지 마세요.',
   boss: '장수는 여럿이 둘러싸서 치고, 사수로 멀리서 깎으세요.',
 };
 const counted = (kinds: UnitKind[]) => {

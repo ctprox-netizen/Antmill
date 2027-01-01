@@ -40,7 +40,7 @@ test('원칙 8: a loss tells the enemy that hurt most, the odds, and what this a
   assert.match(nextMove(t, { ...ctx, bench: ['pikeman', 'pikeman'] })!, /^대기 중인 해안 장창병 2명을 출전시켜/);
   t.taken = { arrow: 80 };
   assert.match(nextMove(t, ctx)!, /방패병이 없습니다/, 'a conscript\'s buckler is no shield wall');
-  t.taken = { flank: 80 }; assert.match(nextMove(t, ctx)!, /밀집 방진/);
+  t.taken = { flank: 80 }; assert.match(nextMove(t, ctx)!, /밀집 진형/);
   t.taken = { melee: 80 }; assert.match(nextMove(t, { ...ctx, bench: ['conscript'] })!, /대기 중인 1명/);
   assert.doesNotMatch(whyLine(t, false, 0.9, false, { ...ctx, foes: 11 })!.text, /배였습니다/, 'even odds are not blamed');
   t.takenBy = { lancer: 95, conscript: 5 }; assert.match(whyLine(t, false, 0.9, false, ctx)!.text, /피해 대부분이 해안 창기병에게서/);

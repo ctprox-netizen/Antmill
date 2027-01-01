@@ -1271,23 +1271,19 @@ export const ROUTE = {
   bossCrowdRealm: { bandits: 0.7, pirates: 0.6, north: 0.35, south: 0.9, west: 0.4, white: 0.4, lion: 0.55, wolf: 0.55 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
-/** 진형: only the shape a group stands in when ordered somewhere; no effect on how hard anyone fights. Each soldier and hero keeps its own. */
-export type Formation = 'base' | 'square' | 'wideSquare' | 'loose' | 'wedge' | 'wall';
+/** 진형: the shape a group is ordered into, and whether it keeps it in the fight (밀집·산개: battle.ts ranksPick); no effect on how hard anyone fights. Each soldier and hero keeps its own. */
+export type Formation = 'base' | 'square' | 'loose';
 export const FORMATIONS: Record<Formation, { name: string; icon: string }> = {
   base: { name: '자유', icon: '○' }, // no formation: each keeps where it stands in the group, drawn in close
-  square: { name: '밀집 방진', icon: '▣' }, // a close square block: fighters at the front, shooters in the back ranks (every fight starts so)
-  wideSquare: { name: '넓은 방진', icon: '⊞' }, // the same square with room between: a wide swing catches fewer
-  wedge: { name: '돌파', icon: '▲' }, // a wedge, its point toward the foe
-  wall: { name: '일자 대열', icon: '▬' }, // one long front, two ranks at most
-  loose: { name: '산개', icon: '∴' }, // spread wide apart, every other row half a step over (no F key: the menu only)
+  square: { name: '밀집', icon: '▣' }, // a close square block: fighters at the front, shooters in the back ranks (every fight starts so)
+  loose: { name: '산개', icon: '∴' }, // spread wide apart, every other row half a step over
 };
 export const FORMATION_LIST = Object.keys(FORMATIONS) as Formation[];
-/** 진형 단축키 F1~F5, in this order (산개 has none). */
-export const FORMATION_KEYS: Formation[] = ['base', 'square', 'wideSquare', 'wedge', 'wall'];
+/** 진형 단축키 F1~F3, in this order. */
+export const FORMATION_KEYS: Formation[] = ['base', 'square', 'loose'];
 export const FORM = {
   gap: 0.78, rank: 0.78, // 방패벽: side by side, rank behind rank
-  wideGap: 1.9, // 넓은 방진: side to side and rank to rank
-  wedgeGap: 0.85, // 돌파: spacing in the wedge (a formation is a shape only: no numbers of its own)
+  closeReach: 3.5, looseReach: 4.5, // 진형: how near the ranks (밀집: anyone in them, 산개: a man's own place) a foe must come to be fought
   looseGap: 2.0, // 산개: this far apart side to side, a little less front to back
   freeReach: 3.3, // 자유: a group spread wider than this is drawn in to it
   freeGather: 0.42, // 자유: how close a gathered crowd stands (the spiral's step: about 0.75 between neighbours)

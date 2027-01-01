@@ -18,6 +18,7 @@ import { EQUIPMENT, EQUIP_CLEAVE, gearFx, gearFit, type EquipmentId, type Equipm
 export interface Hut { x: number; z: number; tile: Tile; hp: number; max: number }
 
 export interface Unit {
+  ranks?: Ranks; // 진형: the body it was ordered with
   mauledAt?: number; // 족장의 철퇴: last stunned by it
   spared?: boolean; slipUntil?: number; slipReady?: number; // 구호, 교대
   commandGearReady?: number; retreatUntil?: number; hookTarget?: number; hookUntil?: number;
@@ -1516,15 +1517,6 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
   if (shape === 'square') { // 방진: a square block, as many ranks as files, the front rank toward the threat
     const W = Math.ceil(Math.sqrt(all.length)), rows = Math.ceil(all.length / W);
     all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, ((rows - 1) / 2 - row) * FORM.rank, ((i % W) - (inRow - 1) / 2) * FORM.gap); });
-  } else if (shape === 'wideSquare') { // 넓은 방진: the square with room between, so a wide swing catches fewer
-    const W = Math.ceil(Math.sqrt(all.length)), rows = Math.ceil(all.length / W);
-    all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, ((rows - 1) / 2 - row) * FORM.wideGap, ((i % W) - (inRow - 1) / 2) * FORM.wideGap); });
-  } else if (shape === 'wedge') { // 돌파: a wedge, one at the point toward the threat, each rank behind one wider
-    let i = 0;
-    for (let row = 0; i < all.length; row++) for (let k = 0; k <= row && i < all.length; k++, i++) put(all[i], 1.2 - row * FORM.wedgeGap, (k - row / 2) * FORM.wedgeGap);
-  } else if (shape === 'wall') { // 방패벽: one long front, a second rank behind only past a dozen
-    const W = all.length <= 12 ? all.length : Math.ceil(all.length / 2);
-    all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, 0.3 - row * FORM.rank, ((i % W) - (inRow - 1) / 2) * FORM.gap); });
   } else if (shape === 'loose') { // 산개: a wide, open grid, every other row half a step over
     const W = Math.ceil(Math.sqrt(all.length * 1.5)), rows = Math.ceil(all.length / W), dz = FORM.looseGap * 0.85;
     all.forEach((u, i) => { const row = Math.floor(i / W), inRow = Math.min(W, all.length - row * W); put(u, ((rows - 1) / 2 - row) * dz, ((i % W) - (inRow - 1) / 2 + (row % 2 ? 0.5 : 0)) * FORM.looseGap); });
@@ -1554,6 +1546,7 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
     u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
     if (instant) { resetMountedRun(u); u.x = u.post!.x; u.z = u.post!.z; u.tile = tileAt(b, u.x, u.z)!; u.facing = Math.atan2(fx, fz); }
   }
+  if (!instant) joinRanks(members);
   if (!instant && !fight && !patrol) { coverRetreat(b, members); slipAway(b, members); }
 }
 
@@ -1572,7 +1565,7 @@ export function lineOrder(b: Battle, ids: number[], a: { x: number; z: number },
   if ((threat.x - mid.x) * fx + (threat.z - mid.z) * fz < 0) { fx = -fx; fz = -fz; }
   const melee = members.filter((u) => !UNITS[u.kind].ranged), ranged = members.filter((u) => UNITS[u.kind].ranged);
   const shape = groupForm(members);
-  if (shape !== 'base' && shape !== 'wall') {
+  if (shape !== 'base') {
     // 선 대형 + 진형: the group keeps its formation's shape, laid along the line and centred on it, its front toward the threat
     const along = (u: Unit) => (u.x - a.x) * lx + (u.z - a.z) * lz;
     for (const [u, slot] of lineSlots(shape, [...melee, ...ranged], L, along)) {
@@ -1603,6 +1596,7 @@ export function lineOrder(b: Battle, ids: number[], a: { x: number; z: number },
     u.wheelPhase = undefined; u.wheelTarget = undefined; u.wheelUntil = 0;
     u.lineFace = Math.atan2(fx, fz);
   }
+  joinRanks(members);
   if (!fight) { coverRetreat(b, members); slipAway(b, members); }
 }
 
@@ -1619,16 +1613,10 @@ function lineSlots(shape: Formation, list: Unit[], L: number, along: (u: Unit) =
     }
   };
   if (shape === 'square') grid(Math.ceil(Math.sqrt(n)), FORM.gap, FORM.rank);
-  else if (shape === 'wideSquare') grid(Math.ceil(Math.sqrt(n)), FORM.wideGap, FORM.wideGap);
   else if (shape === 'loose') grid(Math.max(1, Math.min(n, Math.floor(L / FORM.looseGap) + 1)), FORM.looseGap, FORM.looseGap * 0.85, 0.5);
-  else if (shape === 'wedge') for (let i = 0, row = 0; i < n; row++) {
-    const r: { side: number; ahead: number }[] = [];
-    for (let k = 0; k <= row && i < n; k++, i++) r.push({ side: (k - row / 2) * FORM.wedgeGap, ahead: -row * FORM.wedgeGap });
-    rows.push(r);
-  }
   else grid(n, FORM.gap, FORM.rank);
-  // squares and wedges stand centred on the line with their middle rank on it; a loose screen keeps its front on the line
-  const depth = rows.length - 1, lift = shape === 'loose' ? 0 : (depth * (shape === 'wideSquare' ? FORM.wideGap : shape === 'wedge' ? FORM.wedgeGap : FORM.rank)) / 2;
+  // squares stand centred on the line with their middle rank on it; a loose screen keeps its front on the line
+  const depth = rows.length - 1, lift = shape === 'loose' ? 0 : (depth * FORM.rank) / 2;
   const out: [Unit, { side: number; ahead: number }][] = [];
   let i = 0;
   for (const r of rows) {
@@ -1639,12 +1627,34 @@ function lineSlots(shape: Formation, list: Unit[], L: number, along: (u: Unit) =
   return out;
 }
 
+/** 진형: those ordered together in 밀집 or 산개, as one body. */
+export interface Ranks { form: Formation }
+function joinRanks(members: Unit[]) {
+  const form = groupForm(members), r: Ranks | undefined = form === 'base' || members.length < 2 ? undefined : { form };
+  for (const u of members) u.ranks = r;
+}
+/** Does the body it stands in decide whom it fights? A fighter on foot with no order or task of its own. */
+const inRanks = (b: Battle, u: Unit) => !!u.ranks && u.side === 'ally' && !u.auto && !u.hold && !u.stance && !b.hunt && !(u.target && alive(u.target)) &&
+  !(u.march && !u.amove) && !((u.tauntUntil ?? 0) > b.t) && !keepsRange(u) && !UNITS[u.kind].mounted;
+/** 밀집: a foe that has come up to anyone of the body. 산개: one that has come up to its own place. Nobody runs out after a foe further off. */
+function ranksPick(b: Battle, u: Unit): Unit | null {
+  const r = u.ranks!, spot = u.march ? u : u.post ?? u;
+  const mates = r.form === 'square' ? b.units.filter((x) => x.ranks === r && alive(x)) : [];
+  let n: Unit | null = null, nd = Infinity;
+  for (const o of b.units) {
+    if (o.side !== 'enemy' || !alive(o) || o.rising > 0) continue;
+    if (r.form === 'square' ? !mates.some((x) => d2(x.march ? x : x.post ?? x, o) <= FORM.closeReach) : d2(spot, o) > FORM.looseReach) continue;
+    const d = d2(u, o) - (u.foe === o ? BATTLE.retarget : 0);
+    if (d < nd) { n = o; nd = d; }
+  }
+  return n;
+}
 /** Send allies after one foe: they chase it (around cliffs too) and fight it till it falls, then hold where they stand. */
 export function attack(b: Battle, ids: number[], foe: Unit) {
   if (!alive(foe) || foe.side !== 'enemy') return;
   for (const u of b.units) {
     if (!ids.includes(u.id) || !alive(u) || u.side !== 'ally') continue;
-    u.target = foe; u.foe = foe; u.march = false; u.amove = false; u.homing = false; u.halt = 0; u.hold = false; u.patrol = undefined;
+    u.ranks = undefined; u.target = foe; u.foe = foe; u.march = false; u.amove = false; u.homing = false; u.halt = 0; u.hold = false; u.patrol = undefined;
     if (u.stance === 'follow') u.stance = undefined; // 돌격 goes on to the next foe once this one falls; 따라와 gives way to the order
   }
 }
@@ -2961,6 +2971,7 @@ function act(b: Battle, u: Unit, dt: number) {
     if (u.side === 'ally' && !u.hero && UNITS[u.kind].ranged && UNITS[u.kind].ammo === undefined) u.farBonus = aura(b, u, 'farShot', 5) ? 1 : 0; // 투척병은 장수 기술을 받지 않는다
     look(b, u);
     if (u.autoLine && !u.hold && !(u.target && alive(u.target)) && !((u.tauntUntil ?? 0) > b.t)) u.foe = linePick(b, u); // 진형 위임: only what comes up to the ranks, or a bowman's mark in range
+    else if (inRanks(b, u)) u.foe = ranksPick(b, u); // 진형: only what comes up to the ranks
     else if (u.auto && !u.march && !u.hold && !(u.target && alive(u.target)) && !((u.tauntUntil ?? 0) > b.t)) u.foe = autoPick(b, u); // 부대 AI: the whole field, or what comes near what it keeps
   }
 

@@ -49,7 +49,7 @@ const UI_VOL = 0.8; // the clips are evened to one quiet level; this keeps them 
 /** The battle's recorded sounds and how many takes of each (b-<name><n>.mp3): one take is picked at random each time. */
 const BATTLE: Record<string, number> = { sword: 2, spear: 3, great: 3, bow: 1, throw: 2, gallop: 1, cry: 3 };
 /** 진형 명령 음성 (v-form-<formation>.mp3): one voice at a time, the same line not again till it has finished. */
-const VOICE_FORMS = ['base', 'square', 'wideSquare', 'wedge'] as const;
+const VOICE_FORMS = ['base', 'square'] as const;
 const VOICE_VOL = 0.9, VOICE_GAP = 0.15; // the clips are evened to one level a little over the battle; a short rest after each
 const BUSY = 3, TAKE_GAP = 0.25; // a melee of thirty is three blades heard, each sound at most four times a second
 const THRUST = new Set(['spear', 'pike']), GREAT = new Set(['greatsword', 'bigaxe', 'warhammer', 'halberd']), BOWS = new Set(['bow', 'longbow']), THROWN = new Set(['javelins', 'axes']);

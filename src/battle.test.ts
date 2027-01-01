@@ -1334,7 +1334,7 @@ test('거점 사수: the dead go for the chapel, and losing it loses the island'
   assert.equal(result(b).shrine, 0);
 });
 
-test('진형: only the shape changes; a wall stands wide and shallow, 산개 far apart, 자유 keeps where each stands', () => {
+test('진형: the blow is the same; 밀집 stands close, 산개 far apart, 자유 keeps where each stands', () => {
   const army = start('coast', 1, 4);
   army.gold = 1000;
   while (army.soldiers.length < 5 && hire(army, village('coast')));
@@ -1346,11 +1346,11 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   // the same blow lands the same whatever the formation
   const [a, c] = b.units.filter((u) => u.side === 'ally' && !u.hero);
   const foe = { ...a, id: 999, side: 'enemy', kind: 'archerSkel', hero: false } as Unit;
-  a.form = 'wall'; c.form = 'base'; a.hp = c.hp = a.maxHp = c.maxHp = 1000;
+  a.form = 'square'; c.form = 'base'; a.hp = c.hp = a.maxHp = c.maxHp = 1000;
   for(const u of [a,c]){foe.x=u.x+Math.sin(u.facing)*2;foe.z=u.z+Math.cos(u.facing)*2;hurt(b,u,20,foe,true);} // equal frontal hits, independent of formation
   assert.equal(a.hp, c.hp);
   // the shape, measured across (side to side) and along (front to back) the line facing the graves
-  const shape = (f: 'base' | 'wall' | 'loose' | 'square' | 'wideSquare' | 'wedge') => {
+  const shape = (f: 'base' | 'loose' | 'square') => {
     setFormation(b, ids, f);
     const us = b.units.filter((u) => ids.includes(u.id)), mid = { x: us.reduce((s, u) => s + u.post!.x, 0) / us.length, z: us.reduce((s, u) => s + u.post!.z, 0) / us.length };
     const g = toWorld(b.island.graves[0]), l = Math.hypot(g.x - mid.x, g.z - mid.z), fx = (g.x - mid.x) / l, fz = (g.z - mid.z) / l;
@@ -1358,7 +1358,7 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
     const gaps = us.map((u) => Math.min(...us.filter((o) => o !== u).map((o) => Math.hypot(u.post!.x - o.post!.x, u.post!.z - o.post!.z))));
     return { wide: Math.max(...across) - Math.min(...across), deep: Math.max(...along) - Math.min(...along), gap: gaps.reduce((s, x) => s + x, 0) / gaps.length, us };
   };
-  const wall = shape('wall'), loose = shape('loose');
+  const tight = shape('square'), loose = shape('loose');
   assert.ok(loose.us.every((u) => u.form === 'loose' && u.march), 'everyone takes the last one chosen and forms up');
   // 자유: no shape; where they stand now, each keeps its place in the group
   for (const u of loose.us) { u.x = u.post!.x; u.z = u.post!.z; }
@@ -1367,12 +1367,24 @@ test('진형: only the shape changes; a wall stands wide and shallow, 산개 far
   setFormation(b, ids, 'base');
   const moved = Math.max(...loose.us.map((u, i) => Math.hypot(u.post!.x - before[i][0], u.post!.z - before[i][1])));
   assert.ok(moved < 0.4, `자유 in place moves them ${moved.toFixed(2)}`); void g0;
-  assert.ok(wall.wide > wall.deep * 0.9 && wall.deep < loose.deep, `wall ${wall.wide.toFixed(1)}x${wall.deep.toFixed(1)} loose ${loose.wide.toFixed(1)}x${loose.deep.toFixed(1)}`);
-  assert.ok(loose.gap > wall.gap * 1.5, `loose gap ${loose.gap.toFixed(2)} wall ${wall.gap.toFixed(2)}`);
-  // 넓은 방진 keeps more room than the close one; 돌파 is a wedge, its point toward the graves
-  const tight = shape('square'), wide = shape('wideSquare'), wedge = shape('wedge');
-  assert.ok(wide.gap > tight.gap * 1.3, `wide square gap ${wide.gap.toFixed(2)} close ${tight.gap.toFixed(2)}`);
-  assert.ok(wedge.deep > 1 && wedge.wide > 1, `wedge ${wedge.wide.toFixed(1)}x${wedge.deep.toFixed(1)}`);
+  assert.ok(loose.gap > tight.gap * 1.5, `loose gap ${loose.gap.toFixed(2)} close ${tight.gap.toFixed(2)}`);
+});
+
+test('밀집·산개: 진형 곁에 온 적과만 싸우고 떨어진 적은 쫓지 않는다. 밀집은 동료에게 온 적도 함께 친다', () => {
+  for (const form of ['square', 'loose'] as const) {
+    const army = newArmy(1, Array(6).fill('swordsman'), 4), b = startBattle(makeIsland(4, 'town'), army, 4); quiet(b);
+    const us = b.units.filter((u) => u.side === 'ally' && !u.hero); for (const u of b.units) if (u.hero) u.fallen = true;
+    for (const u of us) { u.form = form; u.hp = u.maxHp = 1e6; }
+    setFormation(b, us.map((u) => u.id), form);
+    for (let i = 0; i < 100; i++) step(b, 0.05);
+    const c = { x: us.reduce((s, u) => s + u.x, 0) / us.length, z: us.reduce((s, u) => s + u.z, 0) / us.length };
+    const foe = addUnitAt(b, 'enemy', 'conscript', c.x, c.z); foe.hp = foe.maxHp = 1e6; foe.stun = 1e6;
+    for (let i = 0; i < 20; i++) step(b, 0.05);
+    assert.ok(us.some((u) => u.foe === foe), form);
+    foe.x = c.x + 40; // gone far off
+    for (let i = 0; i < 20; i++) step(b, 0.05);
+    assert.ok(us.every((u) => u.foe !== foe), `${form}: 쫓지 않는다`);
+  }
 });
 
 test('자유 대형: a right-click (or attack) order gathers the crowd at the point, not a copy of where they stood', () => {
@@ -2043,8 +2055,8 @@ test('진형 change keeps the order under way: a march re-forms where it was sen
   const foe = { ...us[0], id: 998, side: 'enemy', kind: 'archerSkel', hero: false, fallen: false, hp: 10 } as Unit;
   b.units.push(foe);
   attack(b, ids, foe);
-  setFormation(b, ids, 'wedge');
-  assert.ok(us.every((u) => u.target === foe && u.form === 'wedge'), 'the attack goes on in the new shape');
+  setFormation(b, ids, 'loose');
+  assert.ok(us.every((u) => u.target === foe && u.form === 'loose'), 'the attack goes on in the new shape');
 });
 
 test('soldiers left at camp learn a little from an island won', () => {

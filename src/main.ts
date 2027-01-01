@@ -379,8 +379,8 @@ const GUIDE_INFO: Record<GuideStep, { title: string; line: string; where: string
   delegate: { title: '위임', where: '1장 세 번째 칸', tips: ['delegate'], line: '전투 중 숫자 키(1~9)로 부대 전체를 고르고 R이나 오른쪽 「위임」 버튼을 누르면 그 부대에게 전투를 맡긴다(부대 일부만은 안 된다). Alt+숫자나 부대 카드 우클릭이면 한 번에 된다. 위임 중에도 병사를 골라 명령할 수 있고, 마치면 다시 부대로 돌아간다. 진형 위임은 대열을 갖춰 발맞춰 전진하고 다가온 적만 상대하며, 한 번 더 누르면 돌진 위임으로 각자 가까운 적에게 간다. 싸울 적이 없으면 제자리를 지키므로 깃발·무덤 같은 목표 지점에는 직접 보내야 한다. 위임해도 이동·공격 명령은 그대로 먹히고, 부대째 맡기면 다음 전투에도 이어진다.' },
   relic: { title: '유물', where: '첫 정예 전투', tips: ['relic'], line: '유물은 정예 전투의 전리품이나 길 위의 이벤트·행상인에게서 얻는다. 얻은 유물은 이번 원정이 끝날 때까지 부대 전체에 효과를 준다.' },
   gear: { title: '장비와 여관', where: '1장 일곱 번째 칸 이후 마을', tips: ['gear', 'shop'], line: '마을에 장비 상점과 여관이 열린다. 장비는 편성 화면에서 병사 카드에 끌어다 입히고, 여관에서는 장수를 고용한다.' },
-  formation: { title: '진형', where: '1장 중간 목표', tips: [], line: '전투 중 화면 위 진형 단추(PC는 F1~F4)로 고른 병사의 대형을 바꾼다. 넓은 방진과 돌파가 새로 열린다. 진형은 서는 모양만 바꾸고 능력치는 바꾸지 않는다.',
-    pics: () => [['wideSquare', '넓은 방진', '병사 사이를 넓게 벌려 휩쓸기 공격에 함께 맞는 병사가 줄어든다'], ['wedge', '돌파', '끝을 적에게 향한 쐐기 모양으로 선다']].map(([f, n, t]) => [formArt(f as Formation), n, t] as [string, string, string]) },
+  formation: { title: '진형', where: '1장 중간 목표', tips: [], line: '전투 중 화면 위 진형 단추(PC는 F1~F3)로 고른 병사의 대형을 바꾼다. 산개가 새로 열린다. 능력치는 그대로이고 싸우는 움직임이 달라진다.',
+    pics: () => [['square', '밀집', '한데 붙어 다가온 적과만 싸우고 쫓아가지 않는다'], ['loose', '산개', '간격을 벌린 채 저마다 제자리 근처의 적과 싸운다']].map(([f, n, t]) => [formArt(f as Formation), n, t] as [string, string, string]) },
   doctrine: { title: '교리', where: '1장 보스', tips: [], line: `교리는 저절로 켜진다. 부대와 상관없이 출전한 병사 중 그 교리에 맞는 병사를 센다. 근접·원거리·보병·방패는 ${DOCTRINE.wideAt.join('·')}명, 나머지는 ${DOCTRINE.at.join('·')}명이면 1·2·3단계가 켜진다. 3단계는 보스를 이기고 그 교리를 각성해야 켜진다. 대상마다 서로 반대인 교리가 둘 있어, 하나를 고르면 다른 하나는 이번 원정에 나오지 않는다. 출발할 때 고른 뭉치에 더해, 목표 전투와 보스에서 새 교리를 얻는다.` },
   house: { title: '귀족 가문', where: '2장', tips: ['noble'], line: '이제 마을에 그 땅을 다스리는 가문의 병사가 나온다. 처음부터 높은 계급이라 강하지만 값이 비싸다.' },
   hidden: { title: '숨은 기질', where: '2장 중간 목표', tips: ['hidden'], line: '이제 고용할 병사 중 일부는 기질 하나를 물음표로 숨기고 있다. 첫 전투를 치르면 드러난다. 좋을 수도, 나쁠 수도 있다.' },
@@ -408,7 +408,7 @@ function guideArt(step: GuideStep): Node {
     case 'delegate': return img(`${B}assets/ui/i-cog.webp`);
     case 'relic': return img(`${B}assets/relics/${army.relics[0] ?? army.offer?.find((x) => x in RELICS) ?? 'bell'}.webp`);
     case 'gear': return img(`${B}assets/equipment/armorPiercer.webp`);
-    case 'formation': return img(formArt('wideSquare'));
+    case 'formation': return img(formArt('loose'));
     case 'doctrine': { const d = army.docOffer?.[0] ?? DOCTRINE_LIST[0], box = el('div', { className: 'svg' }); box.innerHTML = DOCTRINE_ART[d]; return box; }
     case 'house': { const o = houseOf(realmOf(army.route)); return img((CRESTS as readonly string[]).includes(o) ? crestSrc(o as (typeof CRESTS)[number]) : `${B}assets/crests/crown.webp`); }
     case 'hidden': return el('b', { className: 'glyph' }, '?');
@@ -2709,7 +2709,7 @@ function confirmCrest(art: 'flag' | 'anchor' | 'star' | 'chain', glyph: string) 
 const cmdPic = (art: 'hold' | 'pace') => el('img', { className: 'cmd-pic', src: `${UI_ART}cmd-${art}.webp`, alt: '', draggable: false });
 const modeArt = (m: BattleMode) => `${UI_ART}mode-${m}.webp`;
 const goalArt = (g: GoalKind) => `${UI_ART}goal-${g}.webp`;
-const formArt = (f: Formation) => `${UI_ART}form-${f === 'wideSquare' ? 'wide' : f}.webp`;
+const formArt = (f: Formation) => `${UI_ART}form-${f}.webp`;
 const formPic = (f: Formation) => el('img', { className: 'form-pic', src: formArt(f), alt: FORMATIONS[f].name, draggable: false });
 /** A formation picture in place of its old symbol; kept as is while the formation does not change (redrawn every frame). */
 function showForm(node: Element, f: Formation | null, fallback = '') {
@@ -6607,8 +6607,8 @@ function selectedForm(): Formation | null {
   return fs.size === 1 ? [...fs][0] : null;
 }
 /** 진형: the choices over the 진형 button, for whoever is selected; for this fight only (each fight starts 자유). */
-/** Put whoever is selected into a 진형: from the menu, the bar along the top (PC) or F1~F4. */
-/** 입문 해금: before the 진형 step only 자유 and 밀집 방진. */
+/** Put whoever is selected into a 진형: from the menu, the bar along the top (PC) or F1~F3. */
+/** 입문 해금: before the 진형 step only 자유 and 밀집. */
 const formOpen = (f: Formation) => guideOpen(army, 'formation') || f === 'base' || f === 'square';
 function applyForm(f: Formation) {
   if (!f || !formOpen(f)) { sfx.ui('error'); return; }
@@ -6617,8 +6617,8 @@ function applyForm(f: Formation) {
   document.getElementById('form-menu')?.remove();
   setFormation(battle, ids, f); sfx.order(f); updateHud();
 }
-/** PC: the 진형 of F1~F4 along the top of the field, as cards like the side buttons; the one the selection holds lit. */
-const FORM_BAR: Formation[] = FORMATION_KEYS.slice(0, 4);
+/** PC: the 진형 of F1~F3 along the top of the field, as cards like the side buttons; the one the selection holds lit. */
+const FORM_BAR: Formation[] = FORMATION_KEYS;
 function buildFormBar() {
   $('form-bar').replaceChildren(...FORM_BAR.filter(formOpen).map((f) => { const k = FORM_BAR.indexOf(f);
     const b = el('button', { type: 'button', className: 'uc', title: `${FORMATIONS[f].name} (${keysOf(keyMap, `form${k + 1}` as KeyAction)})`, onclick: (ev: Event) => { ev.stopPropagation(); if (!(ev instanceof MouseEvent) || primaryPress(ev.button)) applyForm(f); } },
@@ -6770,7 +6770,7 @@ addEventListener('keydown', (e) => {
   else if (act === 'zoomIn') view.zoom(1.12);
   else if (act === 'zoomOut') view.zoom(1 / 1.12);
   else if (act === 'help') showKeys(true);
-  else if (act === 'form1' || act === 'form2' || act === 'form3' || act === 'form4') applyForm(FORMATION_KEYS[Number(act.slice(4)) - 1]); // 진형 for whoever is selected, as the bar shows them
+  else if (act === 'form1' || act === 'form2' || act === 'form3') applyForm(FORMATION_KEYS[Number(act.slice(4)) - 1]); // 진형 for whoever is selected, as the bar shows them
   else if (/^Digit[1-9]$/.test(e.code) && e.altKey && !e.ctrlKey && !e.metaKey) { // Alt + 1~9: that squad picked and its 위임 turned on in one go
     e.preventDefault();
     const squad = $('cards').querySelector<HTMLElement>(`.uc[data-g="q${e.code.slice(5)}"]`);

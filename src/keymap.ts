@@ -3,7 +3,7 @@
 
 export type KeyAction =
   | 'attack' | 'move' | 'patrol' | 'stop' | 'hold' | 'delegate' | 'pace'
-  | 'form1' | 'form2' | 'form3' | 'form4' | 'all'
+  | 'form1' | 'form2' | 'form3' | 'all'
   | 'panUp' | 'panDown' | 'panLeft' | 'panRight' | 'rotL' | 'rotR' | 'zoomIn' | 'zoomOut'
   | 'pause' | 'terrain' | 'lock' | 'help';
 
@@ -17,9 +17,8 @@ export const KEY_ACTIONS: { id: KeyAction; name: string; keys: string[] }[] = [
   { id: 'delegate', name: '위임', keys: ['KeyR'] },
   { id: 'pace', name: '발걸음 맞춤', keys: ['KeyG'] },
   { id: 'form1', name: '진형: 자유', keys: ['F1'] },
-  { id: 'form2', name: '진형: 밀집 방진', keys: ['F2'] },
-  { id: 'form3', name: '진형: 넓은 방진', keys: ['F3'] },
-  { id: 'form4', name: '진형: 돌파', keys: ['F4'] },
+  { id: 'form2', name: '진형: 밀집', keys: ['F2'] },
+  { id: 'form3', name: '진형: 산개', keys: ['F3'] },
   { id: 'all', name: '전체 선택', keys: ['Backquote'] },
   { id: 'panUp', name: '화면 위로', keys: ['ArrowUp'] },
   { id: 'panDown', name: '화면 아래로', keys: ['ArrowDown'] },

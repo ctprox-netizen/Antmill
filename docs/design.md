@@ -699,3 +699,4 @@ The formation is set with a 진형 button beside 전체 in the battle cards, for
 - 0.325.0 총대장: `army.commander`·`commanderOf`, `heroes.ts` `COMMANDS`·`COMMAND_FX`·`COMMAND_OF`, `battle.ts` `b.cmd`·`cmdAt`(피해)·`cmdField`(이동·방어)·`slipAway`(교대)·`pledge`(구호). 부대 기준 장수 효과는 본인 효과로. 규칙은 [총대장 규칙](COMMANDER_DESIGN.md).
 - 0.325.0 보스 전리품 셋: 장군의 검은 투구(총대장 한 번 버팀)·족장의 철퇴(`mauls` 병종 3타마다 기절, 적마다 3초에 한 번)를 장비에서 유물로 옮김(`fixEquipment`가 옛 저장을 옮긴다), 칸의 늑대 가죽 −35%.
 - 0.325.0 진형 측정(`FORM=square PILOT=M npm run balance`, 방식마다 120전): 자유와의 차이가 밀집 0.0, 넓은 +0.2, 돌파 +0.1, 일자 −0.4, 산개 −0.2(모두 ±2 안팎). 모양만 바뀌고 결과는 바뀌지 않는다.
+- (미배포) 진형 셋(자유·밀집·산개, F1~F3): 수치 효과 없이 싸울 상대만 달라진다(`ranksPick`). 밀집은 대열 누구에게든 `FORM.closeReach` 안으로 온 적, 산개는 제자리에서 `looseReach` 안의 적과 싸우고 더 멀리 쫓지 않는다. 위임·위치 사수·공격 명령은 진형보다 앞선다. 시험해 보고 뺀 것: 닿으면 전원이 멈추기(밀집 −5, 산개 −12점), 가장 느린 병사에 걸음 맞추기(밀집 −2.6점).

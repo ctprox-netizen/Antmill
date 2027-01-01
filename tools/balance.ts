@@ -25,6 +25,7 @@ if (E.PART) {
   const { field, fight } = await import('./campaign-sim.ts');
   const A = await import('../src/army.ts'), { UNITS, ORIGINS, RETIRED_KINDS, musterFor, realmsForChapter } = await import('../src/data.ts');
   if (E.SET) Object.assign((await import('../src/data.ts')).BATTLE, JSON.parse(E.SET)); // SET='{"arcRear":1.5}': 전투 수치를 바꿔 재 보기
+  if (E.FSET) Object.assign((await import('../src/data.ts')).FORM, JSON.parse(E.FSET)); // FSET='{"closeReach":2.5}': 진형 수치를 바꿔 재 보기
   const { COMMAND_FX } = await import('../src/heroes.ts');
   const { makeRoute, isCombatPlace } = await import('../src/route.ts');
   const [me, of] = E.PART.split('/').map(Number);
