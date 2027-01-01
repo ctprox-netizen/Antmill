@@ -50,14 +50,16 @@ const UI_SOUNDS: UiSound[] = ['click', 'open', 'close', 'ok', 'cancel', 'error',
 const UI_VOL = 0.8; // the clips are evened to one quiet level; this keeps them under the battle
 /** The battle's recorded sounds and how many takes of each (b-<name><n>.mp3): one take is picked at random each time. */
 const BATTLE: Record<string, number> = { sword: 6, spear: 5, great: 6, bow: 3, xbow: 5, throw: 4, hit: 6, heavy: 6, block: 6, break: 3, fall: 6, gallop: 3, cry: 3,
-  dead: 3, bandits: 1, pirates: 2, south: 2, west: 2, white: 3, lion: 2, windup: 2, clank: 4, cannon: 3, chip: 3, stone: 2 }; // each host's entrance, the bosses, the fields of their own
+  dead: 3, bandits: 1, pirates: 2, south: 2, west: 2, white: 3, lion: 2, windup: 2, clank: 4, cannon: 3, chip: 3, stone: 2, // each host's entrance, the bosses, the fields of their own
+  horn: 3, drum: 2, win: 2, lose: 2, promote: 2, perk: 1, box: 2 };
 /** The takes that say a blow went home: they have their own share of BUSY, so a cloud of swings never silences them. */
 const STRUCK = new Set(['hit', 'heavy', 'block', 'break', 'fall']);
 /** Swings and shots, the other crowd. Anything else is a moment of its own and always heard. */
 const SWUNG = new Set(['sword', 'spear', 'great', 'bow', 'xbow', 'throw', 'gallop']);
 /** How loud each is played (the takes are evened to one level, three times the older war cries'). */
 const TAKE_VOL = { swing: 0.28, shot: 0.3, bolt: 0.2, hit: 0.34, heavy: 0.5, block: 0.32, break: 0.5, fall: 0.36, charge: 0.34, hooves: 0.13,
-  dead: 0.4, bandits: 0.2, pirates: 0.2, south: 0.22, west: 0.34, white: 0.4, lion: 0.22, windup: 0.6, rage: 0.75, clank: 0.24, cannon: 0.7, far: 0.22, chip: 0.24, stone: 0.5, sweep: 0.5, rope: 0.3 };
+  dead: 0.4, bandits: 0.2, pirates: 0.2, south: 0.22, west: 0.34, white: 0.4, lion: 0.22, windup: 0.6, rage: 0.75, clank: 0.24, cannon: 0.7, far: 0.22, chip: 0.24, stone: 0.5, sweep: 0.5, rope: 0.3,
+  horn: 0.3, drum: 0.7, win: 0.3, lose: 0.4, promote: 0.26, perk: 0.16, box: 0.3 };
 /** 진형 명령 음성 (v-form-<formation>.mp3): one voice at a time, the same line not again till it has finished. */
 const VOICE_FORMS = ['base', 'square'] as const;
 const VOICE_VOL = 0.9, VOICE_GAP = 0.15; // the clips are evened to one level a little over the battle; a short rest after each
@@ -136,11 +138,11 @@ export class Sound {
   }
 
   /** One take of a recorded battle sound, a little higher or lower each time so a melee does not sound like a loop. False if none is loaded yet. */
-  private take(name: string, vol: number, spread = 0.08, rate = 1) { // rate: lower and slower, or higher and quicker, than recorded
+  private take(name: string, vol: number, spread = 0.08, rate = 1, delay = 0) { // rate: lower and slower, or higher and quicker, than recorded
     const list = this.takes.get(name);
     if (!list?.length) return false;
     const lane = STRUCK.has(name) ? 1 : SWUNG.has(name) ? 0 : 2;
-    if ((lane < 2 && this.playing[lane] >= BUSY) || !this.ready(`take-${name}`, TAKE_GAP)) return true; // held back, but not to be stood in for by the made-up one
+    if ((lane < 2 && this.playing[lane] >= BUSY) || (!delay && !this.ready(`take-${name}`, TAKE_GAP))) return true; // held back, but not to be stood in for by the made-up one
     const c = this.ctx!, src = c.createBufferSource(), g = c.createGain();
     src.buffer = list[Math.floor(Math.random() * list.length)];
     src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * spread);
@@ -148,7 +150,7 @@ export class Sound {
     src.connect(g).connect(this.bus.battle!);
     this.playing[lane]++;
     src.onended = () => { this.playing[lane]--; };
-    src.start();
+    src.start(c.currentTime + delay);
     return true;
   }
 
@@ -396,7 +398,7 @@ export class Sound {
   /** A man down, ours or theirs. */
   fallMan() { if (this.ready('fall', 0.1) && !this.take('fall', TAKE_VOL.fall)) this.hiss(0.3, 250, 0.7, 0.3, 'lowpass', 90); }
   rise() { if (this.ready('rise', 0.4)) this.hiss(0.6, 200, 0.5, 0.2, 'lowpass', 600); }
-  drum() { if (this.ready('drum', 1)) for (let i = 0; i < 3; i++) this.tone('sine', 90, 45, 0.35, 0.5, i * 0.42); }
+  drum() { if (this.ready('drum', 1)) for (let i = 0; i < 3; i++) if (!this.take('drum', TAKE_VOL.drum, 0.03, 1, i * 0.55)) this.tone('sine', 90, 45, 0.35, 0.5, i * 0.42); }
   /** 황금사자: a bright fanfare as the knights ride in */
   trumpet() { if (this.ready('trumpet', 4) && !this.take('lion', TAKE_VOL.lion, 0.02)) [[392, 0], [523, 0.22], [659, 0.44], [784, 0.66]].forEach(([f, t]) => { this.tone('square', f, f, t === 0.66 ? 0.7 : 0.2, 0.05, t); this.tone('sawtooth', f * 2, f * 2, t === 0.66 ? 0.7 : 0.2, 0.015, t); }); }
   /** A struck bell: a few inharmonic partials, a long ring. */
@@ -419,7 +421,7 @@ export class Sound {
   ropeSwing() { if (this.ready('rope', 0.18) && !this.take('throw', TAKE_VOL.rope, 0.08, 0.8)) this.hiss(0.45, 500, 1.5, 0.45, 'bandpass', 1800); }
   /** 북방: the long low war horn, two blasts */
   northHorn() {
-    if (!this.ready('horn', 2)) return;
+    if (!this.ready('horn', 2) || (this.take('horn', TAKE_VOL.horn, 0.02, 0.75) && this.take('horn', TAKE_VOL.horn, 0.02, 0.7, 2.2))) return;
     for (const [d, len] of [[0, 1.4], [1.6, 2.4]]) { this.tone('sawtooth', 73, 70, len, 0.17, d, 1.2); this.tone('sawtooth', 110, 105, len, 0.07, d + 0.02, 1.2); this.hiss(len, 180, 1, 0.04, 'lowpass', 120, d); }
   }
   /** 붉은 모래: camel bells and a quick hand drum */
@@ -436,7 +438,7 @@ export class Sound {
   }
   /** 백십자: the marching drums, a steady double beat */
   marchDrum() { if (this.ready('march', 4) && !this.take('white', TAKE_VOL.white, 0.02)) for (let i = 0; i < 6; i++) this.tone('sine', i % 2 ? 70 : 95, 45, 0.25, i % 2 ? 0.35 : 0.5, i * 0.36); }
-  horn() { if (this.ready('horn', 1)) { this.tone('sawtooth', 110, 104, 1.6, 0.16, 0, 1.5); this.tone('sawtooth', 165, 156, 1.6, 0.08, 0.02, 1.5); } }
+  horn() { if (this.ready('horn', 1) && !this.take('horn', TAKE_VOL.horn, 0.03)) { this.tone('sawtooth', 110, 104, 1.6, 0.16, 0, 1.5); this.tone('sawtooth', 165, 156, 1.6, 0.08, 0.02, 1.5); } }
   sweep() { if (this.ready('sweep', 0.3) && !this.take('great', TAKE_VOL.sweep, 0.05, 0.7)) { this.hiss(0.45, 700, 1, 0.5, 'bandpass', 150); this.tone('triangle', 120, 50, 0.3, 0.3, 0.1); } }
   windup() { if (this.ready('windup', 0.3) && (this.take('windup', TAKE_VOL.windup, 0.05), true)) this.hiss(0.8, 200, 2, 0.12, 'bandpass', 900); }
   gallop() { if (this.ready('gallop', 0.5) && !this.take('gallop', TAKE_VOL.charge, 0.04)) for (let i = 0; i < 6; i++) this.tone('sine', 120, 60, 0.08, 0.3, i * 0.13); }
@@ -468,13 +470,13 @@ export class Sound {
   splinter() { if (this.ready('splinter', 0.25) && !this.take('break', TAKE_VOL.break)) { this.hiss(0.16, 900, 0.7, 0.3, 'bandpass', 260); this.clank(); } }
   /** 보스 분노: the weapon driven into the ground, deep, and what it breaks; no voice. */
   shatter() { if (this.ready('shatter', 0.5) && !(this.take('heavy', TAKE_VOL.rage, 0.04, 0.55) && this.take('stone', 0.4, 0.04, 0.7))) { this.hiss(0.4, 400, 0.6, 0.45, 'lowpass', 120); this.bones(); } }
-  perk() { if (this.ready('perk', 0.3)) this.tone('triangle', 660, 880, 0.15, 0.1); }
+  perk() { if (this.ready('perk', 0.3) && !this.take('perk', TAKE_VOL.perk, 0.04)) this.tone('triangle', 660, 880, 0.15, 0.1); }
   /** A sealed find opening: a rattle, then a rising shimmer, brighter for a better find. */
-  reveal(tier: number) { this.hiss(0.35, 1800, 3, 0.12, 'bandpass', 3800); [784, 988, 1175, 1568].slice(0, 2 + tier).forEach((f, i) => this.tone('triangle', f, f, 0.4, 0.1, 0.32 + i * 0.07)); }
+  reveal(tier: number) { if (!this.ctx || this.muted) return; if (!this.take('box', TAKE_VOL.box)) this.hiss(0.35, 1800, 3, 0.12, 'bandpass', 3800); [784, 988, 1175, 1568].slice(0, 2 + tier).forEach((f, i) => this.tone('triangle', f, f, 0.4, 0.1, 0.32 + i * 0.07)); }
   /** A skill learned: a short bright chord. */
-  learned() { [523, 784, 1047].forEach((f, i) => this.tone('triangle', f, f * 1.01, 0.5, 0.12, i * 0.05)); this.hiss(0.5, 3000, 2, 0.06, 'highpass'); }
-  win() { if (this.ready('end', 1)) [523, 659, 784].forEach((f, i) => this.tone('triangle', f, f, 0.35, 0.18, i * 0.14)); }
-  lose() { if (this.ready('end', 1)) [392, 330, 262].forEach((f, i) => this.tone('triangle', f, f * 0.98, 0.45, 0.16, i * 0.2)); }
+  learned() { if (!this.ctx || this.muted || this.take('promote', TAKE_VOL.promote, 0.02)) return; [523, 784, 1047].forEach((f, i) => this.tone('triangle', f, f * 1.01, 0.5, 0.12, i * 0.05)); this.hiss(0.5, 3000, 2, 0.06, 'highpass'); }
+  win() { if (this.ready('end', 1) && !this.take('win', TAKE_VOL.win, 0)) [523, 659, 784].forEach((f, i) => this.tone('triangle', f, f, 0.35, 0.18, i * 0.14)); }
+  lose() { if (this.ready('end', 1) && !this.take('lose', TAKE_VOL.lose, 0)) [392, 330, 262].forEach((f, i) => this.tone('triangle', f, f * 0.98, 0.45, 0.16, i * 0.2)); }
 
   /** The sound of one thing that happened in a battle. */
   event(e: BattleEvent, b: Battle) {
