@@ -68,6 +68,7 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
 interface UnitView {
   unit: Unit;
   emerging?: boolean;
+  unseen?: boolean; misty?: boolean; // 보스 입장: kept out of sight till its own entrance · coming out of the mist in it
   rope?: THREE.Mesh; landed?: boolean; // 해적단: the rope he swings in on, and whether his feet have touched sand
   deck?: { x: number; z: number; y: number }; // 상륙선: where it stood aboard, to go over the side from
   dashing?: boolean; // 순간 이동 (작살에 끌려옴, 장수의 돌진): drawn rushing across instead of popping up there
@@ -747,7 +748,10 @@ export class View {
     // that face the camera, the one with the longest clear walk; the view itself is not turned.
     const ok = (dir: number, d: number) => { for (let s = 0.4; s <= d; s += 0.4) { const t = tileAt(b, u.x - Math.sin(dir) * s, u.z - Math.cos(dir) * s); if (!t || t.wall || t.tree || (here && t.h !== here.h)) return false; } return true; };
     let dir = this.yaw - 0.45, back = 0;
-    for (const a of [-0.45, 0.45, -0.2, 0.2, -0.75, 0.75, 0]) {
+    const fresh = v.unseen || b.t < 0.5; // one already standing in sight is shown where it stands: never set back to walk in again
+    v.misty = v.unseen; v.unseen = false; v.root.visible = true;
+    if (v.misty) v.fig.fadeOut(1, true);
+    if (fresh) for (const a of [-0.45, 0.45, -0.2, 0.2, -0.75, 0.75, 0]) {
       let d = 3.2; while (d > 0.6 && !ok(this.yaw + a, d)) d -= 0.4;
       if (d > back + 0.01) { back = d; dir = this.yaw + a; }
       if (back >= 3.2) break;
@@ -1605,10 +1609,11 @@ diffuseColor *= texture2D(map, wuv);
     const b = this.b;
     if (!b) return;
     for (const e of b.events.splice(0)) this.onEvent(e);
-    if (this.showBoss && !this.shownBoss && (b.boss || b.throne?.phase === 2 || b.units.some(u => u.gen && isIsleBoss(u.kind))) && !this.finisher && !this.intro && !this.march) {
-      const boss = b.units.find((u) => (u.gen || u.kind === 'crownKing') && !u.fallen && u.side === 'enemy');
-      const v = boss && this.units.get(boss.id);
-      if (boss && v && boss.rising <= 0 && v.root.visible) this.startShow(boss);
+    const entrant = this.showBoss && !this.shownBoss && (b.boss || b.throne?.phase === 2 || b.units.some(u => u.gen && isIsleBoss(u.kind)))
+      ? b.units.find((u) => (u.gen || u.kind === 'crownKing') && !u.fallen && u.side === 'enemy') : undefined;
+    if (entrant && !this.finisher && !this.intro && !this.march) {
+      const v = this.units.get(entrant.id);
+      if (v && entrant.rising <= 0 && (v.unseen || v.root.visible)) this.startShow(entrant);
     }
     if (this.entry) this.showFrame(real);
     if (this.coastSignal) {
@@ -1804,9 +1809,10 @@ diffuseColor *= texture2D(map, wuv);
         const k = THREE.MathUtils.smoothstep((sh.t - 0.25) / 1.9, 0, 1);
         v.sx = sh.sx + (u.x - sh.sx) * k; v.sz = sh.sz + (u.z - sh.sz) * k;
         v.y = groundAt(b.island, v.sx, v.sz);
-        v.running = sh.t > 0.25 && k < 0.98;
+        v.running = sh.t > 0.25 && k < 0.98 && Math.hypot(u.x - sh.sx, u.z - sh.sz) > 0.3;
         v.root.rotation.y = Math.hypot(u.x - sh.sx, u.z - sh.sz) > 0.3 ? Math.atan2(u.x - sh.sx, u.z - sh.sz) : this.yaw - 0.45; // toward the camera
       }
+      if (v.misty) { const haze = sh ? 1 - THREE.MathUtils.smoothstep(sh.t, 0.2, 1.3) : 0; v.fig.fadeOut(haze, true); v.misty = haze > 0; }
       v.root.position.set(v.sx, v.y, v.sz);
       // the nearest foe: near enough (or a wave about to rise) and it stands ready; standing still, it turns to watch it
       let near: Unit | null = null, nd = 12;
@@ -1984,6 +1990,8 @@ diffuseColor *= texture2D(map, wuv);
         (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SELECTED : u.danger ? DANGER_RING : gold ? GOLD : u.legion ? LEGION : ALLY);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hero ? 0.95 : u.danger ? 0.6 + 0.35 * Math.sin(this.clock * 9) : u.legion ? 0.35 : 0.5; // 위험 병사: an orange ring that throbs
       }
+      if (u === entrant && !this.shownBoss && (u.rising > 0 || v.unseen)) { v.unseen = true; v.root.visible = false; if (v.rope) v.rope.visible = false; } // 보스 입장: not up out of the ground with its men and then in again; first seen as it walks in
+      else if (v.unseen) { v.unseen = false; v.root.visible = true; }
     }
 
     // 돌격: a charging rider throws up a thick trail of earth behind it
