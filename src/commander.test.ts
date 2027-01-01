@@ -88,8 +88,8 @@ function blow(k: HeroKey, set: (b: Battle, u: Unit, o: Unit, at: (kind: UnitKind
 const near = (x: number, y: number, say: string) => assert.ok(Math.abs(x - y) < 0.03, `${say}: ${x} vs ${y}`);
 
 test('집중·강적 사냥·저지·구호: 피해가 표시된 만큼 늘고 준다', () => {
-  near(blow('bayar', (_b, u, o) => { u.target = o; }), 1 + COMMAND_FX.focus.gain[0], '집중 표적');
-  near(blow('bayar', (_b, u) => { u.target = undefined as never; }), 1 - COMMAND_FX.focus.cost, '집중 그 외');
+  near(blow('bayar', (b, _u, o) => { o.struck = [{ id: -5, t: b.t }]; }), 1 + COMMAND_FX.focus.gain[0], '집중: 함께 치는 적');
+  near(blow('bayar', (_b, u, o) => { u.target = o; }), 1 - COMMAND_FX.focus.cost, '집중: 찍어도 혼자면 아니다');
   near(blow('isabel', (_b, _u, o) => { o.captain = true as never; }), 1 + COMMAND_FX.hunt.gain[0], '강적');
   near(blow('isabel', () => {}), 1 - COMMAND_FX.hunt.cost, '강적 아님');
   near(blow('magda', (_b, _u, o) => { o.stun = 5; }), 1 + COMMAND_FX.hamper.gain[0], '기절');
@@ -109,11 +109,19 @@ test('구호: 전투마다 세 명, 병사마다 한 번 체력 1로 버틴다',
   assert.ok(!h.fallen);
 });
 
-test('돌파·교대·대열: 이동과 방어', () => {
-  { const { b, at } = field('barak'), x = at('swordsman', 1, 0, 'ally'); x.amove = { x: x.x + 3, z: x.z } as never; tick(b); assert.ok(Math.abs(x.hMove! - 1.15) < 1e-9); }
-  { const { b, at, c } = field('nico'), x = at('swordsman', 2, 0, 'ally'); at('conscript', 3, 0).stun = 99;
-    order(b, [x.id], { x: c.x - 2, z: c.z }); assert.ok(x.slipUntil! > b.t, '적에게서 떨어진다');
-    const y = at('swordsman', 0, 1, 'ally'); x.slipUntil = 0; order(b, [x.id], { x: c.x - 2, z: c.z }); assert.equal(x.slipUntil, 0, '연달아 쓰지 못한다'); assert.equal(y.slipUntil, undefined); }
+test('강습·교대·대열: 이동과 방어', () => {
+  // the pace is read from its own steps to or from the nearest foe, whatever it was ordered
+  const walk = (k: HeroKey, dx: number, foeDx: number, hp = 1, amove = false) => {
+    const { b, at } = field(k), x = at('swordsman', 0, 2, 'ally'), e = at('conscript', 3, 2); x.hp = x.maxHp * hp; x.stun = e.stun = 1e6;
+    if (amove) x.amove = { x: x.x + 3, z: x.z } as never;
+    for (let i = 0; i < 12; i++) { x.x += dx; e.x += foeDx; tick(b); }
+    return x.hMove ?? 1;
+  };
+  const br = 1 + COMMAND_FX.breach.speed[0], ro = 1 + COMMAND_FX.rotate.speed[0];
+  near(walk('barak', 0.08, 0), br, '강습: 다가간다'); near(walk('barak', -0.08, 0), 1, '강습: 물러난다');
+  near(walk('barak', 0, -0.08), 1, '강습: 적이 다가올 뿐'); near(walk('barak', 0, 0, 1, true), 1, '강습: 공격 이동 명령만으로는 아니다');
+  near(walk('nico', -0.08, 0, 0.4), ro, '교대: 다쳐서 물러난다'); near(walk('nico', -0.08, -0.12, 0.4), ro, '교대: 쫓겨도 물러나는 것');
+  near(walk('nico', -0.08, 0, 0.9), 1, '교대: 멀쩡하면 아니다'); near(walk('nico', 0.08, 0, 0.4), 1, '교대: 다가가면 아니다');
   { const { b, at } = field('urs'), men = [0, 1, 2].map((i) => at('swordsman', i - 1, 2, 'ally')); for (const m of men) { m.stun = 99; m.form = 'square' as never; }
     const lone = at('swordsman', -3, -2.5, 'ally'); lone.stun = 99; tick(b);
     assert.equal(defOf(men[1]) - defOf(lone), COMMAND_FX.ranks.def[0]); assert.ok(Math.abs(lone.hTake! - 1.1) < 1e-9); }

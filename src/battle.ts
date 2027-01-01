@@ -20,7 +20,7 @@ export interface Hut { x: number; z: number; tile: Tile; hp: number; max: number
 export interface Unit {
   ranks?: Ranks; // 진형: the body it was ordered with
   mauledAt?: number; // 족장의 철퇴: last stunned by it
-  spared?: boolean; slipUntil?: number; slipReady?: number; // 구호, 교대
+  spared?: boolean; stride?: { x: number; z: number; t: number; until: number; way?: 'near' | 'far' }; struck?: { id: number; t: number }[]; // 구호; 강습·교대; 집중
   docSt?: DocState; // 교리: what its doctrines remember of this fight
   sunder?: { n: number; until: number }; openUntil?: number; docStunAt?: number; // 갑옷 분쇄, 방패 치기, 제압: what they left on a foe
   docIn?: true; // among those the doctrines counted when the fight began
@@ -1534,7 +1534,6 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
     if (instant) { resetMountedRun(u); u.x = u.post!.x; u.z = u.post!.z; u.tile = tileAt(b, u.x, u.z)!; u.facing = Math.atan2(fx, fz); }
   }
   if (!instant) joinRanks(members);
-  if (!instant && !fight && !patrol) slipAway(b, members);
 }
 
 /** 선 대형: the allies spread along a line drawn on the ground, from a to c, facing away from it toward the nearer foe.
@@ -1584,7 +1583,6 @@ export function lineOrder(b: Battle, ids: number[], a: { x: number; z: number },
     u.lineFace = Math.atan2(fx, fz);
   }
   joinRanks(members);
-  if (!fight) slipAway(b, members);
 }
 
 /** 선 대형 + 진형: the spots of a formation laid along a line of length L, as offsets from the line's middle
@@ -1910,7 +1908,7 @@ function cmdAt(b: Battle, u: Unit, o: Unit, shoot: boolean): number {
     const f = o.foe;
     return f && f !== u && alive(f) && f.side === u.side && d2(f, o) <= p.reach ? cv(b, p.gain) : 0;
   }
-  const f = cmd(b, u, 'focus'); if (f) return u.target === o ? cv(b, f.gain) : -f.cost;
+  const f = cmd(b, u, 'focus'); if (f) return struckTogether(b, u, o) ? cv(b, f.gain) : -f.cost;
   const h = cmd(b, u, 'hunt'); if (h) return o.gen || o.captain || o.leader || o.hero ? cv(b, h.gain) : -h.cost;
   const s = cmd(b, u, 'hamper'); if (s) return o.stun > 0 || (o.rootUntil ?? 0) > b.t || (o.slowUntil ?? 0) > b.t ? cv(b, s.gain) : -s.cost;
   const m = cmd(b, u, 'mercy'); return m ? -m.cost : 0;
@@ -1924,10 +1922,13 @@ function cmdField(b: Battle, on: (x: Unit) => Unit) {
   else if (!lead || !alive(lead)) { c.down = true; b.events.push({ type: 'command', down: true }); return; }
   const hold = COMMAND_FX.hold, br = COMMAND_FX.breach, rk = COMMAND_FX.ranks;
   if (c.way === 'hold') { for (const x of b.units) if (cmd(b, x, 'hold')) on(x).hMove! *= 1 - hold.slow; }
-  else if (c.way === 'breach') { for (const x of b.units) if (x.amove && cmd(b, x, 'breach')) { // 강행군 with it: the better of the two, never both
+  else if (c.way === 'breach') { for (const x of b.units) if (cmd(b, x, 'breach') && cmdPace(b, x) === 'near') { // 강행군 with it: the better of the two, never both
     const doc = (x.docSt?.advUntil ?? 0) > b.t ? x.docFx?.march?.speed ?? 0 : 0;
     on(x).hMove! *= (1 + Math.max(doc, cv(b, br.speed))) / (1 + doc);
-  } } else if (c.way === 'rotate') { for (const x of b.units) if ((x.slipUntil ?? 0) > b.t && x.march && cmd(b, x, 'rotate')) on(x).hMove! *= 1 + cv(b, COMMAND_FX.rotate.speed); }
+  } } else if (c.way === 'rotate') { for (const x of b.units) if (cmd(b, x, 'rotate') && cmdPace(b, x) === 'far' && x.hp < x.maxHp * COMMAND_FX.rotate.under) { // 가죽 장화 with it: the better of the two
+    const boots = rel(b, 'boots') ? 1.25 : 1;
+    on(x).hMove! *= Math.max(boots, 1 + cv(b, COMMAND_FX.rotate.speed)) / boots;
+  } }
   else if (c.way === 'ranks') {
     const us = b.units.filter((x) => alive(x) && x.rising <= 0 && x.side === 'ally');
     for (const x of us) if (cmd(b, x, 'ranks')) {
@@ -1938,13 +1939,23 @@ function cmdField(b: Battle, on: (x: Unit) => Unit) {
     }
   }
 }
-/** 교대: told to walk away from a foe close by, they slip off at a run (each now and then). */
-function slipAway(b: Battle, members: Unit[]) {
-  for (const x of members) {
-    const r = cmd(b, x, 'rotate');
-    if (!r || (x.slipReady ?? 0) > b.t || !b.units.some((e) => e.side === 'enemy' && alive(e) && d2(x, e) <= r.from && withdrawing(x, e))) continue;
-    x.slipUntil = b.t + r.last; x.slipReady = b.t + r.every;
+/** 강습·교대: whether its own steps bring it nearer the foe closest to it, or take it away (a foe's steps, and what it was ordered, count for nothing). */
+function cmdPace(b: Battle, u: Unit): 'near' | 'far' | undefined {
+  const p = u.stride ??= { x: u.x, z: u.z, t: b.t, until: -1 };
+  if (b.t - p.t >= 0.25) {
+    let e: Unit | undefined, d = Infinity;
+    for (const o of b.units) if (o.side !== u.side && alive(o) && o.rising <= 0) { const n = d2(o, u); if (n < d) { d = n; e = o; } }
+    const by = e ? d - Math.hypot(p.x - e.x, p.z - e.z) : 0;
+    if (Math.abs(by) > 0.1) { p.way = by < 0 ? 'near' : 'far'; p.until = b.t + 0.4; }
+    p.x = u.x; p.z = u.z; p.t = b.t;
   }
+  return p.until > b.t ? p.way : undefined;
+}
+/** 집중: whether another of its side has struck this foe of late; and the blow noted for the next to ask. */
+function struckTogether(b: Battle, u: Unit, o: Unit): boolean {
+  const s = o.struck ??= [], since = b.t - COMMAND_FX.focus.within, with_ = s.some((x) => x.id !== u.id && x.t >= since);
+  o.struck = [{ id: u.id, t: b.t }, ...s.filter((x) => x.id !== u.id)].slice(0, 2);
+  return with_;
 }
 const sv = (u: Unit, v: number | readonly [number, number]) => fx(v, (u.merit ?? 0) >= 2);
 /** A hero's attack skill: kind of blow says which gear counts. 투척 기술 (작살·연투): 투척 장비의 공격력만, 다른 장비 공격력은 안 붙는다. */
@@ -5574,7 +5585,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (meleeClass(o.kind) && rel(b, 'mail')) dmg *= 0.8;
   }
   if (soldier(o) && rel(b, 'royalBanner') && b.units.some((h) => h.hero && h.side === o.side && alive(h) && ledBy(h, o))) dmg *= 0.85; // 왕의 군기: in a squad its hero leads
-  if (ranged && o.amove && cmd(b, o, 'breach')) dmg *= 1 - Math.max(0, cv(b, COMMAND_FX.breach.arrow) - ((o.docSt?.advUntil ?? 0) > b.t ? o.docFx?.march?.arrow ?? 0 : 0)); // 돌파; 강행군 with it: the better of the two
+  if (ranged && cmd(b, o, 'breach') && cmdPace(b, o) === 'near') dmg *= 1 - Math.max(0, cv(b, COMMAND_FX.breach.arrow) - ((o.docSt?.advUntil ?? 0) > b.t ? o.docFx?.march?.arrow ?? 0 : 0)); // 돌파; 강행군 with it: the better of the two
   if (o.docFx) { // 교리: what it guards, on its own soldiers alone
     const f = o.docFx, s = o.docSt;
     let cut = -(f.taken ?? 0);
