@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeRoute, hardenRoute } from './route.ts';
 import { newArmy, hireCost, campHealPct } from './army.ts';
 import { rollTactics } from './battle.ts';
-import { ASC, ASCENSION, MAX_LEVEL, ROUTE, TACTICS } from './data.ts';
+import { FOES, ASC, ASCENSION, MAX_LEVEL, ROUTE, TACTICS } from './data.ts';
 
 test('승천: one rule per level from 2 to the top, in order', () => {
   assert.deepEqual(ASCENSION.map((a) => a.lv), Array.from({ length: MAX_LEVEL - 1 }, (_, i) => i + 2));
@@ -25,9 +25,16 @@ test('승천 3 and 7: dearer hires, a thinner camp', () => {
 
 test('승천 6: the foe always has a tactic, and one more', () => {
   for (let s = 1; s < 30; s++) {
-    const base = rollTactics(TACTICS.from + 4, s), more = rollTactics(TACTICS.from + 4, s, undefined, true);
+    const base = rollTactics(TACTICS.from + 4, s), more = rollTactics(TACTICS.from + 4, s, undefined, 6);
     assert.ok(more.length >= 1 && more.length >= base.length);
   }
+});
+
+test('승천 2 and 5: 협공 and 난타 come about twice as often, the first fights stay plain, and no step adds to a foe\'s figures', () => {
+  const share = (lv: number, t: 'pincer' | 'cleave') => { let n = 0; for (let s = 1; s <= 1500; s++) if (rollTactics(TACTICS.from, s, undefined, lv).includes(t)) n++; return n / 1500; };
+  for (const [t, lv] of [['pincer', 2], ['cleave', 5]] as const) { const was = share(lv - 1, t), now = share(lv, t); assert.ok(now > was * 1.8 && now < 0.6, `${t} ${was} -> ${now}`); }
+  for (let s = 1; s < 50; s++) { assert.deepEqual(rollTactics(TACTICS.from - 1, s, undefined, 5), []); assert.ok(!rollTactics(9, s, 'ring', 5).includes('pincer')); }
+  for (const a of [FOES.levelMight, FOES.levelBossMight]) assert.equal(new Set(a.slice(1)).size, 1);
 });
 
 test('재도전: unlimited below 승천 6단계, two a run from it, and the count outlives a save', async () => {

@@ -662,7 +662,7 @@ export const FOES = {
   treeTop: 0.94, // a tree's T3 and T4: their armour, volleys and charges carry them, so their health and blows sit a little under the old tier curve
   count: 0.8, // more bodies reach the field; later islands also gain stronger tiers
   // 난이도 단계 (승천은 2단계부터 이어 붙인다): every foe's health and damage at each level, and the generals' (kept a little stronger so they still test)
-  levelMight: [0.84, 0.92, 0.92, 0.92, 0.92, 0.96, 0.96, 0.96, 0.96, 0.96] as readonly number[], levelBossMight: [0.9, 0.95, 0.95, 0.95, 0.95, 0.99, 0.99, 0.99, 1.05, 1.05] as readonly number[], // 1단계 eased 8% (bosses 5%); every 승천 keeps its step over it
+  levelMight: [0.84, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92] as readonly number[], levelBossMight: [0.9, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95] as readonly number[], // 1단계 eased 8% (bosses 5%); every 승천 keeps its step over it
   might: 1.33, // health and damage of every one of the dead but the general (0.217.1: 1.15 → 1.12, a touch easier)
   // tier 3 archers loose two arrows at once; tier 3 chargers charge again after every run-up
   // later chapters: the host is sized and tiered as if on island laterFrom + laterStep per step of the chapter, and hits harder
@@ -1908,35 +1908,24 @@ export const TRAIT = {
 
 /** 승천: from 2단계 on, each level adds one rule and keeps all below it (army.level >= lv). */
 export const ASC = {
-  eliteMight: 1.15, captainHp: 1.2, // 2 날 선 정예
+  // no step makes a foe tougher or hit harder: each sets a harder problem (GAME_DESIGN_PILLARS 난이도)
+  pincer: 0.35, cleave: 0.35, // 2 협공, 5 난타: a fight without that tactic is given it this often, which makes it about twice as common (a quarter of fights to a half)
   startGold: 10, hireMul: 1.15, // 3 빈 주머니
   woundChance: 0.75, // 4 깊은 상처
-  // 5 단련된 적: FOES.levelMight
   // 6 적의 지휘관: rollTactics never draws none, and one more; and from here only so many fights may be taken back in a run
   retryFrom: 6, retries: 2,
   campMul: 0.6, // 7 거친 보급: camp drill, forage and rest
-  bossHaste: 0.15, // 8 분노한 보스: every move comes this much sooner (wind-ups as long as ever), and FOES.levelBossMight is higher
+  bossHaste: 0.15, // 8 분노한 보스: every move comes this much sooner (wind-ups as long as ever)
   // 9 마지막 관문: the camp before each general is an elite fight
 };
-/** 승천 2~4: what the foe learns as the steps rise (ENEMY_BALANCE_RULES 6장). Ordinary and elite fights only.
- *  match 상성 읽기, flank 빈 옆구리, focus 집중 사격. The dead stay simple: they only ever learn to shoot together. */
-export type Wit = 'match' | 'flank' | 'focus';
-export const WITS = {
-  from: { match: 2, flank: 3, focus: 4 } as Record<Wit, number>, every: 0.5,
-  matchPull: 0.5, matchFar: 3, // how much nearer a man it beats counts, and how much farther than the nearest he may stand
-  slipMen: 2, slipFront: 2, slipLook: 8, slipOut: 1.9, slipFar: 4.5, slipRoom: 1.3, slipMax: 7, slipRest: 4, // men at once, foes at blows first, how far off the mark, how wide (or 1.6 of it), how much longer a way, how clear of the line, how long, pause between
-  backStun: 1.5, backTake: 1.5, backEvery: 5, // 뒤를 잡힘: a soldier at blows struck from behind reels, and what he takes meanwhile
-  focusThreat: 0, focusMen: 2, focusWarn: 1, focusFor: 8, focusRest: 1, // shooters on one man, the warning before, how long they keep at him, pause between
-};
-export const witsAt = (level: number, realm: string): Wit[] => (Object.keys(WITS.from) as Wit[]).filter((w) => level >= WITS.from[w] && (realm !== 'dead' || w === 'focus'));
 export const ASCENSION: readonly { lv: number; name: string; chip: string }[] = [
-  { lv: 2, name: '날 선 정예', chip: '정예 전투 적 +15%, 정예 대장 체력 +20%' },
+  { lv: 2, name: '협공', chip: '협공이 두 배로 자주 나옴' },
   { lv: 3, name: '빈 주머니', chip: '시작 금 10, 고용 비용 +15%' },
   { lv: 4, name: '깊은 상처', chip: '쓰러질 때 부상 확률 75%' },
-  { lv: 5, name: '단련된 적', chip: '모든 적 체력·공격 +4%' },
+  { lv: 5, name: '난타', chip: '난타가 두 배로 자주 나옴' },
   { lv: 6, name: '적의 지휘관', chip: '일반 전투 적 전술 +1, 재도전 원정당 2회' },
   { lv: 7, name: '거친 보급', chip: '야영지 훈련·보급·회복 -40%' },
-  { lv: 8, name: '분노한 보스', chip: '보스 체력·공격 +6%, 기술 대기 -15%' },
+  { lv: 8, name: '분노한 보스', chip: '보스 기술 대기 -15%' },
   { lv: 9, name: '마지막 관문', chip: '보스 앞 야영지 대신 정예 전투' },
 ];
 export const MAX_LEVEL = 9;

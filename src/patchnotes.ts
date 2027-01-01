@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.330.0', d: '2027-01-01', items: [
+    '승천 2단계 변경: 정예 강화 대신 협공(두 곳에서 잇따라 공격)이 두 배로 자주 등장.',
+    '승천 5단계 변경: 모든 적 강화 대신 난타(옆 병사까지 함께 공격)가 두 배로 자주 등장.',
+    '승천 8단계 변경: 보스의 체력·공격 상승 제거. 기술 대기 -15%만 유지.',
+  ] },
   { v: '0.329.0', d: '2027-01-01', items: [
     '대열 붕괴 추가: 맞붙은 적의 등을 근접으로 치면 그 적과 곁의 적이 잠시 멈추고 피해를 2배 받음. 기병은 더 넓게 붕괴.',
     '적 지휘관(☠)·기수가 부하 뒤에 서도록 변경. 쓰러뜨리면 가까운 부하가 3초 동안 멈춤.',
