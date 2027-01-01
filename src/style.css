@@ -8555,7 +8555,7 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 #village.ev-book .evb-ic.evb-relic { display: grid; place-items: center; overflow: hidden; }
 #village.ev-book .evb-ic.evb-relic img.loot-face { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; border-radius: 50%; display: block; }
 #village.ev-book .evb-ic.evb-relic .loot-gear { width: 100%; height: 100%; border-radius: 50%; background-size: 78% auto, cover; background-position: center; background-repeat: no-repeat; display: block; }
-#village.ev-book .evb-ic.evb-relic svg { width: 70%; height: 70%; }
+#village.ev-book .evb-ic.evb-relic svg { width: 80%; height: 80%; }
 #unit-panel .up-row .up-chips { flex-wrap: nowrap; overflow: hidden; min-height: 17px; }
 #unit-panel .up-chip { white-space: nowrap; flex-shrink: 0; }
 #unit-panel .up-chip.none { background: transparent; border-color: #ffffff22; color: #8f7f63; font-weight: 500; }
@@ -10047,3 +10047,8 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
   .prep-card > img { height: 30dvh; } .prep-soldier > img { height: 22dvh; } .prep-card b { font-size: 15px; } .prep-card em { font-size: 13px; }
   .prep-card .pc-next img { width: 26px; height: 26px; } .prep-seat { width: 40px; height: 40px; } .prep-say { min-height: 36px; } .prep-say p { font-size: 13px; line-height: 1.35; }
 }
+/* 총대장 방식의 메달 */
+.cmd-art { width: 1.9em; height: 1.9em; margin: -.45em .35em -.45em 0; vertical-align: middle; object-fit: contain; }
+.prep-hero .cmd-art { width: 2.4em; height: 2.4em; margin: -.6em .4em -.6em 0; }
+.perk.command .cmd-art { width: 30px; height: 30px; margin: 0 7px 0 0; }
+.sq-cmd-pick .cmd-art { width: 24px; height: 24px; margin: 0; }

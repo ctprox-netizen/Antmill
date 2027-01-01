@@ -2133,10 +2133,12 @@ function traitChips(s: Soldier): Node[] {
   return chips.length ? [el('div', { className: 'traits' }, ...chips)] : [];
 }
 document.addEventListener('click', () => document.querySelectorAll('.traits .trait-tip').forEach((n) => n.remove())); // a click elsewhere closes the bubble
+/** A way of command's medallion (public/assets/commands). */
+const cmdArt = (d: HeroDef) => el('img', { className: 'cmd-art', src: `${import.meta.env.BASE_URL}assets/commands/${COMMAND_OF[d.key]}.webp`, alt: '' });
 /** 총대장일 때: the hero's way of fighting, what it gives (as his 공훈 stands) and what it costs. */
 function commandLine(d: HeroDef, merit = -1): Node {
   const c = COMMANDS[COMMAND_OF[d.key]], on = merit >= 1;
-  return el('p', { className: 'perk command' }, el('b', {}, `${c.name} (총대장)`), ` ${c.gain(on ? 1 : 0)}. `, el('span', { className: 'cost' }, c.cost),
+  return el('p', { className: 'perk command' }, cmdArt(d), el('b', {}, `${c.name} (총대장)`), ` ${c.gain(on ? 1 : 0)}. `, el('span', { className: 'cost' }, c.cost),
     ...(on ? [] : [el('small', { className: 'merit' }, ` 공훈 1단계: ${c.gain(1)}`)]));
 }
 /** A hero's two: his way of command, and his 개성, with what his merits add (lit up as they are earned). */
@@ -2427,7 +2429,7 @@ function renderPrep() {
   if (step === 'hero') {
     title = '장수를 고르세요';
     cards = prep.heroes.map((id) => { const d = heroDef(id)!;
-      return card('prep-hero', prep.hero === id, pick(() => { prep.hero = id; }), el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(id), 512), alt: '' }), el('b', {}, d.name), el('em', {}, COMMANDS[COMMAND_OF[heroDef(id)!.key]].name)); });
+      return card('prep-hero', prep.hero === id, pick(() => { prep.hero = id; }), el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(id), 512), alt: '' }), el('b', {}, d.name), el('em', {}, cmdArt(d), COMMANDS[COMMAND_OF[d.key]].name)); });
     const c = COMMANDS[COMMAND_OF[heroDef(prep.hero)!.key]];
     say = [el('p', {}, c.gain(0)), el('p', { className: 'cost' }, c.cost)];
   } else {
@@ -3330,7 +3332,7 @@ function heroTavern(v: Place): Node {
     // a tall card with the whole figure, two side by side, instead of a small round face in a row
     const fig = el('img', { className: 'inn-fig', src: portrait(d.kind, 0, UNITS[d.kind].mounted ? 2.4 : 3.3, heroLook(d.id), 256), alt: '' });
     list.append(tipped(el('button', { type: 'button', className: 'inn-card hero-stay' + (army.gold < cost ? ' poor' : ''), onclick: () => { sfx.ui('item'); heroHireDialog(v, d); } },
-      fig, el('span', { className: 'inn-name' }, el('b', {}, d.name), el('small', {}, `${COMMANDS[COMMAND_OF[d.key]].name} · `, el('em', {}, String(cost))))),
+      fig, el('span', { className: 'inn-name' }, el('b', {}, d.name), el('small', {}, cmdArt(d), `${COMMANDS[COMMAND_OF[d.key]].name} · `, el('em', {}, String(cost))))),
       () => [el('b', {}, `${d.name} · ${d.weapon}`), el('p', {}, d.short), ...heroTraits(d)]));
   }
   return el('aside', { className: 'stall inn' }, el('h3', {}, '여관', el('small', {}, ` 장수 ${army.heroes.length}/${cap}`)), list);
@@ -3610,7 +3612,7 @@ function commandRow() {
   const c = COMMANDS[COMMAND_OF[d.key]], going = army.heroes.filter((h) => heroSquadOf(h) > 0);
   return el('div', { className: 'sq-docs sq-cmd' }, el('small', { className: 'sq-docs-h' }, '총대장'),
     ...going.map((h) => { const x = heroDef(h.id)!; const b = tipped(el('button', { type: 'button', className: 'sq-cmd-pick', innerHTML: h === lead ? icon('flag') : '', onclick: () => { army.commander = h.id; sfx.ui('ok'); keep(); renderSetup(); } }), () => [el('b', {}, x.name), commandLine(x, armyMerit(army, h))]);
-      b.append(el('b', {}, h.name), el('em', {}, COMMANDS[COMMAND_OF[x.key]].name)); b.setAttribute('aria-pressed', String(h === lead)); return b; }),
+      b.append(el('b', {}, h.name), cmdArt(x), el('em', {}, COMMANDS[COMMAND_OF[x.key]].name)); b.setAttribute('aria-pressed', String(h === lead)); return b; }),
     el('span', { className: 'sq-cmd-note' }, c.gain(armyMerit(army, lead) >= 1 ? 1 : 0), el('i', {}, c.cost)));
 }
 function musterDocRow() {
@@ -4029,7 +4031,7 @@ function showLoot() {
     return { ic: 'sack', title: '금화 자루', chips: [{ t: `금 +${l.gold}`, c: 'g' }] };
   };
   const said = (l: Loot) => 'doctrine' in l ? `교리 추가 · ${DOCTRINES[l.doctrine].name}` : 'relic' in l ? `${RELICS[l.relic].name} 획득` : 'gear' in l ? `${EQUIPMENT[l.gear].name} 획득` : 'recruit' in l ? `${UNITS[l.recruit].name} 합류` : `금 +${l.gold}`;
-  bookStop({ art: 'assets/ui/scene-spoils.webp', kicker: `${REALMS[realmOf(army.route)].name} · ${docs ? '교리' : '전리품'}`, line: docs ? '싸우는 법을 하나 익혔다' : '싸움이 끝난 들판에 쓸 만한 것이 남았다', text: '',
+  bookStop({ art: `assets/ui/scene-${docs ? 'doctrine' : 'spoils'}.webp`, kicker: `${REALMS[realmOf(army.route)].name} · ${docs ? '교리' : '전리품'}`, line: docs ? '싸우는 법을 하나 익혔다' : '싸움이 끝난 들판에 쓸 만한 것이 남았다', text: '',
     lead: '', go: '챙기기', cards: loot.map(card),
     onGo: (i) => { const l = loot[i]; takeLoot(army, i); if (!army.developerMode && 'relic' in l) noteRelic(localStorage, l.relic); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(said(l)); if (nextChapterDue()) { void enterNextChapter(); return; } showMap(); },
     resultHead: '', result: '' });
@@ -5057,7 +5059,7 @@ function updateUnitPanel() {
     { // a hero: its passive and its automatic skill come first, each with its note on the mouse
       const d = hero ? heroDef(hero.id) : undefined;
       const c = battle.cmd?.id === u.id && !battle.cmd.down ? COMMANDS[battle.cmd.way] : undefined;
-      if (d) ways.unshift(...(c ? [tipOf(el('span', { className: 'up-chip way hero-perk' }, c.name), `${c.name} (총대장)`, `${c.gain(battle.cmd!.strong ? 1 : 0)}. ${c.cost}`)] : []),
+      if (d) ways.unshift(...(c ? [tipOf(el('span', { className: 'up-chip way hero-perk' }, cmdArt(d), c.name), `${c.name} (총대장)`, `${c.gain(battle.cmd!.strong ? 1 : 0)}. ${c.cost}`)] : []),
         tipOf(el('span', { className: 'up-chip way hero-perk' }, d.trait.name), `${d.trait.name}${everyOf(d)}`, d.trait.note));
     }
     if (!ways.length) ways.push(tipOf(el('span', { className: 'up-chip way' }, st.ranged ? '원거리' : '근접'), st.ranged ? '원거리' : '근접', st.ranged ? `사거리 ${st.range}에서 공격` : '가까이 붙어 싸움'));
