@@ -1986,7 +1986,7 @@ const bearsFront = (o: Unit) => kitOf(o).shield !== undefined || !!o.planted;
 /** How many times faster a blow of his wears the shield that stops it: the axe's whole gift, and what adds to it. */
 function shieldWear(by: Unit, ranged: boolean): number {
   if (ranged && by.kind !== 'axethrower') return 1;
-  return Math.max(UNITS[by.kind].shieldBreak ?? 1, has(by, 'armorSplit') ? 3 : 1, by.hk === 'bran' ? sv(by, HF.bran.shieldWear) : 1) * (by.docFx?.shieldWear ?? 1);
+  return Math.max(UNITS[by.kind].shieldBreak ?? 1, has(by, 'armorSplit') ? 1.5 : 1, by.hk === 'bran' ? sv(by, HF.bran.shieldWear) : 1) * (by.docFx?.shieldWear ?? 1);
 }
 /** 방패 체력: what the shield kept off its bearer comes off the shield (never a boss's). Called once the blow is done, so the one that
  *  breaks it is still stopped. At nothing the shield gives way: a stagger, and from now on it is a bare man. */

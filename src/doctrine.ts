@@ -199,9 +199,9 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['찌르기가 바로 뒤 적까지 관통 (피해 70%)', { spearPierce: 0.7 }],
     ['뒤의 적 둘까지 관통한다', { spearDeep: true }])),
   shieldSplit: doc('axe', '방패 부수기', ...grow(
-    ['방패 체력을 1.5배로 깎는다. 방패가 부서진 적에게 피해 +20%', { shieldWear: 1.5, bareDmg: 0.2 }],
-    ['방패 체력을 2배로 깎는다. 방패가 부서진 적에게 피해 +35%', { shieldWear: 2, bareDmg: 0.35 }],
-    ['방패 체력을 3배로 깎고, 부수면 적 1초 경직', { shieldWear: 3, shatterStun: 1 }])),
+    ['방패 체력을 1.2배로 깎는다. 방패가 부서진 적에게 피해 +20%', { shieldWear: 1.2, bareDmg: 0.2 }],
+    ['방패 체력을 1.4배로 깎는다. 방패가 부서진 적에게 피해 +35%', { shieldWear: 1.4, bareDmg: 0.35 }],
+    ['방패 체력을 1.6배로 깎고, 부수면 적 1초 경직', { shieldWear: 1.6, shatterStun: 1 }])),
   execution: doc('axe', '처형', ...grow(
     ['체력 40% 이하인 적에게 피해 +40%', { finish: 0.4 }],
     ['체력 40% 이하인 적에게 피해 +80%', { finish: 0.8 }],

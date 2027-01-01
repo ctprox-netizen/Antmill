@@ -237,7 +237,7 @@ test('방패 부수기: 단계마다 방패를 더 빨리 깎고, 3단계는 부
   const s = duel('axeman', 'shieldSplit', 3, 'ironShield');
   const p = duel('axeman', 'shieldSplit', 2, 'ironShield');
   s.foe.shieldHp = p.foe.shieldHp = s.foe.shieldMax = p.foe.shieldMax = 1e3;
-  blow(s.b, s.me, s.foe); blow(p.b, p.me, p.foe); near((1e3 - s.foe.shieldHp) / (1e3 - p.foe.shieldHp!), 3 / 2);
+  blow(s.b, s.me, s.foe); blow(p.b, p.me, p.foe); near((1e3 - s.foe.shieldHp) / (1e3 - p.foe.shieldHp!), 1.6 / 1.4);
   s.foe.shieldHp = p.foe.shieldHp = 1; blow(p.b, p.me, p.foe); assert.ok(p.foe.shattered && p.foe.stun < 1);
   blow(s.b, s.me, s.foe); assert.ok(s.foe.shattered && s.foe.stun >= 1);
   assert.equal(kitOf(s.foe).shield, undefined); assert.ok(UNITS.ironShield.shield !== undefined);

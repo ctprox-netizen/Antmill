@@ -14,7 +14,7 @@ export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
   armour: { name: '두꺼운 갑옷', about: '화살·투척 무기에 받는 피해가 줄어든다.' },
   pierce: { name: '관통', about: '공격할 때 상대 방어력의 일부를 무시한다. 중갑 상대에 강하다.' },
   trueAim: { name: '명궁', about: '화살이 상대의 회피를 무시하고 명중률 그대로 맞는다.' },
-  shieldBreak: { name: '방패 깨기', about: '방패 체력을 몇 배로 깎아 빨리 부순다.' },
+  shieldBreak: { name: '방패 깨기', about: '방패 체력을 더 많이 깎는다.' },
   cleave: { name: '휩쓸기', about: `근접 공격이 대상 옆의 적까지 함께 벤다. 추가로 맞는 적은 ${pct(TACTICS.cleaveDmg)} 피해.` },
   charge: { name: '돌격', about: `기병은 평지에서 달려와 친 타격이 ×${BATTLE.chargeHitMul}이고 회피할 수 없음, 보병 돌격은 첫 타격이 ×${BATTLE.footChargeHitMul}. 돌격 저지 병종에게 막히면 ${BATTLE.chargeStun}초 멈춘다.` },
   antiCharge: { name: '돌격 저지', about: `달려오는 돌격을 멈춰 세우고, 돌격해 온 상대에게 반격 피해 ×${BATTLE.spearVsChargeMul}.` },
