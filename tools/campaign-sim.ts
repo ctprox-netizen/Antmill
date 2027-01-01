@@ -177,7 +177,7 @@ const tierOf = (k: UnitKind) => UNITS[k].tier ?? 1;
 function muster(a: Army, r: () => number) {
   const p = at(a), cap = musterFor(p.field ?? 'coast', a.route.chapter, a.route.row);
   const list = [...a.soldiers].sort((x, y) => Number(!!x.hurt) - Number(!!y.hurt) || tierOf(y.kind) - tierOf(x.kind) || Number(!!y.star) - Number(!!x.star) || y.xp - x.xp);
-  const open = A.squadsOpen(a);
+  const open = A.SQUADS;
   list.forEach((s, i) => { s.squad = i >= cap ? 0 : Math.min(open, UNITS[s.kind].mounted ? 3 : UNITS[s.kind].ranged ? 2 : 1); });
   a.heroes.forEach((h, i) => { h.squad = 1 + (i % open); });
   void r;

@@ -23,7 +23,7 @@ UI text is Korean.
 - `src/island.ts`: island generation, ramps, walking (pure, tested).
 - `src/battle.ts`: the battle simulation (pure, tested). Units move in world coordinates and push each other apart; tiles only decide walkability (cliffs need ramps, `linked`) and height. Emits events the view plays.
 - `src/skills.ts`: 병종 특수 기술의 이름과 정확한 수치 (도감 기술 탭, 병종 카드의 기술 칩).
-- `src/army.ts`: the army between battles: soldiers (14 kept at first, up to 32 in 4장; `capsAt`) and heroes in 2-4 squads (`squadSlots`), each squad led by a hero, promotions, hiring, experience, hero recruiting (pure, tested in `battle.test.ts`).
+- `src/army.ts`: the army between battles: soldiers (14 kept at first, up to 32 in 4장; `capsAt`) and heroes in 3 squads (`SQUADS`), each squad led by a hero, promotions, hiring, experience, hero recruiting (pure, tested in `battle.test.ts`).
 - `src/route.ts`: the route map: rows of battle / village / boss places and their links (pure, tested).
 - `src/view.ts`: Three.js drawing only; reads the battle, never changes it.
 - `src/save.ts`: the run in localStorage (army + whether it stood on the map or at the place entered), for 이어하기.

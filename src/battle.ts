@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, DOCTRINE_TEST, DOC_RULE, doctrineCount, activeDoctrines, roleOf, mauls, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, recordDamage, type Tally } from './battleWhy.ts';
-import { SHIELD, shieldSize, shieldHp, shieldMelee, DRUM, SQUAD_MAKE, TRAIT_FX, squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, THROUGH, KILL_RUSH, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeBreak, BREAKER, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
+import { SHIELD, shieldSize, shieldHp, shieldMelee, DRUM, SQUAD_MAKE, TRAIT_FX, SQUADS, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, THROUGH, KILL_RUSH, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeBreak, BREAKER, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
 const BOSS_OWN_SKIP = new Set<UnitKind>(['varkan', 'roque']); // 섬 보스는 능력치를 직접 맞췄다
 import { soldierMods } from './traits.ts';
 import { DIRS, TILE, dist, fromWorld, key, neighbours, rng, toWorld } from './hex.ts';
@@ -482,7 +482,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   }
   for (const u of b.units) if (u.side === 'ally') {
     u.form = 'square'; // every fight starts with each squad drawn up in its own 방진 …
-    u.squad = Math.min(squadSlots(capsAt(army.route.chapter, army.route.row).muster), u.hero ? army.heroes.find((h) => h.id === u.armyId)?.squad ?? 1 : army.soldiers.find((s) => s.id === u.armyId)?.squad ?? 1); // a squad no longer open: the last open one
+    u.squad = Math.min(SQUADS, u.hero ? army.heroes.find((h) => h.id === u.armyId)?.squad ?? 1 : army.soldiers.find((s) => s.id === u.armyId)?.squad ?? 1); // a squad no longer open: the last open one
     if (u.hero) u.look = army.heroes.find((h) => h.id === u.armyId)?.look;
   }
   { // 총대장

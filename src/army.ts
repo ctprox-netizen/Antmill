@@ -2,7 +2,7 @@
 import { doctrineOpen, relicOpen } from './unlocks.ts';
 import { hasSkill } from './skills.ts';
 import { activeDoctrines, doctrineCount, isDoctrine, mendDoctrines, opposite, stepsAt, DOCTRINES, DOCTRINE_LIST, type DoctrineId, roleOf, mauls } from './doctrine.ts';
-import { BOSS_MEN, playKind, RETIRED_KINDS, BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { BOSS_MEN, playKind, RETIRED_KINDS, BOSS_DOCTRINE, SQUAD_MAKE, SQUADS, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fixTraits } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -201,16 +201,14 @@ export function joinHero(army: Army, id: number, face: HeroFace = offeredFace(ar
   army.heroes.push({ ...h, ...face, perks: [] });
 }
 
-/** 부대: soldiers are formed into at most this many squads before a fight; as many open as the muster allows (squadsOpen). */
-export const SQUADS = 4;
-/** 부대 칸: the squads open now, 2 to 4 as the muster grows. */
-export const squadsOpen = (army: Army) => squadSlots(capsOf(army).muster);
+/** 부대: soldiers are formed into this many squads before a fight (data.ts), all open throughout the run. */
+export { SQUADS };
 export const squadOf = (s: Soldier) => s.squad ?? 1;
 /** Move a soldier on to the next squad (1→2→…→대기→1). */
 export function nextSquad(s: Soldier, open = SQUADS) { s.squad = (squadOf(s) + 1) % (open + 1); }
-/** A squad no longer open (an old save, a smaller muster): its soldiers and heroes go to the last open one. */
+/** A squad no longer open (an old save): its soldiers and heroes go to the last open one. */
 export function fitSquads(army: Army) {
-  const open = squadsOpen(army);
+  const open = SQUADS;
   for (const x of [...army.soldiers, ...army.heroes]) if ((x.squad ?? 1) > open) x.squad = open;
 }
 /** 출전: soldiers not waiting at camp. */
@@ -1289,18 +1287,23 @@ function bestAddition(army: Army): DoctrineId | undefined {
   return shuffled(army, additions(army)).map((d) => [d, score(d)] as const).sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-/** 목표 전투의 전리품: three doctrines to take one of, no two on one subject. One that works for these men now, one they grow into, and one of another way. */
+/** 첫 교리: in 1장, while the run knows none, what is offered suits its men. From then on new ones come by chance alone (0.335.0). */
+const firstDoctrine = (army: Army) => army.route.chapter === 1 && !armyDoctrines(army).length;
+/** 목표 전투의 전리품: three doctrines to take one of, no two on one subject. The run's first: one that works for these men now, one they grow
+ *  into, and one of another way. Later ones: any three it can still raise men for. */
 export function goalDoctrines(army: Army): DoctrineId[] {
   const left = shuffled(army, additions(army)), kinds = army.soldiers.map((s) => s.kind), out: DoctrineId[] = [];
   const put = (d?: DoctrineId) => { if (d && out.length < 3 && !out.some((x) => DOCTRINES[x].target === DOCTRINES[d].target)) out.push(d); };
   const ahead = (d: DoctrineId) => { const a = docAhead(d, kinds); return a.later ? Math.min(1, (a.now + a.later) / stepsAt(d)[0]) : 0; };
-  put(bestAddition(army));
-  put(left.filter((d) => !out.some((x) => DOCTRINES[x].target === DOCTRINES[d].target) && ahead(d) > 0).sort((a, b) => ahead(b) - ahead(a))[0]);
+  if (firstDoctrine(army)) {
+    put(bestAddition(army));
+    put(left.filter((d) => !out.some((x) => DOCTRINES[x].target === DOCTRINES[d].target) && ahead(d) > 0).sort((a, b) => ahead(b) - ahead(a))[0]);
+  }
   for (const d of left) put(d);
   return out;
 }
 
-/** Keep the boss specialty and a mix of additions and awakenings, no two of one pair. Recommend an immediate gain first. */
+/** A mix of awakenings (chosen: the nearest to telling, and the boss's own subject) and additions (by chance, but for the run's first), no two of one pair. */
 export function bossDoctrineOffer(army: Army, realm?: string): DoctrineId[] {
   const awake = army.doctrines ?? [], adds = shuffled(army, additions(army)), wakes = shuffled(army, armyDoctrines(army).filter((d) => !awake.includes(d)));
   const scores = new Map([...adds, ...wakes].map((id) => {
@@ -1317,11 +1320,12 @@ export function bossDoctrineOffer(army: Army, realm?: string): DoctrineId[] {
   const near = (l: DoctrineId[]) => left(l).sort(compare)[0];
   put(near(wakes.filter((id) => scores.get(id)!.gain))); // one held back only by its awakening
   const own = realm ? BOSS_DOCTRINE[realm] : undefined; // the boss's own subject (its relic of old)
-  put([...wakes, ...adds].find((d) => DOCTRINES[d].target === own));
-  put(near(adds));
+  put(wakes.find((d) => DOCTRINES[d].target === own));
+  put(firstDoctrine(army) ? near(adds) : left(adds)[0]); // adds are shuffled already
   put(near(wakes));
   for (const d of shuffled(army, [...adds, ...wakes])) put(d);
-  return out.sort(compare);
+  const isWake = (d: DoctrineId) => wakes.includes(d);
+  return out.sort((a, b) => Number(isWake(b)) - Number(isWake(a)) || (isWake(a) || firstDoctrine(army) ? compare(a, b) : 0)); // awakenings first
 }
 /** Is this a doctrine the run does not know yet and still may (taking it adds it), or one it knows (taking it awakens it)? */
 export const docIsNew = (army: Army, d: DoctrineId) => { const known = armyDoctrines(army); return !known.includes(d) && !known.includes(opposite(d)); };

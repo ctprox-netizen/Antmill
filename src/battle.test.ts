@@ -5,7 +5,7 @@ import { sample as samples } from './testScale.ts';
 import { DOCTRINE_TEST } from './doctrine.ts';
 DOCTRINE_TEST.off = true; // 교리는 기본으로 켜진다: 다른 수치를 재는 이 파일에서는 끈다 (교리는 doctrine.test.ts)
 import { makeContinentalBattlefield, linked, makeIsland, propAt, steps } from './island.ts';
-import { lootOffer, takeLoot, startHeroes, drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, squadsOpen, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
+import { lootOffer, takeLoot, startHeroes, drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { TACTICS, BREAKER, foeBreak, weakTo, strongTo, shieldMelee, RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
@@ -1405,10 +1405,11 @@ test('부대: a new soldier joins 1부대, moves on 1→2→3→대기→1, and 
   army.gold = 1000;
   while (army.soldiers.length < 6 && hire(army, village('coast')));
   const [a, c] = army.soldiers;
-  assert.equal(squadsOpen(army), 3, '부대 칸: three from the start');
+  assert.equal(SQUADS, 3, '부대 칸: three, from the first fight to the last');
   c.squad = 4; assert.equal(startBattle(makeIsland(4), army, 4).units.find((u) => u.armyId === c.id && !u.hero)!.squad, 3, 'a closed squad fights in the last open one');
+  army.route.chapter = 4; assert.equal(startBattle(makeIsland(4), army, 4).units.find((u) => u.armyId === c.id && !u.hero)!.squad, 3, 'nor does a fourth open later'); army.route.chapter = 1;
   fitSquads(army); assert.equal(c.squad, 3); delete c.squad;
-  const open = squadsOpen(army); assert.ok(open <= SQUADS);
+  const open = SQUADS;
   assert.equal(squadOf(a), 1);
   nextSquad(a, open); assert.equal(squadOf(a), 2);
   nextSquad(c, open); nextSquad(c, open); assert.equal(squadOf(c), 3);

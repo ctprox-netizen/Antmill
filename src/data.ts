@@ -1202,7 +1202,7 @@ export const capsAt = (chapter: number, row: number) => {
 };
 export const foeGrowth = (n: number) => 1 + grown(GROWTH.foes, n);
 /** 부대 칸: how many squads a muster this big may form (3, and 4 from 13). */
-export const squadSlots = (muster: number) => muster >= 13 ? 4 : 3; // three from the start: doctrines count the whole muster, so a squad is only a hand to lead by
+export const SQUADS = 3; // 부대 칸, from the first fight to the last (0.335.0; 4 from a muster of 13 before)
 /** 출전: the same on every kind of ground (0.324.0): it only ever goes up as the campaign goes on. */
 export const musterFor = (_f: Field, chapter = 1, row = -1) => capsAt(chapter, row).muster;
 export const wavesFor = (n: number) => WAVES.base.map((b, i) => b + (n - 1) * WAVES.growth[i]); // fractional: rounded per field
@@ -1960,7 +1960,7 @@ export const DRUM = { start: 8, wave: 8, dmg: 0.15 };
 export const SQUAD_MAKE = { pureMin: 3, mixedRoles: 3, pureDmg: 0.15, mixedCut: 0.15 };
 /** The one relic a chapter boss leaves (none in the south: BOSS_MEN). */
 export const bossRelics = (realm: string): RelicId[] => RELIC_LIST.filter((r) => !RETIRED_RELICS.includes(r) && !MOVED_RELICS.includes(r) && RELICS[r].boss === realm); // a hero's piece among them is taken as 부대장 장비
-/** Of each boss's doctrines, one is of its own subject (either way of it, or the run's own to awaken). */
+/** Each boss's own subject: a doctrine of it that the run holds is offered for awakening. */
 export const BOSS_DOCTRINE: Partial<Record<string, import('./doctrine.ts').DocTarget>> = { south: 'throw', west: 'xbow', white: 'spear', lion: 'bow', wolf: 'cavalry', north: 'axe' };
 /** Where relics come from, and how likely each tier is (1, 2, 3). Tuned so a run finds about three, and a third-tier one about one run in four. */
 /** 길 위의 만남(이벤트 칸): a safe stop pays its way in rest and lessons, not only in coin. */

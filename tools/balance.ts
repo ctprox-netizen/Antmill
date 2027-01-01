@@ -47,7 +47,7 @@ if (E.PART) {
     const men: UnitKind[] = Array.from({ length: musterFor(route.rows[r][c].field ?? 'coast', st.ch, r) }, (_, j) => { const t = slots[j % slots.length], ks = tier(t); seen[t] ??= i; return ks[seen[t]++ % ks.length]; });
     const lead = E.HEROES ? HERO_DEFS[(i * 15 + s * 5 + TRIBES.indexOf(o)) % HERO_DEFS.length] : HERO_DEFS.find((d) => d.id === 1)!;
     const a = A.newArmy(lead.id, men, seed); a.route = route; a.island = r + 1;
-    a.soldiers.forEach((x, k) => { x.kind = men[k]; x.star = false; x.traits = []; x.squad = Math.min(A.squadsOpen(a), UNITS[x.kind].ranged ? 2 : 1); });
+    a.soldiers.forEach((x, k) => { x.kind = men[k]; x.star = false; x.traits = []; x.squad = Math.min(A.SQUADS, UNITS[x.kind].ranged ? 2 : 1); });
     if (E.RELIC) a.relics = E.RELIC.split(',') as typeof a.relics;
     const b = field(a, seed);
     if (E.FORM) for (const u of b.units) if (u.side === 'ally') u.form = E.FORM as typeof u.form;

@@ -17,7 +17,7 @@ import { makeContinentalBattlefield, makeIsland, northGround, type Island } from
 import {
   commanderOf, startHeroes, HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
   heroFace, settle, takeLoot, type Loot, capsOf, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
-  SQUADS, armyDoctrines, musterDoctrines, takeSwap, docAhead, doctrinePreview, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, squadsOpen, fitSquads, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment, gearTaker, campHealPct,
+  SQUADS, armyDoctrines, musterDoctrines, takeSwap, docAhead, doctrinePreview, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, fitSquads, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment, gearTaker, campHealPct,
   hireBoard, isSpecialist, hireSlot, slotBlock, slotCost, menOf, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
@@ -4527,7 +4527,7 @@ let squadTab = 1; // the 부대 open in the roster
 addEventListener('keydown', (e) => { // 1, 2, 3: that 부대's tab, while the roster is open
   if ($('setup').hidden || e.ctrlKey || e.altKey || e.metaKey || (e.target as HTMLElement)?.closest?.('input, textarea')) return;
   const q = Number(e.key);
-  if (!Number.isInteger(q) || q < 1 || q > squadsOpen(army) || q === squadTab || document.querySelector('.game-confirm-overlay, .promotion-overlay:not([hidden])')) return;
+  if (!Number.isInteger(q) || q < 1 || q > SQUADS || q === squadTab || document.querySelector('.game-confirm-overlay, .promotion-overlay:not([hidden])')) return;
   squadTab = q; sfx.ui('tab'); renderSetup();
 });
 // ---------- a proper promotion ceremony: choose a branch, compare it, then confirm ----------
@@ -4781,7 +4781,7 @@ function openDeveloperUnits() {
 }
 
 function renderSetup() {
-  fitSquads(army); if (squadTab > squadsOpen(army)) squadTab = 1; // 부대 칸: only the open squads
+  fitSquads(army); if (squadTab > SQUADS) squadTab = 1; // 부대 칸: only the open squads
   fillDeveloperXp(army); // 개발자 모드: always ready to promote
   { // 개발자 모드: a button to add soldiers of any kind, beside 병종 트리
     let add = document.getElementById('dev-add-units');
@@ -4826,7 +4826,7 @@ function renderSetup() {
   const short = (k: UnitKind) => UNITS[k].name.replace(/^\S+ /, '');
   const face = (k: UnitKind) => portrait(k, 0, UNITS[k].mounted ? 2.4 : 3.3); // a bust: the foot nearer, the riders whole
   const inSquad = (q: number) => army.soldiers.filter((x) => squadOf(x) === q);
-  const tabs = el('div', { className: 'sq-tabs', role: 'tablist' }, ...Array.from({ length: squadsOpen(army) }, (_, i) => i + 1).map((q) => {
+  const tabs = el('div', { className: 'sq-tabs', role: 'tablist' }, ...Array.from({ length: SQUADS }, (_, i) => i + 1).map((q) => {
     const n = inSquad(q).length + army.heroes.filter((h) => heroSquadOf(h) === q).length;
     const b = el('button', { role: 'tab', onclick: () => { squadTab = q; renderSetup(); } }, `${q}부대 (${n})`);
     b.setAttribute('aria-selected', String(squadTab === q));

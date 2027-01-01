@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { takeGrant, takeMen, grantable, newArmy, settle, doctrinePreview, takeDoctrine, lootOffer, takeLoot, bossDoctrineOffer } from './army.ts';
+import { takeGrant, takeMen, grantable, newArmy, settle, doctrinePreview, takeDoctrine, lootOffer, takeLoot, bossDoctrineOffer, goalDoctrines, docIsNew } from './army.ts';
 import { addUnitAt, hurt, result, startBattle, step } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { newTally, recordDamage, lossFacts, nextMove } from './battleWhy.ts';
@@ -60,7 +60,7 @@ test('목표 전투는 교리 셋 중 하나를 주고, 추가는 각성과 따�
   const i = a.loot.findIndex(l=>'doctrine' in l);
   assert.ok(i>=0);
   const got = (a.loot[i] as { doctrine: DoctrineId }).doctrine;
-  assert.ok(doctrinePreview(a,got).after>=1,'지금 부대로 바로 켜지는 교리를 먼저');
+  assert.ok(docIsNew(a,got));
   takeLoot(a,i);
   assert.ok(!a.loot && a.docSet?.includes(got) && !a.doctrines?.includes(got));
 });
@@ -137,4 +137,17 @@ test('목표 보상과 남방 보상에서 이어 해도 각성이 보존되고 
     assert.deepEqual(a.doctrines,[got]); assert.ok(DOCTRINES[got]);
     assert.ok(!a.loot && !a.docOffer && !a.offer);
   }
+});
+
+test('어울리는 교리는 1장의 첫 교리에서만 보장하고, 그 뒤 새 교리는 무작위다', () => {
+  const seen = new Map<DoctrineId, number>(); let suits = 0; const N = 300;
+  for (let seed = 1; seed <= N; seed++) {
+    const a = newArmy(1,Array(6).fill('hunter'),seed);
+    a.soldiers.forEach(s=>{s.kind='hunter';s.squad=1;});
+    assert.ok(goalDoctrines(a).some(d=>doctrinePreview(a,d).after>=1), '첫 교리: 지금 켜지는 것이 있다');
+    for (const ch of [2,3]) { a.route.chapter = ch; a.docSet = []; for (const d of goalDoctrines(a)) seen.set(d,(seen.get(d)??0)+1); if (doctrinePreview(a,goalDoctrines(a)[0]).after>=1) suits++; }
+  }
+  const counts = [...seen.values()];
+  assert.ok(seen.size >= 20, `${seen.size}`); assert.ok(Math.max(...counts) < Math.min(...counts)*3.5, `${Math.min(...counts)}~${Math.max(...counts)}`);
+  assert.ok(suits < N*1.2, `첫 칸에 켜지는 교리 ${suits}/${N*2}`);
 });
