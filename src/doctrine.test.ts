@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DOC_RULE, DOCTRINES, DOCTRINE_LIST, TARGET_LIST, TARGETS, activeDoctrines, bundleOffer, doctrineCount, doctrineTier, mendDoctrines, opposite, pairOf, stepsAt, targetsOf, weaponOf, type DoctrineId } from './doctrine.ts';
-import { armyDoctrines, docAhead, bossDoctrineOffer, docIsNew, fixEquipment, lootOffer, newArmy, reachOf, runReach, takeBundle, takeDoctrine, takeSwap } from './army.ts';
+import { DOC_RULE, DOCTRINES, DOCTRINE_LIST, TARGET_LIST, TARGETS, activeDoctrines, doctrineCount, doctrineTier, mendDoctrines, opposite, pairOf, stepsAt, targetsOf, weaponOf, type DoctrineId } from './doctrine.ts';
+import { armyDoctrines, docAhead, bossDoctrineOffer, docIsNew, fixEquipment, lootOffer, newArmy, reachOf, runReach, takeDoctrine, takeSwap } from './army.ts';
 import { makeIsland } from './island.ts';
 import { addUnitAt, hitChance, hurt, kitOf, startBattle, step, strikeFor, type Battle, type Unit } from './battle.ts';
 import { ORIGINS, PEOPLES, UNITS, type UnitKind } from './data.ts';
@@ -45,7 +45,7 @@ test('병종 분류: 문서의 무기표와 같다', async () => {
 
 test('출전한 병사 전체를 부대와 상관없이 세고, 대기는 세지 않는다. 3단계는 각성해야 켜진다', () => {
   const a = newArmy(1, Array(10).fill('shieldbearer'), 21);
-  a.route.chapter = 2; takeBundle(a, ['ironWall', 'brawl', 'pikeThrough']);
+  a.route.chapter = 2; a.docSet = [...['ironWall', 'brawl', 'pikeThrough']];
   a.soldiers.forEach((s, i) => { s.squad = 1 + (i % 2); });
   const b = startBattle(makeIsland(21), a, 21);
   assert.deepEqual(b.docs, [{ id: 'brawl', tier: 2, n: 10, capped: true }, { id: 'ironWall', tier: 2, n: 10, capped: true }].sort((x, y) => a.docSet!.indexOf(x.id as DoctrineId) - a.docSet!.indexOf(y.id as DoctrineId)));
@@ -64,32 +64,24 @@ test('교리의 장래: 지금 세는 병사와, 승급하면 세는 병사를 �
   assert.deepEqual(docAhead('quickLoad', ['knight']), { now: 0, later: 0, by: [] }, '갈 수 없는 길은 세지 않는다');
 });
 
-test('시작 뭉치: 어떤 부족 조합에서도 규칙을 지키고 꽝이 없다', () => {
-  let rolls = 0;
-  for (let i = 0; i < PEOPLES.length; i++) for (let j = i + 1; j < PEOPLES.length; j++) for (let k = j + 1; k < PEOPLES.length; k++) {
-    const recruits = [PEOPLES[i], PEOPLES[j], PEOPLES[k]].map((o) => ORIGINS[o].recruit), reach = reachOf(recruits);
-    for (let seed = 1; seed <= 100; seed++, rolls++) {
-      const out = bundleOffer(reach, recruits, rng(seed));
-      assert.equal(out.length, 3);
-      for (const [x, y, z] of out) {
-        const t = [x, y, z].map((d) => DOCTRINES[d].target);
-        assert.equal(new Set(t).size, 3, '대상 셋이 서로 다르다');
-        assert.ok(['stance', 'body'].includes(DOCTRINES[x].group) && ['weapon', 'shield'].includes(DOCTRINES[y].group));
-        assert.ok(reach.some((u) => DOCTRINES[x].counts(u) && DOCTRINES[y].counts(u)), '한 병사가 함께 받는 짝');
-        assert.ok(reach.some((u) => DOCTRINES[z].counts(u)));
-      }
-      assert.equal(new Set(out.map((b) => DOCTRINES[b[0]].target)).size, 3);
-      assert.ok(out.some((b) => recruits.every((r) => DOCTRINES[b[0]].counts(r))), '출발 병사가 바로 드는 교리');
-      for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) assert.ok(out[p].filter((d) => out[q].includes(d)).length < 2, '비슷한 뭉치가 없다');
-    }
+test('목표 전투: 어떤 부족 조합에서도 교리 셋이 나오고, 지금 켜지는 것과 승급하면 켜지는 것이 있다', () => {
+  for (let i = 0; i < PEOPLES.length; i++) for (let j = i + 1; j < PEOPLES.length; j++) for (let k = j + 1; k < PEOPLES.length; k++) for (let seed = 1; seed <= 20; seed++) {
+    const three = [PEOPLES[i], PEOPLES[j], PEOPLES[k]], a = newArmy(1, [0, 1, 2, 3, 4, 5].map((n) => ORIGINS[three[n % 3]].recruit), seed, undefined, three);
+    a.soldiers.forEach((s) => { s.squad = 1; });
+    assert.ok(!a.docSet?.length, '시작할 때는 교리가 없다');
+    const loot = lootOffer(a, 'hunt'), docs = loot.map((l) => 'doctrine' in l ? l.doctrine : null) as DoctrineId[], kinds = a.soldiers.map((s) => s.kind), reach = runReach(a);
+    assert.equal(docs.length, 3); assert.ok(docs.every(Boolean));
+    assert.equal(new Set(docs.map((d) => DOCTRINES[d].target)).size, 3, '대상이 서로 다르다');
+    assert.ok(docs.every((d) => reach.some((u) => DOCTRINES[d].counts(u))));
+    assert.ok(docAhead(docs[0], kinds).now >= stepsAt(docs[0])[0], '첫째는 지금 켜진다');
+    assert.ok(docAhead(docs[1], kinds).later > 0, '둘째는 승급하면 는다');
   }
-  assert.equal(rolls, 1000);
 });
 
 test('하나를 얻으면 반대 교리는 보상에 나오지 않고, 구할 수 없는 병종의 교리도 나오지 않는다', () => {
   for (let seed = 1; seed <= 60; seed++) {
     const a = newArmy(1, ['conscript', 'conscript', 'conscript'], seed);
-    takeBundle(a, ['brawl', 'pikeThrough', 'farLine']);
+    a.docSet = [...['brawl', 'pikeThrough', 'farLine']];
     a.soldiers.forEach((s) => { s.squad = 1; });
     const reach = runReach(a);
     for (let k = 0; k < 6; k++) {
@@ -99,8 +91,7 @@ test('하나를 얻으면 반대 교리는 보상에 나오지 않고, 구할 �
         assert.ok(!armyDoctrines(a).includes(opposite(d)) && !offer.includes(opposite(d)), d);
         assert.ok(reach.some((u) => DOCTRINES[d].counts(u)), d);
       }
-      const loot = lootOffer(a, 'seal').find((l) => 'doctrine' in l);
-      if (loot && 'doctrine' in loot) assert.ok(docIsNew(a, loot.doctrine));
+      for (const l of lootOffer(a, 'seal')) if ('doctrine' in l) assert.ok(docIsNew(a, l.doctrine));
       a.docOffer = offer; takeDoctrine(a, offer[k % offer.length]);
     }
     const known = armyDoctrines(a);
@@ -111,7 +102,7 @@ test('하나를 얻으면 반대 교리는 보상에 나오지 않고, 구할 �
 test('각성만 기다리는 교리를 보스 보상 맨 앞에 두고, 추가와 각성은 따로다', () => {
   const a = newArmy(1, Array(9).fill('hunter'), 7);
   a.route.chapter = 2; a.soldiers.forEach((s) => { s.kind = 'hunter'; s.squad = 1; });
-  takeBundle(a, ['strongBow', 'brawl', 'ironWall']);
+  a.docSet = [...['strongBow', 'brawl', 'ironWall']];
   const offer = bossDoctrineOffer(a, 'lion');
   assert.equal(offer[0], 'strongBow'); assert.ok(offer.some((d) => docIsNew(a, d)));
   a.docOffer = offer; const add = offer.find((d) => docIsNew(a, d))!; takeDoctrine(a, add);
@@ -120,15 +111,15 @@ test('각성만 기다리는 교리를 보스 보상 맨 앞에 두고, 추가�
   assert.deepEqual(a.doctrines, ['strongBow']);
 });
 
-test('예전 저장: 옛 교리 대신 새 뭉치를 한 번 고르고, 각성과 추가한 수가 이어진다', () => {
+test('예전 저장: 옛 교리 대신 지금 병사에 맞는 새 교리를 같은 수만큼 받는다', () => {
   const a = newArmy(1, Array(4).fill('conscript'), 4);
   Object.assign(a, { docSet: ['shieldWall', 'spearForest', 'boltLine', 'arrowRain'], doctrines: ['shieldWall', 'coastLine'], docOffer: ['arrowRain'], completedDoctrines: ['shieldWall'], loot: [{ doctrine: 'axeBand' }, { gold: 5 }] });
   fixEquipment(a);
   assert.deepEqual([a.docSet, a.doctrines, a.docOffer, a.completedDoctrines, a.docSwap], [[], [], undefined, [], { awake: 2, add: 2 }]);
   assert.ok(a.loot!.every((l) => 'gold' in l));
   fixEquipment(a); assert.deepEqual(a.docSwap, { awake: 2, add: 2 }, '다시 읽어도 그대로');
-  takeSwap(a, ['brawl', 'pikeThrough', 'farLine']);
-  assert.ok(!a.docSwap && a.docSet!.length === 5 && a.doctrines!.length === 2 && a.doctrines!.includes('brawl'), String(a.doctrines));
+  takeSwap(a);
+  assert.ok(!a.docSwap && a.docSet!.length === 5 && a.doctrines!.length === 2 && a.doctrines!.every((d) => a.docSet!.includes(d)), String(a.doctrines));
   const kept = JSON.stringify([a.docSet, a.doctrines]); fixEquipment(a);
   assert.equal(JSON.stringify([a.docSet, a.doctrines]), kept); assert.ok(!a.docSwap);
   assert.deepEqual(mendDoctrines(['brawl', 'firstStrike', 'nope', 'brawl']), ['brawl']);
@@ -204,7 +195,7 @@ test('병종: 강행군과 진지 사수, 배치, 경기병과 중기병', () =>
   near(cmp('lancer', 'lightHorse', 1, false), 1 + fx('lightHorse', 1).taken!); near(cmp('lancer', 'heavyHorse', 2, false), 1 + fx('heavyHorse', 2).taken!);
   near(cmp('lancer', 'heavyHorse', 3, false, ({ put }) => { put('enemy', 'thrall', -0.8); put('enemy', 'thrall', 0, 0.8); put('enemy', 'thrall', 0, -0.8); }), 1 + fx('heavyHorse', 3).taken! - fx('heavyHorse', 3).crowdCut!);
   const a = newArmy(1, Array(6).fill('hunter'), 5); a.soldiers.forEach((s) => { s.squad = 1; });
-  const speed = (docs: DoctrineId[]) => { takeBundle(a, docs); return startBattle(makeIsland(5), a, 5).units.find((u) => u.kind === 'hunter')!; };
+  const speed = (docs: DoctrineId[]) => { a.docSet = [...docs]; return startBattle(makeIsland(5), a, 5).units.find((u) => u.kind === 'hunter')!; };
   assert.equal(speed(['farLine']).relicRange, 2); assert.equal(speed(['nearLine']).relicRange, -0.5);
 });
 

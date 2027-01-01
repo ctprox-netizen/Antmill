@@ -299,28 +299,3 @@ export const stepsAt = (id: DoctrineId): readonly number[] => WIDE_TARGETS.inclu
 export const doctrineTier = (n: number, id: DoctrineId) => stepsAt(id).filter((x) => n >= x).length;
 /** Of these kinds (the soldiers sent into a fight), how many a doctrine counts. */
 export const doctrineCount = (id: DoctrineId, kinds: readonly UnitKind[]) => kinds.filter((k) => DOCTRINES[id].counts(k)).length;
-
-/** 시작 뭉치: three bundles of three, one taken at the start. In each: a 교전 방식 or 병종 doctrine, a 무기 or 방패 one the same soldier
- *  would also follow, and one more; three different subjects, each with a soldier this run can raise (reach). One bundle at least
- *  opens on what the starters already are. No two bundles share two doctrines. */
-export const START_BUNDLES = 3;
-export function bundleOffer(reach: readonly UnitKind[], starters: readonly UnitKind[], roll: () => number): DoctrineId[][] {
-  const pick = <T,>(l: readonly T[]) => l[Math.floor(roll() * l.length)];
-  const can = TARGET_LIST.filter((t) => reach.some((k) => targetsOf(k).includes(t)));
-  const ways = can.filter((t) => TARGETS[t].group === 'stance' || TARGETS[t].group === 'body');
-  const arms = can.filter((t) => TARGETS[t].group === 'weapon' || TARGETS[t].group === 'shield');
-  const ready = ways.filter((t) => starters.some((k) => targetsOf(k).includes(t)));
-  let out: DoctrineId[][] = [];
-  for (let turn = 0; turn < 60; turn++) {
-    const firsts = [pick(ready.length ? ready : ways)];
-    while (firsts.length < Math.min(START_BUNDLES, ways.length)) firsts.push(pick(ways.filter((t) => !firsts.includes(t))));
-    out = firsts.map((first) => {
-      const arm = pick(arms.filter((t) => reach.some((k) => { const own = targetsOf(k); return own.includes(first) && own.includes(t); })));
-      const third = pick(can.filter((t) => t !== first && t !== arm));
-      return [first, arm, third].map((t) => pick(pairOf(t)));
-    });
-    if (out.every((a, i) => out.slice(i + 1).every((b) => a.filter((d) => b.includes(d)).length < 2))) break;
-  }
-  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(roll() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } // the sure one is not always the first
-  return out;
-}

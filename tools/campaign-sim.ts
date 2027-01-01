@@ -8,7 +8,6 @@ import { startBattle, step, result, hostFor, order, attack, setAuto, holdGround,
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from '../src/island.ts';
 import { UNITS, PROMOTIONS, ORIGINS, REALMS, inlandRealm, musterFor, promoteXp, realmsForChapter, RETIRED_KINDS, GOAL, ROUTE, growthStep, type UnitKind, type Origin, type Realm, type Field, type BattleMode } from '../src/data.ts';
 import { makeRoute, choices, go, commit, isCombatPlace, finished, realmOf, routePeoples, hostStage, type Place } from '../src/route.ts';
-import { bundleOffer, doctrineCount } from '../src/doctrine.ts';
 import { EQUIPMENT, EQUIPMENT_ON_SALE, equipmentTierForRow, type EquipmentId } from '../src/equipment.ts';
 import { setupSig } from '../src/signature.ts';
 import { rng, toWorld } from '../src/hex.ts';
@@ -194,8 +193,6 @@ export function campaign(run: number, plan: string, pilot: string, onFight?: (a:
   const kinds = Array.from({ length: 3 }, (_, i) => ORIGINS[fixed ?? peoples[i % 3]].recruit);
   const heroId = A.rollStart(rng(run)).heroId;
   let a = A.newArmy(heroId, kinds, run); a.route = route1; a.level = num('LEVEL', 1);
-  const bundles = bundleOffer(A.runReach(a), kinds, rng(run * 31 + 7)), now = (d: typeof bundles[0]) => d.reduce((n, x) => n + doctrineCount(x, kinds), 0);
-  if (bundles.length) A.takeBundle(a, [...bundles].sort((x, y) => now(y) - now(x))[0]);
   const log = { run, plan, pilot, realms: [] as string[], fights: 0, firstWins: 0, tries: 0, dead: 0, hurt: 0, end: '', chapter: 1, row: 0, byCh: [[0, 0], [0, 0], [0, 0]], boss: [] as number[], timeouts: 0, tier: 0, kinds: {} as Record<string, number>, docs: 0, gold: 0, minSize: 99 };
   log.realms.push(realmOf(a.route));
   for (let guard = 0; guard < 60; guard++) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { takeGrant, takeMen, grantable, newArmy, settle, doctrinePreview, takeDoctrine, takeBundle, lootOffer, takeLoot, bossDoctrineOffer } from './army.ts';
+import { takeGrant, takeMen, grantable, newArmy, settle, doctrinePreview, takeDoctrine, lootOffer, takeLoot, bossDoctrineOffer } from './army.ts';
 import { addUnitAt, hurt, result, startBattle, step } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { newTally, recordDamage, whyLine, nextMove } from './battleWhy.ts';
@@ -12,7 +12,7 @@ const win = { won: true, kills: new Map(), xp: new Map(), heroKills: new Map(), 
 test('1~3장 아홉 보스 모두 한 번 선택하고 남방도 교리 추가 가능', () => {
   for (const ch of [1,2,3]) for (const realm of realmsForChapter(ch)) {
     const a = newArmy(1,['conscript'],7);
-    a.route.realm = realm; a.route.chapter = ch; takeBundle(a,LINE);
+    a.route.realm = realm; a.route.chapter = ch; a.docSet = [...LINE];
     const r = settle(a,win,true);
     assert.ok(a.docOffer?.length && a.bossGift?.grant && (realm === 'south' ? a.bossGift.men?.n === 2 && !a.offer : a.offer?.length === 1),realm);
     assert.ok(!r.bossRelic && !a.relics.length);
@@ -27,7 +27,7 @@ test('1~3장 아홉 보스 모두 한 번 선택하고 남방도 교리 추가 �
 });
 
 test('보스의 세 갈래: 특별 승급은 경험치를 쓰지 않고, 항복한 병사는 정원을 넘어도 합류하며, 하나를 고르면 나머지는 사라진다', () => {
-  const beat = () => { const a = newArmy(1,['conscript','spearman'],7); a.route.realm = 'south'; a.route.chapter = 2; takeBundle(a,LINE); settle(a,win,true); return a; };
+  const beat = () => { const a = newArmy(1,['conscript','spearman'],7); a.route.realm = 'south'; a.route.chapter = 2; a.docSet = [...LINE]; settle(a,win,true); return a; };
   const a = beat(), s = a.soldiers.find((x) => x.kind === 'spearman')!, xp = s.xp, room = a.soldiers.length;
   assert.ok(!takeGrant(a,s,'marksman') && a.bossGift, '계통에 없는 병종으로는 안 됨');
   assert.ok(takeGrant(a,s,'pikeman'));
@@ -42,7 +42,7 @@ test('보스의 세 갈래: 특별 승급은 경험치를 쓰지 않고, 항복�
 test('교리 미리보기는 모든 부대를 합산하고 대기병은 제외한다', () => {
   const a = newArmy(1,Array(10).fill('pikeman'),7);
   a.route.chapter = 2;
-  takeBundle(a,LINE);
+  a.docSet = [...LINE];
   a.soldiers.forEach((s,i) => { s.kind = 'pikeman'; s.squad = i===9 ? 0 : 1 + i%3; });
   assert.deepEqual(doctrinePreview(a,'pikeThrough'),{ n:9, before:2, after:3 });
   assert.equal(bossDoctrineOffer(a)[0],'pikeThrough');
@@ -50,9 +50,9 @@ test('교리 미리보기는 모든 부대를 합산하고 대기병은 제외�
   assert.deepEqual(doctrinePreview(a,'pikeThrough'),{ n:3, before:1, after:1 });
 });
 
-test('목표 전투의 교리 추가는 각성과 분리하고 카드 하나만 소비한다', () => {
+test('목표 전투는 교리 셋 중 하나를 주고, 추가는 각성과 따로다', () => {
   const a = newArmy(1,Array(6).fill('hunter'),7);
-  takeBundle(a,LINE);
+  a.docSet = [...LINE];
   a.soldiers.forEach(s=>{s.kind='hunter';s.squad=1;});
   assert.ok(!lootOffer(a).some(l=>'doctrine' in l));
   a.loot = lootOffer(a,'seal');
@@ -120,7 +120,7 @@ test('목표 보상과 남방 보상에서 이어 해도 각성이 보존되고 
       removeItem: (k: string) => { memory.delete(k); },
     };
     let a = newArmy(1,Array(9).fill('hunter'),23);
-    takeBundle(a,LINE);
+    a.docSet = [...LINE];
     a.route.realm = 'south'; a.route.chapter = 2;
     a.soldiers.forEach(s => { s.kind = 'hunter'; s.squad = 1; });
     a.loot = lootOffer(a,'seal');

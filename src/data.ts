@@ -1349,7 +1349,7 @@ export const NOBLE_COMPANY = { chance: 0.30, bulk: 5, bulkCost: 900, partial: 2,
 /** 중간 목표: one step of every chapter holds these three, one of each; whichever way is taken, one of them is fought. */
 export type GoalKind = 'seal' | 'hunt' | 'hold';
 export const GOALS: Record<GoalKind, { name: string; icon: string; note: string; reward: string }> = {
-  seal: { name: '무덤 봉인', icon: '✚', note: '무덤 위에 서서 모두 봉인', reward: '유물 확률 +15%' },
+  seal: { name: '무덤 봉인', icon: '✚', note: '무덤 위에 서서 모두 봉인', reward: '금 +30' },
   hunt: { name: '주술사 사냥', icon: '◎', note: '창병이 지키는 숨은 주술사 3명과 남은 적 모두 처치(건드리면 적이 몰려옴). 쓰러뜨린 주술사의 무덤에선 망자가 더 나오지 않음', reward: '금 +40' },
   hold: { name: '거점 사수', icon: '♜', note: '성당을 지켜라', reward: '금 +30, 경험치 보너스' },
 };
@@ -1380,7 +1380,7 @@ export const FEATURE = {
 export const TOWER_WATCH = { front: 1.8, gap: 0.95, reach: 6, leash: 5 };
 export const GOAL = {
   row: 6, // the seventh step: the chapter's special objective after the early village
-  chestGold: 10, // 보물 약탈 (해적단의 봉인 임무): each chest taken
+  chestGold: 10, // each place sealed (해적단: each chest taken)
   sealTime: 6, // seconds an ally must stand on a grave with no foe close to seal it
   sealReach: 1.8, sealGuard: 2.5, // a little more forgiving to occupy; nearby enemies still contest it
   sealEvery: 9, // every few seconds the dead come out of every grave still open, for as long as any stands open
@@ -1402,7 +1402,7 @@ export const GOAL = {
   shrineRadius: 0.62, // the chapel's walls: bodies go round it, never through
   shrineGuard: 2.2, // the dead turn on an ally this close instead of the chapel
   huntEscort: 1, // spears guarding each hunted shaman, so riders alone cannot run them down
-  huntGold: 40, holdGold: 30, holdXp: 25, sealRelic: 0.15,
+  huntGold: 40, holdGold: 30, holdXp: 25,
 };
 
 /** 전투 유형: how an ordinary fight is set out, beyond the plain three waves from the far graves. */

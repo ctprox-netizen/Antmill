@@ -47,8 +47,8 @@ export interface Army {
   doctrines?: DoctrineId[]; // 교리: the ways of war held, one taken from each boss's spoils at most
   docOffer?: DoctrineId[]; // the boss's doctrines beside its relics: one new to the run (added) or one known (awakened), until one is taken
   bossGift?: { grant?: boolean; men?: { kind: UnitKind; n: number } }; // the boss's other spoils: 특별 승급 (one soldier a tier up), or men of its host who join
-  docSet?: DoctrineId[]; // the doctrines this run knows: its starting bundle and what its fights added. The opposite of each never comes up
-  docSwap?: { awake: number; add: number }; // a run saved under the doctrines of old: a new bundle to pick, with as many awakened and added as it had
+  docSet?: DoctrineId[]; // the doctrines this run knows: none at the start, one from each chapter's goal, more from its bosses. The opposite of each never comes up
+  docSwap?: { awake: number; add: number }; // a run saved under the doctrines of old: new ones found for it once, as many as it had
   contract?: UnitKind[]; // 계약 용병단: the company hired for the next plain fight
   guideNamed?: boolean; guideWounded?: boolean; // 입문: the run's first name and first wound have come (each once, sure to)
   guide?: GuideStep[]; // 입문 해금 (0단계): the systems opened so far this run; absent, every system is open
@@ -270,7 +270,7 @@ export function guideDue(army: Army, inVillage = false): GuideStep[] {
     relic: army.relics.length > 0 || !!army.offer?.length || ch > 1, // the first elite's spoils (or any relic found first)
     gear: inVillage && (ch > 1 || row >= GUIDE_DELEGATE_ROW), // told in a village (not the first step's), never on the road
     formation: ch > 1 || row >= GOAL.row,
-    doctrine: !!army.docOffer?.length || ch > 1, // the first boss's spoils
+    doctrine: !!army.docOffer?.length || !!army.loot?.some((l) => 'doctrine' in l) || ch > 1, // the first goal's spoils
     house: ch >= 2,
     perk: ch >= 3,
   };
@@ -728,21 +728,15 @@ export function fits(army: Army, r: RelicId): boolean {
 /** 일반 전투 전리품 (0.320.0): a card of a plain fight's spoils. */
 export type Loot = { doctrine: DoctrineId } | { relic: RelicId } | { gear: EquipmentId } | { recruit: UnitKind } | { gold: number };
 /** The three cards a plain win offers: a relic now and then (else a second piece of gear), a piece of gear someone can wear,
- *  and a recruit of the road's peoples while there is room (else gold). Before the guide opens relics and gear, recruit and gold alone. */
+ *  and a recruit of the road's peoples while there is room (else gold). A goal's spoils are 교리 instead: one of three. Before the guide opens relics and gear, recruit and gold alone. */
 export function lootOffer(army: Army, goal?: GoalKind): Loot[] {
+  if (goal && army.route.chapter < 4) { const docs = goalDoctrines(army); if (docs.length > 1) return docs.map((doctrine) => ({ doctrine })); }
   const out: Loot[] = [], wear = (id: EquipmentId) => anyWears(army, id);
   const gearOpen = guideOpen(army, 'gear'), relicOpen = guideOpen(army, 'relic');
   const gear = () => { for (let k = 0; k < 6; k++) { const id = drawEquipment(army.rand, equipmentTierForRow(army.route.row), wear); if (!out.some((l) => 'gear' in l && l.gear === id)) return id; } return null; };
-  if (relicOpen && army.rand() < LOOT.relic + (goal === 'seal' ? GOAL.sealRelic : 0)) { const r = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (r) out.push({ relic: r }); }
+  if (relicOpen && army.rand() < LOOT.relic) { const r = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (r) out.push({ relic: r }); }
   if (gearOpen) { const g = gear(); if (g) out.push({ gear: g }); }
   if (gearOpen && out.length < 2) { const g = gear(); if (g) out.push({ gear: g }); }
-  // A goal can open a new direction before the boss. Trade a gear card, never the seal's relic.
-  if (goal && army.route.chapter < 4 && guideOpen(army, 'doctrine')) {
-    const id = bestAddition(army);
-    const slot = out.findIndex((l) => 'gear' in l);
-    if (id && slot >= 0) out[slot] = { doctrine: id };
-    else if (id && out.length < 2) out.push({ doctrine: id });
-  }
   const peoples = routePeoples(army.route);
   if (hasRoom(army) && peoples.length) out.push({ recruit: ORIGINS[peoples[Math.floor(army.rand() * peoples.length)]].recruit });
   if (out.length < 3) out.push({ gold: Math.round(LOOT.gold * rewardMul(army.route.chapter) * fightPay(army.route.chapter)) });
@@ -927,7 +921,7 @@ export function sellEquipment(army: Army, id: EquipmentId): boolean {
   army.gold += sellPrice(id);
   return true;
 }
-/** A save from before the opposite pairs (docs/DOCTRINE_RULES.md): what it knew is gone, so it picks a new bundle once, and gets
+/** A save from before the opposite pairs (docs/DOCTRINE_RULES.md): what it knew is gone, so new ones are found for it once, and it gets
  *  as many awakenings and added doctrines as it had. */
 function mendArmyDoctrines(army: Army) {
   const held = [...army.docSet ?? [], ...army.doctrines ?? []] as string[];
@@ -1217,8 +1211,6 @@ export const availablePrisoners = (army: Army) => PRISONERS.filter(k => routePeo
 export const armyDoctrines = (army: Army): DoctrineId[] => mendDoctrines([...army.docSet ?? [], ...army.doctrines ?? [],
   ...(army.developerMode ? DOCTRINE_LIST.filter((d) => (army.devDocTier?.[d] ?? 0) > 0) : [])]);
 const docKnown = (army: Army, d: DoctrineId) => armyDoctrines(army).includes(d);
-/** 시작 뭉치: the run starts knowing these. */
-export function takeBundle(army: Army, docs: readonly DoctrineId[]) { army.docSet = [...docs]; }
 /** Every kind these can grow into, themselves among them. */
 export function reachOf(kinds: readonly UnitKind[]): UnitKind[] {
   const out = new Set<UnitKind>(), todo = [...kinds];
@@ -1240,15 +1232,14 @@ export function docAhead(id: DoctrineId, kinds: readonly UnitKind[]): { now: num
 }
 /** The kinds this run can put in the field: what it has, and what its peoples' recruits become. */
 export const runReach = (army: Army) => reachOf([...routePeoples(army.route).map((o) => ORIGINS[o].recruit), ...army.soldiers.map((s) => s.kind)]);
-/** The bundle of an old save, once picked: as many awakened (those nearest their third step first) and added as it had. */
-export function takeSwap(army: Army, docs: readonly DoctrineId[]) {
+/** An old save's doctrines, found anew: the three it set out with and those added, each the best for its men, and as many awakened. */
+export function takeSwap(army: Army) {
   const had = army.docSwap;
-  takeBundle(army, docs);
-  if (had) {
-    for (let i = 0; i < had.add; i++) { const d = bestAddition(army); if (d) army.docSet!.push(d); }
-    const near = (d: DoctrineId) => doctrinePreview(army, d).n / stepsAt(d)[2];
-    army.doctrines = [...army.docSet!].sort((a, b) => near(b) - near(a)).slice(0, had.awake);
-  }
+  if (!had) return;
+  army.docSet = [];
+  for (let i = 0; i < 3 + had.add; i++) { const d = bestAddition(army); if (d) army.docSet.push(d); }
+  const near = (d: DoctrineId) => doctrinePreview(army, d).n / stepsAt(d)[2];
+  army.doctrines = [...army.docSet].sort((a, b) => near(b) - near(a)).slice(0, had.awake);
   army.docSwap = undefined;
 }
 /** 교리: those the soldiers going into the next fight turn on, all squads counted together, as the battle will count them. */
@@ -1272,6 +1263,17 @@ const shuffled = <T,>(army: Army, l: readonly T[]) => { const out = [...l]; for 
 function bestAddition(army: Army): DoctrineId | undefined {
   const near = (id: DoctrineId) => Math.min(1, doctrinePreview(army, id).n / stepsAt(id)[0]);
   return shuffled(army, additions(army)).sort((a, b) => near(b) - near(a))[0];
+}
+
+/** 목표 전투의 전리품: three doctrines to take one of, no two on one subject. One that works for these men now, one they grow into, and one of another way. */
+export function goalDoctrines(army: Army): DoctrineId[] {
+  const left = shuffled(army, additions(army)), kinds = army.soldiers.map((s) => s.kind), out: DoctrineId[] = [];
+  const put = (d?: DoctrineId) => { if (d && out.length < 3 && !out.some((x) => DOCTRINES[x].target === DOCTRINES[d].target)) out.push(d); };
+  const ahead = (d: DoctrineId) => { const a = docAhead(d, kinds); return a.later ? Math.min(1, (a.now + a.later) / stepsAt(d)[0]) : 0; };
+  put(bestAddition(army));
+  put(left.filter((d) => !out.some((x) => DOCTRINES[x].target === DOCTRINES[d].target) && ahead(d) > 0).sort((a, b) => ahead(b) - ahead(a))[0]);
+  for (const d of left) put(d);
+  return out;
 }
 
 /** Keep the boss specialty and a mix of additions and awakenings, no two of one pair. Recommend an immediate gain first. */
@@ -1310,7 +1312,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   for (const h of army.heroes) if (res.won && heroDef(h.id)?.key === 'bern' && (res.heroKills.has(h.id) || res.fallenHeroes.includes(h.id))) gold += HERO_FX.bern.gold; // 이중 급료
   // a goal island's own reward
   const holdXp = res.won && goal === 'hold' ? Math.round(GOAL.holdXp * (res.shrine ?? 1)) : 0;
-  const goalGold = Math.round((!res.won ? 0 : goal === 'hunt' ? GOAL.huntGold : goal === 'hold' ? GOAL.holdGold : goal === 'seal' && realmOf(army.route) === 'pirates' ? GOAL.chestGold * 3 : 0) * rewardMul(army.route.chapter));
+  const goalGold = Math.round((!res.won ? 0 : goal === 'hunt' ? GOAL.huntGold : goal === 'hold' ? GOAL.holdGold : goal === 'seal' ? GOAL.chestGold * 3 : 0) * rewardMul(army.route.chapter));
   gold += goalGold;
   const hutGold = res.won && res.huts ? Math.round(res.huts[0] * HUTS.gold * rewardMul(army.route.chapter)) : 0;
   gold += hutGold;
