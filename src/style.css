@@ -10079,3 +10079,6 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 #setup #squads .slot:has(> button.equipment-mark):has(> em.legend-mark) > em.wound { top: 60px; }
 #setup #squads .slot .cmd-mark { width: 27px; height: 27px; }
 #setup #squads .slot .cmd-mark svg { width: 17px; height: 17px; }
+/* 설정: one height for every tab, so the tabs and 닫기 stay under the cursor; a long tab scrolls inside. */
+body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
+#settings .settings-grid { scrollbar-gutter: stable; }
