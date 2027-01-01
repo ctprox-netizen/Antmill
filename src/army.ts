@@ -1259,10 +1259,15 @@ function additions(army: Army): DoctrineId[] {
   return DOCTRINE_LIST.filter((d) => docIsNew(army, d) && reach.some((k) => DOCTRINES[d].counts(k)));
 }
 const shuffled = <T,>(army: Army, l: readonly T[]) => { const out = [...l]; for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(army.rand() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; };
-/** One that would work at once if there is any (all such alike), else the nearest to it. */
+/** The one that suits these men best: how near its first step they are, times the mean tier of those it counts (two of 4티어 outweigh
+ *  four of 1티어, a lone one does not), with a little chance so that like ones take turns. */
 function bestAddition(army: Army): DoctrineId | undefined {
-  const near = (id: DoctrineId) => Math.min(1, doctrinePreview(army, id).n / stepsAt(id)[0]);
-  return shuffled(army, additions(army)).sort((a, b) => near(b) - near(a))[0];
+  const men = mustered(army).map((s) => s.kind);
+  const score = (d: DoctrineId) => {
+    const its = men.filter((k) => DOCTRINES[d].counts(k));
+    return its.length ? Math.min(1, its.length / stepsAt(d)[0]) ** 2 * its.reduce((n, k) => n + (UNITS[k].tier ?? 1), 0) / its.length * (0.8 + 0.4 * army.rand()) : 0;
+  };
+  return shuffled(army, additions(army)).map((d) => [d, score(d)] as const).sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
 /** 목표 전투의 전리품: three doctrines to take one of, no two on one subject. One that works for these men now, one they grow into, and one of another way. */

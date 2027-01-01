@@ -78,6 +78,13 @@ test('목표 전투: 어떤 부족 조합에서도 교리 셋이 나오고, 지�
   }
 });
 
+test('목표 전투의 첫 후보는 공들여 키운 병사를 먼저 본다', () => {
+  const firsts = (kinds: UnitKind[]) => Array.from({ length: 60 }, (_, seed) => { const a = newArmy(1, kinds, seed + 1); a.soldiers.forEach((s) => { s.squad = 1; }); return DOCTRINES[(lootOffer(a, 'hold')[0] as { doctrine: DoctrineId }).doctrine]; });
+  const four = Object.keys(UNITS).find((k) => k === 'masterArcher' || (UNITS[k as UnitKind].tier === 4 && DOCTRINES.strongBow.counts(k as UnitKind) && !UNITS[k as UnitKind].mounted)) as UnitKind;
+  assert.ok(firsts([four, four, 'conscript', 'conscript', 'conscript', 'conscript']).every((d) => d.counts(four)), '4티어 궁수 둘이 징집병 넷보다 먼저');
+  assert.ok(firsts([four, 'conscript', 'conscript', 'conscript', 'conscript']).every((d) => d.counts('conscript')), '혼자서는 아니다');
+});
+
 test('하나를 얻으면 반대 교리는 보상에 나오지 않고, 구할 수 없는 병종의 교리도 나오지 않는다', () => {
   for (let seed = 1; seed <= 60; seed++) {
     const a = newArmy(1, ['conscript', 'conscript', 'conscript'], seed);
