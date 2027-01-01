@@ -2,11 +2,11 @@
 //   npx tsx tools/unit-index.ts            the rule formula's 지수 of every kind (no factor for what it misses: skills are for the fights)
 //   VS=1 npx tsx tools/unit-index.ts       what the fights say: 100 = the mean tier-4 kind, 110 = as strong as it with 10% more health and damage
 // A pair fights at STEPS strengths of the other side, from each side in turn: the share won gives how much stronger one is. (Both sides alike is
-// not even: the foe's side of the battle is weaker by its own rules, so the steps are centred on EVEN and the sides swapped.)
+// fought evenly, 상성 included, as a 모의 전투 is: Battle.even; the sides are swapped all the same.)
 // VS=1: five against five of one kind; VS=3: three of it in a fixed company of eight. OF=a,b only those; TIER=3; PART=0/4 one worker's share;
 // FIGHT='phalanx*6/knight*6 …' (a+b*3 mixes; more than five on foot stand two deep): one side's strength over the other's, the same way.
 // CAMP=24: that many battles of a run (CH=3, ROW=3, each foe people in turn): five of the kind with five others, and ten of it alone.
-// STEPS=8; SEED=41; SET='{"phalanx":{"hp":160}}' tries numbers. Workers print pairs; SUM=1 reads them all and prints the table.
+// GAP=2: each side that much further off. STEPS=8; SEED=41; SET='{"phalanx":{"hp":160}}' tries numbers. Workers print pairs; SUM=1 reads them all and prints the table.
 import { readFileSync } from 'node:fs';
 import { startBattle, addUnitAt, step, tileAt } from '../src/battle.ts';
 import { newArmy } from '../src/army.ts';
@@ -15,7 +15,7 @@ import { PEOPLES, RAGE, UNITS, realmsForChapter, type UnitKind } from '../src/da
 import { toWorld } from '../src/hex.ts';
 const E = process.env, num = (k: string, d: number) => Number(E[k] ?? d);
 for (const [k, v] of Object.entries(JSON.parse(E.SET ?? '{}'))) Object.assign(k === 'RAGE' ? RAGE : UNITS[k as UnitKind], v);
-const STEPS = num('STEPS', 8), SEED = num('SEED', 41), EVEN = 1.26, WIDE = 0.5, ALL = (Object.keys(UNITS) as UnitKind[]).filter((k) => (PEOPLES as string[]).includes(UNITS[k].origin as string));
+const STEPS = num('STEPS', 8), SEED = num('SEED', 41), EVEN = 1, GAP = num('GAP', 0) /* further apart: shooters get their shots in first */, WIDE = num('WIDE', 0.5), ALL = (Object.keys(UNITS) as UnitKind[]).filter((k) => (PEOPLES as string[]).includes(UNITS[k].origin as string));
 const KINDS = ALL.filter((k) => UNITS[k].tier === num('TIER', 4)), OF = (E.OF?.split(',') ?? KINDS) as UnitKind[];
 const formula = (k: UnitKind) => {
   const u = UNITS[k], p = Math.min(1, Math.max(0.1, ((u.acc ?? 95) - 5) / 100)), hit = (dmg: number) => Math.max(dmg * 0.3, dmg - 3 * (1 - (u.pierce ?? 0)));
@@ -24,16 +24,16 @@ const formula = (k: UnitKind) => {
 };
 /** The spot nearest the middle with room for both lines, on the ground as the battle left it. */
 const room = (b: Parameters<typeof tileAt>[0]) => [...b.island.tiles.values()].sort((x, y) => Math.hypot(x.q, x.r) - Math.hypot(y.q, y.r)).map(toWorld)
-  .find((p) => [-6.2, -3.6, 0, 3.6, 6.2].every((x) => [-2.2, -1.1, 0, 1.1, 2.2].every((z) => tileAt(b, p.x + x, p.z + z))));
+  .find((p) => [-6.2 - GAP, -3.6, 0, 3.6, 6.2 + GAP].every((x) => [-2.2, -1.1, 0, 1.1, 2.2].every((z) => tileAt(b, p.x + x, p.z + z))));
 function allyWins(a: UnitKind[], e: UnitKind[], seed: number, power: number) {
   const start = (ground: number) => startBattle(makeIsland(ground, 'openfield'), newArmy(1, [], seed), seed, false, false, undefined, { waves: [], tiers: [] });
   let g = seed, b = start(g), p = room(b);
   while (!p) { b = start(g += 1000); p = room(b); }
-  b.units = []; b.nextWave = Infinity; b.hunt = true;
+  b.units = []; b.nextWave = Infinity; b.hunt = true; b.even = true;
   for (const t of b.island.tiles.values()) Object.assign(t, { h: 0, ramp: -1, wall: false, tree: false, rock: false, mud: false });
   for (const [side, arr, sign] of [['ally', a, -1], ['enemy', e, 1]] as const) for (const far of [false, true]) {
     const all = arr.filter((k) => !!UNITS[k].ranged === far), wide = all.length > 5 && E.FIGHT ? Math.ceil(all.length / 2) : all.length;
-    all.forEach((k, n) => { const i = n % wide, deep = Math.floor(n / wide) * 0.8; const u = addUnitAt(b, side, k, p!.x + sign * ((far ? 5.4 : 3.6) + deep), p!.z + (i - (wide - 1) / 2) * 0.85, side === 'enemy' ? power : 1); u.post = null; u.foe = null; u.facing = sign === 1 ? -Math.PI / 2 : Math.PI / 2; });
+    all.forEach((k, n) => { const i = n % wide, deep = Math.floor(n / wide) * 0.8; const u = addUnitAt(b, side, k, p!.x + sign * ((far ? 5.4 : 3.6) + deep + GAP), p!.z + (i - (wide - 1) / 2) * 0.85, side === 'enemy' ? power : 1); u.post = null; u.foe = null; u.facing = sign === 1 ? -Math.PI / 2 : Math.PI / 2; });
   }
   const live = (s: string) => b.units.filter((u) => u.side === s && !u.fallen), left = (s: string, n: number) => live(s).reduce((x, u) => x + u.hp / u.maxHp, 0) / n;
   for (let t = 0; t < 1200 && live('ally').length && live('enemy').length; t++) { b.phase = 'fight'; b.events.length = 0; step(b, 0.05); }

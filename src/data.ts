@@ -132,27 +132,27 @@ export const FLANK = {
 };
 const BASE_UNITS: Record<BaseKind, UnitStats> = {
   nomadRecruit: { name: '사막 징집병', origin:'nomad', tier:1, hp:62, dmg:8, cooldown:1.15, range:MELEE, speed:2.5, def:1, eva:8, note:'빠른 발과 회피 8%, 약한 갑옷' },
-  nomadSaber: { name: '사막 곡도병', origin:'nomad', tier:2, hp:86, dmg:11, cooldown:0.95, range:MELEE, speed:2.55, def:2, shield:.65,eva:12, flank:1.15, note:'곡도 측후방 공격 1.15배' },
+  nomadSaber: { name: '사막 곡도병', origin:'nomad', tier:2, hp: 81, dmg: 10.7, cooldown:0.95, range:MELEE, speed:2.55, def:2, shield:.65,eva:12, flank:1.15, note:'곡도 측후방 공격 1.15배' },
   nomadShield: { name: '사막 방패병', origin:'nomad', tier:3, hp:120, dmg:13, cooldown:1.1, range:MELEE, speed:2.25, def:4, shield:.52,eva:8, note:'방패로 화살·투척 피해 -48%, 회피 8%' },
   nomadCamel: { name: '사막 낙타기수', origin:'nomad', tier:4, mounted:true, charge:true, highSaddle:true, hp:158, dmg:15, cooldown:1.3, range:MELEE+.45, speed:3.3, def:5, shield:.45, eva:4, note:'높은 안장: 보병에게 근접 피해 +30%, 보병에게 받는 근접 피해 -20%' },
   nomadGuard: { name: '사막 중갑방패병', origin:'nomad', tier:4, hp:156, dmg:15, cooldown:1.15, range:MELEE, speed:2.05, def:6, shield:.55,eva:5, note:'방어력 6의 중갑, 화살·투척 피해 -45%' },
   nomadJavelin: { name: '사막 투창병', origin:'nomad', tier:2, hp:85, dmg:16, cooldown:2.1, range:4.5, speed:2.55, def:1, ranged:true,ammo:5,closeIn:1.4,pierce:.35,meleePierce:0,acc:79,melee:{dmg:12,cooldown:1.05}, note:'투창 5회(방어력 35% 무시), 다 던지거나 적이 붙으면 칼' },
   nomadVeteranJav: { name: '사막 숙련투창병', origin:'nomad', tier:3, hp:100, dmg:21, cooldown:2.1, range:5, speed:2.55, def:2, ranged:true,ammo:6,closeIn:1.4,pierce:.45,meleePierce:0,acc:83,shield:.68,melee:{dmg:14,cooldown:1.0}, note:'투창 6회(방어력 45% 무시) 뒤 칼, 화살·투척 피해 -32%' },
   nomadEliteJav: { name: '사막 정예투창병', origin:'nomad', tier:4, hp:145, dmg:27, cooldown:2.1, range:5.5, speed:2.5, def:3, ranged:true,ammo:7,closeIn:1.4,pierce:.5,meleePierce:0,acc:87,shield:.65,melee:{dmg:18,cooldown:1.0}, note:'투창 7회(방어력 50% 무시) 뒤 칼, 화살·투척 피해 -35%' },
-  nomadBow: { name: '사막 궁병', origin:'nomad', tier:2, hp:55, dmg:10, cooldown:1.35, range:6.5, speed:2.5, def:1, ranged:true,acc:82,eva:10, note:'1.35초마다 쏘는 빠른 활, 사거리 6.5' },
+  nomadBow: { name: '사막 궁병', origin:'nomad', tier:2, hp: 56, dmg: 10.5, cooldown:1.35, range:6.5, speed:2.5, def:1, ranged:true,acc:82,eva:10, note:'1.35초마다 쏘는 빠른 활, 사거리 6.5' },
   nomadComposite: { name: '사막 복합궁병', origin:'nomad', tier:3, hp:64, dmg:15, cooldown:1.5, range:7.5, speed:2.5, def:1, ranged:true,acc:88,eva:10, note:'복합궁으로 사거리 7.5, 회피 10%' },
   nomadEliteBow: { name: '사막 정예궁병', origin:'nomad', tier:4, hp:76, dmg:19, cooldown:1.6, range:8.5, speed:2.4, def:2, ranged:true,acc:92,eva:10,pierce:.2, note:'사거리 8.5의 저격, 방어력 20% 무시' },
   nomadTwin: { name: '사막 쌍곡도병', origin:'nomad', tier:3, hp:105, dmg:12, cooldown:0.75, range:MELEE, speed:2.8, def:2, eva:17, flank:1.25, note:'쌍곡도 연타·측후방 공격 1.25배' },
   nomadHorseBow: { name: '사막 기마궁병', origin:'nomad', tier:3, hp:91, dmg:12, cooldown:1.65, range:7, speed:4, def:2, mounted:true,ranged:true,quiver:14,closeIn:1.6,melee:{dmg:12,cooldown:1.1},acc:84,eva:15, note:'기마궁술·화살 소진 후 곡도' },
   nomadEliteHorseBow: { name: '사막 정예 기마궁수', origin:'nomad', tier:4, hp:118, dmg:15, cooldown:1.6, range:7.5, speed:4.2, def:3, mounted:true,ranged:true,quiver:18,breakaway:true,closeIn:1.6,melee:{dmg:16,cooldown:1.05},acc:88,eva:17, note:'화살 18발, 달리며 사격. 다 쏘면 빠졌다가 곡도로 돌아와 침' },
   marshRecruit: { name: '습지 징집병', origin:'wetland', tier:1, hp:67, dmg:8, cooldown:1.25, range:MELEE+.15, speed:2.15, def:1, eva:5, note:'조금 긴 무기로 버티는 신병, 느린 발' },
-  marshBill: { name: '습지 갈고리창병', origin:'wetland', tier:2, hp:86, dmg:11, cooldown:1.4, range:MELEE+.4, speed:2.05, def:2, antiCharge:true,shieldBreak:2, note:'돌격 저지, 방패 체력을 2배로 깎음' },
-  marshGlaive: { name: '습지 언월도병', origin:'wetland', tier:3, hp:116, dmg:17, cooldown:1.65, range:MELEE+.45, speed:1.95, def:3, cleave:1,shieldBreak:2.3, note:'옆의 적 1명까지 함께 베기, 방패 체력을 2.3배로 깎음' },
+  marshBill: { name: '습지 갈고리창병', origin:'wetland', tier:2, hp: 107, dmg: 15.5, cooldown:1.4, range:MELEE+.4, speed:2.05, def:2, antiCharge:true,shieldBreak:2, note:'돌격 저지, 방패 체력을 2배로 깎음' },
+  marshGlaive: { name: '습지 언월도병', origin:'wetland', tier:3, hp: 126, dmg: 18.5, cooldown:1.65, range:MELEE+.45, speed:1.95, def:3, cleave:1,shieldBreak:2.3, note:'옆의 적 1명까지 함께 베기, 방패 체력을 2.3배로 깎음' },
   marshReaper: { name: '습지 장병기 수호병', origin:'wetland', tier:4, hp:150, dmg:20, cooldown:1.8, range:MELEE+.55, speed:1.9, def:5, cleave:2,shieldBreak:2.5,slowHit:1, note:'맞은 적 1초간 이동 절반, 옆의 적 2명까지 함께 베기, 방패 체력을 2.5배로 깎음' },
   marshPike: { name: '습지 장창병', origin:'wetland', tier:3, hp:112, dmg:12, cooldown:1.35, range:MELEE+.65, speed:2, def:2, antiCharge:true, note:'보병 중 손꼽히게 긴 창으로 돌격 저지' },
-  marshMace: { stunHit: 0.2, name: '습지 철퇴방패병', origin:'wetland', tier:2, hp:94, dmg:10, cooldown:1.3, range:MELEE, speed:1.95, def:3, shield:.62,pierce:.2, note:'철퇴에 맞은 적 0.2초 경직, 화살·투척 피해 -38%' },
-  marshVeteranMace: { stunHit: 0.25, name: '습지 중철퇴병', origin:'wetland', tier:3, hp:122, dmg:13.6, cooldown:1.4, range:MELEE, speed:1.85, def:5, shield:.56,pierce:.35, note:'철퇴에 맞은 적 0.25초 경직, 방어력 35% 무시, 화살·투척 피해 -44%' },
-  marshGuard: { stunHit: 0.35, name: '습지 철갑수호병', origin:'wetland', tier:4, hp:165, dmg:16, cooldown:1.45, range:MELEE, speed:1.75, def:6, shield:.5,pierce:.4, note:'철퇴에 맞은 적 0.35초 경직, 방어력 40% 무시, 화살·투척 피해 -50%' },
+  marshMace: { stunHit: 0.2, name: '습지 철퇴방패병', origin:'wetland', tier:2, hp: 93, dmg: 10, cooldown:1.3, range:MELEE, speed:1.95, def:3, shield:.62,pierce:.2, note:'철퇴에 맞은 적 0.2초 경직, 화살·투척 피해 -38%' },
+  marshVeteranMace: { stunHit: 0.25, name: '습지 중철퇴병', origin:'wetland', tier:3, hp: 117, dmg: 13.6, cooldown:1.4, range:MELEE, speed:1.85, def:5, shield:.56,pierce:.35, note:'철퇴에 맞은 적 0.25초 경직, 방어력 35% 무시, 화살·투척 피해 -44%' },
+  marshGuard: { stunHit: 0.35, name: '습지 철갑수호병', origin:'wetland', tier:4, hp: 158, dmg: 15, cooldown:1.45, range:MELEE, speed:1.75, def:6, shield:.5,pierce:.4, note:'철퇴에 맞은 적 0.35초 경직, 방어력 40% 무시, 화살·투척 피해 -50%' },
   marshTowerShield: { name: '습지 거목방패병', origin:'wetland', tier:4, hp:178, dmg:13, cooldown:1.4, range:MELEE+.35, speed:1.45, def:6, shield:.6, antiCharge:true, bigWall:true, note:'거목 방벽: 1초 멈춰 서면 자신 화살 피해 -60%, 가까운 아군 화살 피해 -50%' },
   marshSpearShield: { name: '습지 방패창병', origin:'wetland', tier:3, hp:132, dmg:12, cooldown:1.3, range:MELEE+.35, speed:1.9, def:4, shield:.55,antiCharge:true, note:'방패를 든 창병, 돌격 저지, 화살·투척 피해 -45%' },
   marshSling: { name: '습지 투석병', origin:'wetland', tier:2, hp:74, dmg:13, cooldown:1.7, range:5.5, speed:2.3, def:1, ranged:true,ammo:6,closeIn:1.4,acc:78,melee:{dmg:10,cooldown:1.15}, note:'돌 6회, 사거리 5.5, 다 던지거나 적이 붙으면 근접 무기' },
@@ -170,10 +170,10 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   crownKing: { name: '모르반', tier: 4, hp: 1150, dmg: 16, cooldown: 1.7, range: MELEE + 0.45, speed: 1.4, def: 3, cleave: 1, note: '4장 최종 보스. 검은 칙령·근위대 소집·왕관의 위압·최후의 왕좌' },
   // 해안 도시: 창, 검방, 석궁. 갈래가 셋으로 넓게 퍼진다
   conscript: { name: '해안 징집병', shield: 0.8, tier: 1, origin: 'coast', hp: 60, dmg: 8, cooldown: 1.2, range: MELEE, speed: 2.2, def: 1, eva: 5, note: '창·방패 신병. 화살 조금 막음' },
-  spearman: { name: '해안 창병', tier: 2, origin: 'coast', hp: 87, dmg: 10, cooldown: 1.3, range: MELEE + 0.3, speed: 2.0, antiCharge: true, def: 2, eva: 5, note: '돌격 저지, 반격 2배' },
-  pikeman: { name: '해안 장창병', tier: 3, origin: 'coast', hp: 122, dmg: 14, cooldown: 1.4, range: MELEE + 0.6, speed: 1.9, antiCharge: true, def: 2, note: '최장 창. 뒷줄 공격, 돌격 관통' },
+  spearman: { name: '해안 창병', tier: 2, origin: 'coast', hp: 95, dmg: 11.5, cooldown: 1.3, range: MELEE + 0.3, speed: 2.0, antiCharge: true, def: 2, eva: 5, note: '돌격 저지, 반격 2배' },
+  pikeman: { name: '해안 장창병', tier: 3, origin: 'coast', hp: 130, dmg: 15.5, cooldown: 1.4, range: MELEE + 0.6, speed: 1.9, antiCharge: true, def: 2, note: '최장 창. 뒷줄 공격, 돌격 관통' },
   phalanx: { name: '해안 방진대장', shield: 0.55, tier: 4, origin: 'coast', hp: 165, dmg: 16, cooldown: 1.4, range: MELEE + 0.6, speed: 1.8, antiCharge: true, def: 5, note: '돌격 저지. 높은 방어, 화살 피해 55%' },
-  swordsman: { name: '해안 검방병', shield: 0.6, tier: 2, origin: 'coast', hp:92, dmg:9.5, cooldown: 1.0, range: MELEE, speed: 2.1, def: 3, eva: 10, note: '균형형 방패병. 화살 피해 60%' },
+  swordsman: { name: '해안 검방병', shield: 0.6, tier: 2, origin: 'coast', hp: 91, dmg: 9.5, cooldown: 1.0, range: MELEE, speed: 2.1, def: 3, eva: 10, note: '균형형 방패병. 화살 피해 60%' },
   guardsman: { name: '해안 근위병', shield: 0.45, tier: 3, origin: 'coast', hp: 132, dmg: 11.5, cooldown: 1.0, range: MELEE, speed: 1.9, def: 5, eva: 5, note: '호위: 옆 아군 피해 20% 대신 받음' },
   javelineer: { name: '해안 투창병', shield: 0.6, ammo: 5, closeIn: 1.4, pierce: 0.5, melee: { dmg: 14, cooldown: 1.1 }, tier: 3, origin: 'coast', hp: 116, dmg: 21, cooldown: 2.5, range: 4.5, speed: 2.2, ranged: true, def: 2, acc: 80, eva: 10, note: '투창 5자루: 맞으면 경직. 관통 50%' },
   crossbow: { name: '해안 석궁병', pierce: 0.5, tier: 2, origin: 'coast', hp: 46, dmg: 14, cooldown: 2.7, range: 8, speed: 2.0, ranged: true, acc: 90, eva: 5, note: '한 방이 강함. 관통 50%' },
@@ -185,13 +185,13 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   paviseGuard: { name: '해안 방패 석궁병', tier: 3, origin: 'coast', hp: 106, dmg: 17, cooldown: 2.2, range: 7.5, speed: 1.55, ranged: true, shield: 0.45, def: 3, acc: 86, note: '팔에 찬 작은 방패로 화살 피해 감소. 느리지만 잘 버팀' },
   // 산악 부족: 도끼와 갑옷. 두 갈래가 길게 이어진다
   highlander: { name: '산악 징집병', tier: 1, origin: 'mountain', hp: 74, dmg: 7, cooldown: 1.3, range: MELEE, speed: 1.8, def: 2, eva: 5, note: '튼튼한 도끼 신병' },
-  axeman: { name: '산악 도끼병', shieldBreak: 3, tier: 2, origin: 'mountain', hp: 108, dmg: 16.5, cooldown: 1.5, range: MELEE, speed: 1.8, def: 2, acc: 90, eva: 5, note: '크게 베기. 방패를 3배 빨리 깸' },
+  axeman: { name: '산악 도끼병', shieldBreak: 3, tier: 2, origin: 'mountain', hp: 108, dmg: 17, cooldown: 1.5, range: MELEE, speed: 1.8, def: 2, acc: 90, eva: 5, note: '크게 베기. 방패를 3배 빨리 깸' },
   warlord: { name: '산악 양손도끼병', shieldBreak: 3, cleave: 2, tier: 3, origin: 'mountain', hp: 130, dmg: 21, cooldown: 1.9, range: MELEE + 0.2, speed: 1.8, def: 3, acc: 85, note: '앞의 적 셋 베기. 방패를 3배 빨리 깸' },
   berserker: { name: '산악 광전사', shieldBreak: 3, rage: true, tier: 4, origin: 'mountain', hp: 174, dmg: 18, cooldown: 1.1, range: MELEE, speed: 2.4, def: 3, acc: 90, eva: 15, note: '쌍도끼 연타. 체력 60% 아래: 분노(공격 속도 대폭 상승·회피 상승)' },
   axethrower: { name: '산악 투척도끼병', shieldBreak: 3, ammo: 5, closeIn: 1.4, melee: { dmg: 17.5, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 140, dmg: 25, cooldown: 2.4, range: 4, speed: 1.9, ranged: true, def: 2, acc: 80, eva: 10, note: '투척 도끼 5자루: 맞으면 경직. 투척·근접 모두 방패를 3배 빨리 깸' },
   shieldbearer: { name: '산악 방패병', shieldWall: true, shield: 0.55, tier: 2, origin: 'mountain', hp: 120, dmg: 8, cooldown: 1.4, range: MELEE, speed: 1.6, def: 4, note: '방패벽: 뒤 아군 화살 피해 -25%' },
   ironclad: { name: '산악 중갑병', shieldWall: true, shield: 0.5, tier: 3, origin: 'mountain', hp: 145, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, def: 6, note: '높은 방어력. 주변 아군 화살 피해 -25%' },
-  ironwall: { name: '산악 철벽수호병', shieldWall: true, shield: 0.4, tier: 4, origin: 'mountain', hp: 175, dmg: 10, cooldown: 1.4, range: MELEE, speed: 1.5, def: 7, note: '가장 단단한 방패병. 주변 아군 화살 피해 -25%' },
+  ironwall: { name: '산악 철벽수호병', shieldWall: true, shield: 0.4, tier: 4, origin: 'mountain', hp: 190, dmg: 13, cooldown: 1.4, range: MELEE, speed: 1.5, def: 7, note: '가장 단단한 방패병. 주변 아군 화살 피해 -25%' },
   hammerer: { name: '산악 전투망치병', pierce: 0.4, stunHit: 0.3, tier: 3, origin: 'mountain', hp: 138, dmg: 21, cooldown: 1.8, range: MELEE + 0.15, speed: 1.55, def: 4, note: '느리지만 강한 일격. 방어력 40% 무시, 맞은 적 0.3초 기절' },
   armorBreaker: { name: '산악 갑옷 파쇄병', pierce: 0.7, stunHit: 0.35, tier: 4, origin: 'mountain', hp: 172, dmg: 25, cooldown: 2, range: MELEE + 0.2, speed: 1.7, def: 5, note: '중장갑 적 제압. 방어력 70% 무시, 맞은 적 0.35초 기절' },
   slinger: { name: '산악 투석병', ammo: 5, closeIn: 1.5, melee: { dmg: 11, cooldown: 1.4 }, tier: 2, origin: 'mountain', hp: 85, dmg: 14, cooldown: 1.8, range: 5.5, speed: 1.85, ranged: true, def: 1, acc: 78, note: '돌 5발 투척. 원거리 견제 후 근접전' },
@@ -1018,6 +1018,24 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   whiteAxe: { bane: '활', hits: isBow, mul: 1.5 }, whiteHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.5 }, whiteVeteranHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.4 },
   whiteXbow: { bane: '기병', hits: isRider, mul: 1.7 }, whitePavise: { bane: '기병', hits: isRider, mul: 1.6 }, whiteVeteranXbow: { bane: '기병', hits: isRider, mul: 1.5 }, whiteGreatsword: { bane: '석궁·투척', hits: isBolt, mul: 1.5 }, whiteBanner: { bane: '활', hits: isBow, mul: 1.7 },
 };
+/** 중갑: 방어력 6, or 4 for one of the second tier or with no shield to hide behind. */
+export const heavyKind = (k: UnitKind) => (UNITS[k].def ?? 0) >= (UNITS[k].tier === 2 || UNITS[k].shield === undefined ? 4 : 6);
+/**
+ * 상성 of every kind, the army's own too: theirs by what they are, as the foes' are set above. Between two of the army's kinds it
+ * tells only in a 모의 전투 (Battle.even) and in tools/counter-check.ts; the army's blows on the foe keep the table above.
+ */
+export function counterOf(k: UnitKind): (typeof COUNTERS)[UnitKind] {
+  const u = UNITS[k], base = k.replace(/^p_/, '') as UnitKind;
+  if (COUNTERS[base]) return COUNTERS[base];
+  if (!u.tier || k.startsWith('hero') || k === 'crownKing') return undefined;
+  if (u.mounted && !u.ranged) return { bane: '창', hits: isSpear, mul: 1.6, prey: '원거리', preys: isShooter };
+  if (u.ranged) return { bane: '기병', hits: (x) => isRider(x) && !isShooter(x), mul: 1.6 };
+  if (u.shield !== undefined && heavyKind(k)) return { bane: '도끼·석궁·투척', hits: (x) => isBolt(x) && !isAxe(x), mul: 2 };
+  if (u.shield !== undefined) return { bane: '도끼', hits: isAxe }; // the axe's gift is the shield it breaks
+  if ((u.eva ?? 0) >= 17) return { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter }; // 경보병
+  if (heavyKind(k)) return { bane: '석궁·투척', hits: isBolt, mul: 2 }; // 중갑
+  return { bane: '활', hits: isBow, mul: 2 }; // 방패 없는 보병
+}
 const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entries(COUNTERS).map(([k, c]) => [k, c!.bane]));
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */

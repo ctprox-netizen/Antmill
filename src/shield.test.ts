@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { UNITS, SHIELD, shieldSize, shieldHp, shieldMelee, type UnitKind } from './data.ts';
+import { UNITS, SHIELD, shieldSize, shieldHp, shieldMelee, type UnitKind, PEOPLES, counterOf } from './data.ts';
 import { newArmy } from './army.ts';
 import { HERO_DEFS } from './heroes.ts';
 import { startBattle, addUnitAt, hitChance, hurt, kitOf, type Battle, type Unit } from './battle.ts';
@@ -101,4 +101,15 @@ test('모의 전투: 두 편이 같은 수치로 싸운다', () => {
   const [a0, e0] = pair(); assert.ok(e0.maxHp < a0.maxHp, '1장 적은 약하다');
   b.even = true; const [a, e] = pair();
   assert.equal(e.maxHp, a.maxHp); assert.equal(e.power, a.power); assert.equal(hitChance(b, a, e, false), hitChance(b, e, a, false));
+});
+
+test('상성: 모든 정규 병종에 약한 상대가 있고, 모의 전투에서만 아군 병종끼리 배율이 붙는다', () => {
+  const own = (Object.keys(UNITS) as UnitKind[]).filter((k) => (PEOPLES as string[]).includes(UNITS[k].origin as string) && UNITS[k].tier! > 1);
+  for (const k of own) assert.ok(counterOf(k)?.bane, `${k}: no bane`);
+  assert.equal(counterOf('swordsman')!.mul, undefined, '도끼는 방패병에게 추가 피해가 없다');
+  assert.ok(counterOf('axeman')!.hits('hunter') && counterOf('hammerer')!.hits('arbalest') && counterOf('bladedancer')!.hits('pikeman') && counterOf('lancer')!.hits('pikeman') && counterOf('longbow')!.hits('lancer'));
+  const b = startBattle(makeIsland(3), newArmy(HERO_DEFS[0].id, ['conscript'], 3), 3), c = b.units[0];
+  const shot = () => { const a = addUnitAt(b, 'ally', 'hunter', c.x, c.z), e = addUnitAt(b, 'enemy', 'axeman', c.x + 1, c.z), hp = e.hp; hurt(b, e, 10, a, true); return hp - e.hp; };
+  const plain = shot(); b.even = true;
+  assert.ok(shot() > plain * 1.9, '활 > 도끼');
 });
