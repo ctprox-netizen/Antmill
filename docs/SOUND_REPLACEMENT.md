@@ -1,7 +1,7 @@
 # 효과음 교체 목록
 
 > 2027-01-01 사용자 결정: 효과음을 모두 상업 이용이 가능한 것으로 바꾼다. VARCO Sound Lite 요금제로 새로 만든다.
-> BGM 18곡은 Suno Pro라 대상이 아니다([라이선스](asset-licenses.md)).
+> BGM은 대상이 아니다. 18곡 중 11곡은 Suno Pro로 기록돼 있고, 7곡은 [라이선스 문서](asset-licenses.md)에 기록이 없어 소유자 확인이 필요하다: Embers of the Capital, First Light on the Ruins, Island Harbor at Dusk, Island Raid, Mist Ambush, Stalkers of the Green, The King's Last Stand.
 
 ## 만들기 전에
 
