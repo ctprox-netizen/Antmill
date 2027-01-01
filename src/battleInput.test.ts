@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mouseReleaseAction, primaryPress, unitDoubleClick } from './battleInput.ts';
+import { mouseReleaseAction, primaryPress, unitDoubleClick, lineBounce } from './battleInput.ts';
 
 test('releasing a mouse gesture over HUD preserves selection, aim and queued commands', () => {
   for (const button of [0, 1, 2]) for (const aiming of [false, true]) for (const drag of [false, true])
-    assert.equal(mouseReleaseAction(button, aiming, drag, drag, false), 'ignore');
+    assert.equal(mouseReleaseAction(button, aiming, drag, drag, false), button === 2 && drag && !aiming ? 'line' : 'ignore');
 });
 test('field mouse commands preserve normal click, drag and explicit aim cancellation', () => {
   assert.equal(mouseReleaseAction(0, false, false, false, true), 'select');
@@ -27,4 +27,11 @@ test('double-click requires two timely, nearby clicks on the same unit', () => {
   assert.equal(unitDoubleClick(first,{id:9,x:105,y:102,at:1450}),false);
   assert.equal(unitDoubleClick(first,{id:9,x:150,y:102,at:1200}),false);
   assert.equal(unitDoubleClick(null,{id:9,x:105,y:102,at:1200}),false);
+});
+
+test('줄 긋기 직후 끝점에서 튄 우클릭은 이동 명령이 아니다', () => {
+  const end = { x: 300, y: 200, at: 1000 };
+  assert.ok(lineBounce(end, 303, 198, 1060));
+  assert.ok(!lineBounce(end, 303, 198, 1400));
+  assert.ok(!lineBounce(end, 500, 198, 1060));
 });

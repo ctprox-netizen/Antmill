@@ -1,4 +1,9 @@
-import { FOE_PEOPLES, type FoePeople } from './data.ts';
+import { FOE_PEOPLES, PEOPLES, type FoePeople, type Origin } from './data.ts';
+
+/** The level whose win opens an island people; the three not named are there from the first run. */
+export const PEOPLE_OPEN_AT: Partial<Record<Origin, number>> = { wetland: 1, nomad: 2 };
+/** The island peoples a run can meet (`cleared`: the highest level won, -1 none). */
+export const openPeoples = (cleared: number): Origin[] => PEOPLES.filter((o) => cleared >= (PEOPLE_OPEN_AT[o] ?? -1));
 
 /** 적 세력 플레이어블: a foe realm's host may be taken along as one of the run's five peoples once its boss has fallen this often. */
 export const FOE_UNLOCK = 3;

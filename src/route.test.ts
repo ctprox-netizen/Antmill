@@ -21,7 +21,7 @@ test('every place can be reached and leads on to the general', () => {
     assert.equal(r.rows.length, ROUTE.rows, 'chapter has its rows including the general');
     assert.equal(r.rows.length, ROUTE.rows);
     assert.deepEqual(r.rows.at(-1)!.map((p) => p.type), ['boss']);
-    assert.ok(r.rows[0].length >= 2, `seed ${seed} starts with one choice`);
+    assert.equal(r.rows[0].length, 1, 'one landing');
     r.rows.forEach((row, i) => {
       if (i === 0) assert.ok(row.every((p) => p.type === 'battle' && p.field === 'coast'));
       if (i === ROUTE.campRow) assert.ok(row.every((p) => p.type === 'camp'), 'the step before the general is a camp');
@@ -237,4 +237,13 @@ test('슬더스식 지도: elite hunting roads, forks of two kinds, ambushes und
   assert.ok(hunt / maps > 0.75, `maps with an elite hunting road ${hunt}/${maps}`);
   assert.ok(twins / forks < 0.12, `forks into two of a kind ${twins}/${forks}`);
   assert.ok(amb / maps > 0.25 && amb / maps < 0.7, `ambushes a map ${amb / maps}`);
+});
+
+test('시작 칸은 장마다 왼쪽 가운데 하나이고, 거기서 길이 갈라진다', () => {
+  for (const ch of [1, 2, 3]) for (let seed = 1; seed <= 60; seed++) {
+    const r = makeRoute(seed, ch);
+    assert.equal(r.rows[0].length, 1); assert.equal(r.rows[0][0].lane, (ROUTE.lanes - 1) / 2);
+    assert.deepEqual([...r.rows[0][0].next], r.rows[1].map((_, i) => i), 'every road is open from the landing');
+    assert.ok(r.rows[1].length >= 2, `seed ${seed}: no choice after the landing`);
+  }
 });

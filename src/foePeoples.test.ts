@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FOE_PEOPLES, ORIGINS, PEOPLES, PLAY_BASES, PLAY_TREES, PROMOTIONS, UNITS, foeOrigin, playKind, type UnitKind } from './data.ts';
-import { FOE_UNLOCK, foeBossKills, foeSlots, noteFoeBoss, unlockedFoes } from './unlocks.ts';
-import { newArmy, peoplesOf } from './army.ts';
+import { FOE_UNLOCK, foeBossKills, foeSlots, noteFoeBoss, openPeoples, unlockedFoes } from './unlocks.ts';
+import { newArmy, nextChapter, peoplesOf } from './army.ts';
 import { routePeoples } from './route.ts';
 
 const treeOf = (k: UnitKind): UnitKind[] => [k, ...(PROMOTIONS[k] ?? []).flatMap(treeOf)];
@@ -47,4 +47,15 @@ test('적 세력 해금: a realm\'s boss down three times opens its people; a ru
   assert.deepEqual(peoplesOf(army), [...five]);
   assert.ok(routePeoples(army.route).every((o) => (five as readonly string[]).includes(o)), 'the first chapter\'s three are of the five');
   assert.deepEqual(peoplesOf(newArmy(1, [], 77)), PEOPLES, 'none chosen: the five islanders');
+});
+
+test('부족 해금: 처음엔 해안·산악·숲, 1단계를 깨면 습지, 2단계를 깨면 사막', () => {
+  const three = ['coast', 'mountain', 'forest'];
+  for (const none of [-1, 0]) assert.deepEqual(openPeoples(none), three); // 입문 승리는 부족을 열지 않는다
+  assert.deepEqual(openPeoples(1), [...three, 'wetland']);
+  for (const all of [2, 3, 9]) assert.deepEqual(openPeoples(all), [...three, 'wetland', 'nomad']);
+  for (let seed = 1; seed < 40; seed++) { // three open: every chapter's road has those three and no other
+    const army = newArmy(1, [], seed, undefined, openPeoples(-1));
+    for (let c = 1; c <= 3; c++) { if (c > 1) nextChapter(army); assert.deepEqual([...routePeoples(army.route)].sort(), [...three].sort()); }
+  }
 });

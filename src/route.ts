@@ -135,7 +135,7 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
   at = [...Array(steps)].map(() => new Set<number>());
   links = [...Array(steps - 1)].map(() => new Set<string>());
   for (let w = 0; w < ROUTE.walkers; w++) {
-    // the first two start apart, so the map never begins as a single lane
+    // the first two start apart, so the single landing always opens onto roads that part
     let lane = w === 0 ? Math.floor(rand() * 2) : w === 1 ? ROUTE.lanes - 1 - Math.floor(rand() * 2) : Math.floor(rand() * ROUTE.lanes);
     at[0].add(lane);
     for (let c = 0; c < steps - 1; c++) {
@@ -156,6 +156,10 @@ export function makeRoute(seed: number, chapter: number, selectedRealm?: Realm, 
   at[G] = new Set([...at[G]].map(third));
   links[G - 1] = new Set([...links[G - 1]].map((e) => { const [a, b] = e.split('>').map(Number); return `${a}>${third(b)}`; }));
   links[G] = new Set([...links[G]].map((e) => { const [a, b] = e.split('>').map(Number); return `${third(a)}>${b}`; }));
+  // one landing for every chapter, in the middle: the roads part from it (the first step is the same coast fight wherever it was)
+  const START = (ROUTE.lanes - 1) / 2;
+  at[0] = new Set([START]);
+  links[0] = new Set([...links[0]].map((e) => `${START}>${e.split('>')[1]}`));
   const rows: Place[][] = at.map((s) => [...s].sort((a, b) => a - b).map((lane): Place =>
     ({ type: 'battle', origin: null, field: null, stock: 0, lane, next: [] })));
   rows.push([{ type: 'boss', origin: null, field: null, stock: 0, lane: (ROUTE.lanes - 1) / 2, next: [] }]);

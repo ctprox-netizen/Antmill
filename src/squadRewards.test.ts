@@ -94,7 +94,7 @@ test('후방 기병 피해의 시간과 피격 병종은 피해 유형과 별도
   recordDamage(t,{kind:'lancer'},'hunter',false,'rear',30,37.5);
   recordDamage(t,{kind:'conscript'},'hunter',false,'front',10,38);
   assert.equal(t.taken.cavalry,30);
-  const line=whyLine(t,false,1,false,ctx)!.text;
+  const line=whyLine(t,1,false,ctx)!.text;
   assert.match(line,/측후방 피해 75%.*37초/); assert.doesNotMatch(line,/둘러싸/);
   assert.match(nextMove(t,ctx)!,/창병.*측후방/);
 });

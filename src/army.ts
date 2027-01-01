@@ -733,7 +733,7 @@ export function lootOffer(army: Army, goal?: GoalKind): Loot[] {
   if (goal && army.route.chapter < 4) { const docs = goalDoctrines(army); if (docs.length > 1) return docs.map((doctrine) => ({ doctrine })); }
   const out: Loot[] = [], wear = (id: EquipmentId) => anyWears(army, id);
   const gearOpen = guideOpen(army, 'gear'), relicOpen = guideOpen(army, 'relic');
-  const gear = () => { for (let k = 0; k < 6; k++) { const id = drawEquipment(army.rand, equipmentTierForRow(army.route.row), wear); if (!out.some((l) => 'gear' in l && l.gear === id)) return id; } return null; };
+  const gear = () => { for (let k = 0; k < 6; k++) { const id = drawEquipment(army.rand, equipmentTierForRow(army.route.row), wear, (x) => ownsGear(army, x)); if (!out.some((l) => 'gear' in l && l.gear === id)) return id; } return null; };
   if (relicOpen && army.rand() < LOOT.relic) { const r = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (r) out.push({ relic: r }); }
   if (gearOpen) { const g = gear(); if (g) out.push({ gear: g }); }
   if (gearOpen && out.length < 2) { const g = gear(); if (g) out.push({ gear: g }); }
@@ -913,6 +913,8 @@ export function fitsKind(kind: UnitKind, fit: EquipmentFit | undefined): boolean
   }
 }
 /** Someone in the army could wear it. */
+/** In the stores or worn by someone already. */
+export const ownsGear = (army: Army, id: EquipmentId) => !!army.equipmentInventory?.[id] || army.soldiers.some((s) => s.equipment === id);
 export const anyWears = (army: Army, id: EquipmentId) => army.soldiers.some((s) => canWear(s.kind, id));
 /** Sell one spare piece from the stores at a village, for half its price. */
 export function sellEquipment(army: Army, id: EquipmentId): boolean {
@@ -1032,7 +1034,7 @@ export interface Deeds { stops: number; saves: number; held: boolean; clutch: bo
 /** The bars: melee damage taken (a share of its health) to have held the line, the health it fell below to have come back, a comrade near death;
  *  and what each deed weighs against kills for a name, an epithet and the result screen. */
 export const DEEDS = { held: 0.6, clutch: 0.2, nearDeath: 0.35, saveReach: 3, // a foe close on the comrade, not one aiming from afar
-   weight: { stops: 3, saves: 2, held: 3, clutch: 3 }, shown: 3, cardAt: 3 } as const; // cardAt: a stopped charge, a held line, a near death, or two comrades saved earn a card
+   weight: { stops: 3, saves: 2, held: 3, clutch: 3 } } as const;
 /** What a record of deeds weighs, in kills. */
 export const deedMerit = (h?: Partial<Pick<SoldierHistory, 'stops' | 'saves' | 'held' | 'clutch'>>) =>
   !h ? 0 : (h.stops ?? 0) * DEEDS.weight.stops + (h.saves ?? 0) * DEEDS.weight.saves + (h.held ?? 0) * DEEDS.weight.held + (h.clutch ?? 0) * DEEDS.weight.clutch;
@@ -1040,9 +1042,8 @@ export const deedMerit = (h?: Partial<Pick<SoldierHistory, 'stops' | 'saves' | '
 export const deedRecord = (h?: Partial<Pick<SoldierHistory, 'stops' | 'saves' | 'held' | 'clutch'>>) =>
   !h ? '' : [h.stops ? `돌격 저지 ${h.stops}` : '', h.saves ? `아군 보호 ${h.saves}` : '', h.held ? `전열 유지 ${h.held}` : '', h.clutch ? `위기 생환 ${h.clutch}` : ''].filter(Boolean).join(' · ');
 /** One fight's deeds, told in a line. */
-export const deedLine = (d: Deeds) => [d.stops ? `돌격 저지 ${d.stops}회` : '', d.saves ? `아군 보호 ${d.saves}회` : '', d.held ? '전열 유지' : '', d.clutch ? '위기 생환' : ''].filter(Boolean).join(' · ');
 
-export interface Report { deeds?: { s: Soldier; line: string }[]; /* 활약: the fight's standouts */ fallenLegends?: string[]; gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; mercs?: { n: number; came: boolean; lost: number; routed: boolean; joined?: Soldier }; fallenSoldiers?: FallenVeteran[]; firstName?: Soldier; faces?: { dead: Face[]; injured: Face[]; recovered: Face[] }; scarred?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
+export interface Report { fallenLegends?: string[]; gold: number; newHero: boolean; levelUps: Hero[]; bossRelic?: RelicId | null; survivors: number; rescued: UnitKind | null; found: RelicId | null; foundEquipment: EquipmentId | null; mastered: UnitKind[]; noble?: UnitKind | 'full'; grown?: boolean; bonus: string | null; injured: string[]; recovered: { fought: string[]; reserve: string[] }; recoveryAttempts: { fought: number; reserve: number }; dead: UnitKind[]; deadNames: string[]; named: Soldier[]; nicknamed: Soldier[]; huts?: [number, number]; captured?: UnitKind[]; mercs?: { n: number; came: boolean; lost: number; routed: boolean; joined?: Soldier }; fallenSoldiers?: FallenVeteran[]; firstName?: Soldier; faces?: { dead: Face[]; injured: Face[]; recovered: Face[] }; scarred?: string[] } // scarred: healed wounds that left a scar; revealed: 숨은 기질 found
 /** 결과창의 얼굴: who fell, was hurt or healed, as a picture with a name */
 export interface Face { kind: UnitKind; name: string; hero?: boolean; look?: number; wound?: WoundId; trait?: TraitId }
 
@@ -1445,7 +1446,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   let foundEquipment: EquipmentId | null = null;
   if (res.won && elite && !boss) army.offer = offer(army, RELIC_DROP.eliteOffer + (hasOp(army, 'dealer') ? PERK_FX.dealerSpoils : 0), army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
   else if (res.won && !boss && !story) army.loot = lootOffer(army, goal); // 일반 전투 전리품: one of three, chosen after the report
-  const equipmentReward = res.won && !story && elite && guideOpen(army, 'gear') ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss, (id) => anyWears(army, id)) : null;
+  const equipmentReward = res.won && !story && elite && guideOpen(army, 'gear') ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss, (id) => anyWears(army, id), (id) => ownsGear(army, id)) : null;
   if (equipmentReward) { foundEquipment = equipmentReward; const stock = army.equipmentInventory ??= {}; stock[foundEquipment] = (stock[foundEquipment] ?? 0) + 1; }
   // 포로 징집: now and then one of the host felled is taken and joins as a soldier (its played-side kind), waiting at camp, while there is room
   const captured: UnitKind[] = [];
@@ -1460,10 +1461,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   }
   if (res.won) army.island++;
   const bonus = !res.won || !goal ? null : goal === 'seal' ? (goalGold ? `보물 상자 +${goalGold}금` : `${REALMS[realmOf(army.route)].goals?.seal?.name ?? '봉인'} 완료`) : goal === 'hunt' ? `${REALMS[realmOf(army.route)].goals?.hunt?.count ?? '주술사'} 현상금 +${goalGold}금` : `${REALMS[realmOf(army.route)].goals?.hold?.count ?? '성당'} 수호 +${goalGold}금 · 생존자 경험치 +${holdXp}`;
-  // 활약: the fight's standouts, by what their deeds weigh (a single stopped charge is worth telling)
-  const standouts = !res.won || !res.deeds ? [] : [...res.deeds].map(([id, d]) => ({ s: army.soldiers.find((x) => x.id === id), d, w: d.stops * DEEDS.weight.stops + d.saves * DEEDS.weight.saves + (d.held ? DEEDS.weight.held : 0) + (d.clutch ? DEEDS.weight.clutch : 0) }))
-    .filter((x): x is { s: Soldier; d: Deeds; w: number } => !!x.s && x.w >= DEEDS.cardAt).sort((a, b) => b.w - a.w).slice(0, DEEDS.shown).map(({ s, d }) => ({ s, line: deedLine(d) }));
-  return { deeds: standouts, fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, ...(fallenSoldiers.length ? { fallenSoldiers } : {}), ...(firstName ? { firstName } : {}), ...(mercs ? { mercs } : {}) };
+  return { fallenLegends, gold, newHero, levelUps, bossRelic, survivors: survivors.length, rescued, found, foundEquipment, mastered, noble, grown, bonus, injured, recovered, recoveryAttempts, dead, deadNames, named, nicknamed, huts: res.won ? res.huts : undefined, ...(captured.length ? { captured } : {}), faces, scarred, ...(fallenSoldiers.length ? { fallenSoldiers } : {}), ...(firstName ? { firstName } : {}), ...(mercs ? { mercs } : {}) };
 }
 
 

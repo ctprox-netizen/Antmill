@@ -2245,6 +2245,13 @@ diffuseColor *= texture2D(map, wuv);
     if (sh) tag('shrine', 'hero shrine', sh.x, groundAt(b.island, sh.x, sh.z) + 2.1, sh.z, sh.hp, sh.max, b.mode === 'escort' ? '수레' : REALMS[b.realm].goals?.hold?.count ?? '성당');
     // 오두막: the homes to keep, always marked with a name and their health while they stand
     b.huts?.forEach((h, i) => { if (h.hp > 0) tag(`hut${i}`, 'hut', h.x, groundAt(b.island, h.x, h.z) + 1.75, h.z, h.hp, h.max, '민가'); });
+    // 부술 것·되찾을 것: always marked while they stand; 서서 차지하는 곳: only while it is being taken (seconds of it)
+    const thing = (id: string, p: { x: number; z: number }, up: number, hp: number, max: number, name: string) => tag(id, 'hut', p.x, groundAt(b.island, p.x, p.z) + up, p.z, hp, max, name);
+    b.sig?.stones?.forEach((t, i) => { if (!t.broken) thing(`stone${i}`, t, 2, t.hp, t.max, '비석'); });
+    b.sig?.carts?.forEach((c, i) => { if (!c.taken && !c.lost) thing(`loot${i}`, c, 1.7, c.hp, c.max, '약탈 수레'); });
+    const bat = b.sig?.battery; if (bat && !bat.silenced && bat.hold > 0) thing('battery', bat, 2, bat.hold, SIG.holdTime, '포대 점령');
+    b.seals?.forEach((n, i) => { if (n > 0 && n < GOAL.sealTime) thing(`seal${i}`, toWorld(b.island.graves[i]), 2, n, GOAL.sealTime, '봉인'); });
+    if (b.flag && !b.island.coastAssault && b.flag.held > 0 && b.flag.held < MODE.flagTime) thing('flag', b.flag, 2.6, b.flag.held, MODE.flagTime, '깃발 점령');
     if (b.street) { // 시가전: the barricade in the way, and the prison door till it is opened
       b.street.districts.forEach((d, i) => { const f = this.districtFlags[i]; if (f) { f.ours.visible = d.ours; f.theirs.visible = !d.ours; } });
       const ds = b.street.districts; let front = 0; while (front + 1 < ds.length && ds[front + 1].ours) front++;
@@ -3412,6 +3419,11 @@ diffuseColor *= texture2D(map, wuv);
     return hit && tile ? { tile, x: hit.point.x, z: hit.point.z } : null;
   }
 
+  /** Where a point on the ground appears on screen, in client pixels. */
+  groundOnScreen(p: { x: number; z: number }): { x: number; y: number } {
+    const r = this.canvas.getBoundingClientRect(), q = new THREE.Vector3(p.x, groundAt(this.b!.island, p.x, p.z), p.z).project(this.camera);
+    return { x: r.left + ((q.x + 1) / 2) * r.width, y: r.top + ((1 - q.y) / 2) * r.height };
+  }
   /** Where a unit appears on screen, in client pixels. */
   /** The screen line from a figure's feet to the top of its head, for picking it by any part of the body. */
   spanOf(u: Unit, tall: number): { fx: number; fy: number; hx: number; hy: number } {

@@ -1,7 +1,7 @@
 // 이야기 이벤트 (슬레이 더 스파이어식): a road meeting in scenes. A choice may be locked to what the army holds (a hero's
 // weapon, men of a people, a kind of soldier, gold, the hurt), may be a gamble with its odds shown, may mark a soldier with a
 // 기질 for good or ill, may lead into a fight with a prize, and may set something going that pays out a few steps later.
-import { drillPick, nursePick, recoverUnit, soldierLabel, mercCompany, addRecruit, campHeal, campHealPct, eventHirePrice, hasRoom, heal, injure, meetGold, restAtMeeting, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
+import { ownsGear, drillPick, nursePick, recoverUnit, soldierLabel, mercCompany, addRecruit, campHeal, campHealPct, eventHirePrice, hasRoom, heal, injure, meetGold, restAtMeeting, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
 import { MEETING, MERCS, CAMP, NOBLE_COMPANY, ORIGINS, PROMOTIONS, RELICS, RELIC_DROP, TRAITS, UNITS, WOUNDS, houseOf, promoteXp, rewardMul, type EventId, type RelicId, type TraitId, type UnitKind } from './data.ts';
 import { realmOf, routePeoples, type Place } from './route.ts';
 import type { Field } from './data.ts';
@@ -556,7 +556,7 @@ export function storyPending(a: Army): Pending[] {
 // ======================================================================================================================
 // 새 이벤트 25종 (events-2102에서 옮겨 와 이야기로 다시 씀). 그림 public/assets/ui/ev-<id>.webp 가 들어오면 길에 나온다.
 // ======================================================================================================================
-const gear = (a: Army) => { const id = drawEquipment(a.rand, equipmentTierForRow(Math.max(0, a.route.row))); const inv = a.equipmentInventory ??= {}; inv[id] = (inv[id] ?? 0) + 1; put({ k: 'none', what: `장비: ${EQUIPMENT[id].name} (보관함)` }); };
+const gear = (a: Army) => { const id = drawEquipment(a.rand, equipmentTierForRow(Math.max(0, a.route.row)), undefined, (x) => ownsGear(a, x)); const inv = a.equipmentInventory ??= {}; inv[id] = (inv[id] ?? 0) + 1; put({ k: 'none', what: `장비: ${EQUIPMENT[id].name} (보관함)` }); };
 const climbKind = (a: Army, k: UnitKind, steps: number) => { for (let i = 0; i < steps; i++) { const up = PROMOTIONS[k]; if (!up?.length) break; k = up[Math.floor(a.rand() * up.length)]; } return k; };
 const hireUp = (a: Army, steps: number) => { if (!hasRoom(a)) return put({ k: 'none', what: '정원이 차서 합류하지 못함' }); const k = climbKind(a, peopleKind(a), steps); addRecruit(a, k); put({ k: 'recruit', kind: k }); };
 const healOne = (a: Army) => { const s = [...a.soldiers, ...a.heroes].find((x) => x.hurt); if (!s) return put({ k: 'none', what: '다친 이 없음' }); s.hurt = false; put({ k: 'heal', n: 1 }); };

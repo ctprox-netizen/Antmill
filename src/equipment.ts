@@ -109,15 +109,15 @@ export const GEAR_TIER = 3;
 /** Half back for a piece sold at a village. */
 export const sellPrice = (id: EquipmentId) => Math.floor(EQUIPMENT[id].price / 2);
 export const EQUIPMENT_TIER_NAME: Record<EquipmentTier,string> = {1:'일반',2:'고급',3:'희귀',4:'전설'};
-export function equipmentTierForRow(row:number):EquipmentTier { return row>=6?4:row>=5?3:2; } // from the shop row (5), the middle tier; the best only past it
-export function rollEquipmentReward(rand:()=>number,maxTier:EquipmentTier,elite:boolean,boss:boolean,ok?:(id:EquipmentId)=>boolean):EquipmentId|null {
+export function equipmentTierForRow(row:number):EquipmentTier { return row>=6?4:3; } // 희귀 from the first (few plain pieces are left, so an early draw held only two); the best only past the shop row
+export function rollEquipmentReward(rand:()=>number,maxTier:EquipmentTier,elite:boolean,boss:boolean,ok?:(id:EquipmentId)=>boolean,have?:(id:EquipmentId)=>boolean):EquipmentId|null {
  if (boss || rand() >= (elite ? .55 : .3)) return null;
- return drawEquipment(rand,maxTier,ok);
+ return drawEquipment(rand,maxTier,ok,have);
 }
-/** ok: who can wear it in the army at hand; a tier with nothing that fits draws from all of it. */
-export function drawEquipment(rand:()=>number,maxTier:EquipmentTier=4,ok?:(id:EquipmentId)=>boolean):EquipmentId {
- const weights=maxTier===1?[1,0,0,0]:maxTier===2?[.72,.28,0,0]:maxTier===3?[.52,.34,.14,0]:[.43,.32,.19,.06];
- const roll=rand(); const tier=(roll<weights[0]?1:roll<weights[0]+weights[1]?2:roll<weights[0]+weights[1]+weights[2]?3:4) as EquipmentTier;
- const at=EQUIPMENT_ON_SALE.filter(id=>EQUIPMENT[id].tier===tier), all=at.length?at:EQUIPMENT_ON_SALE.filter(id=>EQUIPMENT[id].tier<=Math.max(2,maxTier)), fit=ok?all.filter(ok):all, pool=fit.length?fit:all; // a tier with nothing left on sale: any up to the cap
- return pool[Math.floor(rand()*pool.length)];
+/** ok: who can wear it in the army at hand (nothing that fits: any). have: pieces already owned come much less often. */
+export function drawEquipment(rand:()=>number,maxTier:EquipmentTier=4,ok?:(id:EquipmentId)=>boolean,have?:(id:EquipmentId)=>boolean):EquipmentId {
+ const all=EQUIPMENT_ON_SALE.filter(id=>EQUIPMENT[id].tier<=Math.max(2,maxTier)), fit=ok?all.filter(ok):all, pool=fit.length?fit:all;
+ const weight=pool.map(id=>(EQUIPMENT[id].tier===4?.4:1)*(have?.(id)?.2:1));
+ let roll=rand()*weight.reduce((a,b)=>a+b,0);
+ return pool.find((_,i)=>(roll-=weight[i])<0)??pool[pool.length-1];
 }

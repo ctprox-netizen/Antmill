@@ -1925,8 +1925,11 @@ test('포위망: 섬 한가운데서 시작하고, 첫 웨이브는 두 방향�
   assert.deepEqual(wavePoints(b, 1), [1, 3]);
   assert.deepEqual(wavePoints(b, b.waves.length - 1), [0, 1, 2, 3]);
   run(b, BATTLE.firstWave + 0.2);
+  const first = b.units.filter((u) => u.side === 'enemy').length; // 나머지 두 방향도 곧바로 조여 온다: 하나씩 잡을 틈이 없다
   const from = new Set(b.units.filter((u) => u.side === 'enemy').map((u) => b.island.graves.findIndex((g) => Math.hypot(toWorld(g).x - u.x, toWorld(g).z - u.z) < 2.5)));
   assert.deepEqual([...from].sort(), [0, 2]);
+  run(b, MODE.ringEvery + 0.2);
+  assert.ok(b.units.filter((u) => u.side === 'enemy').length > first);
 });
 
 test('진지 돌파: 수비대가 처음부터 진을 치고, 가까이 가기 전엔 움직이지 않으며, 깃발을 빼앗으면 이긴다', () => {

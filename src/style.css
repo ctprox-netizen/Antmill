@@ -3921,7 +3921,6 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 .equipment-item.selected { border-color:#e2bd69; box-shadow:0 0 0 1px #e2bd69; }
 .equipment-dialog .equipment-actions { display:flex; justify-content:flex-end; gap:8px; position:sticky; bottom:0; padding-top:8px; background:linear-gradient(transparent,#2c2118 25%); }
 .equipment-manage-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; }
-.equipment-mark { background:#8a6a35 !important; }
 @media(max-width:560px) { .equipment-dialog { padding:11px; } .equipment-dialog .equipment-list { grid-template-columns:1fr; } .equipment-item { padding:8px; } }
 
 
@@ -5270,13 +5269,6 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 .field-preview-foot small { color: var(--dim); font-size: 12px; white-space: nowrap; }
 .field-preview-foot button { min-width: 120px; min-height: 40px; }
 @media (max-width: 900px), (max-height: 560px) { .field-preview-body { flex-direction: column; align-items: center; } .field-key { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px 14px; } }
-/* a soldier wearing gear: a plain bold E with a heavy outline in the card's top-left corner */
-#squads .slot > em.equipment-mark {
-  top: 3px; bottom: auto; left: 6px; width: auto; height: auto; z-index: 2; padding: 0; border-radius: 0;
-  font: 900 15px/1 var(--font); font-style: normal; color: #f2d27c;
-  -webkit-text-stroke: 4px #1e1206; paint-order: stroke fill;
-  background: none !important; box-shadow: none; text-shadow: 0 1px 2px rgba(0,0,0,.6);
-}
 /* the gear window: who may wear a piece, one row each */
 .equipment-list.equipment-wearers { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .equipment-item.equipment-wearer { flex-direction: row; align-items: center; gap: 8px; }
@@ -6252,7 +6244,6 @@ html.app #toast.battle-toast { top: 14vh !important; }
 #setup #squads .slot.add span svg.ic { width: 26px; height: 26px; }
 #setup #squads .slot.add small { font-size: 11px; }
 #setup #squads .slot-promote { min-height: 22px; font-size: 10px; padding: 1px 4px; }
-#setup #squads .slot .equipment-mark { position: absolute; left: 4px; top: 4px; z-index: 2; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid #f0cf7a; background: #3a2a14; color: #f0cf7a; font: 900 10px/16px var(--font); cursor: pointer; }
 #setup #squads .slot.gear-over { outline: 3px solid #f0cf7a; outline-offset: 1px; filter: brightness(1.2); }
 #setup #squads { display: flex; flex-direction: column; min-height: 0; }
 #setup #squads .sortie { flex: 1 1 0; min-height: 150px; display: flex; flex-direction: column; }
@@ -6278,7 +6269,6 @@ html.app #toast.battle-toast { top: 14vh !important; }
 #relic-tip .gear-effects { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 #relic-tip .gear-effects span { padding: 0 6px; border-radius: 6px; background: #00000055; font-size: 11px; color: #cfe6b0; }
 #setup #squads .bench.foes-panel { flex: 0 0 auto !important; height: auto !important; min-height: 0 !important; max-height: 150px; }
-#setup #squads .slot .equipment-mark { top: auto; bottom: 30px; }
 #setup #squads .unit-over { outline: 3px dashed #f0cf7a; outline-offset: -3px; }
 #setup #squads .slot.dragging { opacity: .45; }
 #setup #squads .slot[data-roster-drag-source] { cursor: grab; }
@@ -6454,15 +6444,6 @@ body > #update-status:not(:empty) {
   #hud #isle, #hud #boss-bar { top: 146px; }
 }
 
-/* The 'E' of a soldier wearing gear: the bold outlined letter in the card's corner again (it is a button now, to take the gear off). */
-#setup #squads .slot button.equipment-mark, #squads .slot > button.equipment-mark {
-  position: absolute; top: 3px; bottom: auto; left: 6px; z-index: 2; width: auto; height: auto; min-width: 0; min-height: 0;
-  padding: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; filter: none;
-  background: none !important; border-image: none;
-  font: 900 15px/1 var(--font); font-style: normal; color: #f2d27c;
-  -webkit-text-stroke: 4px #1e1206; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0,0,0,.6); cursor: pointer;
-}
-#setup #squads .slot button.equipment-mark:hover { color: #fff0b8; }
 
 /* PC 출전 편성: the foes to meet keep to one row, however many kinds; each card gives way a little rather than wrapping out of the panel */
 @media (min-width:1100px) and (min-height:650px) and (pointer:fine) {
@@ -7685,7 +7666,6 @@ img { -webkit-user-drag:none; user-select:none; }
 #end .gain.star { border-color: #f2c766; }
 #end .gain.gear.tier-2 { border-color: #6fa0d8; } #end .gain.gear.tier-3 { border-color: #b77fe0; } #end .gain.gear.tier-4 { border-color: #ffcf5a; }
 #end .gain.join { border-color: #d8b06a; }
-#end .gain.deed { border-color: #6aa8e0; } #end .gain.deed i { background: #8cc4f0; color: #10233a; } /* 활약: blue, a good thing */
 #end .gain { cursor: pointer; }
 #end .gain.fallen { border-color: #b0453a; } #end .gain.fallen img { filter: grayscale(.85) brightness(.8); } #end .gain.fallen i { background: #c9544a; color: #fff; }
 #end .gain.hurt { border-color: #d07a4a; } #end .gain.hurt i { background: #e08a5a; color: #fff; }
@@ -9268,9 +9248,7 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #setup #squads .slot .doc-mark { position: absolute; left: 4px; bottom: 30px; z-index: 2; display: flex; gap: 1px; pointer-events: auto; }
 #setup #squads .slot .doc-mark i { display: block; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #a3271c; background: #2c1611; overflow: hidden; }
 #setup #squads .slot .doc-mark svg { width: 100%; height: 100%; display: block; }
-#setup #squads .slot .equipment-mark ~ .doc-mark { left: 26px; }
 #setup #squads .slot .doc-mark { top: 4px; bottom: auto; left: 4px; }
-#setup #squads .slot .equipment-mark ~ .doc-mark { left: 4px; top: 22px; } /* gear and a doctrine both: the 'E' keeps the corner, the doctrine banners sit just under it */
 #setup #squads .slot .doc-mark i { width: 16px; height: 16px; }
 
 /* 0.223: the last plain screens, painted like the codex — setup, promotion cards, patch notes, run history, test battle, share */
@@ -9315,8 +9293,6 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 /* 전투 후 한 줄: 승리 요인(파랑) · 패배 원인/다음 전투엔(주황) */
 #end .why { display: flex; gap: 10px; align-items: baseline; margin: 10px auto 4px; max-width: 520px; padding: 8px 12px; border-radius: 6px; text-align: left; font-size: 14px; line-height: 1.5; word-break: keep-all; color: #f3e2bd; }
 #end .why b { flex: 0 0 auto; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 800; white-space: nowrap; }
-#end .why.good { background: #1d3354; border: 1px solid #5d93d6; box-shadow: 0 2px 4px #0004; }
-#end .why.good b { background: #1b3b66; color: #d8ebff; }
 #end .why.bad { background: #4a2a12; border: 1px solid #d08a3c; box-shadow: 0 2px 4px #0004; }
 #end .why.next { background: #2a2418; border: 1px solid #b59a62; box-shadow: 0 2px 4px #0004; }
 #end .why.next b { background: #4a3d22; color: #f3e2bd; }
@@ -9549,8 +9525,6 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #setup .bench h4 .bench-how { font-style: normal; opacity: .7; }
 /* 지도 유물 줄의 교리 단계 숫자: 아이콘이 바깥을 잘라내므로 안쪽 모서리에 */
 #map-relics .mini.doc-mini[data-n]::after, .relic-more-pop .mini.doc-mini[data-n]::after { right: 1px; top: 1px; padding: 0 3px; font-size: 9px; line-height: 12px; }
-.tb-card .tb-trait-note { font-size: 12px; opacity: .85; margin-top: -2px; }
-.tb-card .tb-trait-note .tb-k { visibility: hidden; }
 .model-xp .xp { position: relative; }
 .model-xp .xp .xp-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #fff3c4; box-shadow: 0 0 2px #000; }
 .evb-rest { display: block; margin-top: 6px; color: #7fd18a; font-weight: 700; }
@@ -9896,13 +9870,6 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 .dev-panel .dev-chip.on { border-color: #6fb6ff; box-shadow: inset 0 0 0 1px #6fb6ff; color: #cfe7ff; background: #1b2633; }
 .dev-panel .dev-doc-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid #ffffff10; }
 .dev-panel .dev-doc-row > .dev-chip { flex: 0 0 170px; overflow: hidden; text-overflow: ellipsis; }
-/* 전술 성공: a call that worked, across the top for a moment */
-.tactic-banner { position: fixed; top: 132px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: baseline; gap: 10px; padding: 7px 18px; border: 2px solid #7fc4ff; border-radius: 10px; background: linear-gradient(180deg, #14324acc, #0b1c2bcc); color: #e8f4ff; white-space: nowrap; pointer-events: none; box-shadow: 0 0 14px #4fa3d966; animation: tactic-in 2.6s ease-out forwards; }
-.tactic-banner small { font-size: 12px; color: #9fd4ff; font-weight: 700; }
-.tactic-banner b { font-size: 20px; color: #ffffff; letter-spacing: 1px; }
-.tactic-banner span { font-size: 13px; color: #cfe6f7; }
-@keyframes tactic-in { 0% { opacity: 0; } 10% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
-.result .tactic-line b, .why.tactic-line b { color: #7fc4ff; }
 /* 위험 병사: the squad card's count of the hurt and caught; a press picks them */
 .uc .dg { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); z-index: 2; font-size: 10px; font-weight: 800; padding: 0 4px; border-radius: 4px; background: #ff8a2a; color: #1d0e02; line-height: 15px; white-space: nowrap; cursor: pointer; animation: dg-pulse 0.9s ease-in-out infinite alternate; }
 .uc .dg[hidden] { display: none; }
@@ -9962,7 +9929,6 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 .sortie .sq-cmd-pick[aria-pressed="true"] { border-color: #ffd45c; background: #3a2a10; color: #ffe9b0; box-shadow: 0 0 6px #e8c46d66; }
 .sortie .sq-cmd-note { font-size: 12px; color: #cfe7b0; }
 .sortie .sq-cmd-note i { margin-left: 8px; font-style: normal; color: #f0a070; }
-.perk.command .cost { color: #f0a070; }
 .slot .cmd-mark { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #3a2a10; color: #ffd45c; border: 1px solid #ffd45c; }
 .slot .cmd-mark svg { width: 13px; height: 13px; }
 .battle-chief { position: absolute; width: 20px; height: 20px; color: #ffd45c; filter: drop-shadow(0 0 2px #000) drop-shadow(0 1px 2px #000); pointer-events: none; }
@@ -10050,5 +10016,61 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 /* 총대장 방식의 메달 */
 .cmd-art { width: 1.9em; height: 1.9em; margin: -.45em .35em -.45em 0; vertical-align: middle; object-fit: contain; }
 .prep-hero .cmd-art { width: 2.4em; height: 2.4em; margin: -.6em .4em -.6em 0; }
-.perk.command .cmd-art { width: 30px; height: 30px; margin: 0 7px 0 0; }
 .sq-cmd-pick .cmd-art { width: 24px; height: 24px; margin: 0; }
+
+/* 총대장 효과: 메달 옆에 이름, 얻는 것, 잃는 것, 공훈으로 오르는 수치를 한 줄씩 */
+.command-card { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 10px; row-gap: 3px; align-content: start; margin: 6px 0; text-align: left; word-break: keep-all; }
+.command-card .cmd-art { grid-row: 1 / span 5; width: 40px; height: 40px; margin: 0; }
+.command-card > :not(.cmd-art) { grid-column: 2; }
+.command-card .cc-head { display: flex; align-items: baseline; gap: 8px; }
+.command-card .cc-head b { font-size: 16px; line-height: 1.3; color: #ffd45c; } .command-card .cc-head small { font-size: 12px; color: #c9b48a; }
+.command-card p, #relic-tip .command-card p { margin: 0; text-wrap: balance; font-size: 13px; line-height: 1.45; color: #f3e6c8; }
+.command-card p.cost, #relic-tip .command-card p.cost { color: #f0a070; }
+.command-card p.next, #relic-tip .command-card p.next { font-size: 12px; color: #a8997c; }
+#relic-tip.hover-tip:has(.command-card) { max-width: 360px; padding: 10px 14px; }
+#relic-tip .command-card { margin: 0; }
+.perk { word-break: keep-all; }
+#relic-tip.hover-tip:has(.kind-tip) { width: 300px; }
+#relic-tip .kind-tip { word-break: keep-all; }
+.prep-say > b { font: 800 17px/1.4 var(--font); }
+.lv-dialog .lv-chips span.lv-opens { border-color: #ffd45c; color: #ffd45c; }
+#end .scroll:empty { display: none; }
+.tb-grow i { font: 800 12px var(--font); color: #ffb52e; }
+.tb-grow span:has(img) { display: inline-flex; align-items: center; gap: 4px; padding-left: 3px; white-space: nowrap; }
+.tb-grow img { width: 26px; height: 26px; object-fit: contain; }
+.tb-card { word-break: keep-all; }
+/* 교리 줄의 '없음'도 총대장 줄의 단추와 같은 높이·같은 글자 크기의 알약으로: 두 줄의 시작과 가운데가 맞는다 */
+.sortie .sq-docs-h { font-size: 13px; line-height: 26px; }
+.sortie .sq-docs-none { display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border: 1px dashed var(--line); border-radius: 13px; font-size: 12px; line-height: 1; }
+
+/* 교리 팝업: 이름·대상·출전 인원 한 줄, 그 아래 단계 세 줄 */
+.doc-tip { width: 270px; }
+.doc-tip header { display: flex; align-items: baseline; gap: 7px; padding-bottom: 5px; margin-bottom: 6px; border-bottom: 1px solid #ffffff1f; }
+.doc-tip header b { font-size: 16px; color: #f6d77a; white-space: nowrap; }
+.doc-tip header small { color: #b9a27c; font-size: 12px; white-space: nowrap; }
+.doc-tip header em { margin-left: auto; font-style: normal; font-weight: 800; white-space: nowrap; }
+#relic-tip .doc-tip .tip-steps { margin: 0; gap: 4px; font-size: 13px; }
+.doc-tip .tip-steps li { display: grid; grid-template-columns: 36px 1fr; gap: 6px; opacity: .62; }
+.doc-tip .tip-steps li.on { opacity: 1; }
+.doc-tip .tip-steps em { text-align: right; }
+.doc-tip .tip-steps span { text-wrap: pretty; word-break: keep-all; }
+.doc-tip .tip-steps small { margin-left: 6px; padding: 0 5px; border: 1px solid #a98b5a; border-radius: 8px; font-size: 10.5px; }
+#relic-tip .doc-tip .doc-instead { margin: 6px 0 0; font-size: 12px; color: #f08a72; }
+.step-dots { display: inline-flex; gap: 5px; margin-top: 2px; }
+.step-dots i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #a98b5a; box-sizing: border-box; }
+.step-dots i.on { background: #f0c860; border-color: #f0c860; }
+
+/* 편성 병사 카드의 표시: 왼쪽 세로로 교리, 오른쪽 세로로 장비 그림·전설·부상 */
+#setup #squads .slot .doc-mark, #setup #squads .slot .equipment-mark ~ .doc-mark { left: 4px; top: 4px; bottom: auto; flex-direction: column; gap: 2px; }
+#setup #squads .slot .doc-mark i { width: 25px; height: 25px; border-width: 1.5px; box-shadow: 0 1px 3px #000a; }
+#setup #squads .slot .doc-mark:has(i:nth-child(4)) { gap: 1px; } #setup #squads .slot .doc-mark:has(i:nth-child(4)) i { width: 20px; height: 20px; }
+#setup #squads .slot > button.equipment-mark { position: absolute; margin: 0; min-width: 0; min-height: 0; cursor: pointer; left: auto; right: 4px; top: 4px; bottom: auto; width: 30px; height: 30px; padding: 0; border: 1.5px solid #d9a441; border-radius: 5px;
+  background-color: #1d140b !important; background-position: center; background-size: cover; box-shadow: 0 1px 3px #000a; z-index: 3; }
+#setup #squads .slot button.equipment-mark:hover { border-color: #fff0b8; }
+#setup #squads .slot > em.wound { right: 4px; top: 4px; padding: 0 6px; border-radius: 5px; font: 800 13px/20px var(--font); }
+#setup #squads .slot > em.legend-mark { left: auto; right: 4px; top: 4px; transform: none; padding: 0 6px; border-radius: 5px; font: 800 13px/20px var(--font); }
+#setup #squads .slot:has(> button.equipment-mark) > em:is(.wound, .legend-mark) { top: 37px; }
+#setup #squads .slot:has(> em.legend-mark) > em.wound { top: 27px; }
+#setup #squads .slot:has(> button.equipment-mark):has(> em.legend-mark) > em.wound { top: 60px; }
+#setup #squads .slot .cmd-mark { width: 27px; height: 27px; }
+#setup #squads .slot .cmd-mark svg { width: 17px; height: 17px; }

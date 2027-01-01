@@ -274,23 +274,21 @@ test('camp activity and chapter transition keep their original recovery rates an
   nextChapter(a);assert.equal(y.hurt,undefined);assert.equal(y.history?.recoveries,1);
 });
 
-test('활약: deeds beyond kills are kept, shown as the fight\'s standouts, and weigh toward a name and a title', () => {
+test('활약: deeds beyond kills are kept, and weigh toward a name and a title', () => {
   const a = newArmy(1, ['spearman', 'conscript', 'woodsman'], 3);
   const [spear, guard, quiet] = a.soldiers;
   const res = result(true, [spear.id, guard.id, quiet.id], [], []);
   res.deeds = new Map([[spear.id, { stops: 2, saves: 0, held: true, clutch: false }], [guard.id, { stops: 0, saves: 1, held: false, clutch: false }]]);
-  const rep = settle(a, res, false);
+  settle(a, res, false);
   assert.deepEqual(spear.history && [spear.history.stops, spear.history.held, spear.history.saves], [2, 1, undefined]);
   assert.equal(guard.history?.saves, 1);
   assert.equal(quiet.history?.stops, undefined);
-  // one comrade saved is below the card's bar; the spearman who stopped two charges and held the line is told
-  assert.deepEqual(rep.deeds?.map((d) => [d.s, d.line]), [[spear, '돌격 저지 2회 · 전열 유지']]);
   // deeds count as kills toward the exceptional name, and a defeat records none
   assert.equal(deedMerit({ stops: 2, held: 1 }), 2 * DEEDS.weight.stops + DEEDS.weight.held);
   assert.ok(earnsName({ battles: VETERAN.exceptionalBattles, kills: 3, survived: 4, falls: 0, bestIsland: 4, stops: 3, held: 1 }));
   assert.ok(!earnsName({ battles: VETERAN.exceptionalBattles, kills: 3, survived: 4, falls: 0, bestIsland: 4 }));
   assert.equal(honorTitle({ battles: 9, kills: 2, survived: 9, falls: 0, bestIsland: 9, stops: 6 }), '기병 사냥꾼');
   const lost = result(false, [spear.id], [], []); lost.deeds = new Map([[spear.id, { stops: 5, saves: 0, held: false, clutch: false }]]);
-  assert.equal(settle(a, lost, false).deeds?.length ?? 0, 0);
+  settle(a, lost, false);
   assert.equal(spear.history?.stops, 2);
 });

@@ -5,6 +5,7 @@
 //   PILOT=WS                   위임 대신 그 지휘 규칙으로 (글자는 campaign-sim.ts), FROM=파일 비교할 기준, TO=파일 저장할 곳
 //   WAY=hold …none             총대장의 지휘 방식만 바꿔 (COMMANDS의 이름)
 //   RELIC=jarlMace  FORM=square  그 유물을 갖고 / 그 진형으로 (진형은 PILOT=L 진형 위임, M 직접 진군)
+//   KIND=plain|ring|height|escort|breach  모든 전투를 그 유형으로 (PILOT=M: 전군이 뭉쳐 가까운 적부터)
 //   HEROES=1                   전투마다 장수를 바꿔 31명을 고루 (N=31이면 저마다 15전)
 //   OF=forest,coast            그 부족만   N=12 단계마다 전투 수
 // 점수 = 이긴 전투면 50 + 살아남은 체력의 절반, 지면 쓰러뜨린 적 비율의 절반 (0~100). 원정 완주율·부상 누적·모집은 재지 않는다: 배포 전에는 tools/campaign-sim.ts.
@@ -37,6 +38,7 @@ if (E.PART) {
     const realms = realmsForChapter(st.ch as 1 | 2 | 3); route.realm = realms[i % realms.length];
     let r = row, c = col; while (c < 0) { r--; c = route.rows[r].findIndex(isCombatPlace); }
     route.row = r; route.col = c;
+    if (E.KIND) { const q = route.rows[r][c]; q.type = 'battle'; delete q.elite; delete q.goal; delete q.sig; if (E.KIND === 'plain') delete q.mode; else q.mode = E.KIND as NonNullable<typeof q.mode>; }
     const tree = A.reachOf([ORIGINS[o].recruit]).filter((k) => !RETIRED_KINDS.has(k)), tier = (t: number) => tree.filter((k) => (UNITS[k].tier ?? 1) === t);
     const slots = st.mix.flatMap((n, t) => Array(n).fill(t + 1) as number[]), seen: Record<number, number> = {};
     const men: UnitKind[] = Array.from({ length: musterFor(route.rows[r][c].field ?? 'coast', st.ch, r) }, (_, j) => { const t = slots[j % slots.length], ks = tier(t); seen[t] ??= i; return ks[seen[t]++ % ks.length]; });

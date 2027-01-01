@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DOCTRINE_TEST } from './doctrine.ts';
 DOCTRINE_TEST.off = true; // 교리는 기본으로 켜진다: 다른 수치를 재는 이 파일에서는 끈다 (교리는 doctrine.test.ts)
-import { EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice } from './equipment.ts';
+import { drawEquipment, EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice } from './equipment.ts';
 import { buyEquipment, canWear, dismissSoldier, promote, equipEquipment, equipmentCount, fixEquipment, newArmy as makeArmy, sellEquipment, unequipEquipment } from './army.ts';
 /** 장비 칸은 3티어 이상·숙련(★)·장수만: 이 파일은 장비 자체를 재므로 병사를 모두 숙련으로 둔다. */
 const newArmy = (...a: Parameters<typeof makeArmy>) => { const x = makeArmy(...a); x.soldiers.forEach((s) => { s.star = true; }); return x; };
@@ -14,7 +14,7 @@ import { makeRoute } from './route.ts';
 test('50 equipment pieces across four tiers (the heroes own among them)', () => {
  assert.equal(EQUIPMENT_LIST.length,50);
  assert.deepEqual([1,2,3,4].map(t=>EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier===t).length),[9,13,16,12]);
- assert.deepEqual([-1,0,4,5,6,9].map(equipmentTierForRow),[2,2,2,3,4,4]);
+ assert.deepEqual([-1,0,4,5,6,9].map(equipmentTierForRow),[3,3,3,3,4,4]);
  for(const id of EQUIPMENT_LIST) assert.ok(EQUIPMENT[id].price>0&&EQUIPMENT[id].note.length>0);
 });
 test('a soldier wears one item and replacing it returns the old item to stock', () => {
@@ -184,3 +184,11 @@ test('promoted out of a gear class: the piece goes back to the stores, a piece t
  assert.equal(promote(b,'spearman',army),false); assert.equal(b.equipment,'chainShirt');
 });
 
+
+test('장비 보상: 초반에도 한 장비만 되풀이되지 않고, 이미 가진 것은 드물게 나온다', () => {
+  let k = 7; const rand = () => (k = (k * 16807) % 2147483647) / 2147483647;
+  const ok = (id: keyof typeof EQUIPMENT) => [undefined, 'melee', 'shield'].includes(gearFit(id));
+  const count = (have?: (id: string) => boolean) => { const n: Record<string, number> = {}; for (let i = 0; i < 2000; i++) { const id = drawEquipment(rand, 3, ok, have); n[id] = (n[id] ?? 0) + 1; } return n; };
+  const fresh = count(); assert.ok(Object.keys(fresh).length >= 3 && Object.values(fresh).every((n) => n < 900));
+  assert.ok((count((id) => id === 'spikedShield').spikedShield ?? 0) < 300);
+});
