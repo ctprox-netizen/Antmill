@@ -57,6 +57,14 @@ export async function restoreFromFile(store: Storage, core: string[], runBroken:
   if (runBroken && got.data['isles-run'] && got.data['isles-run'] !== store.getItem('isles-run')) { store.setItem('isles-run', got.data['isles-run']); return 'run'; }
   return null;
 }
+/** The save the 개편 시험판 left, when this storage has no progress and no run of its own; else nothing. */
+export function trialData(store: Storage, text: string | null, core: string[]): Record<string, string> | null {
+  const marks = [...core, 'isles-run'];
+  if (!text || marks.some((k) => store.getItem(k) !== null)) return null;
+  const got = unpackSave(text);
+  return typeof got === 'string' || !marks.some((k) => k in got.data) ? null : got.data;
+}
+export async function trialSave(): Promise<string | null> { if (!tauri) return null; try { return await call<string | null>('trial_save_get'); } catch { return null; } }
 const stamp = (d = new Date()) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
 /** 저장 내보내기: a download on the web; in the Windows app a file in the save folder, which is then opened. Returns where it went. */
 export async function exportSave(store: Storage, version: string): Promise<string> {

@@ -48,7 +48,7 @@ import { Sound, type UiSound, type VolumeKey } from './sound.ts';
 import { HIT_GLOW } from './figure.ts';
 import { addFeatures } from './features.ts';
 import { LANGS, lang, setLang, initI18n } from './i18n.ts';
-import { hasSaveFile, mirrorNow, mirrorSoon, restoreFromFile, exportSave, exportBugFile, unpackSave, applySave, openSaveFolder, ago } from './saveFile.ts';
+import { hasSaveFile, mirrorNow, mirrorSoon, restoreFromFile, exportSave, exportBugFile, unpackSave, applySave, openSaveFolder, trialSave, trialData, ago } from './saveFile.ts';
 import { FOE_UNLOCK, foeBossKills, foeSlots, forgetFoeBosses, noteFoeBoss, openPeoples, unlockedFoes, poolStage, notePool, opensAt, relicOpen, doctrineOpen, RELIC_OPEN_AT, DOCTRINE_OPEN_AT } from './unlocks.ts';
 import { playStory } from './story.ts';
 import { escapeHost, escapeIsland, escapeMap, escapeMapHint, escapeRoute, type EscapeBattle } from './escapeTutorial.ts';
@@ -79,6 +79,9 @@ if (hasSaveFile) void (async () => {
   load(localStorage);
   const r = await restoreFromFile(localStorage, PERM_CORE, loadReport.problem === 'corrupt');
   if (r) { sessionStorage.setItem('isles-restored', r); location.reload(); return; }
+  // the 개편 시험판's save, taken only when this game has none of its own
+  const trial = trialData(localStorage, await trialSave(), PERM_CORE);
+  if (trial) { applySave(localStorage, trial, []); await mirrorNow(localStorage, __VERSION__); location.reload(); return; }
   void mirrorNow(localStorage, __VERSION__);
 })();
 
@@ -1176,19 +1179,17 @@ async function appUpdate(manual = false) {
   try {
     if (manual) updateStatus.textContent = '최신 버전을 확인하고 있습니다…';
     type Release = { tag_name: string; assets: { name: string; browser_download_url: string }[] };
-    // 개편 시험판: only its own releases (next-v…, published as pre-releases, so the 기존판's 'latest' never sees them)
-    const r = await fetch('https://api.github.com/repos/ctprox-netizen/Antmill/releases?per_page=30', { cache: 'no-store' }).catch(() => null);
+    const r = await fetch('https://api.github.com/repos/ctprox-netizen/Antmill/releases/latest', { cache: 'no-store' }).catch(() => null);
     if (!r?.ok) throw new Error(r?.status === 403 ? 'GitHub 확인 횟수 초과. 잠시 후 다시 시도하세요.' : `GitHub 응답 오류 (${r?.status ?? '연결 실패'})`);
-    const rel = (await r.json() as Release[]).find((x) => x.tag_name.startsWith('next-v'));
-    if (!rel) { if (manual) updateStatusText(`현재 최신 버전입니다. (v${__VERSION__})`); return; }
-    const v = rel.tag_name.replace(/^next-v/, '');
+    const rel = await r.json() as Release;
+    const v = rel.tag_name.replace(/^app-v/, '');
     if (!newer(v, __VERSION__)) {
       if (manual) updateStatusText(`현재 최신 버전입니다. (v${__VERSION__})`);
       return;
     }
     const { invoke } = await import('@tauri-apps/api/core');
     const portable = await invoke<boolean>('is_portable'); // the single exe replaces itself, the installed game reinstalls
-    const setup = rel.assets.find(a => (portable ? a.name === 'Isles_next_portable.exe' : a.name.endsWith('-setup.exe')));
+    const setup = rel.assets.find(a => (portable ? a.name === 'Isles_portable.exe' : a.name.endsWith('-setup.exe')));
     if (!setup) throw new Error('새 버전 실행 파일을 찾지 못했습니다.');
     updateStatus.textContent = `새 버전 v${v} 다운로드 중… 완료되면 게임이 다시 열립니다.`;
     await invoke('install_update', { url: setup.browser_download_url });
@@ -7204,4 +7205,3 @@ function frame(now: number) {
 requestAnimationFrame(frame);
 // A first visit goes straight into the short tutorial battle; it can be left at any time
 if (firstVisit()) welcome(); else showTitle();
-

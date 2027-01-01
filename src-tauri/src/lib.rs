@@ -9,7 +9,7 @@ const RELEASES: &str = "https://github.com/ctprox-netizen/Antmill/releases/downl
 fn install_update(app: tauri::AppHandle, url: String) -> Result<(), String> {
     let portable = is_portable();
     let valid_asset = if portable {
-        url.ends_with("/Isles_next_portable.exe")
+        url.ends_with("/Isles_portable.exe")
     } else {
         url.ends_with("-setup.exe")
     };
@@ -81,7 +81,7 @@ fn save_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
         .document_dir()
         .or_else(|_| app.path().app_data_dir())
         .map_err(|e| e.to_string())?;
-    let dir = base.join("ISLES_next"); // 개편 시험판: its own folder, never the 기존판's saves
+    let dir = base.join("ISLES");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
 }
@@ -119,6 +119,23 @@ fn save_get(app: tauri::AppHandle, name: String) -> Result<Option<String>, Strin
     }
     let dir = save_dir(&app)?;
     for path in [dir.join(&name), dir.join(format!("{name}.bak"))] {
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            if !text.trim().is_empty() {
+                return Ok(Some(text));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// The save the 개편 시험판 left in its own folder (Documents\\ISLES_next), only ever read.
+#[tauri::command]
+fn trial_save_get(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let dir = match save_dir(&app)?.parent() {
+        Some(base) => base.join("ISLES_next"),
+        None => return Ok(None),
+    };
+    for path in [dir.join("save.json"), dir.join("save.json.bak")] {
         if let Ok(text) = std::fs::read_to_string(&path) {
             if !text.trim().is_empty() {
                 return Ok(Some(text));
@@ -166,7 +183,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![install_update, is_portable, save_put, save_get, open_save_folder])
+        .invoke_handler(tauri::generate_handler![install_update, is_portable, save_put, save_get, trial_save_get, open_save_folder])
         .run(tauri::generate_context!())
         .expect("error while running the game");
 }

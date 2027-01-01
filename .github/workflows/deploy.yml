@@ -1,8 +1,7 @@
 name: Deploy
 
+# 웹판은 더 내지 않는다(2027-01-01). The page stays as it last was; nothing here runs on a push.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
