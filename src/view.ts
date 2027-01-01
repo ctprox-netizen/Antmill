@@ -3098,7 +3098,7 @@ diffuseColor *= texture2D(map, wuv);
           break;
         }
         if (v && e.word === '쳐냄!') { v.fig.staffBlock(); this.burst(v.root.position.clone().add(new THREE.Vector3(Math.sin(v.root.rotation.y) * 0.4, 0.95, Math.cos(v.root.rotation.y) * 0.4)), '#e8d8b0', 8, 2.2, null, 0.05, 0.35, v.y); }
-        const must = e.word === '저지!' || e.word === '응수!' || e.word === '대열 붕괴!' || e.word === '지휘관 전사!'; // 돌격 저지: always told, however busy the fight (the crowd of numbers once hid it)
+        const must = e.word === '저지!' || e.word === '응수!' || e.word === '배후 공격!' || e.word === '지휘관 전사!'; // 돌격 저지: always told, however busy the fight (the crowd of numbers once hid it)
         if (!v || (this.pops.length > 12 && !must)) break;
         if (must && this.pops.length > 12) { const old = this.pops.find((p) => !p.hi); if (old) { old.el.remove(); old.t = 99; } }
         const k = `${e.id}${e.word}`, last = this.called.get(k) ?? -9;

@@ -594,8 +594,8 @@ export const BATTLE = {
   horseAccel: 0.9, horseBrake: 2.2, // how fast it picks up pace again, and reins in
   horseAlly: { turnRadius: 0.8, minTurn: 2.4, minPace: 0.18, brake: 4.5 }, // the army's own riders: a tighter circle, a quicker rein-in for a sharp turn
   horseSettle: 0.5, // within this of where it is going it may simply step there (no circling round the very spot)
-  // 대열 붕괴: a foe held from the front and struck from behind reels, with those of its rank in the fight beside it; once per foe in this many seconds
-  routStun: 2.5, routReach: 2.4, routMax: 6, routEvery: 5, routTake: 2, routHorse: 1.6,
+  // 배후 공격: a foe held from the front and struck from behind reels, it alone; once per foe in this many seconds
+  routStun: 2.5, routEvery: 5, routTake: 2,
   leadEscort: 3, leadStun: 3, leadReach: 6, // 지휘관: its fall leaves the men it led standing where they are this long, this near it
   arcNoticeEach: 8, arcNoticeGap: 1.5, // 측면!/후방!: once per foe in this many seconds, and no two calls closer than this on the whole field
   braceShove: 1.8, // how far a stopped rider is thrown back off the spear

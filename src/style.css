@@ -7666,6 +7666,7 @@ img { -webkit-user-drag:none; user-select:none; }
 #end .gain .equipment-icon { display: block; background-position: center; background-size: 84% 84%, cover; background-repeat: no-repeat; }
 #end .gain small { font-size: 11px; font-weight: 800; line-height: 1.15; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 #end .gain i { position: absolute; top: 3px; right: 3px; min-width: 18px; padding: 0 4px; border-radius: 9px; font: 900 11px/18px var(--font); font-style: normal; text-align: center; color: #3a220a; background: #f2c766; box-shadow: 0 1px 2px #0008; }
+#end .gain:not(.gear) img { background: radial-gradient(circle at 50% 42%, #c9b184, #7d6542 85%); } /* a dark coat must still stand out */
 #end .gain.promo { border-color: #7fc06a; } #end .gain.promo i { background: #9be07a; }
 #end .gain.star { border-color: #f2c766; }
 #end .gain.gear.tier-2 { border-color: #6fa0d8; } #end .gain.gear.tier-3 { border-color: #b77fe0; } #end .gain.gear.tier-4 { border-color: #ffcf5a; }
@@ -7674,7 +7675,8 @@ img { -webkit-user-drag:none; user-select:none; }
 #end .gain.fallen { border-color: #b0453a; } #end .gain.fallen img { filter: grayscale(.85) brightness(.8); } #end .gain.fallen i { background: #c9544a; color: #fff; }
 #end .gain.hurt { border-color: #d07a4a; } #end .gain.hurt i { background: #e08a5a; color: #fff; }
 #end .gain.healed { border-color: #7fc06a; } #end .gain.healed i { background: #9be07a; }
-#end .gain-name { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); z-index: 5; padding: 3px 8px; border-radius: 6px; white-space: nowrap; font-size: 12px; font-weight: 800; color: #fff4d6; background: #1d140bee; border: 1px solid #c9a15e; box-shadow: 0 2px 6px #0009; pointer-events: none; }
+#end .gain-name { position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); z-index: 5; padding: 3px 8px; border-radius: 6px; white-space: nowrap; font-size: 12px; font-weight: 800; color: #fff4d6; background: #1d140bee; border: 1px solid #c9a15e; box-shadow: 0 2px 6px #0009; pointer-events: none; }
+#end .gains:has(.gain-name) { margin-bottom: 34px; }
 @keyframes gain-in { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (max-height: 480px) { #end .gain { width: 60px; } #end .gain img, #end .gain .equipment-icon { width: 40px; height: 40px; } }
 /* 부대 편성: the relics the army carries, below the gear shelf */
@@ -9392,6 +9394,9 @@ body.show-info-on #village .hire-board .hire-cell:not(.empty):not(.sold) .hire-t
 #village.elite-spoils .spoil-ico small { font-size: 10.5px; font-weight: 700; color: #d9b874; }
 #village.elite-spoils .spoil-ico.doc small { color: #f08a72; }
 #village.elite-spoils .spoil-ico.best small { color: #f0d060; }
+/* a doctrine new to the run, or one it has, awakened */
+#village.elite-spoils .spoil-ico .doc-how { margin-top: -16px; z-index: 1; padding: 1px 10px; border-radius: 11px; font: 800 14px/20px var(--font); white-space: nowrap; background: #1f4f8e; color: #e6f1ff; border: 1px solid #6aa8ff; box-shadow: 0 1px 4px #000a; }
+#village.elite-spoils .spoil-ico.wake .doc-how { background: linear-gradient(#f7d874, #c98f27); color: #2e1a04; border-color: #ffeaa6; }
 #village.elite-spoils .spoil-ico:hover { transform: translateY(-2px); }
 #village.elite-spoils .spoil-ico.picked { transform: translateY(-4px); }
 #village.elite-spoils .spoil-ico.picked .art { border-color: #f6d77a; box-shadow: inset 0 0 12px #000a, 0 0 0 4px #f6d77a, 0 0 18px #f6d77a99; }
@@ -9919,7 +9924,10 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 #village.elite-spoils .spoils-way + .spoils-way { border-left: 1px solid #8d6a3c88; }
 #village.elite-spoils .spoils-way h3 { margin: 0 0 4px; font-size: 14px; color: #e8c98a; }
 #village.elite-spoils .spoils-way > div { display: flex; align-items: flex-start; }
-#village.elite-spoils .spoil-ico .art img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
+#village.elite-spoils .spoil-ico.grant .art { overflow: hidden; }
+#village.elite-spoils .spoil-ico.grant .art img { width: 76%; height: 76%; }
+#village.elite-spoils .spoil-ico:not(.grant) .art img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
+@media (min-width: 1200px) and (min-height: 700px) { .game-confirm-dialog.legend-pick-dialog:has(.grant-ways) { width: 880px; max-width: 94vw; } .legend-pick-dialog:has(.grant-ways) .legend-picks { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .legend-pick-dialog:has(.grant-ways) .legend-pick b { font-size: 16px; } .legend-pick-dialog:has(.grant-ways) .legend-pick small { font-size: 14px; } }
 .legend-pick-dialog .grant-ways { max-height: none; border-top: 1px solid #8d6a3c88; padding-top: 10px; }
 .legend-pick-dialog .grant-ways:empty { display: none; }
 @media (max-height: 500px) {
@@ -10057,7 +10065,8 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 .doc-tip header em { margin-left: auto; font-style: normal; font-weight: 800; white-space: nowrap; }
 #relic-tip .doc-tip .tip-steps { margin: 0; gap: 4px; font-size: 13px; }
 .doc-tip .tip-steps li { display: grid; grid-template-columns: 36px 1fr; gap: 6px; opacity: .62; }
-.doc-tip .tip-steps li.on { opacity: 1; }
+.doc-tip .tip-steps li.on, .doc-tip .tip-steps li.opens { opacity: 1; }
+.doc-tip .tip-steps li.opens small { background: #d9a53a; color: #2e1a04; border-color: #ffeaa6; font-weight: 800; font-size: 12px; white-space: nowrap; }
 .doc-tip .tip-steps em { text-align: right; }
 .doc-tip .tip-steps span { text-wrap: pretty; word-break: keep-all; }
 .doc-tip .tip-steps small { margin-left: 6px; padding: 0 5px; border: 1px solid #a98b5a; border-radius: 8px; font-size: 10.5px; }
@@ -10120,3 +10129,9 @@ body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
   [data-ui] #village.ev-book .evb-cards:has(> :nth-child(4)) .evb-card { grid-template-columns: calc(var(--ch) * .67) minmax(0, 1fr) !important; padding: 0 calc(var(--ch) * .3) 0 calc(var(--ch) * .18) !important; gap: calc(var(--ch) * .17) !important; }
   [data-ui] #village.ev-book .evb-cards:has(> :nth-child(4)) .evb-ic { width: calc(var(--ch) * .67) !important; height: calc(var(--ch) * .67) !important; }
 }
+
+/* 편성 카드: how near the next 승급, under the tier */
+.slot .slot-xp { position: absolute; left: 7%; right: 7%; bottom: 3px; height: 6px; border-radius: 3px; background: #0b0603; box-shadow: 0 0 0 1px #a98b5a99; overflow: hidden; }
+.slot .slot-xp u { display: block; height: 100%; background: linear-gradient(#ffe48a, #e0a32c); text-decoration: none; }
+.slot .slot-xp.full { box-shadow: 0 0 0 1px #ffe08a, 0 0 6px #ffcf4a99; }
+.slot.has-xp .face i { padding-bottom: 10px; }

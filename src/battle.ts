@@ -18,7 +18,7 @@ export interface Hut { x: number; z: number; tile: Tile; hp: number; max: number
 
 export interface Unit {
   ranks?: Ranks; // 진형: the body it was ordered with
-  brokeAt?: number; openTill?: number; // 대열 붕괴: last broken, and how long it stands open
+  brokeAt?: number; openTill?: number; // 배후 공격: last broken, and how long it stands open
   mauledAt?: number; // 족장의 철퇴: last stunned by it
   spared?: boolean; stride?: { x: number; z: number; t: number; until: number; way?: 'near' | 'far' }; struck?: { id: number; t: number }[]; // 구호; 강습·교대; 집중
   docSt?: DocState; // 교리: what its doctrines remember of this fight
@@ -5214,7 +5214,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (hunter?.preys?.(o.kind)) dmg *= hunter.preyMul ?? 1;
   }
   if (by.raider && !by.raidStruck && !plain && !ranged && UNITS[o.kind].ranged && o.side !== by.side) { dmg *= TACTICS.raidHit; by.raidStruck = true; } // 기습: his first blow on what he came for
-  if (!plain && (o.openTill ?? 0) > b.t) dmg *= BATTLE.routTake; // 대열 붕괴: caught out of its guard
+  if (!plain && (o.openTill ?? 0) > b.t) dmg *= BATTLE.routTake; // 배후 공격: caught out of its guard
   let kept = 0, spared = 0, warden: Unit | undefined; // 방패 체력: what the shield alone took off this blow; what a friend's planted shield did
   const pierce0 = has(by, 'bodkin') || by.bare ? 1 : Math.max(Math.min(1, ((!ranged ? bt.meleePierce ?? bt.pierce : bt.pierce) ?? 0) + (by.gearPierce ?? 0)), has(by, 'armorSplit') ? 0.4 : 0);
   const bf = by.docFx, aimed = by.docSt?.main === o.id;
@@ -5377,7 +5377,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (ranged && by.ammo === undefined && relU(b, by, 'khanBow') && b.rand() < 0.2) o.slowUntil = b.t + 1; // 칸의 뿔활
   }
   b.events.push({ type: 'hit', id: o.id, by: by.id, dmg, ranged });
-  if (!plain && !ranged && arc === 'rear' && o.hp > 0 && by.side === 'ally' && !b.even) breakRank(b, o, by);
+  if (!plain && !ranged && arc === 'rear' && o.hp > 0 && by.side === 'ally' && !b.even) backstab(b, o, by);
   if (kept > 0 && o.hp > 0) wearShield(b, o, kept, by, ranged);
   if (warden && by.side !== o.side) wearShield(b, warden, spared, by, ranged);
   if (!plain && !ranged && o.docFx && o.docSt && o.hp > 0 && o.side !== by.side) { // 교리: what being struck up close brings on
@@ -5448,15 +5448,12 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
 }
 
-/** 대열 붕괴: a foe busy with one of ours to its front and struck from behind reels, and the nearest of its rank in the fight with it. */
-function breakRank(b: Battle, o: Unit, by: Unit) {
-  const held = (x: Unit) => !!x.engagedFoe && alive(x.engagedFoe) && x.engagedFoe !== by;
-  const ready = (x: Unit) => x.side === 'enemy' && alive(x) && !x.gen && x.rising <= 0 && (x.brokeAt ?? -99) + BATTLE.routEvery <= b.t;
-  if (!ready(o) || !held(o)) return;
-  const horse = UNITS[by.kind].mounted ? BATTLE.routHorse : 1; // riders in the back of a line scatter more of it
-  const rank = b.units.filter((x) => x !== o && ready(x) && held(x) && d2(x, o) <= BATTLE.routReach * horse).sort((p, q) => d2(p, o) - d2(q, o)).slice(0, Math.round(BATTLE.routMax * horse) - 1);
-  for (const x of [o, ...rank]) { x.brokeAt = b.t; x.stun = Math.max(x.stun, BATTLE.routStun); x.openTill = b.t + BATTLE.routStun; }
-  b.events.push({ type: 'counter', id: o.id, word: '대열 붕괴!' });
+/** 배후 공격: a foe busy with one of ours to its front and struck from behind reels, it alone. */
+function backstab(b: Battle, o: Unit, by: Unit) {
+  if (o.side !== 'enemy' || !alive(o) || o.gen || o.rising > 0 || (o.brokeAt ?? -99) + BATTLE.routEvery > b.t) return;
+  if (!o.engagedFoe || !alive(o.engagedFoe) || o.engagedFoe === by) return;
+  o.brokeAt = b.t; o.stun = Math.max(o.stun, BATTLE.routStun); o.openTill = b.t + BATTLE.routStun;
+  b.events.push({ type: 'counter', id: o.id, word: '배후 공격!' });
 }
 
 /** A fall: when a leader (or a banner, a horn) goes down its band breaks its march, and those near it that came with it lose their heads a moment

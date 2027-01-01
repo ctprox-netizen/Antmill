@@ -2290,14 +2290,14 @@ test('위임 never goes to the battle\'s work: with nobody to fight it stands, a
   }
 });
 
-test('대열 붕괴: a foe held in front and struck from behind reels with its rank; from the front, or a boss, it does not', () => {
+test('배후 공격: a foe held in front and struck from behind reels, it alone; from the front, or a boss, it does not', () => {
   const b = startBattle(makeIsland(3, 'openfield'), start('coast', 1, 3), 3), c = b.units[0];
   const put = (side: 'ally' | 'enemy', kind: UnitKind, dx: number, dz: number) => { const u = structuredClone({ ...c, tile: undefined, foe: null, target: null, perks: undefined, hb: undefined, hk: undefined }) as unknown as Unit; Object.assign(u, { id: b.nextId++, side, kind, hero: false, armyId: 1, hp: 500, maxHp: 500, x: c.x + dx, z: c.z + dz, tile: c.tile, facing: 0, stun: 0, rising: 0, shieldMax: undefined }); b.units.push(u); return u; };
-  const foe = put('enemy', 'banditRaider', 0, 0), mate = put('enemy', 'banditRaider', 0.8, 0), idle = put('enemy', 'banditRaider', -0.8, 0), front = put('ally', 'swordsman', 0, 0.8), back = put('ally', 'axeman', 0, -0.8);
+  const foe = put('enemy', 'banditRaider', 0, 0), mate = put('enemy', 'banditRaider', 0.8, 0), front = put('ally', 'swordsman', 0, 0.8), back = put('ally', 'axeman', 0, -0.8);
   foe.engagedFoe = mate.engagedFoe = front;
   hurt(b, foe, 10, front, false); assert.equal(foe.stun, 0, 'a blow in the face breaks nothing');
   hurt(b, foe, 10, back, false);
-  assert.ok(foe.stun >= BATTLE.routStun && mate.stun >= BATTLE.routStun, 'it and the man fighting beside it'); assert.equal(idle.stun, 0, 'one not in the fight stands firm');
+  assert.ok(foe.stun >= BATTLE.routStun); assert.equal(mate.stun, 0, 'not the man fighting beside it');
   foe.stun = 0; hurt(b, foe, 10, back, false); assert.equal(foe.stun, 0, 'not again at once');
 });
 test('지휘관 전사: the men near a fallen leader stand lost a moment', () => {

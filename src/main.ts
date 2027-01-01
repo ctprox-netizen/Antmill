@@ -256,7 +256,23 @@ function inkReveal() {
     setTimeout(() => { if (ink.className === 'reveal') ink.className = ''; }, 1400);
   }, 120);
 }
+/** The pictures the style sheet gives a window, loaded before it first opens (else its frames and icons blink in one by one). Held, so they stay ready. */
+const warmed = new Map<string, HTMLImageElement[]>();
+function warmArt(key: '#end' | '#village') {
+  let pics = warmed.get(key);
+  if (!pics) {
+    const urls = new Set<string>();
+    const walk = (rules: CSSRuleList, base: string) => { for (const r of rules) {
+      if (r instanceof CSSStyleRule) { if (r.selectorText.includes(key)) for (const m of r.style.cssText.matchAll(/url\("?([^")]+)"?\)/g)) if (!m[1].startsWith('data:')) urls.add(new URL(m[1], base).href); }
+      else if (r instanceof CSSGroupingRule) walk(r.cssRules, base);
+    } };
+    for (const sheet of document.styleSheets) try { walk(sheet.cssRules, sheet.href ?? document.baseURI); } catch { /* another site's sheet */ }
+    warmed.set(key, pics = [...urls].map((src) => Object.assign(new Image(), { src })));
+  }
+  for (const im of pics) void im.decode().catch(() => {});
+}
 function show(id: (typeof SCREENS)[number]) {
+  if (id === 'hud' || id === 'end') warmArt('#end'); else if (id === 'map') warmArt('#village');
   if (id !== 'hud') document.querySelector('.doc-burst')?.remove();
   runScreen = id;
   if (id === 'map' || id === 'village' || id === 'setup' || id === 'begin') setTimeout(() => { tipsFromArmy(); flushTips(); }, 0);
@@ -2086,19 +2102,15 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   if (h) {
     const m = army ? armyMerit(army, h) : meritOf(h), hi = h.history;
     const goal = m < 2 ? `다음 단계: 출전 ${hi?.battles ?? 0}/${MERIT.battles[m]} 또는 처치 ${meritKills(h)}/${MERIT.kills[m]}` : '공훈 최고 단계';
-    const share = m < 2 ? Math.max((hi?.battles ?? 0) / MERIT.battles[m], meritKills(h) / MERIT.kills[m]) : 1;
     model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' }, el('span', {}, `공훈 ${m}단계`), el('span', {}, goal)),
-      el('div', { className: 'xp' }, el('i', { style: `width:${Math.min(100, share * 100)}%` }))));
+      el('div', { className: 'xp' }, el('i', { style: `width:${meritShare(h) * 100}%` }))));
   } else if (one) {
-    // a soldier with two ways up (one ending at tier 3 for 70, one going on for 100) fills to the dearer one; the cheaper shows as a tick
-    const mastery = finalKind(one.kind), costs = mastery ? [nextXp(one)] : [...new Set((PROMOTIONS[one.kind] ?? []).map((to) => costOf(one, to)))].sort((a, b) => a - b);
-    const need = mastery ? nextXp(one) : costs.at(-1) ?? 0, done = need === 0;
+    const { mastery, costs, need, done, share } = xpOf(one);
     const label = mastery ? (done ? '숙련 완료' : '숙련') : (done ? '최종 승급 완료' : '승급');
-    const progress = done ? 100 : Math.min(100, one.xp / Math.max(1, need) * 100);
     const ticks = done ? [] : costs.slice(0, -1).map((c) => el('b', { className: 'xp-tick', title: `${c} XP: 승급 가능`, style: `left:${c / need * 100}%` }));
     model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' },
       el('span', {}, label), el('span', {}, done ? (mastery ? '완료' : `누적 ${one.xp} XP`) : `${one.xp} / ${need} XP`)),
-      el('div', { className: 'xp' }, el('i', { style: `width:${progress}%` }), ...ticks)));
+      el('div', { className: 'xp' }, el('i', { style: `width:${share * 100}%` }), ...ticks)));
   }
   const label = h ? h.name : one?.name ? soldierLabel(one) : st.name;
   const historyButton = el('button', { type: 'button', className: 'unit-history-open', onclick: () => {
@@ -3307,7 +3319,7 @@ function grantDialog(list: Soldier[], done: (s: Soldier, to: UnitKind) => void, 
     return b;
   });
   overlay.append(el('section', { className: 'game-confirm-dialog legend-pick-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '특별 승급' },
-    el('h2', {}, '특별 승급'), el('div', { className: 'legend-picks' }, ...cards), ways,
+    el('h2', {}, '승급할 병사를 고르세요'), el('div', { className: 'legend-picks' }, ...cards), ways,
     el('div', { className: 'game-confirm-actions' }, el('button', { type: 'button', className: 'game-confirm-cancel', onclick: () => { overlay.remove(); cancel(); } }, '돌아가기'), go)));
   document.body.append(overlay);
 }
@@ -3888,9 +3900,21 @@ function showTip(from: HTMLElement, body: () => (Node | string)[]) {
   }
 }
 /** A boss's spoils as pictures alone: the name and kind under each, what it does in a card on a hover or a tap. */
+/** How far a soldier is to the next step. Two ways up (one ending at tier 3, one going on) fill to the dearer; the cheaper is a tick. */
+function xpOf(s: Soldier) {
+  const mastery = finalKind(s.kind), costs = mastery ? [nextXp(s)] : [...new Set((PROMOTIONS[s.kind] ?? []).map((to) => costOf(s, to)))].sort((a, b) => a - b);
+  const need = costs.at(-1) ?? 0, done = need === 0;
+  return { mastery, costs, need, done, share: done ? 1 : Math.min(1, s.xp / need) };
+}
+function meritShare(h: Hero) {
+  const m = army ? armyMerit(army, h) : meritOf(h);
+  return m < 2 ? Math.min(1, Math.max((h.history?.battles ?? 0) / MERIT.battles[m], meritKills(h) / MERIT.kills[m])) : 1;
+}
+/** The same bar under the tier on its card in 편성. */
+const slotXp = (card: HTMLElement, share: number) => { card.classList.add('has-xp'); card.querySelector('.face')!.append(el('span', { className: `slot-xp${share >= 1 ? ' full' : ''}`, ariaHidden: 'true' }, el('u', { style: `width:${share * 100}%` }))); };
 function spoilIcon(art: string, name: string, tag: Node | string, cls: string, body: () => (Node | string)[]) {
   const a = el('div', { className: 'art' }); a.innerHTML = art;
-  const b = el('button', { className: `spoil-ico ${cls}`, type: 'button', ariaLabel: name }, a, el('b', {}, name), ...(tag ? [el('small', {}, tag)] : []));
+  const b = el('button', { className: `spoil-ico ${cls}`, type: 'button', ariaLabel: name }, a, ...(/\b(fresh|wake|grant)\b/.test(cls) ? [el('i', { className: 'doc-how' }, /\bwake\b/.test(cls) ? '각성' : /\bfresh\b/.test(cls) ? '새 교리' : '병사 고르기')] : []), el('b', {}, name), ...(tag ? [el('small', {}, tag)] : []));
   hoverTip(b, body); b.addEventListener('click', () => showTip(b, body));
   return b;
 }
@@ -3910,11 +3934,12 @@ function stepGrew(was: string, now: string) {
 /** A doctrine in a hover: its name, who it counts and how many go out now, and the three steps, the ones it lights bright. */
 function doctrineTipBody(d: DoctrineId, preview: boolean) {
   const D = DOCTRINES[d], at = stepsAt(d), r = doctrinePreview(army, d), fresh = docIsNew(army, d);
-  const tier = preview ? r.after : r.before, awake = awakened(d) || (preview && !fresh);
+  const wake = preview && !fresh && !awakened(d); // what taking it does: its third step opens
+  const tier = preview ? r.after : r.before, awake = awakened(d) || wake;
   return [el('div', { className: 'doc-tip' },
     el('header', {}, el('b', {}, D.name), el('small', {}, D.who), el('em', {}, `${r.n}명`)),
-    el('ol', { className: 'tip-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : '' },
-      el('em', {}, `${at[i]}명`), el('span', {}, i === 1 ? stepGrew(D.steps[0][0], line) : line, ...(i === 2 && !awake ? [el('small', {}, '각성')] : []))))),
+    el('ol', { className: 'tip-steps' }, ...D.steps.map(([line], i) => el('li', { className: `${i < tier ? 'on' : ''}${i === 2 && wake ? ' opens' : ''}` },
+      el('em', {}, `${at[i]}명`), el('span', {}, i === 1 ? stepGrew(D.steps[0][0], line) : line, ...(i === 2 && !awake ? [el('small', {}, '각성')] : i === 2 && wake ? [el('small', {}, '각성으로 열림')] : []))))),
     ...(preview && fresh ? [el('p', { className: 'doc-instead' }, `✕ ${DOCTRINES[opposite(d)].name}`)] : []))];
 }
 const tipped = <T extends HTMLElement>(e: T, body: () => (Node | string)[]): T => { hoverTip(e, body); return e; };
@@ -4104,12 +4129,15 @@ function showSpoils() {
   // 보스의 세 갈래 (0.324.0): the army's way of war, one soldier, or what the boss leaves
   const face = (k: UnitKind) => `<img src="${portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0)}" alt="">`;
   const picks: { group: string; card: HTMLElement; take: () => void }[] = docs.map((d) => ({ group: '교리',
-    card: spoilIcon(DOCTRINE_ART[d], DOCTRINES[d].name, stepDots(doctrinePreview(army, d).after), `doc${d === recommended ? ' best' : ''}`, () => doctrineTipBody(d, true)),
+    card: spoilIcon(DOCTRINE_ART[d], DOCTRINES[d].name, stepDots(doctrinePreview(army, d).after), `doc ${docIsNew(army, d) ? 'fresh' : 'wake'}${d === recommended ? ' best' : ''}`, () => doctrineTipBody(d, true)),
     take: () => { const added = docIsNew(army, d); takeDoctrine(army, d); over(added ? `교리 추가 「${DOCTRINES[d].name}」` : `교리 각성 「${DOCTRINES[d].name}」`); } }));
   if (gift?.grant) {
     const best = [...grantable(army)].sort((a, b) => (UNITS[b.kind].tier ?? 1) - (UNITS[a.kind].tier ?? 1) || (b.history?.kills ?? 0) - (a.history?.kills ?? 0));
-    picks.push({ group: '병사', card: spoilIcon(face(best[0].kind), '특별 승급', '', 'grant', () => [el('b', {}, '특별 승급'), el('p', {}, '병사 한 명 바로 승급')]),
-      take: () => grantDialog(best, (s, to) => { if (takeGrant(army, s, to)) { sfx.learned(); over(`${soldierLabel(s)} · ${UNITS[to].name}(으)로 특별 승급`); } }, () => showSpoils()) });
+    // nobody's face on it (it read as already settled on him): a click opens the choice of whom
+    const pickOne = () => grantDialog(best, (s, to) => { if (takeGrant(army, s, to)) { sfx.learned(); over(`${soldierLabel(s)} · ${UNITS[to].name}(으)로 특별 승급`); } }, () => showSpoils());
+    const card = spoilIcon(`<img src="${import.meta.env.BASE_URL}assets/ui/i-rank.webp" alt="">`, '특별 승급', '', 'grant', () => [el('b', {}, '특별 승급'), el('p', {}, '고른 병사 한 명 바로 승급')]);
+    card.addEventListener('click', () => { $('relic-tip').hidden = true; pickOne(); });
+    picks.push({ group: '병사', card, take: pickOne });
   }
   for (const r of offer) picks.push({ group: '보스', card: spoilIcon(RELIC_ART[r], RELICS[r].name, '', `t${RELICS[r].tier}`, () => spoilRelicTip(r, fit(r))), take: () => takeRelic(r) });
   if (gift?.men) {
@@ -4608,6 +4636,13 @@ const rosterDrag = new RosterDrag(document, (active, kind, value) => {
   }
   scheduleCursorUpdate();
 });
+/** A right click doubled on the spot: the card it moved is gone and its neighbour has slid in under the cursor, so the second one is not meant for him. */
+let lastRight = { t: -1e9, x: 0, y: 0 };
+function sameRight(e: MouseEvent) {
+  const again = e.timeStamp - lastRight.t < 350 && Math.hypot(e.clientX - lastRight.x, e.clientY - lastRight.y) < 12;
+  lastRight = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+  return again;
+}
 function unitDrag(card: HTMLElement, key: string) { rosterDrag.source(card,'unit',key); }
 /** What this changes in the army's doctrines, or nothing at all. */
 function docChange(s: Soldier | undefined, k: UnitKind, q?: number) { const t = previewChange(army, s, k, q, fieldCap()); return t.includes('변화 없음') ? '' : t; }
@@ -4801,14 +4836,14 @@ function renderSetup() {
     const c = el('div', { className: `slot${on ? ' on' : ''}`, role: 'button', tabIndex: 0, title: name, onclick: () => twice(on, pick, () => { back(); keep(); renderSetup(); }) },
       el('span', { className: 'face' }, el('img', { src: img, alt: '' }), el('i', {}, lv)), el('b', {}, name), ...marks);
     c.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick(); });
-    c.oncontextmenu = (e) => { e.preventDefault(); $('relic-tip').hidden = true; back(); keep(); renderSetup(); }; // 우클릭: 바로 대기로
+    c.oncontextmenu = (e) => { e.preventDefault(); if (sameRight(e)) return; $('relic-tip').hidden = true; back(); keep(); renderSetup(); }; // 우클릭: 바로 대기로
     return c;
   };
   // a hero is formed as a soldier: in this 부대 it has a card (its corner button sends it to camp), at camp a row in 대기
   const heroCard = (h: Hero) => card(portrait(h.kind, 0, 2.4, h.look), `공훈 ${armyMerit(army, h)}`, h.name, pickedHero === h.id,
     () => { picked = { hero: h }; renderSetup(); }, () => { h.squad = 0; picked = { hero: h }; },
     ...(commanderOf(army) === h ? [el('em', { className: 'cmd-mark', title: '총대장', innerHTML: icon('flag') })] : []), ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(h));
-  const heroCards = army.heroes.filter((h) => heroSquadOf(h) === squadTab).map((h) => { const c = heroCard(h); unitDrag(c, `h:${h.id}`); return c; }), heroIn = heroCards.length;
+  const heroCards = army.heroes.filter((h) => heroSquadOf(h) === squadTab).map((h) => { const c = heroCard(h); slotXp(c, meritShare(h)); unitDrag(c, `h:${h.id}`); return c; }), heroIn = heroCards.length;
   // 승급 가능한 병사를 부대 카드 맨 앞에 두고, 나머지는 기존 티어 순서를 유지한다.
   const mine = inSquad(squadTab).sort((a, c) =>
     Number(!!promotions(c).length) - Number(!!promotions(a).length) ||
@@ -4818,7 +4853,7 @@ function renderSetup() {
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
     ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x), ...legendMark(x)));
-  for (const [i, x] of mine.entries()) { hoverTip(soldierCards[i], () => ['대기로 이동', docPreview(x, x.kind, 0)]); gearDrop(soldierCards[i], x); unitDrag(soldierCards[i], `s:${x.id}`); }
+  for (const [i, x] of mine.entries()) { slotXp(soldierCards[i], xpOf(x).share); hoverTip(soldierCards[i], () => ['대기로 이동', docPreview(x, x.kind, 0)]); gearDrop(soldierCards[i], x); unitDrag(soldierCards[i], `s:${x.id}`); }
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
   // the 편성 cap counts soldiers only: a resting hero may always join, even with every soldier's place taken
@@ -4841,7 +4876,7 @@ function renderSetup() {
       el('span', { className: 'face' }, el('img', { src: img, alt: '' }), el('i', {}, lv)), el('b', {}, name), ...marks);
     c.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick(); });
     c.oncontextmenu = (e) => { // 우클릭: 바로 보고 있는 부대로
-      e.preventDefault(); if (!ok) { sfx.ui('error'); return; }
+      e.preventDefault(); if (sameRight(e)) return; if (!ok) { sfx.ui('error'); return; }
       $('relic-tip').hidden = true; join(); keep(); renderSetup(); if (practiceStage === 'roster') escapeRosterHint();
     };
     return c;
@@ -4849,7 +4884,7 @@ function renderSetup() {
   const restHeroes = army.heroes.filter((h) => heroSquadOf(h) === 0).map((h) => benchCard(portrait(h.kind, 0, 2.4, h.look), `공훈 ${armyMerit(army, h)}`, h.name, pickedHero === h.id,
     () => { picked = { hero: h }; renderSetup(); }, () => { h.squad = squadTab; picked = { hero: h }; }, true,
     ...(h.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(h)));
-  restHeroes.forEach((c, i) => { const h=army.heroes.filter((h)=>heroSquadOf(h)===0)[i]; unitDrag(c,`h:${h.id}`); });
+  restHeroes.forEach((c, i) => { const h=army.heroes.filter((h)=>heroSquadOf(h)===0)[i]; slotXp(c, meritShare(h)); unitDrag(c,`h:${h.id}`); });
   const waitingCards = [...bench].sort((a, c) =>
     Number(!!promotions(c).length) - Number(!!promotions(a).length) ||
     (UNITS[c.kind].tier ?? 0) - (UNITS[a.kind].tier ?? 0) || a.kind.localeCompare(c.kind) ||
@@ -4859,7 +4894,7 @@ function renderSetup() {
       ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
       ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x), ...legendMark(x));
     if (room) hoverTip(c, () => [`${squadTab}부대 배치`, docPreview(x, x.kind, squadTab)]);
-    gearDrop(c, x); unitDrag(c, `s:${x.id}`);
+    slotXp(c, xpOf(x).share); gearDrop(c, x); unitDrag(c, `s:${x.id}`);
     return c;
   });
   const items = [...restHeroes, ...waitingCards];
