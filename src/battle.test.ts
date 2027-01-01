@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { sample as samples } from './testScale.ts';
 import { DOCTRINE_TEST } from './doctrine.ts';
 DOCTRINE_TEST.off = true; // 교리는 기본으로 켜진다: 다른 수치를 재는 이 파일에서는 끈다 (교리는 doctrine.test.ts)
-import { linked, makeIsland, propAt, steps } from './island.ts';
+import { makeContinentalBattlefield, linked, makeIsland, propAt, steps } from './island.ts';
 import { drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, squadsOpen, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { BREAKER, foeBreak, foeBane, shieldMelee, RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { TACTICS, BREAKER, foeBreak, foeBane, shieldMelee, RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
@@ -2314,4 +2314,23 @@ test('방패 대응병: 첫 전투를 지나면 모든 세력이 데려온다', 
 test('원정의 적에게도 활은 방패 없는 보병, 석궁·투척은 중갑에 강하다 (쏠 때만)', () => {
   assert.ok(foeBane('pirateDeckhand', 'hunter', true) > 1 && foeBane('huscarl', 'arbalest', true) > 1);
   assert.equal(foeBane('skeleton', 'hunter', false), 1); assert.equal(foeBane('shieldSkel', 'hunter', true), 1); assert.equal(foeBane('axeman', 'hunter', true), 1);
+});
+
+test('기습: a raider goes round the front, touching nobody, to the shooter behind it and strikes him harder; the rest meet the front', () => {
+  const go = (raider: boolean) => {
+    const b = startBattle(makeContinentalBattlefield(23, 'openfield'), newArmy(1, ['swordsman', 'swordsman', 'swordsman', 'crossbow'], 23), 23); b.nextWave = Infinity;
+    for (const t of b.island.tiles.values()) Object.assign(t, { h: 0, ramp: -1, wall: false, tree: false, rock: false, mud: false });
+    const pos = (u: Unit, x: number, z: number) => Object.assign(u, { x, z, tile: tileAt(b, x, z)!, post: { x, z } });
+    b.units = b.units.filter((u) => u.side === 'ally' && !u.hero);
+    const bow = b.units.find((u) => u.kind === 'crossbow')!, line = b.units.filter((u) => u !== bow);
+    line.forEach((u, i) => { pos(u, 0, (i - 1) * 0.7); u.hp = u.maxHp = 1e6; u.stun = 1e9; }); pos(bow, 2.5, 0); bow.stun = 1e9; bow.hp = bow.maxHp = 1e6;
+    const foe = addUnitAt(b, 'enemy', 'banditRaider', -2.5, 0); foe.raider = raider; foe.hp = foe.maxHp = 1e6;
+    let near = 9;
+    for (let i = 0; i < 160 && !(bow.hp < bow.maxHp); i++) { step(b, 0.05); near = Math.min(near, ...line.map((u) => Math.hypot(u.x - foe.x, u.z - foe.z))); }
+    return { b, bow, line, foe, near };
+  };
+  const r = go(true), plain = go(false);
+  assert.ok(r.bow.hp < r.bow.maxHp && r.line.every((u) => u.hp === u.maxHp), 'round the front, to the bow'); assert.ok(r.near > BATTLE.unitRadius * 2, `kept clear of the front (${r.near})`); assert.equal(plain.bow.hp, plain.bow.maxHp);
+  const blow = (raider: boolean) => { const { b, bow, foe } = r; foe.raider = raider; bow.hp = bow.maxHp; hurt(b, bow, 40, foe, false); return bow.maxHp - bow.hp; };
+  assert.ok(Math.abs(blow(true) / blow(false) - TACTICS.raidHit) < 0.05);
 });

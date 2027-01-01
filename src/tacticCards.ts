@@ -9,7 +9,7 @@ export interface TacticBriefing {
 const special: Record<Tactic, TacticCard> = {
   pincer: { icon: '⇆', title: '협공', detail: '두 곳에서 동시에 진격' },
   cleave: { icon: '✦', title: '난타', detail: '밀집한 병사를 한 번에 공격' },
-  raid: { icon: '➶', title: '기습', detail: '빠른 적이 사수를 노림' },
+  raid: { icon: '➶', title: '기습', detail: '옆으로 돌아 사수를 노림' },
 };
 const modes: Record<BattleMode, TacticCard> = {
   breach: { icon: '⚑', title: '진지 방어', detail: '깃발 주위 진지를 지킴' },

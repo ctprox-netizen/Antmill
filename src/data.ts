@@ -1457,7 +1457,7 @@ export const TACTICS = {
   from: 4, twoFrom: 7, none: 0.35, two: 0.2, // from which island; from which two at once; chance of none; chance of a second
   pincerGap: 8, // 협공: seconds between the two waves of a pair (3 let a second full wave land before the first was even met)
   cleaveShare: 0.3, cleaveReach: 1.1, cleaveMax: 3, cleaveDmg: 0.6, // 휩쓸기: share of a wave's fighters, how far beside the target, how many, how hard
-  raidShare: 0.25, raidSpeed: 1.25, // 기습: share of a wave's fighters, how much faster they run
+  raidShare: 0.25, raidSpeed: 1.25, raidHit: 1.5, raidLook: 14, raidRoom: [1.9, 1.4, 1], // 기습: share of a wave's fighters, how much faster they run, how much harder they strike a shooter, from how far they plan the way round, how wide of our fighters (the widest that goes)
 };
 
 /** 유지 명령 따라와: how far from the hero its followers stand at most, how near a foe must be to be fought, how far they may stray for it. */
