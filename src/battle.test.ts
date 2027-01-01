@@ -1609,7 +1609,7 @@ test('AUDIT: chapter-one heroes and full troop roster, deterministic duel sample
 
 
 test('궁수 계열의 기본 화력과 고지대 추가 피해가 조정되어 있다', () => {
-  assert.equal(UNITS.hunter.dmg, 11.5);
+  assert.equal(UNITS.hunter.dmg, 13); // 0.334.1: for the bonus on unshielded men it lost
   assert.equal(UNITS.longbow.dmg, 18.5);
   assert.equal(UNITS.marksman.dmg, 23);
   assert.equal(UNITS.horseArcher.dmg, 15);

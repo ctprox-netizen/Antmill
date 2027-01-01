@@ -109,7 +109,8 @@ test('상성: 모든 정규 병종에 약한 상대가 있고, 모의 전투에�
   assert.equal(counterOf('swordsman')!.mul, undefined, '도끼는 방패병에게 추가 피해가 없다');
   assert.ok(counterOf('axeman')!.hits('hunter') && counterOf('hammerer')!.hits('arbalest') && counterOf('bladedancer')!.hits('pikeman') && counterOf('lancer')!.hits('pikeman') && counterOf('longbow')!.hits('lancer'));
   const b = startBattle(makeIsland(3), newArmy(HERO_DEFS[0].id, ['conscript'], 3), 3), c = b.units[0];
-  const shot = () => { const a = addUnitAt(b, 'ally', 'hunter', c.x, c.z), e = addUnitAt(b, 'enemy', 'axeman', c.x + 1, c.z), hp = e.hp; hurt(b, e, 10, a, true); return hp - e.hp; };
-  const plain = shot(); b.even = true;
-  assert.ok(shot() > plain * 1.9, '활 > 도끼');
+  const shot = (by: UnitKind, at: UnitKind) => { const a = addUnitAt(b, 'ally', by, c.x, c.z), e = addUnitAt(b, 'enemy', at, c.x + 1, c.z), hp = e.hp; hurt(b, e, 10, a, true); return hp - e.hp; };
+  const bow = shot('hunter', 'axeman'), bolt = shot('arbalest', 'hammerer'); b.even = true;
+  assert.equal(shot('hunter', 'axeman'), bow, '활은 방패 없는 병사에게도 추가 피해가 없다');
+  assert.ok(shot('arbalest', 'hammerer') > bolt * 1.5, '석궁 > 중갑');
 });
