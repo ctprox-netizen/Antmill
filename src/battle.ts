@@ -1935,10 +1935,9 @@ function cmdField(b: Battle, on: (x: Unit) => Unit) {
   else if (c.way === 'ranks') {
     const us = b.units.filter((x) => alive(x) && x.rising <= 0 && x.side === 'ally');
     for (const x of us) if (cmd(b, x, 'ranks')) {
-      let n = 0, near = Infinity;
-      for (const y of us) if (y !== x) { const d = d2(x, y); if (d <= rk.beside) n++; if (d < near) near = d; }
-      if (n >= rk.two && (x.form ?? 'base') !== 'base') on(x).hDef! += cv(b, rk.def);
-      else if (near > rk.alone) on(x).hTake! *= 1 + rk.take;
+      const n = us.filter((y) => y !== x && d2(x, y) <= rk.beside).length;
+      if (n >= rk.many) on(x).hTake! *= 1 - cv(b, rk.cut);
+      else if (!n) on(x).hTake! *= 1 + rk.take;
     }
   }
 }

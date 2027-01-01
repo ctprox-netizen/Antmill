@@ -3930,7 +3930,7 @@ function fitEvbCards() {
     chips.forEach((c) => c.style.removeProperty('font-size')); row.style.removeProperty('flex-wrap');
     let size = chips[0] ? parseFloat(getComputedStyle(chips[0]).fontSize) : 0;
     const over = () => row.scrollWidth > row.clientWidth + 1 || chips.some((c) => c.scrollWidth > c.clientWidth + 1); // a chip squeezed: its words cut
-    while (size > 9 && over()) { size -= 1; chips.forEach((c) => c.style.setProperty('font-size', `${size}px`, 'important')); }
+    while (size > (innerWidth >= 1200 ? 14 : 9) && over()) { size -= 1; chips.forEach((c) => c.style.setProperty('font-size', `${size}px`, 'important')); }
     if (over()) row.style.setProperty('flex-wrap', 'wrap', 'important');
   }
   const side = cards.closest<HTMLElement>('.evb-side'), first = cards.querySelector<HTMLElement>('.evb-card');
@@ -3939,7 +3939,7 @@ function fitEvbCards() {
   if (need <= 0) return;
   const cols = Math.max(1, getComputedStyle(cards).gridTemplateColumns.split(' ').filter((x) => x && x !== 'none').length);
   const rows = Math.ceil(cards.querySelectorAll('.evb-card').length / (getComputedStyle(cards).display === 'grid' ? cols : 1));
-  cards.style.setProperty('--ch', `${Math.max(64, Math.floor(first.offsetHeight - need / rows - 1))}px`); // no lower: below this its words could not stay inside the frame
+  cards.style.setProperty('--ch', `${Math.max(64, Math.floor(first.offsetHeight - need / rows - 1))}px`, 'important'); // no lower: below this its words could not stay inside the frame
 }
 { let queued = false; const fit = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; fitEvbCards(); }); };
   new MutationObserver(fit).observe($('village-hire'), { childList: true }); addEventListener('resize', fit); }
@@ -4207,13 +4207,11 @@ function rollStamp(roll: { p: number; won: boolean }): HTMLElement {
 }
 /** The story page's reading column (슬더스식): which scene of how many, what the last choice came to, then the scene's own words. */
 function storyNarr(p: Place, text: string): HTMLElement {
-  const st = STORIES[storyKey(p) as keyof typeof STORIES]!; const ids = Object.keys(st.scenes); const at = Math.max(0, ids.indexOf(p.scene ?? st.start));
-  const steps = el('div', { className: 'evn-steps' }, ...ids.map((_, i) => el('i', { className: i < at ? 'past' : i === at ? 'now' : '' })), el('span', {}, `장면 ${at + 1}`));
-  const prev = p.scene && p.storyLast ? [el('div', { className: 'evn-prev' },
-    el('span', { className: 'evn-was' }, `▸ ${p.storyLast.head}${p.storyLast.roll ? (p.storyLast.roll.won ? ' · 앞면, 성공' : ' · 뒷면, 실패') : ''}`),
-    el('p', {}, p.storyLast.line),
-    ...(p.storyLast.gains.length ? [el('div', { className: 'evr small' }, el('div', { className: 'evr-rows' }, ...p.storyLast.gains.map(gainRow)))] : []))] : [];
-  return el('div', { className: 'evn' }, ...(ids.length > 1 ? [steps] : []), ...prev, el('p', { className: 'evn-now' }, text));
+  const last = p.scene ? p.storyLast : undefined; // what the scene before came to: one line and what it gave
+  const prev = last ? [el('div', { className: 'evn-prev' },
+    el('p', {}, ...(last.roll ? [el('b', { className: last.roll.won ? 'won' : 'lost' }, last.roll.won ? '성공' : '실패')] : []), last.line),
+    ...(last.gains.length ? [el('div', { className: 'evr small' }, el('div', { className: 'evr-rows' }, ...last.gains.map(gainRow)))] : []))] : [];
+  return el('div', { className: 'evn' }, ...prev, el('p', { className: 'evn-now' }, text));
 }
 /** 뒷이야기: a card over the screen telling what an earlier choice came to; click or wait to close. */
 function echoPop(list: { line: string; gains: Gain[] }[]) {
@@ -4268,7 +4266,7 @@ function storyStop(p: Place, said: string) {
     if (c.odds && !chips.some((x) => /%/.test(x.t))) chips.unshift({ t: `성공 ${Math.round(c.odds(army, p) * 100)}%`, c: 'f' });
     if (devOpen) chips.unshift({ t: `개발자: ${c.need!.label} 무시`, c: 'n' });
     const relicArt = c.art?.(army, p);
-    return { ...(relicArt ? { art: RELIC_ART[relicArt] } : { ic: c.ic }), title: c.need && !block ? `[${c.need.label}] ${title}` : title, chips, block };
+    return { ...(relicArt ? { art: RELIC_ART[relicArt] } : { ic: c.ic }), title, chips, block };
   });
   const text = sc && !done ? (typeof sc.text === 'string' ? sc.text : sc.text(army, p)) : ev.text;
   bookStop({ art, kicker: `${realmName} · ${ev.head ?? ev.name}`, line: (!done && sc?.line) || ev.line || ev.name, text: done ? text : '',

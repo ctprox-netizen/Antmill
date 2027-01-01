@@ -109,7 +109,7 @@ test('구호: 전투마다 세 명, 병사마다 한 번 체력 1로 버틴다',
   assert.ok(!h.fallen);
 });
 
-test('강습·교대·대열: 이동과 방어', () => {
+test('강습·교대·뭉치기: 이동과 방어', () => {
   // the pace is read from its own steps to or from the nearest foe, whatever it was ordered
   const walk = (k: HeroKey, dx: number, foeDx: number, hp = 1, amove = false) => {
     const { b, at } = field(k), x = at('swordsman', 0, 2, 'ally'), e = at('conscript', 3, 2); x.hp = x.maxHp * hp; x.stun = e.stun = 1e6;
@@ -122,9 +122,9 @@ test('강습·교대·대열: 이동과 방어', () => {
   near(walk('barak', 0, -0.08), 1, '강습: 적이 다가올 뿐'); near(walk('barak', 0, 0, 1, true), 1, '강습: 공격 이동 명령만으로는 아니다');
   near(walk('nico', -0.08, 0, 0.4), ro, '교대: 다쳐서 물러난다'); near(walk('nico', -0.08, -0.12, 0.4), ro, '교대: 쫓겨도 물러나는 것');
   near(walk('nico', -0.08, 0, 0.9), 1, '교대: 멀쩡하면 아니다'); near(walk('nico', 0.08, 0, 0.4), 1, '교대: 다가가면 아니다');
-  { const { b, at } = field('urs'), men = [0, 1, 2].map((i) => at('swordsman', i - 1, 2, 'ally')); for (const m of men) { m.stun = 99; m.form = 'square' as never; }
+  { const { b, at } = field('urs'), men = [[-1, 2], [0, 2], [1, 2], [0, 3.2]].map(([x, z]) => at('swordsman', x, z, 'ally')); for (const m of men) m.stun = 99;
     const lone = at('swordsman', -3, -2.5, 'ally'); lone.stun = 99; tick(b);
-    assert.equal(defOf(men[1]) - defOf(lone), COMMAND_FX.ranks.def[0]); assert.ok(Math.abs(lone.hTake! - 1.1) < 1e-9); }
+    near(men[1].hTake!, 1 - COMMAND_FX.ranks.cut[0], '셋과 붙음, 진형이 없어도'); { const two = field('urs'), pair = [0, 1, 2].map((i) => two.at('swordsman', i - 1, 2, 'ally')); for (const m of pair) m.stun = 99; tick(two.b); near(pair[1].hTake ?? 1, 1, '둘뿐이면 아니다'); } assert.ok(Math.abs(lone.hTake! - 1.1) < 1e-9); }
 });
 
 test('교대의 대가: 아군 최대 체력 감소', () => {

@@ -10107,6 +10107,15 @@ body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
 @media (min-width: 1200px) and (min-height: 700px) {
   #village.ev-book .evb-cards:has(> .evb-card:nth-child(4)) { --ch: 88px !important; }
   #village.ev-book .evb-cards:has(> .evb-card:nth-child(5)) { --ch: 74px !important; }
+  [data-ui] #village.ev-book { width: min(1240px, calc(100% - 32px)) !important; height: min(820px, calc(100dvh - 28px)) !important; }
+  [data-ui] #village.ev-book .evb-cards .evb-card { flex-shrink: 0 !important; min-height: var(--ch) !important; } /* made lower together (fitEvbCards), never squeezed */
+  [data-ui] #village.ev-book .evb-card .evb-chips { row-gap: 3px; }
+  #village.ev-book .evn-prev { padding-bottom: 6px; }
+  #village.ev-book .evn-prev p { font-size: 16px; line-height: 1.4; }
+  #village.ev-book .evn-prev p b { margin-right: 8px; font-style: normal; color: #8cc6ff; } #village.ev-book .evn-prev p b.lost { color: #ffad66; }
+  .evr.small .evr-txt b, .evr.small .evr-big { font-size: 15px; }
+  .evr-txt small { font-size: 15px; } .evr-top small, .evr-close, .evr-coin-say small { font-size: 15px; } .evr-row .trait { font-size: 15px; }
+  #village.ev-book .evb-rest { font-size: 16px; }
   /* the picture keeps to the round socket drawn on the card, whatever the card's height */
   [data-ui] #village.ev-book .evb-cards:has(> :nth-child(4)) .evb-card { grid-template-columns: calc(var(--ch) * .67) minmax(0, 1fr) !important; padding: 0 calc(var(--ch) * .3) 0 calc(var(--ch) * .18) !important; gap: calc(var(--ch) * .17) !important; }
   [data-ui] #village.ev-book .evb-cards:has(> :nth-child(4)) .evb-ic { width: calc(var(--ch) * .67) !important; height: calc(var(--ch) * .67) !important; }
