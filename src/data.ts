@@ -139,7 +139,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   nomadJavelin: { name: '사막 투창병', origin:'nomad', tier:2, hp:89, dmg:18.5, cooldown:2.1, range:4.5, speed:2.55, def:1, ranged:true,ammo:5,closeIn:1.4,pierce:.35,meleePierce:0,acc:79,melee:{dmg:12,cooldown:1.05}, note:'투창 5회(방어력 35% 무시), 다 던지거나 적이 붙으면 칼' },
   nomadVeteranJav: { name: '사막 숙련투창병', origin:'nomad', tier:3, hp:105, dmg:24, cooldown:2.1, range:5, speed:2.55, def:2, ranged:true,ammo:6,closeIn:1.4,pierce:.45,meleePierce:0,acc:83,shield:.68,melee:{dmg:14,cooldown:1.0}, note:'투창 6회(방어력 45% 무시) 뒤 칼, 화살·투척 피해 -32%' },
   nomadEliteJav: { name: '사막 정예투창병', origin:'nomad', tier:4, hp:152, dmg:31, cooldown:2.1, range:5.5, speed:2.5, def:3, ranged:true,ammo:7,closeIn:1.4,pierce:.5,meleePierce:0,acc:87,shield:.65,melee:{dmg:18,cooldown:1.0}, note:'투창 7회(방어력 50% 무시) 뒤 칼, 화살·투척 피해 -35%' },
-  nomadBow: { name: '사막 궁병', origin:'nomad', tier:2, hp: 62, dmg: 12, cooldown:1.35, range:6.5, speed:2.5, def:1, ranged:true,acc:82,eva:10, note:'1.35초마다 쏘는 빠른 활, 사거리 6.5' },
+  nomadBow: { name: '사막 궁병', origin:'nomad', tier:2, hp: 62, dmg: 14, cooldown:1.35, range:6.5, speed:2.5, def:1, ranged:true,acc:82,eva:10, note:'1.35초마다 쏘는 빠른 활, 사거리 6.5' },
   nomadComposite: { name: '사막 복합궁병', origin:'nomad', tier:3, hp:70, dmg:17.5, cooldown:1.5, range:7.5, speed:2.5, def:1, ranged:true,acc:88,eva:10, note:'복합궁으로 사거리 7.5, 회피 10%' },
   nomadEliteBow: { name: '사막 정예궁병', origin:'nomad', tier:4, hp:76, dmg:19, cooldown:1.6, range:8.5, speed:2.4, def:2, ranged:true,acc:92,eva:10,pierce:.2, note:'사거리 8.5의 저격, 방어력 20% 무시' },
   nomadTwin: { name: '사막 쌍곡도병', origin:'nomad', tier:3, hp:105, dmg:12, cooldown:0.75, range:MELEE, speed:2.8, def:2, eva:17, flank:1.25, note:'쌍곡도 연타·측후방 공격 1.25배' },
@@ -198,7 +198,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   stoneSlinger: { name: '산악 강철 투석병', ammo: 6, throwStun: 0.65, closeIn: 1.5, melee: { dmg: 14, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 119, dmg: 22, cooldown: 1.95, range: 6.5, speed: 1.9, ranged: true, def: 2, acc: 84, note: '무거운 돌 6발. 경직 0.65초' },
   // 숲 민족: 활과 칼. 빠르다
   woodsman: { name: '숲 징집병', tier: 1, origin: 'forest', hp: 67, dmg: 7, cooldown: 1.0, range: MELEE, speed: 2.8, eva: 15, note: '빠른 단검 신병' },
-  hunter: { name: '숲 단궁병', tier: 2, origin: 'forest', hp: 59, dmg: 11.5, cooldown: 1.15, range: 6, speed: 2.8, ranged: true, acc: 80, eva: 15, note: '빠른 연사, 빠른 이동' },
+  hunter: { name: '숲 단궁병', tier: 2, origin: 'forest', hp: 59, dmg: 13, cooldown: 1.15, range: 6, speed: 2.8, ranged: true, acc: 80, eva: 15, note: '빠른 연사, 빠른 이동' },
   longbow: { name: '숲 장궁병', tier: 3, origin: 'forest', hp: 66, dmg: 18.5, cooldown: 1.6, range: 9, speed: 2.8, ranged: true, acc: 85, eva: 15, note: '먼 사거리, 빠른 사격. 고지 추천' },
   marksman: { name: '숲 명궁', trueAim: true, pierce: 0.4, tier: 4, origin: 'forest', hp: 70, dmg: 23, cooldown: 1.8, range: 11, speed: 2.9, ranged: true, def: 1, acc: 100, eva: 20, note: '회피 무시, 관통 40%. 최장 사거리' },
   swordbow: { name: '숲 검활병', closeIn: 1.8, melee: { dmg: 11, cooldown: 0.95 }, tier: 3, origin: 'forest', hp: 105, dmg: 14.5, cooldown: 1.2, range: 6, speed: 3.0, ranged: true, def: 2, acc: 90, eva: 20, note: '원거리는 활, 근접은 칼' },
@@ -934,18 +934,18 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   crownGuard: { bane:'도끼', hits:isAxe, prey:'기병', preys:isRider, preyMul:1.6 },
   // 1장 도적단·해적단 (0.321.6): their banes, by each one's own note and the 정예 전술's advice, as the dead's are set
   banditThug: { bane: '기병', hits: isRider, mul: 1.5 },
-  banditRaider: { bane: '활', hits: isBow, mul: 1.5 },
+  banditRaider: { bane: '활', hits: isBow },
   banditKnife: { bane: '창', hits: isSpear, mul: 1.8 },
   banditArcher: { bane: '기병·방패', hits: isRider, mul: 1.8 },
   banditShield: { bane: '도끼', hits: isAxe },
   banditAssassin: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.4 },
-  banditAxe: { bane: '활', hits: isBow, mul: 1.8 },
+  banditAxe: { bane: '활', hits: isBow },
   banditHunter: { bane: '기병·방패', hits: isRider, mul: 1.6 },
   banditDeserter: { bane: '석궁·투척', hits: isBolt, mul: 2 },
   banditBlade: { bane: '창', hits: isSpear, mul: 1.6, prey: '원거리', preys: isShooter, preyMul: 1.4 },
   banditRavenXbow: { bane: '기병·방패', hits: isRider, mul: 1.6 },
   pirateSwab: { bane: '기병', hits: isRider, mul: 1.5 },
-  pirateDeckhand: { bane: '활', hits: isBow, mul: 1.5 },
+  pirateDeckhand: { bane: '활', hits: isBow },
   pirateCutlass: { bane: '창', hits: isSpear, mul: 2 },
   pirateShield: { bane: '도끼', hits: isAxe },
   pirateHarpoon: { bane: '기병·방패', hits: isRider, mul: 1.8 },
@@ -959,11 +959,11 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   shieldSkel: { bane: '도끼·기병', hits: isRider, mul: 1.6 },
   archerSkel: { bane: '기병·방패', hits: isRider, mul: 1.8 },
   armoredSkel: { bane: '석궁·투척', hits: isBolt, mul: 2.2 },
-  spearSkel: { bane: '활·연노', hits: isBow, mul: 2.2, prey: '기병', preys: isRider, preyMul: 2 },
+  spearSkel: { bane: '활·연노', hits: isBow, prey: '기병', preys: isRider, preyMul: 2 },
   shaman: { bane: '기병', hits: isRider, mul: 2 },
   boneKnight: { bane: '석궁·투척', hits: isBolt, mul: 2 },
-  pikeSkel: { bane: '활·연노', hits: isBow, mul: 2, prey: '기병', preys: isRider, preyMul: 2 },
-  halberdSkel: { bane: '활·연노', hits: isBow, mul: 1.8, prey: '기병', preys: isRider, preyMul: 2 },
+  pikeSkel: { bane: '활·연노', hits: isBow, prey: '기병', preys: isRider, preyMul: 2 },
+  halberdSkel: { bane: '활·연노', hits: isBow, prey: '기병', preys: isRider, preyMul: 2 },
   bowSkel: { bane: '기병·방패', hits: isRider, mul: 1.8 },
   wraithArcher: { bane: '기병·방패', hits: isRider, mul: 1.6 },
   ghoul: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
@@ -978,7 +978,7 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   bloodBreaker: { bane: '창', hits: isSpear, mul: 1.6 },
   stormJavelin: { bane: '기병', hits: isRider, mul: 1.6 },
   huscarl: { bane: '석궁·투척', hits: isBolt, mul: 2 },
-  hornblower: { bane: '활', hits: isBow, mul: 2 },
+  hornblower: { bane: '활', hits: isBow },
   boneHusk: { bane: '기병', hits: isRider, mul: 1.5 },
   thrall: { bane: '기병', hits: isRider, mul: 1.5 },
   sandSlave: { bane: '기병', hits: isRider, mul: 1.5 },
@@ -994,33 +994,33 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   horseRaider: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
   desertCavalry: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
   sandGuard: { bane: '도끼', hits: isAxe },
-  warDrummer: { bane: '활', hits: isBow, mul: 2 },
-  ironLevy: { bane: '활', hits: isBow, mul: 1.6 },
+  warDrummer: { bane: '활', hits: isBow },
+  ironLevy: { bane: '활', hits: isBow },
   ironShield: { bane: '도끼', hits: isAxe },
   heavyShield: { bane: '도끼', hits: isAxe },
   royalGuard: { bane: '도끼', hits: isAxe, prey: '기병', preys: isRider, preyMul: 1.6 },
-  maceman: { bane: '활', hits: isBow, mul: 1.8 },
+  maceman: { bane: '활', hits: isBow },
   heavyMace: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
   crusher: { bane: '석궁·투척', hits: isBolt, mul: 1.6 },
   ironXbow: { bane: '기병', hits: isRider, mul: 2 },
   heavyXbow: { bane: '기병', hits: isRider, mul: 1.8 },
   ironPiercer: { bane: '기병', hits: isRider, mul: 1.6 },
   executioner: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
-  standardBearer: { bane: '활', hits: isBow, mul: 2 },
+  standardBearer: { bane: '활', hits: isBow },
   lionPeasant: { bane: '기병', hits: isRider, mul: 1.5 }, lionMilitia: { bane: '도끼', hits: isAxe },
   lionSword: { bane: '도끼', hits: isAxe }, lionManAtArms: { bane: '석궁·투척', hits: isBolt, mul: 1.8 }, lionRoyalGuard: { bane: '석궁·투척', hits: isBolt, mul: 1.6 },
   lionSquire: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.5 }, lionKnight: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, lionHeavyHorse: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.6 },
   lionBow: { bane: '기병', hits: isRider, mul: 2 }, lionLongbow: { bane: '기병', hits: isRider, mul: 1.8 }, lionRoyalBow: { bane: '기병', hits: isRider, mul: 1.6 },
-  lionBanner: { bane: '활', hits: isBow, mul: 2 }, lionHoundmaster: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, lionHound: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.4 },
-  wolfHerder: { bane: '기병', hits: isRider, mul: 1.5 }, wolfWarrior: { bane: '활', hits: isBow, mul: 1.5 },
+  lionBanner: { bane: '활', hits: isBow }, lionHoundmaster: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, lionHound: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.4 },
+  wolfHerder: { bane: '기병', hits: isRider, mul: 1.5 }, wolfWarrior: { bane: '활', hits: isBow },
   wolfHorseBow: { bane: '기병', hits: isRider, mul: 2 }, wolfVetHorseBow: { bane: '기병', hits: isRider, mul: 1.8 }, wolfGuardHorseBow: { bane: '기병', hits: isRider, mul: 1.6 },
   wolfLightHorse: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.5 }, wolfLancer: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, wolfEliteLancer: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.6 },
   wolfSaber: { bane: '창', hits: isSpear, mul: 1.8 }, wolfHorseSword: { bane: '창', hits: isSpear, mul: 2 }, wolfBladeRider: { bane: '창', hits: isSpear, mul: 2 }, wolfCataphract: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
-  wolfBanner: { bane: '활', hits: isBow, mul: 2 }, wolfLasso: { bane: '활', hits: isBow, mul: 1.8 },
-  whiteServant: { bane: '기병', hits: isRider, mul: 1.4 }, whiteRecruit: { bane: '활', hits: isBow, mul: 1.4 },
-  whiteSpear: { bane: '활', hits: isBow, mul: 1.5 }, whitePike: { bane: '활', hits: isBow, mul: 1.5 }, whiteVeteranPike: { bane: '활', hits: isBow, mul: 1.4 },
-  whiteAxe: { bane: '활', hits: isBow, mul: 1.5 }, whiteHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.5 }, whiteVeteranHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.4 },
-  whiteXbow: { bane: '기병', hits: isRider, mul: 1.7 }, whitePavise: { bane: '기병', hits: isRider, mul: 1.6 }, whiteVeteranXbow: { bane: '기병', hits: isRider, mul: 1.5 }, whiteGreatsword: { bane: '석궁·투척', hits: isBolt, mul: 1.5 }, whiteBanner: { bane: '활', hits: isBow, mul: 1.7 },
+  wolfBanner: { bane: '활', hits: isBow }, wolfLasso: { bane: '활', hits: isBow },
+  whiteServant: { bane: '기병', hits: isRider, mul: 1.4 }, whiteRecruit: { bane: '활', hits: isBow },
+  whiteSpear: { bane: '활', hits: isBow }, whitePike: { bane: '활', hits: isBow }, whiteVeteranPike: { bane: '활', hits: isBow },
+  whiteAxe: { bane: '활', hits: isBow }, whiteHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.5 }, whiteVeteranHalberd: { bane: '석궁·투척', hits: isBolt, mul: 1.4 },
+  whiteXbow: { bane: '기병', hits: isRider, mul: 1.7 }, whitePavise: { bane: '기병', hits: isRider, mul: 1.6 }, whiteVeteranXbow: { bane: '기병', hits: isRider, mul: 1.5 }, whiteGreatsword: { bane: '석궁·투척', hits: isBolt, mul: 1.5 }, whiteBanner: { bane: '활', hits: isBow },
 };
 /** 중갑: 방어력 6, or 4 for one of the second tier or with no shield to hide behind. */
 export const heavyKind = (k: UnitKind) => (UNITS[k].def ?? 0) >= (UNITS[k].tier === 2 || UNITS[k].shield === undefined ? 4 : 6);
@@ -1038,20 +1038,22 @@ export function counterOf(k: UnitKind): (typeof COUNTERS)[UnitKind] {
   if (u.shield !== undefined) return { bane: '도끼', hits: isAxe }; // the axe's gift is the shield it breaks
   if ((u.eva ?? 0) >= 17) return { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter }; // 경보병
   if (heavyKind(k)) return { bane: '석궁·투척', hits: isBolt, mul: 2 }; // 중갑
-  return { bane: '활', hits: isBow, mul: 2 }; // 방패 없는 보병
+  return { bane: '활', hits: isBow }; // 방패 없는 보병
 }
-/** 원정의 적에게도 같은 상성: besides the bane of its own line, a foe answers to the army's common rule: a bow for foot with no shield,
- *  a bolt or a thrown weapon for heavy armour. What an ally of kind `by` does to it, the strongest that applies (1: nothing). */
-export const FOE_RULE = { bow: 1.7, bolt: 2 };
+/** 원정의 적에게도 같은 상성: besides the bane of its own line, a foe answers to the army's common rule: a bolt or a thrown weapon
+ *  for heavy armour. A bow strikes nobody harder: it is best on foot with no shield only because nothing turns its arrows there. What an ally of kind `by` does to it, the strongest that applies (1: nothing). */
+export const FOE_RULE = { bolt: 2 };
 export function foeRuleBane(k: UnitKind): string | undefined {
   const u = UNITS[k]; if (u.ranged || u.mounted || k.startsWith('hero') || (PEOPLES as string[]).includes(u.origin as string)) return undefined;
   return heavyKind(k) ? '석궁·투척' : u.shield === undefined ? '활' : undefined;
 }
 export function foeBane(k: UnitKind, by: UnitKind, ranged: boolean): number {
   const c = COUNTERS[k], own = c?.mul && c.hits(by) ? c.mul : 1, r = ranged ? foeRuleBane(k) : undefined;
-  return Math.max(own, r === '활' && isBow(by) ? FOE_RULE.bow : r && r !== '활' && isBolt(by) ? FOE_RULE.bolt : 1);
+  return Math.max(own, r && r !== '활' && isBolt(by) ? FOE_RULE.bolt : 1);
 }
-const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entries(COUNTERS).map(([k, c]) => [k, c!.bane]));
+/** What a foe's card and a place's forecast name as its weakness: never the bow, which strikes nobody harder. */
+export const shownBane = (bane: string): string[] => bane.split('·').filter((w) => w !== '활' && w !== '연노');
+const BANE: Partial<Record<UnitKind, string>> = Object.fromEntries(Object.entries(COUNTERS).map(([k, c]) => [k, shownBane(c!.bane).join('·')]));
 
 /** Kinds of battlefield. Each shapes the ground and which of the dead rise there (share of a wave; the rest are skeletons). */
 /** 무대: who the army fights in a chapter. The first chapter is always the dead; each later one is drawn from LATER_REALMS. */

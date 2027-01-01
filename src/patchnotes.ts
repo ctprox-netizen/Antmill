@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.334.1', d: '2027-01-01', items: [
+    '활이 방패 없는 병사에게 주던 추가 피해 제거.',
+    '사막 궁병과 숲 단궁병의 공격력 소폭 상향.',
+  ] },
   { v: '0.334.0', d: '2027-01-01', items: [
     '개편판 정식 적용. 기존 저장은 그대로 이어지고, 사라진 유물과 장비는 금화로 환급.',
     '2장 난이도 완화: 일반전 적 전력과 보스 호위 감소.',

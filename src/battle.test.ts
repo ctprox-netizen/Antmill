@@ -2312,8 +2312,8 @@ test('지휘관 전사: the men near a fallen leader stand lost a moment', () =>
 test('방패 대응병: 첫 전투를 지나면 모든 세력이 데려온다', () => {
   for (const realm of Object.keys(BREAKER) as (keyof typeof BREAKER)[]) { let n = 0, all = 0; for (let s = 1; s <= 12; s++) for (const k of hostFor('plain', 5, s, false, false, undefined, realm).waves.flat()) { all++; if (foeBreak(k) > 1) n++; } assert.ok(n / all >= 0.08, `${realm} ${n}/${all}`); }
 });
-test('원정의 적에게도 활은 방패 없는 보병, 석궁·투척은 중갑에 강하다 (쏠 때만)', () => {
-  assert.ok(foeBane('pirateDeckhand', 'hunter', true) > 1 && foeBane('huscarl', 'arbalest', true) > 1);
+test('원정의 적에게도 석궁·투척은 중갑에 강하다 (쏠 때만), 활은 누구에게도 더 세지 않다', () => {
+  assert.ok(foeBane('huscarl', 'arbalest', true) > 1); assert.equal(foeBane('pirateDeckhand', 'hunter', true), 1); assert.equal(foeBane('spearSkel', 'longbow', true), 1); // a bow strikes nobody harder
   assert.equal(foeBane('skeleton', 'hunter', false), 1); assert.equal(foeBane('shieldSkel', 'hunter', true), 1); assert.equal(foeBane('axeman', 'hunter', true), 1);
 });
 
