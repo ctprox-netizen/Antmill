@@ -36,8 +36,8 @@ test('줄 긋기 직후 끝점에서 튄 우클릭은 이동 명령이 아니다
   assert.ok(!lineBounce(end, 500, 198, 1060));
 });
 
-test('땅 우클릭: 기본은 공격 이동, 두 번은 강제 이동; 설정에서 이동으로', () => {
-  assert.equal(groundClickOf(null), 'fight'); assert.equal(groundClickOf('move'), 'move');
+test('땅 우클릭: 기본은 이동; 설정에서 공격 이동(두 번은 강제 이동)으로', () => {
+  assert.equal(groundClickOf(null), 'move'); assert.equal(groundClickOf('fight'), 'fight');
   assert.equal(groundFights('fight', false), true); assert.equal(groundFights('fight', true), false);
   assert.equal(groundFights('move', false), false); assert.equal(groundFights('move', true, undefined, true), false); // 앱: A로만
   for (const s of ['fight', 'move'] as const) { assert.equal(groundFights(s, false, 'attack'), true); assert.equal(groundFights(s, false, 'move'), false); } // A와 M은 언제나 그대로

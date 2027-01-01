@@ -10098,3 +10098,7 @@ body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
 .pool-dialog .pool-card .art > * { width: 100%; height: 100%; object-fit: contain; }
 .pool-dialog .pool-card b { font-size: 13px; color: #fff0cc; white-space: nowrap; }
 .doc-lock { margin-left: 8px; font-size: 12px; color: #d9c49a; }
+
+/* 정예 전리품 넉 장(전쟁 상인 연줄): a wider panel, so the cards keep their size; words break between words */
+#village.elite-spoils.sheet:has(.spoils-cards > :nth-child(4)) { width: min(1090px, calc(100% - 24px)); }
+#village.elite-spoils #village-hire.spoils-layout .spoils-cards .relic p { word-break: keep-all; }
