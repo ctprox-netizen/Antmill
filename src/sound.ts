@@ -49,11 +49,15 @@ export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | '
 const UI_SOUNDS: UiSound[] = ['click', 'open', 'close', 'ok', 'cancel', 'error', 'tab', 'item'];
 const UI_VOL = 0.8; // the clips are evened to one quiet level; this keeps them under the battle
 /** The battle's recorded sounds and how many takes of each (b-<name><n>.mp3): one take is picked at random each time. */
-const BATTLE: Record<string, number> = { sword: 6, spear: 5, great: 6, bow: 3, xbow: 5, throw: 4, hit: 6, heavy: 6, block: 6, break: 3, fall: 6, gallop: 3, cry: 3 };
+const BATTLE: Record<string, number> = { sword: 6, spear: 5, great: 6, bow: 3, xbow: 5, throw: 4, hit: 6, heavy: 6, block: 6, break: 3, fall: 6, gallop: 3, cry: 3,
+  dead: 3, bandits: 1, pirates: 2, south: 2, west: 2, white: 3, lion: 2, windup: 2, clank: 4, cannon: 3, chip: 3, stone: 2 }; // each host's entrance, the bosses, the fields of their own
 /** The takes that say a blow went home: they have their own share of BUSY, so a cloud of swings never silences them. */
 const STRUCK = new Set(['hit', 'heavy', 'block', 'break', 'fall']);
+/** Swings and shots, the other crowd. Anything else is a moment of its own and always heard. */
+const SWUNG = new Set(['sword', 'spear', 'great', 'bow', 'xbow', 'throw', 'gallop']);
 /** How loud each is played (the takes are evened to one level, three times the older war cries'). */
-const TAKE_VOL = { swing: 0.28, shot: 0.3, bolt: 0.2, hit: 0.34, heavy: 0.5, block: 0.32, break: 0.5, fall: 0.36, charge: 0.34, hooves: 0.13 };
+const TAKE_VOL = { swing: 0.28, shot: 0.3, bolt: 0.2, hit: 0.34, heavy: 0.5, block: 0.32, break: 0.5, fall: 0.36, charge: 0.34, hooves: 0.13,
+  dead: 0.4, bandits: 0.2, pirates: 0.2, south: 0.22, west: 0.34, white: 0.4, lion: 0.22, windup: 0.6, rage: 0.75, clank: 0.24, cannon: 0.7, far: 0.22, chip: 0.24, stone: 0.5, sweep: 0.5, rope: 0.3 };
 /** 진형 명령 음성 (v-form-<formation>.mp3): one voice at a time, the same line not again till it has finished. */
 const VOICE_FORMS = ['base', 'square'] as const;
 const VOICE_VOL = 0.9, VOICE_GAP = 0.15; // the clips are evened to one level a little over the battle; a short rest after each
@@ -81,7 +85,7 @@ export class Sound {
   private takes = new Map<string, AudioBuffer[]>();
   private voices = new Map<string, AudioBuffer>();
   private voice: { src: AudioBufferSourceNode; name: string; until: number } | null = null;
-  private playing = [0, 0]; // recorded swings and shots, and blows, sounding now: never more than BUSY of either at once
+  private playing = [0, 0, 0]; // recorded swings and shots, and blows, sounding now: never more than BUSY of either at once
   /** When a menu sound last played (ms): the catch-all press sound keeps quiet when a more particular one has just played. */
   uiAt = -1;
   muted = localStorage.getItem(KEY) === '1';
@@ -132,14 +136,14 @@ export class Sound {
   }
 
   /** One take of a recorded battle sound, a little higher or lower each time so a melee does not sound like a loop. False if none is loaded yet. */
-  private take(name: string, vol: number, spread = 0.08) {
+  private take(name: string, vol: number, spread = 0.08, rate = 1) { // rate: lower and slower, or higher and quicker, than recorded
     const list = this.takes.get(name);
     if (!list?.length) return false;
-    const lane = STRUCK.has(name) ? 1 : 0;
-    if ((name !== 'cry' && this.playing[lane] >= BUSY) || !this.ready(`take-${name}`, TAKE_GAP)) return true; // held back, but not to be stood in for by the made-up one
+    const lane = STRUCK.has(name) ? 1 : SWUNG.has(name) ? 0 : 2;
+    if ((lane < 2 && this.playing[lane] >= BUSY) || !this.ready(`take-${name}`, TAKE_GAP)) return true; // held back, but not to be stood in for by the made-up one
     const c = this.ctx!, src = c.createBufferSource(), g = c.createGain();
     src.buffer = list[Math.floor(Math.random() * list.length)];
-    src.playbackRate.value = 1 + (Math.random() * 2 - 1) * spread;
+    src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * spread);
     g.gain.value = vol;
     src.connect(g).connect(this.bus.battle!);
     this.playing[lane]++;
@@ -363,14 +367,14 @@ export class Sound {
   }
   /** 함포 사격: a far gun's thump, then the shot landing: a deep crack and earth thrown up */
   cannon() {
-    if (!this.ready('cannon', 0.4)) return;
+    if (!this.ready('cannon', 0.4) || this.take('cannon', TAKE_VOL.cannon)) return;
     this.tone('sine', 72, 30, 0.7, 0.55); this.hiss(0.9, 260, 0.6, 0.5, 'lowpass', 80);
     this.tone('triangle', 140, 45, 0.35, 0.3, 0.02); this.hiss(0.4, 1400, 0.7, 0.18, 'bandpass', 400, 0.03);
   }
   /** 함포 사격: the gun far off over the water, as the circle is marked */
-  cannonFar() { if (this.ready('cannonFar', 1)) { this.tone('sine', 55, 40, 0.5, 0.18); this.hiss(0.6, 180, 0.6, 0.12, 'lowpass', 90); } }
+  cannonFar() { if (this.ready('cannonFar', 1) && !this.take('cannon', TAKE_VOL.far, 0.04, 0.55)) { this.tone('sine', 55, 40, 0.5, 0.18); this.hiss(0.6, 180, 0.6, 0.12, 'lowpass', 90); } }
   /** 세력 고유 전투: a stone or cart struck */
-  chip(stone: boolean) { if (this.ready('chip', 0.12)) this.hiss(0.08, stone ? 2600 : 1100, 1.2, 0.14, 'bandpass'); }
+  chip(stone: boolean) { if (this.ready('chip', 0.12) && !this.take(stone ? 'chip' : 'block', TAKE_VOL.chip, 0.08, stone ? 1 : 0.8)) this.hiss(0.08, stone ? 2600 : 1100, 1.2, 0.14, 'bandpass'); }
   /** 묘지 정화: the dread deepens — the funeral bell, lower */
   dread() { this.bell(82, 0.2, 3.6); this.hiss(2.2, 220, 0.7, 0.06, 'lowpass', 90, 0.1); }
   hit(heavy = false) {
@@ -394,26 +398,25 @@ export class Sound {
   rise() { if (this.ready('rise', 0.4)) this.hiss(0.6, 200, 0.5, 0.2, 'lowpass', 600); }
   drum() { if (this.ready('drum', 1)) for (let i = 0; i < 3; i++) this.tone('sine', 90, 45, 0.35, 0.5, i * 0.42); }
   /** 황금사자: a bright fanfare as the knights ride in */
-  trumpet() { if (this.ready('trumpet', 4)) [[392, 0], [523, 0.22], [659, 0.44], [784, 0.66]].forEach(([f, t]) => { this.tone('square', f, f, t === 0.66 ? 0.7 : 0.2, 0.05, t); this.tone('sawtooth', f * 2, f * 2, t === 0.66 ? 0.7 : 0.2, 0.015, t); }); }
+  trumpet() { if (this.ready('trumpet', 4) && !this.take('lion', TAKE_VOL.lion, 0.02)) [[392, 0], [523, 0.22], [659, 0.44], [784, 0.66]].forEach(([f, t]) => { this.tone('square', f, f, t === 0.66 ? 0.7 : 0.2, 0.05, t); this.tone('sawtooth', f * 2, f * 2, t === 0.66 ? 0.7 : 0.2, 0.015, t); }); }
   /** A struck bell: a few inharmonic partials, a long ring. */
   private bell(f: number, vol: number, dur: number, delay = 0) {
     for (const [m, v] of [[1, 1], [2.0, 0.5], [2.76, 0.35], [5.4, 0.15]] as const) this.tone('sine', f * m, f * m * 0.995, dur / (m > 2 ? 2 : 1), vol * v, delay);
   }
   /** 망자: the earth breaking, and once in a while a far-off funeral bell */
   deadRise() {
-    this.rise();
-    if (this.ready('toll', 7)) { this.bell(98, 0.16, 3.2); this.hiss(2.5, 300, 0.7, 0.05, 'lowpass', 120, 0.1); }
+    if (this.ready('toll', 7)) { if (this.take('dead', TAKE_VOL.dead, 0.03)) return; this.rise(); this.bell(98, 0.16, 3.2); this.hiss(2.5, 300, 0.7, 0.05, 'lowpass', 120, 0.1); } else this.rise();
   }
   /** 도적단: a sharp two-note whistle, a crow answering */
   banditWhistle() {
-    if (!this.ready('whistle', 5)) return;
+    if (!this.ready('whistle', 5) || this.take('bandits', TAKE_VOL.bandits, 0.02)) return;
     this.tone('sine', 1900, 2300, 0.18, 0.12, 0, 30); this.tone('sine', 2400, 1700, 0.35, 0.12, 0.24, 40);
     for (let i = 0; i < 2; i++) { this.hiss(0.16, 1300, 4, 0.16, 'bandpass', 900, 0.75 + i * 0.26); this.tone('sawtooth', 620, 480, 0.15, 0.04, 0.75 + i * 0.26); }
   }
   /** 해적단: the ship's bell rung twice as the boat comes in */
-  shipBell() { if (this.ready('shipBell', 3)) { this.bell(880, 0.07, 1.3); this.bell(880, 0.07, 1.6, 0.32); } }
+  shipBell() { if (this.ready('shipBell', 3) && !this.take('pirates', TAKE_VOL.pirates, 0.03)) { this.bell(880, 0.07, 1.3); this.bell(880, 0.07, 1.6, 0.32); } }
   /** 해적단: a whoosh down the rope */
-  ropeSwing() { if (this.ready('rope', 0.18)) this.hiss(0.45, 500, 1.5, 0.45, 'bandpass', 1800); }
+  ropeSwing() { if (this.ready('rope', 0.18) && !this.take('throw', TAKE_VOL.rope, 0.08, 0.8)) this.hiss(0.45, 500, 1.5, 0.45, 'bandpass', 1800); }
   /** 북방: the long low war horn, two blasts */
   northHorn() {
     if (!this.ready('horn', 2)) return;
@@ -421,21 +424,21 @@ export class Sound {
   }
   /** 붉은 모래: camel bells and a quick hand drum */
   desertBells() {
-    if (!this.ready('desert', 4)) return;
+    if (!this.ready('desert', 4) || this.take('south', TAKE_VOL.south, 0.02)) return;
     for (let i = 0; i < 5; i++) this.tone('triangle', 1250 + (i % 2) * 330, 1200, 0.3, 0.035, i * 0.17);
     [0, 0.18, 0.27, 0.54, 0.72, 0.81].forEach((t, i) => this.tone('sine', i % 3 === 0 ? 180 : 260, 120, 0.12, 0.3, 0.9 + t));
   }
   /** 잿빛 철왕국: armoured feet in step, a chain rattling */
   ironMarch() {
-    if (!this.ready('iron', 4)) return;
+    if (!this.ready('iron', 4) || this.take('west', TAKE_VOL.west, 0.02)) return;
     for (let i = 0; i < 4; i++) { this.tone('sine', 85, 40, 0.18, 0.4, i * 0.42); this.hiss(0.09, 3200, 3, 0.06, 'bandpass', undefined, i * 0.42 + 0.02); }
     for (let i = 0; i < 6; i++) this.tone('square', 1500 + Math.random() * 600, 1200, 0.05, 0.03, 1.75 + i * 0.05);
   }
   /** 백십자: the marching drums, a steady double beat */
-  marchDrum() { if (this.ready('march', 4)) for (let i = 0; i < 6; i++) this.tone('sine', i % 2 ? 70 : 95, 45, 0.25, i % 2 ? 0.35 : 0.5, i * 0.36); }
+  marchDrum() { if (this.ready('march', 4) && !this.take('white', TAKE_VOL.white, 0.02)) for (let i = 0; i < 6; i++) this.tone('sine', i % 2 ? 70 : 95, 45, 0.25, i % 2 ? 0.35 : 0.5, i * 0.36); }
   horn() { if (this.ready('horn', 1)) { this.tone('sawtooth', 110, 104, 1.6, 0.16, 0, 1.5); this.tone('sawtooth', 165, 156, 1.6, 0.08, 0.02, 1.5); } }
-  sweep() { if (this.ready('sweep', 0.3)) { this.hiss(0.45, 700, 1, 0.5, 'bandpass', 150); this.tone('triangle', 120, 50, 0.3, 0.3, 0.1); } }
-  windup() { if (this.ready('windup', 0.3)) this.hiss(0.8, 200, 2, 0.12, 'bandpass', 900); }
+  sweep() { if (this.ready('sweep', 0.3) && !this.take('great', TAKE_VOL.sweep, 0.05, 0.7)) { this.hiss(0.45, 700, 1, 0.5, 'bandpass', 150); this.tone('triangle', 120, 50, 0.3, 0.3, 0.1); } }
+  windup() { if (this.ready('windup', 0.3) && (this.take('windup', TAKE_VOL.windup, 0.05), true)) this.hiss(0.8, 200, 2, 0.12, 'bandpass', 900); }
   gallop() { if (this.ready('gallop', 0.5) && !this.take('gallop', TAKE_VOL.charge, 0.04)) for (let i = 0; i < 6; i++) this.tone('sine', 120, 60, 0.08, 0.3, i * 0.13); }
   /** 말발굽: while any rider is on the move, the recorded hoofbeats roll under the fight, quieter than a charge. */
   hooves(b: Battle) {
@@ -460,10 +463,11 @@ export class Sound {
     this.voice = { src, name: form, until: now + buf.duration + VOICE_GAP };
   }
   cry() { this.uiAt = performance.now(); if (this.ready('cry', 1.2)) this.take('cry', 0.7, 0.03); }
-  clank() { if (this.ready('clank', 0.2)) { this.tone('square', 900, 700, 0.12, 0.08); this.tone('triangle', 1300, 1100, 0.2, 0.08, 0.01); } }
+  clank() { if (this.ready('clank', 0.2) && !this.take('clank', TAKE_VOL.clank)) { this.tone('square', 900, 700, 0.12, 0.08); this.tone('triangle', 1300, 1100, 0.2, 0.08, 0.01); } }
   /** 방패 체력: one shield's boards giving way (shorter and lighter than a boss's rage). */
   splinter() { if (this.ready('splinter', 0.25) && !this.take('break', TAKE_VOL.break)) { this.hiss(0.16, 900, 0.7, 0.3, 'bandpass', 260); this.clank(); } }
-  shatter() { if (this.ready('shatter', 0.5)) { this.hiss(0.4, 400, 0.6, 0.45, 'lowpass', 120); this.bones(); } }
+  /** 보스 분노: the weapon driven into the ground, deep, and what it breaks; no voice. */
+  shatter() { if (this.ready('shatter', 0.5) && !(this.take('heavy', TAKE_VOL.rage, 0.04, 0.55) && this.take('stone', 0.4, 0.04, 0.7))) { this.hiss(0.4, 400, 0.6, 0.45, 'lowpass', 120); this.bones(); } }
   perk() { if (this.ready('perk', 0.3)) this.tone('triangle', 660, 880, 0.15, 0.1); }
   /** A sealed find opening: a rattle, then a rising shimmer, brighter for a better find. */
   reveal(tier: number) { this.hiss(0.35, 1800, 3, 0.12, 'bandpass', 3800); [784, 988, 1175, 1568].slice(0, 2 + tier).forEach((f, i) => this.tone('triangle', f, f, 0.4, 0.1, 0.32 + i * 0.07)); }
@@ -502,7 +506,7 @@ export class Sound {
       case 'shatter': this.splinter(); break;
       case 'charging': this.gallop(); break; // a charge called: the full hoofbeats, over the quiet ones of riders on the move
       case 'end': if (e.won) this.win(); else this.lose(); break;
-      case 'sig': if (e.what === 'blast') this.cannon(); else if (e.what === 'aim') this.cannonFar(); else if (e.what === 'hack') this.chip(b.sig?.kind === 'purge'); else if (e.what === 'dread') this.dread(); else if (e.what === 'stone') { this.hit(true); this.bell(130, 0.12, 2); } else if (e.what === 'cart' || e.what === 'silenced') this.perk(); break;
+      case 'sig': if (e.what === 'blast') this.cannon(); else if (e.what === 'aim') this.cannonFar(); else if (e.what === 'hack') this.chip(b.sig?.kind === 'purge'); else if (e.what === 'dread') this.dread(); else if (e.what === 'stone') { if (!this.take('stone', TAKE_VOL.stone)) this.hit(true); this.bell(130, 0.12, 2); } else if (e.what === 'cart' || e.what === 'silenced') this.perk(); break;
     }
   }
 }

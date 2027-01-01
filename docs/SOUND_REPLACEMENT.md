@@ -5,9 +5,11 @@
 
 ## 진행 상황 (2027-01-01)
 
-- **교체함 (12종):** b-sword, b-spear, b-great, b-bow, b-xbow, b-throw, b-hit, b-heavy, b-block, b-break, b-fall, b-gallop.
+- **교체함:** b-sword, spear, great, bow, xbow, throw, hit, heavy, block, break, fall, gallop(전투) / b-dead, bandits, pirates, south, west, white, lion(세력 등장) / b-windup, clank(보스) / b-cannon, chip, stone(특수 전장).
+- 낮추거나 높여 함께 쓰는 것: 휩쓸기 ← great, 밧줄 ← throw, 먼 함포 ← cannon, 나무 수레 ← block, 푸른늑대 등장 ← gallop, 보스 분노 ← heavy + stone.
+- **쓰지 않음:** 포효 3개(x-rage)는 좀비 같다는 사용자 의견으로 뺐다. 보스 분노에는 목소리를 쓰지 않는다. 휘파람 1·2번은 너무 날카로워 뺐다.
 - **남은 상업 이용 불가 (13개):** ui-* 8개, b-cry 3개, v-form 2개.
-- b-bones(망자 쓰러짐)는 아직 코드로 만든 소리다.
+- 아직 코드로 만든 소리: 망자 쓰러짐(bones), 예고 뿔나팔, 북방 뿔나팔, 승리, 패배, 승급, 상자 열기, 장수·유물 발동, 보스 북, 묘지 종.
 - **날카로운 소리는 피한다**(사용자 결정). 프롬프트에 “부드럽고 낮은 소리, 날카로운 쇳소리 없음”을 붙이고, 넣을 때 2~3kHz 위를 깎는다.
 
 ## 만들기 전에
