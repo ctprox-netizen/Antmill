@@ -643,14 +643,13 @@ function askOldCapital(): Promise<boolean> {
   return new Promise((resolve) => {
     const overlay = el('div', { className: 'game-confirm-overlay chapter-intro' });
     const open = CAMPAIGN.ch4Open;
-    const on = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: !open, title: open ? '' : '추후 공개' }, open ? '옛 왕도로 진입' : '추후 공개');
-    const end = el('button', { type: 'button', className: 'game-confirm-cancel' }, '여정을 마무리');
-    overlay.append(el('section', { className: 'game-confirm-dialog realm-crown', role: 'dialog', ariaModal: 'true', ariaLabel: '옛 왕도' },
+    const way = (cls: string, name: string, note: string, shut = false) => el('button', { type: 'button', className: cls, disabled: shut }, el('b', {}, name), el('small', {}, note));
+    const end = way(open ? 'game-confirm-cancel' : 'primary game-confirm-accept', '여정 종료', '원정 클리어로 기록');
+    const on = way(open ? 'primary game-confirm-accept' : 'game-confirm-cancel', '4장 · 옛 왕도', open ? '마지막 원정으로 진입' : '🔒 현재 진입 불가', !open);
+    overlay.append(el('section', { className: 'game-confirm-dialog realm-crown ask-3', role: 'dialog', ariaModal: 'true', ariaLabel: '3장 돌파' },
       confirmCrest('anchor', '⚓'),
-      el('small', { className: 'game-confirm-kicker' }, '3장 돌파'),
-      el('h2', {}, '옛 왕도로 진입하시겠습니까?'),
-      el('p', {}, '바다 건너 옛 왕도에는 검은왕관이 왕좌를 차지하고 있다. 해안 관문과 성벽, 시가지와 왕궁을 차례로 뚫어야 하는 마지막 원정이다.'),
-      el('p', { className: 'chapter-gift' }, open ? '여기서 여정을 마무리하면 원정은 클리어로 기록됩니다' : '4장 옛 왕도는 추후 공개됩니다. 지금은 여기서 여정을 마무리하며, 원정은 클리어로 기록됩니다.'),
+      el('h2', {}, '3장 돌파!'),
+      el('p', {}, '여기서 여정을 마칠까요?'),
       el('div', { className: 'game-confirm-actions' }, end, on)));
     const pick = (v: boolean) => { overlay.remove(); resolve(v); };
     on.onclick = () => { if (open) pick(true); }; end.onclick = () => pick(false);
@@ -6158,7 +6157,7 @@ function finish(won: boolean) {
         ...(cartsHome !== null ? [el('div',{className:'run-clear-message'},el('b',{},`수레 ${cartsHome}/${CONVOY.carts}대가 성벽 아래에 도착했습니다.`),el('p',{},cartsHome ? `공성전의 첫 충차 ${cartsHome}대가 더 많은 병력으로 출발하고, 충차가 ${cartsHome * CLASH.cartRamSooner}초 더 자주 옵니다.` : '자재는 모두 잃었지만 길은 열렸습니다.'))] : []),
         ...(completedPlace?.throne ? [el('div',{className:'run-clear-message'},el('b',{},'검은왕관의 왕을 쓰러뜨렸습니다.'),el('p',{},'왕좌 없는 바다의 긴 원정이 끝났습니다.')), ...newPeoplesLine(), ...poolLine()] : []),
         ...(completedPlace?.clash ? [el('div',{className:'run-clear-message'},el('b',{},'왕도 성문을 돌파했습니다.'),el('p',{},'성문 안 거점에서 정비한 뒤 왕도 시가전으로 진입하세요.'))] : []),
-        ...(army.route.chapter === 3 && completedPlace?.type === 'boss' ? [el('div', { className: 'run-clear-message' }, el('b', {}, '제3장을 돌파했습니다.'), el('p', {}, '전리품을 고른 뒤, 여정을 마무리할지 옛 왕도로 향할지 정합니다.'))] : []),
+        ...(army.route.chapter === 3 && completedPlace?.type === 'boss' ? [el('div', { className: 'run-clear-message' }, el('b', {}, '제3장을 돌파했습니다.'), el('p', {}, '전리품을 고른 뒤, 여기서 끝낼지 4장으로 갈지 정합니다.'))] : []),
         ...(done ? [line('up', `섬 ${army.island - 1}곳 · 장수 ${army.heroes.length}명 · 병사 ${army.soldiers.length}명`)] : []),
         ...(rep.survivors ? [line('sub', `생존 병사 ${rep.survivors}명 경험치 +${CAMPAIGN.survivorXp}`)] : []),
         ...(rep.bonus ? [line('up', rep.bonus)] : []),

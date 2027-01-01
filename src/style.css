@@ -10138,3 +10138,13 @@ body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
 .legend-pick .pick-xp { width: 84%; height: 7px; margin-top: 3px; border-radius: 4px; background: #0b0603; box-shadow: 0 0 0 1px #a98b5a99; overflow: hidden; }
 .legend-pick .pick-xp u { display: block; height: 100%; background: linear-gradient(#ffe48a, #e0a32c); }
 .legend-pick .pick-xp.full { box-shadow: 0 0 0 1px #ffe08a, 0 0 6px #ffcf4a99; }
+
+/* 3장의 끝: 여정 종료 / 4장, one wide button a line */
+.game-confirm-dialog.ask-3 { width: min(440px, 94vw); max-width: none; padding-bottom: 36px; }
+.game-confirm-dialog.ask-3 h2 { margin: 8px 0 6px; font-size: 26px; }
+.game-confirm-dialog.ask-3 p { margin-bottom: 20px; font-size: 16px; color: #eadbb8; }
+.ask-3 .game-confirm-actions { flex-direction: column; gap: 12px; }
+.ask-3 .game-confirm-actions button { flex: none; width: 100%; min-height: 66px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; }
+.ask-3 button b { font-size: 19px; line-height: 1.2; }
+.ask-3 button small { font-size: 14px; font-weight: 600; line-height: 1.2; }
+[data-ui="wood"] .ask-3 .game-confirm-actions button:disabled, [data-ui="wood"] .ask-3 .game-confirm-actions button:disabled:hover { opacity: 1; filter: none; border-image-source: url('/assets/ui/zv-btn.webp'); color: #b9a98a; text-shadow: 0 1px 2px #000; cursor: default; }

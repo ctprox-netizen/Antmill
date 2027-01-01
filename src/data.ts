@@ -185,17 +185,17 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   paviseGuard: { name: '해안 방패 석궁병', tier: 3, origin: 'coast', hp: 117, dmg: 19.5, cooldown: 2.2, range: 7.5, speed: 1.55, ranged: true, shield: 0.45, def: 3, acc: 86, note: '팔에 찬 작은 방패로 화살 피해 감소. 느리지만 잘 버팀' },
   // 산악 부족: 도끼와 갑옷. 두 갈래가 길게 이어진다
   highlander: { name: '산악 징집병', tier: 1, origin: 'mountain', hp: 74, dmg: 7, cooldown: 1.3, range: MELEE, speed: 1.8, def: 2, eva: 5, note: '튼튼한 도끼 신병' },
-  axeman: { name: '산악 도끼병', shieldBreak: 3, tier: 2, origin: 'mountain', hp: 108, dmg: 17, cooldown: 1.5, range: MELEE, speed: 1.8, def: 2, acc: 90, eva: 5, note: '크게 베기. 방패를 3배 빨리 깸' },
-  warlord: { name: '산악 양손도끼병', shieldBreak: 3, cleave: 2, tier: 3, origin: 'mountain', hp: 130, dmg: 21, cooldown: 1.9, range: MELEE + 0.2, speed: 1.8, def: 3, acc: 85, note: '앞의 적 셋 베기. 방패를 3배 빨리 깸' },
-  berserker: { name: '산악 광전사', shieldBreak: 3, rage: true, tier: 4, origin: 'mountain', hp: 174, dmg: 18, cooldown: 1.1, range: MELEE, speed: 2.4, def: 3, acc: 90, eva: 15, note: '쌍도끼 연타. 체력 60% 아래: 분노(공격 속도 대폭 상승·회피 상승)' },
-  axethrower: { name: '산악 투척도끼병', shieldBreak: 3, ammo: 5, closeIn: 1.4, melee: { dmg: 17.5, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 147, dmg: 28.5, cooldown: 2.4, range: 4, speed: 1.9, ranged: true, def: 2, acc: 80, eva: 10, note: '투척 도끼 5자루: 맞으면 경직. 투척·근접 모두 방패를 3배 빨리 깸' },
-  shieldbearer: { name: '산악 방패병', shieldWall: true, shield: 0.55, tier: 2, origin: 'mountain', hp: 120, dmg: 8, cooldown: 1.4, range: MELEE, speed: 1.6, def: 4, note: '방패벽: 뒤 아군 화살 피해 -25%' },
-  ironclad: { name: '산악 중갑병', shieldWall: true, shield: 0.5, tier: 3, origin: 'mountain', hp: 145, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, def: 6, note: '높은 방어력. 주변 아군 화살 피해 -25%' },
-  ironwall: { name: '산악 철벽수호병', shieldWall: true, shield: 0.4, tier: 4, origin: 'mountain', hp: 190, dmg: 13, cooldown: 1.4, range: MELEE, speed: 1.5, def: 7, note: '가장 단단한 방패병. 주변 아군 화살 피해 -25%' },
-  hammerer: { name: '산악 전투망치병', pierce: 0.4, stunHit: 0.3, tier: 3, origin: 'mountain', hp: 138, dmg: 21, cooldown: 1.8, range: MELEE + 0.15, speed: 1.55, def: 4, note: '느리지만 강한 일격. 방어력 40% 무시, 맞은 적 0.3초 기절' },
-  armorBreaker: { name: '산악 갑옷 파쇄병', pierce: 0.7, stunHit: 0.35, tier: 4, origin: 'mountain', hp: 172, dmg: 25, cooldown: 2, range: MELEE + 0.2, speed: 1.7, def: 5, note: '중장갑 적 제압. 방어력 70% 무시, 맞은 적 0.35초 기절' },
-  slinger: { name: '산악 투석병', ammo: 5, closeIn: 1.5, melee: { dmg: 11, cooldown: 1.4 }, tier: 2, origin: 'mountain', hp: 89, dmg: 16, cooldown: 1.8, range: 5.5, speed: 1.85, ranged: true, def: 1, acc: 78, note: '돌 5발 투척. 원거리 견제 후 근접전' },
-  stoneSlinger: { name: '산악 강철 투석병', ammo: 6, throwStun: 0.65, closeIn: 1.5, melee: { dmg: 14, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 109, dmg: 22, cooldown: 1.95, range: 6.5, speed: 1.9, ranged: true, def: 2, acc: 84, note: '무거운 돌 6발. 경직 0.65초' },
+  axeman: { name: '산악 도끼병', shieldBreak: 3, tier: 2, origin: 'mountain', hp: 118, dmg: 17, cooldown: 1.5, range: MELEE, speed: 1.8, def: 2, acc: 90, eva: 5, note: '크게 베기. 방패를 3배 빨리 깸' },
+  warlord: { name: '산악 양손도끼병', shieldBreak: 3, cleave: 2, tier: 3, origin: 'mountain', hp: 142, dmg: 21, cooldown: 1.9, range: MELEE + 0.2, speed: 1.8, def: 3, acc: 85, note: '앞의 적 셋 베기. 방패를 3배 빨리 깸' },
+  berserker: { name: '산악 광전사', shieldBreak: 3, rage: true, tier: 4, origin: 'mountain', hp: 190, dmg: 18, cooldown: 1.1, range: MELEE, speed: 2.4, def: 3, acc: 90, eva: 15, note: '쌍도끼 연타. 체력 60% 아래: 분노(공격 속도 대폭 상승·회피 상승)' },
+  axethrower: { name: '산악 투척도끼병', shieldBreak: 3, ammo: 5, closeIn: 1.4, melee: { dmg: 17.5, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 160, dmg: 28.5, cooldown: 2.4, range: 4, speed: 1.9, ranged: true, def: 2, acc: 80, eva: 10, note: '투척 도끼 5자루: 맞으면 경직. 투척·근접 모두 방패를 3배 빨리 깸' },
+  shieldbearer: { name: '산악 방패병', shieldWall: true, shield: 0.55, tier: 2, origin: 'mountain', hp: 131, dmg: 8, cooldown: 1.4, range: MELEE, speed: 1.6, def: 4, note: '방패벽: 뒤 아군 화살 피해 -25%' },
+  ironclad: { name: '산악 중갑병', shieldWall: true, shield: 0.5, tier: 3, origin: 'mountain', hp: 158, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, def: 6, note: '높은 방어력. 주변 아군 화살 피해 -25%' },
+  ironwall: { name: '산악 철벽수호병', shieldWall: true, shield: 0.4, tier: 4, origin: 'mountain', hp: 207, dmg: 13, cooldown: 1.4, range: MELEE, speed: 1.5, def: 7, note: '가장 단단한 방패병. 주변 아군 화살 피해 -25%' },
+  hammerer: { name: '산악 전투망치병', pierce: 0.4, stunHit: 0.3, tier: 3, origin: 'mountain', hp: 150, dmg: 21, cooldown: 1.8, range: MELEE + 0.15, speed: 1.55, def: 4, note: '느리지만 강한 일격. 방어력 40% 무시, 맞은 적 0.3초 기절' },
+  armorBreaker: { name: '산악 갑옷 파쇄병', pierce: 0.7, stunHit: 0.35, tier: 4, origin: 'mountain', hp: 187, dmg: 25, cooldown: 2, range: MELEE + 0.2, speed: 1.7, def: 5, note: '중장갑 적 제압. 방어력 70% 무시, 맞은 적 0.35초 기절' },
+  slinger: { name: '산악 투석병', ammo: 5, closeIn: 1.5, melee: { dmg: 11, cooldown: 1.4 }, tier: 2, origin: 'mountain', hp: 97, dmg: 16, cooldown: 1.8, range: 5.5, speed: 1.85, ranged: true, def: 1, acc: 78, note: '돌 5발 투척. 원거리 견제 후 근접전' },
+  stoneSlinger: { name: '산악 강철 투석병', ammo: 6, throwStun: 0.65, closeIn: 1.5, melee: { dmg: 14, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 119, dmg: 22, cooldown: 1.95, range: 6.5, speed: 1.9, ranged: true, def: 2, acc: 84, note: '무거운 돌 6발. 경직 0.65초' },
   // 숲 민족: 활과 칼. 빠르다
   woodsman: { name: '숲 징집병', tier: 1, origin: 'forest', hp: 67, dmg: 7, cooldown: 1.0, range: MELEE, speed: 2.8, eva: 15, note: '빠른 단검 신병' },
   hunter: { name: '숲 단궁병', tier: 2, origin: 'forest', hp: 59, dmg: 11.5, cooldown: 1.15, range: 6, speed: 2.8, ranged: true, acc: 80, eva: 15, note: '빠른 연사, 빠른 이동' },
@@ -305,7 +305,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   stormJavelin: { name: '폭풍 투창수', tier: 4, volley: 2, ammo: 5, closeIn: 1.4, pierce: 0.5, melee: { dmg: 12, cooldown: 1.3 }, hp: 68, dmg: 11, cooldown: 2.6, range: 5.5, speed: 2.1, ranged: true, def: 2, acc: 80, eva: 10, note: '한 번에 창 두 자루. 관통 50%' },
   huscarl: { name: '족장 호위병', cleave: 1, shield: 0.5, hp: 88, dmg: 14, cooldown: 1.8, range: MELEE + 0.2, speed: 1.4, def: 5, note: '중갑 정예. 끝까지 싸움. 관통에 약함' },
   hornblower: { name: '뿔나팔수', herald: true, flees: true, hp: 40, dmg: 4, cooldown: 1.6, range: MELEE, speed: 1.7, eva: 10, note: '근처 침략자 공격 빨라짐. 쓰러지면 무리가 흔들림' },
-  jarl: { name: '약탈자 족장', shield: 0.5, hp: 480, dmg: 18, cooldown: 1.7, range: MELEE + 0.3, speed: 1.5, def: 5, note: '장 보스. 도끼 회전베기·방패 돌진·광전사의 고함, 배에서 증원' },
+  jarl: { name: '약탈자 족장', shield: 0.5, hp: 400, dmg: 18, cooldown: 1.7, range: MELEE + 0.3, speed: 1.5, def: 5, note: '장 보스. 도끼 회전베기·방패 돌진·광전사의 고함, 배에서 증원' },
   // 붉은 모래 연맹 (2장 남방): light and quick, leather and cloth; they flank, throw and fall back, and ride down shooters
   sandSlave: { name: '모래 부역병', tier: 0, flees: true, hp: 30, dmg: 5, cooldown: 1.3, range: MELEE, speed: 2.2, eva: 5, note: '짐을 지던 부역병. 단검 하나, 가장 약한 연맹군' },
   sandLevy: { name: '사막 징집병', tier: 1, flees: true, shield: 0.8, hp: 57, dmg: 10, cooldown: 1.2, range: MELEE + 0.3, speed: 2.2, eva: 10, note: '창과 작은 방패. 곡도·투창·기마 세 갈래로 나뉨' },
@@ -320,7 +320,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   desertCavalry: { name: '사막 기병대', tier: 4, mounted: true, charge: true, hp: 121, dmg: 16, cooldown: 1.2, range: MELEE + 0.3, speed: 4.4, def: 2, eva: 12, note: '사막 기병의 정예. 평지 돌격, 원거리 1.6배' },
   sandGuard: { name: '모래 군주 호위대', shield: 0.45, guard: 0.85, hp: 90, dmg: 13, cooldown: 1.3, range: MELEE, speed: 1.9, def: 4, eva: 10, note: '곡도와 큰 원형 방패. 근접 피해 15% 막음' },
   warDrummer: { name: '전고수', herald: true, flees: true, hp: 40, dmg: 4, cooldown: 1.6, range: MELEE, speed: 2.0, eva: 15, note: '근처 연맹군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
-  sandLord: { name: '모래 군주', mounted: true, shield: 0.6, hp: 540, dmg: 17, cooldown: 1.5, range: MELEE + 0.4, speed: 2.0, def: 4, eva: 10, note: '장 보스. 선회 돌격·흙먼지·투창 세례, 육상 증원' },
+  sandLord: { name: '모래 군주', mounted: true, shield: 0.6, hp: 490, dmg: 17, cooldown: 1.5, range: MELEE + 0.4, speed: 2.0, def: 4, eva: 10, note: '장 보스. 선회 돌격·흙먼지·투창 세례, 육상 증원' },
   // 잿빛 철왕국 (2장 서방): black iron and one drill; the shields lock, the maces stagger, the crossbows loose together
   serf: { name: '철왕국 농노병', tier: 0, flees: true, hp: 34, dmg: 5, cooldown: 1.5, range: MELEE + 0.3, speed: 1.5, def: 1, note: '쇠스랑을 든 농노. 가장 약한 철왕국군' },
   ironLevy: { name: '철왕국 징집병', tier: 1, flees: true, antiCharge: true, shield: 0.65, hp: 45, dmg: 7, cooldown: 1.4, range: MELEE + 0.35, speed: 1.6, def: 1, note: '창과 낡은 철방패. 방패·철퇴·석궁 세 갈래로 나뉨' },
@@ -335,7 +335,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   ironPiercer: { name: '철갑 관통수', tier: 4, drill: 1.1, pierce: 0.8, shield: 0.55, hp: 52, dmg: 19, cooldown: 3.2, range: 8, speed: 1.5, ranged: true, def: 3, acc: 92, note: '관통 80%. 넷 이상 모이면 일제사격 1.1배' },
   executioner: { name: '잿빛 집행관', cleave: 1, stunHit: 0.7, pierce: 0.4, hp: 100, dmg: 26, cooldown: 2.6, range: MELEE + 0.25, speed: 1.3, def: 6, note: '양손 망치. 느리지만 한 방에 경직, 앞의 둘을 침' },
   standardBearer: { name: '군기수', herald: true, hp: 48, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.5, def: 2, note: '근처 철왕국군 공격 빨라짐. 쓰러지면 무리가 흔들림' },
-  ironMarshal: { name: '잿빛 원수', shield: 0.5, hp: 540, dmg: 17, cooldown: 1.8, range: MELEE + 0.3, speed: 1.35, def: 7, note: '장 보스. 처형·일제사격 명령·방패벽, 육상 증원' },
+  ironMarshal: { name: '잿빛 원수', shield: 0.5, hp: 480, dmg: 17, cooldown: 1.8, range: MELEE + 0.3, speed: 1.35, def: 7, note: '장 보스. 처형·일제사격 명령·방패벽, 육상 증원' },
   // 백십자 용병연맹: hired companies of mountain towns, no cavalry. Pikes lead the column.
   whiteServant: { stunHit: 0.1, name: '연맹 짐꾼', tier: 0, hp: 38, dmg: 5, cooldown: 1.4, range: MELEE, speed: 2.1, eva: 5, note: '낡은 철퇴와 작업복' },
   whiteRecruit: { name: '신참 용병', tier: 1, hp: 54, dmg: 8, cooldown: 1.45, range: MELEE + 0.25, speed: 1.95, antiCharge: true, def: 1, note: '짧은 창. 장창·미늘창·쇠뇌 세 갈래' },
@@ -758,10 +758,10 @@ export const BOSS_KITS: Partial<Record<UnitKind, BossKit>> = {
  *  Shared: 증원 (every boss, at kit.shipsAt), rush (방패 돌진 계열), throw (marked ground), cry (함성), wall (방패벽). */
 export const BOSS_OWN = {
   // 약탈자 족장: 도끼 회전베기 (spins into the crowd, then reels), 광전사 고함 below half (its men drop their guard and hit harder)
-  jarl: { uses: ['rush'], spinFirst: 6, spinEvery: 11, spinWind: 1.7, spinTime: 3, spinTick: 0.5, spinRadius: 1.9, spinDmg: 1.4, spinPace: 0.85, spinDaze: 1.6,
+  jarl: { uses: ['rush'], spinFirst: 6, spinEvery: 11, spinWind: 1.7, spinTime: 3, spinTick: 0.5, spinRadius: 1.9, spinDmg: 1.15, spinPace: 0.85, spinDaze: 1.6,
     frenzyAt: 0.5, frenzyEvery: 22, frenzyReach: 6, frenzyTime: 8, frenzyDmg: 1.3, frenzyTake: 1.25 },
   // 모래 군주: 선회 돌격 (rears, rides through the line and wheels back, three passes), its dust blinding shooters, a javelin rain
-  sandLord: { uses: ['throw'], wheelFirst: 5, wheelEvery: 11, wheelRear: 1.3, wheelTurn: 0.8, wheelPasses: 3, wheelSpeed: 3.1, wheelOver: 4, wheelFrom: 2.5, wheelRange: 11, wheelHit: 3.2, wheelStun: 0.9, wheelReach: 1.0, wheelLeg: 4,
+  sandLord: { uses: ['throw'], wheelFirst: 5, wheelEvery: 11, wheelRear: 1.3, wheelTurn: 0.8, wheelPasses: 3, wheelSpeed: 3.1, wheelOver: 4, wheelFrom: 2.5, wheelRange: 11, wheelHit: 2.5, wheelStun: 0.9, wheelDaze: 2.2, wheelReach: 1.0, wheelLeg: 4,
     dustEvery: 0.45, dustRadius: 1.7, dustTime: 7, dustRange: 0.5 },
   // 잿빛 원수: 처형 (walks to a badly hurt soldier and ends it), 일제사격 명령 (every crossbow of its host on one man), 방패벽 from 2/3
   ironMarshal: { uses: ['wall'], execFirst: 5, execEvery: 6, execBelow: 0.4, execReach: 8, execWind: 2, execWalk: 4.5, execHero: 0.5,
@@ -1345,7 +1345,7 @@ export const ROUTE = {
   campShare: 0.06, eventShare: 0.25, // camps rarer elsewhere: one is now sure before the general // more recovery and story stops offset two fewer route stages
   eliteCrowd: 0.85, // an elite island: one tier higher, and this many of the dead (its difficulty is tuned by number)
   bossCrowd: 0.8, bossCrowdLater: 0.8, // 2장부터: fewer escorts, so the boss and its marked moves decide the fight
-  bossCrowdRealm: { bandits: 0.7, pirates: 0.6, north: 0.3, south: 0.78, west: 0.35, white: 0.4, lion: 0.55, wolf: 0.55 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
+  bossCrowdRealm: { bandits: 0.7, pirates: 0.6, north: 0.3, south: 0.74, west: 0.32, white: 0.4, lion: 0.55, wolf: 0.55 } as Partial<Record<string, number>>, // the realms whose hosts are lighter or heavier than the rest // fewer escorts: the general, not a wall of lesser dead, is the climax
 };
 
 /** 진형: the shape a group is ordered into, and whether it keeps it in the fight (밀집·산개: battle.ts ranksPick); no effect on how hard anyone fights. Each soldier and hero keeps its own. */

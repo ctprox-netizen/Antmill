@@ -4778,7 +4778,7 @@ function bossOwn(b: Battle, u: Unit, dt: number): boolean {
         if (d2(u, to) < 0.6 || b.t > a.until) {
           a.pass++;
           const m = a.pass < P.wheelPasses ? thickest(b, u, P.wheelFrom, P.wheelRange) : null;
-          if (!m) { g.act = undefined; return false; }
+          if (!m) { g.act = undefined; u.stun = P.wheelDaze; genEvent(b, u, 'daze'); return true; } // its horse blown: an opening for any army, spears or none
           const e = rideEnd(b, u, m, P.wheelOver);
           Object.assign(a, { ex: e.x, ez: e.z, hit: new Set<number>(), rear: b.t + P.wheelTurn, until: b.t + P.wheelTurn + P.wheelLeg });
           u.facing = Math.atan2(m.x - u.x, m.z - u.z);

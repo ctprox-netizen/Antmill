@@ -4,11 +4,12 @@
 import { newArmy, joinHero, promote } from '../src/army.ts';
 import { makeIsland, makeContinentalBattlefield } from '../src/island.ts';
 import { startBattle, step, order, attack, stop, holdGround, type Battle, type Unit } from '../src/battle.ts';
-import { PROMOTIONS, promoteXp, musterFor, ROUTE, REALMS, UNITS, BOSS_OWN, GENERAL, bossKit, inlandRealm, type Realm } from '../src/data.ts';
+import { PROMOTIONS, promoteXp, musterFor, ROUTE, REALMS, UNITS, BOSS_OWN, GENERAL, bossKit, inlandRealm, RETIRED_KINDS, type Realm } from '../src/data.ts';
 const S = Number(process.env.S ?? 6), OFF = Number(process.env.OFF ?? 0), PLAY = process.env.PLAY ?? 'amove', FOCUS = process.env.FOCUS !== '0';
 const all: [Realm, number][] = [['dead', 1], ['bandits', 1], ['pirates', 1], ['north', 2], ['south', 2], ['west', 2], ['white', 3], ['lion', 3], ['wolf', 3]];
 const pick = process.argv.slice(2);
-const recruits = ['conscript', 'highlander', 'woodsman'] as const;
+const TRIBE: Record<string, string> = { coast: 'conscript', mountain: 'highlander', forest: 'woodsman', wetland: 'marshRecruit', nomad: 'nomadRecruit' }; // OF=mountain: 그 부족만으로
+const recruits = process.env.OF ? [TRIBE[process.env.OF], TRIBE[process.env.OF], TRIBE[process.env.OF]] : ['conscript', 'highlander', 'woodsman'];
 
 /** A place to keep clear of: a circle, or a band from (x,z) along a heading. */
 type Zone = { until: number; x: number; z: number; r: number; dir?: number; len?: number; follow?: number; spare?: (u: Unit) => boolean };
@@ -84,7 +85,7 @@ for (const [realm, ch] of all.filter(([r]) => !pick.length || pick.includes(r)))
     for (const id of [2, 3].slice(0, Math.min(3, ch) - 1)) joinHero(army, id);
     const fought = ch * 10;
     army.heroes.forEach((h) => { h.history = { battles: fought, kills: 0, survived: fought, falls: 0, bestIsland: 0 }; });
-    army.soldiers.forEach((x, i) => { const steps = Math.floor(prog + (i % 3 === 0 ? 0.5 : 0) - 0.5); for (let k = 0; k < steps && PROMOTIONS[x.kind]; k++) { const nx = PROMOTIONS[x.kind]!; x.xp = promoteXp(x.kind); promote(x, nx[(i + k) % nx.length]); } if (ch >= 2 && i % 2 === 0 && !PROMOTIONS[x.kind]) x.star = true; });
+    army.soldiers.forEach((x, i) => { const steps = Math.floor(prog + (i % 3 === 0 ? 0.5 : 0) - 0.5); for (let k = 0; k < steps && PROMOTIONS[x.kind]; k++) { const nx = PROMOTIONS[x.kind]!.filter((q) => !RETIRED_KINDS.has(q)); x.xp = promoteXp(x.kind); promote(x, nx[(i + k) % nx.length]); } if (ch >= 2 && i % 2 === 0 && !PROMOTIONS[x.kind]) x.star = true; });
     army.route.chapter = ch; army.route.row = row; (army.route as any).realm = realm; army.island = ch * 12;
     const b = startBattle(island, army, seed, true);
     b.hunt = true;
