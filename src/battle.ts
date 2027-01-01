@@ -4192,6 +4192,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
       if (o.docFx?.braceTwice && alive(u)) hurt(b, u, UNITS[o.kind].dmg * o.power * BATTLE.spearVsChargeMul, o, false); // 대기병창: and once more
       return;
     }
+    if (u.raider && UNITS[o.kind].ranged) u.raidStruck = true; // 기습: a charge is his hard blow, never both at once
     dmg *= (st.mounted ? BATTLE.chargeHitMul : BATTLE.footChargeHitMul) * (1 + (gearFx(u.equipment).charge ?? 0)); // 돌격 박차
     if (u.docFx?.chargeStun) for (const x of b.units) if (x.side !== u.side && alive(x) && !x.gen && d2(x, o) <= 2.25) x.stun = Math.max(x.stun, u.docFx.chargeStun);
     if (u.side === 'ally' && st.mounted && rel(b, 'lionLance')) o.lanceMarkUntil = b.t + 4; // 사자 문장 마상창: the foot finish what the lance began

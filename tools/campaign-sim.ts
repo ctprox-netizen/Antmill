@@ -6,7 +6,7 @@
 import * as A from '../src/army.ts';
 import { startBattle, step, result, hostFor, order, attack, setAuto, holdGround, holdsLine, stop, tileAt, type Battle, type Unit } from '../src/battle.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from '../src/island.ts';
-import { UNITS, PROMOTIONS, ORIGINS, REALMS, inlandRealm, musterFor, promoteXp, realmsForChapter, RETIRED_KINDS, GOAL, ROUTE, growthStep, type UnitKind, type Origin, type Realm, type Field, type BattleMode } from '../src/data.ts';
+import { CAMPAIGN, UNITS, PROMOTIONS, ORIGINS, REALMS, inlandRealm, musterFor, promoteXp, realmsForChapter, RETIRED_KINDS, GOAL, ROUTE, growthStep, type UnitKind, type Origin, type Realm, type Field, type BattleMode } from '../src/data.ts';
 import { makeRoute, choices, go, commit, isCombatPlace, finished, realmOf, routePeoples, hostStage, type Place } from '../src/route.ts';
 import { EQUIPMENT, EQUIPMENT_ON_SALE, equipmentTierForRow, type EquipmentId } from '../src/equipment.ts';
 import { setupSig } from '../src/signature.ts';
@@ -208,9 +208,8 @@ function village(a: Army, p: Place, plan: string) {
 export function campaign(run: number, plan: string, pilot: string, onFight?: (a: Army, tries: number) => void) {
   const r = rng(run * 7919 + 5), fixed = plan === 'mixed' ? undefined : plan as Origin;
   const route1 = makeRoute(run, 1, undefined, fixed), peoples = routePeoples(route1);
-  const kinds = Array.from({ length: 3 }, (_, i) => ORIGINS[fixed ?? peoples[i % 3]].recruit);
-  const heroId = A.rollStart(rng(run)).heroId;
-  let a = A.newArmy(heroId, kinds, run); a.route = route1; a.level = num('LEVEL', 1);
+  const kinds = Array.from({ length: CAMPAIGN.startSoldiers }, (_, i) => ORIGINS[fixed ?? peoples[i % 3]].recruit);
+  let a = A.newArmy(null, kinds, run); a.route = route1; a.level = num('LEVEL', 1);
   const log = { run, plan, pilot, realms: [] as string[], fights: 0, firstWins: 0, tries: 0, dead: 0, hurt: 0, end: '', chapter: 1, row: 0, byCh: [[0, 0], [0, 0], [0, 0]], boss: [] as number[], timeouts: 0, tier: 0, kinds: {} as Record<string, number>, docs: 0, gold: 0, minSize: 99 };
   log.realms.push(realmOf(a.route));
   for (let guard = 0; guard < 60; guard++) {
@@ -239,7 +238,7 @@ export function campaign(run: number, plan: string, pilot: string, onFight?: (a:
     if (p.type === 'boss') log.boss.push(won ? t : 0);
     if (!won) { log.end = 'lost'; break; }
     if (a.docOffer?.length) A.takeDoctrine(a, a.docOffer[0]); else if (a.offer?.length) A.choose(a, a.offer.find((x) => A.fits(a, x)) ?? a.offer[0]); else if (a.bossGift) A.choose(a, null);
-    if (a.loot?.length) { const w = a.loot.map((l) => 'doctrine' in l ? 5 : 'relic' in l ? 4 : 'recruit' in l ? (room > 3 && allowed(UNITS[l.recruit].origin as Origin, plan) ? 4.5 : 0.5) : 'gear' in l ? 2 : 1); A.takeLoot(a, w.indexOf(Math.max(...w))); }
+    if (a.loot?.length) { const w = a.loot.map((l) => 'hero' in l ? 9 - a.loot!.indexOf(l) : 'doctrine' in l ? 5 : 'relic' in l ? 4 : 'recruit' in l ? (room > 3 && allowed(UNITS[l.recruit].origin as Origin, plan) ? 4.5 : 0.5) : 'gear' in l ? 2 : 1); A.takeLoot(a, w.indexOf(Math.max(...w))); }
     trim(a, plan); grow(a, r);
   }
   for (const s of a.soldiers) log.kinds[s.kind] = (log.kinds[s.kind] ?? 0) + 1;

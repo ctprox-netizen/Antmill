@@ -1457,7 +1457,7 @@ export const TACTICS = {
   from: 4, twoFrom: 7, none: 0.35, two: 0.2, // from which island; from which two at once; chance of none; chance of a second
   pincerGap: 8, // 협공: seconds between the two waves of a pair (3 let a second full wave land before the first was even met)
   cleaveShare: 0.3, cleaveReach: 1.1, cleaveMax: 3, cleaveDmg: 0.6, // 휩쓸기: share of a wave's fighters, how far beside the target, how many, how hard
-  raidShare: 0.25, raidFrom: 2.3, raidSpeed: 1.25, raidHit: 1.5, raidLook: 14, raidRoom: [1.9, 1.4, 1], // 기습: share of a wave's fighters, only of kinds this quick on their feet, how much faster they run, how much harder each one's first blow on a shooter is, from how far they plan the way round, how wide of our fighters (the widest that goes)
+  raidShare: 0.25, raidFrom: 2.3, raidSpeed: 1.25, raidHit: 1.5, raidLook: 14, raidRoom: [1.9, 1.4, 1], // 기습: share of a wave's fighters, only of kinds this quick on their feet, how much faster they run, how much harder each one's first blow on a shooter is (a charge is hard enough, and spends it), from how far they plan the way round, how wide of our fighters (the widest that goes)
 };
 
 /** 유지 명령 따라와: how far from the hero its followers stand at most, how near a foe must be to be fought, how far they may stray for it. */
@@ -1938,7 +1938,7 @@ export const CAMPAIGN = {
   armySize: 14, // soldiers kept; heroes come on top
   muster: 7, // soldiers that go into one fight (the rest wait at camp)
   injury: 0.8, woundChance: 0.5, recoveryFought: 0.10, recoveryReserve: 0.30, // 부상: first fall has a 50% chance to wound and a 50% chance of no effect; a second fall while hurt is fatal
-  startSoldiers: 3,
+  startSoldiers: 4,
   startGold: 30, // a little in hand: the purse is filled by the first fights before the first village
   // soldiers learn most from a kill, a little from any foe that falls near them, and survivors of a win learn some more
   xpPerKill: 6, // 0.321: five to six fights a chapter again (0.315 had raised it to 8 for four), so each teaches about as before

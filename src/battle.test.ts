@@ -5,7 +5,7 @@ import { sample as samples } from './testScale.ts';
 import { DOCTRINE_TEST } from './doctrine.ts';
 DOCTRINE_TEST.off = true; // 교리는 기본으로 켜진다: 다른 수치를 재는 이 파일에서는 끈다 (교리는 doctrine.test.ts)
 import { makeContinentalBattlefield, linked, makeIsland, propAt, steps } from './island.ts';
-import { drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, squadsOpen, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
+import { lootOffer, takeLoot, startHeroes, drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, squadsOpen, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
 import { TACTICS, BREAKER, foeBreak, foeBane, shieldMelee, RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
@@ -2334,6 +2334,20 @@ test('기습: a raider goes round the front, touching nobody, to the shooter beh
   const blow = (raider: boolean) => { const { b, bow, foe } = r; foe.raider = raider; bow.hp = bow.maxHp; hurt(b, bow, 40, foe, false); return bow.maxHp - bow.hp; };
   r.foe.raidStruck = false; const first = blow(true), second = blow(true), usual = blow(false);
   assert.ok(Math.abs(first / usual - TACTICS.raidHit) < 0.05); assert.ok(Math.abs(second / usual - 1) < 0.05, 'the first blow only');
+  const rider = (raider: boolean) => { const b = startBattle(makeContinentalBattlefield(23, 'openfield'), newArmy(1, ['crossbow'], 23), 23); b.nextWave = Infinity; // a charge: three times as hard as it is, no more
+    for (const t of b.island.tiles.values()) Object.assign(t, { h: 0, ramp: -1, wall: false, tree: false, rock: false, mud: false });
+    b.units = b.units.filter((u) => u.kind === 'crossbow'); const bow = b.units[0], foe = addUnitAt(b, 'enemy', 'charger', -2.5, 0); foe.raider = raider; foe.hp = foe.maxHp = 1e6;
+    Object.assign(bow, { x: 2.5, z: 0, tile: tileAt(b, 2.5, 0)!, post: { x: 2.5, z: 0 }, hp: 1e6, maxHp: 1e6, stun: 1e9 });
+    for (let i = 0; i < 160 && !(bow.hp < bow.maxHp); i++) step(b, 0.05); return bow.maxHp - bow.hp; };
+  assert.ok(rider(true) > 0 && Math.abs(rider(true) / rider(false) - 1) < 0.05, 'a charge is not harder for a raider');
+});
+test('첫 장수: a run begins without one; the first fight won offers three, the one picked leads, and later spoils are the usual', () => {
+  const a = newArmy(null, Array(CAMPAIGN.startSoldiers).fill('swordsman'), 9); assert.equal(a.heroes.length, 0);
+  const b = startBattle(makeIsland(9), a, 9); assert.equal(b.cmd, undefined); assert.ok(b.units.every((u) => !u.hero)); b.won = true;
+  settle(a, result(b)); const ids = a.loot!.map((l) => 'hero' in l ? l.hero : 0);
+  assert.equal(new Set(ids).size, 3); assert.deepEqual(ids, startHeroes(9)); assert.ok(ids.every((id) => HERO_DEFS.find((d) => d.id === id)!.region === null));
+  takeLoot(a, 1); assert.deepEqual(a.heroes.map((h) => h.id), [ids[1]]); assert.equal(a.loot, undefined);
+  assert.ok(lootOffer(a).every((l) => !('hero' in l)));
 });
 test('기습: only kinds quick on their feet raid, and a host with none of them never draws it', () => {
   let quickRaids = 0;

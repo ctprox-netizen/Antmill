@@ -79,12 +79,12 @@ export function randomBand(seed: number): Army {
 /** A run starts with soldiers of these kinds (e.g. from rollStart). */
 /** The run's five peoples: whom the chapters draw their three from, and the reputations that count. */
 export const peoplesOf = (army: Pick<Army, 'peoples'>): Origin[] => army.peoples?.length ? army.peoples : PEOPLES;
-export function newArmy(heroId: number, kinds: UnitKind[], seed: number, face?: HeroFace, peoples?: Origin[], realm?: Realm): Army {
+export function newArmy(heroId: number | null, kinds: UnitKind[], seed: number, face?: HeroFace, peoples?: Origin[], realm?: Realm): Army {
   const army: Army = {
     heroes: [], soldiers: [],
     retriesUsed: 0, gold: CAMPAIGN.startGold, island: 1, route: makeRoute(seed, 1, realm, undefined, undefined, [], peoples ?? PEOPLES), ...(peoples ? { peoples } : {}), seed, nextId: 100, rand: rng(seed), relics: [], equipmentInventory: {}, heroSquads: true,
   };
-  joinHero(army, heroId, face ?? offeredFace(army, heroId));
+  if (heroId !== null) joinHero(army, heroId, face ?? offeredFace(army, heroId)); // null: the run begins without one (startHeroes)
   for (const k of kinds) addRecruit(army, k);
   for (const x of army.soldiers) x.traits = []; // 첫 병사들은 기질 없이 평범하게 시작
   return army;
@@ -98,6 +98,13 @@ export function spendRetry(army: Army): boolean {
   if (retriesLeft(army) <= 0) return false;
   army.retriesUsed = (army.retriesUsed ?? 0) + 1;
   return true;
+}
+
+/** 첫 장수: the three who ask to lead once the first fight is won, drawn by the run. */
+export function startHeroes(seed: number): number[] {
+  const r = rng(seed * 29 + 11), pool = COMMON_HEROES.map((d) => d.id), out: number[] = [];
+  while (out.length < 3 && pool.length) out.push(...pool.splice(Math.floor(r() * pool.length), 1));
+  return out;
 }
 
 /** The starting draw: one hero and CAMPAIGN.startSoldiers recruits (tier 1) of any origin. */
@@ -726,10 +733,11 @@ export function fits(army: Army, r: RelicId): boolean {
 
 /** n relics to choose among, by the given tier odds, all different; with `fit`, one of them suits the army if any can. */
 /** 일반 전투 전리품 (0.320.0): a card of a plain fight's spoils. */
-export type Loot = { doctrine: DoctrineId } | { relic: RelicId } | { gear: EquipmentId } | { recruit: UnitKind } | { gold: number };
+export type Loot = { hero: number } | { doctrine: DoctrineId } | { relic: RelicId } | { gear: EquipmentId } | { recruit: UnitKind } | { gold: number };
 /** The three cards a plain win offers: a relic now and then (else a second piece of gear), a piece of gear someone can wear,
- *  and a recruit of the road's peoples while there is room (else gold). A goal's spoils are 교리 instead: one of three. Before the guide opens relics and gear, recruit and gold alone. */
+ *  and a recruit of the road's peoples while there is room (else gold). An army without a hero (the first fight won) is offered three of them instead. A goal's spoils are 교리 instead: one of three. Before the guide opens relics and gear, recruit and gold alone. */
 export function lootOffer(army: Army, goal?: GoalKind): Loot[] {
+  if (!army.heroes.length) return startHeroes(army.seed).map((hero) => ({ hero }));
   if (goal && army.route.chapter < 4) { const docs = goalDoctrines(army); if (docs.length > 1) return docs.map((doctrine) => ({ doctrine })); }
   const out: Loot[] = [], wear = (id: EquipmentId) => anyWears(army, id);
   const gearOpen = guideOpen(army, 'gear'), relicOpen = guideOpen(army, 'relic');
@@ -747,7 +755,8 @@ export function takeLoot(army: Army, i: number | null) {
   const l = i === null ? undefined : army.loot?.[i];
   army.loot = undefined;
   if (!l) return;
-  if ('doctrine' in l) learnDoctrine(army, l.doctrine);
+  if ('hero' in l) joinHero(army, l.hero, heroFace(l.hero));
+  else if ('doctrine' in l) learnDoctrine(army, l.doctrine);
   else if ('relic' in l) take(army, l.relic);
   else if ('gear' in l) { const stock = army.equipmentInventory ??= {}; stock[l.gear] = (stock[l.gear] ?? 0) + 1; }
   else if ('recruit' in l) { if (hasRoom(army)) addRecruit(army, l.recruit); }
