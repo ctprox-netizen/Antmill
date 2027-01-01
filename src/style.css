@@ -7975,7 +7975,6 @@ img { -webkit-user-drag:none; user-select:none; }
 .traits .trait.good { background: #2f5a2a; color: #e6f7d8; }
 .traits .trait.bad { background: #5a3a2a; color: #f6dccb; }
 .traits .trait.rare { background: linear-gradient(#b9862a, #8a5a12); color: #fff4d0; border-color: #ffd977; }
-.traits .trait.mixed { background: #5a4a1a; color: #ffe9b0; border-color: #c9a04a; }
 .traits .trait.plain { background: #3a3a34; color: #bbb5a5; }
 .traits .trait.scar { background: #4a3a4a; color: #ecdcef; }
 .traits .trait.hidden { background: #333; color: #ddd; border-style: dashed; border-color: #999; }
@@ -7985,9 +7984,9 @@ img { -webkit-user-drag:none; user-select:none; }
 #village .hire-cell .hire-trait em.good { background: rgba(47,90,42,.9); }
 #village .hire-cell .hire-trait em.bad { background: rgba(110,60,40,.9); }
 #village .hire-cell .hire-trait em.rare { background: #b9862a; box-shadow: 0 0 4px #ffd977; }
-#village .hire-cell .hire-trait em.mixed { background: rgba(120,95,30,.92); }
+
 #village .hire-cell .hire-trait em.hidden { background: rgba(40,40,40,.9); }
-.tip-trait.up { color: #9fe08a; } .tip-trait.mixed { color: #f0cf7a; } .tip-trait.down { color: #ff9a7e; }
+.tip-trait.up { color: #9fe08a; } .tip-trait.down { color: #ff9a7e; }
 /* the chips are buttons: none of the panel's own button looks */
 .stats .traits { grid-column: 1 / -1; }
 .stats .traits button.trait { min-height: 0; min-width: 0; height: auto; margin: 0; padding: 2px 8px; font-size: 12px; line-height: 16px; letter-spacing: 0; text-transform: none; box-shadow: none; background-image: none; transform: none; }
@@ -8027,7 +8026,6 @@ img { -webkit-user-drag:none; user-select:none; }
 .skill-entry p.who.foe em { color: #ff9a7e; }
 .trait-entry.good { border-color: #5f9a52; } .trait-entry.good b { color: #c9f0b5; }
 .trait-entry.bad { border-color: #9a6a52; } .trait-entry.bad b { color: #f6c9b0; }
-.trait-entry.mixed { border-color: #c9a04a; } .trait-entry.mixed b { color: #ffe09a; }
 .trait-entry.rare { border-color: #ffd977; box-shadow: 0 0 6px #ffd97755; } .trait-entry.rare b { color: #ffe9a8; }
 .trait-entry.scar { border-color: #9a7aa0; } .trait-entry.scar b { color: #ecdcef; }
 .trait-entry.wound { border-color: #c0452a; } .trait-entry.wound b { color: #ffc2b0; }
@@ -8089,7 +8087,7 @@ img { -webkit-user-drag:none; user-select:none; }
 .skill-book .trait-entry > p { color: #ffe09a; font-weight: 700; font-size: 12.5px; }
 .skill-book .trait-entry > p.who { color: #b9a37c; font-weight: 500; font-size: 11px; }
 .skill-book .trait-entry.good::before { background: #5f9a52; } .skill-book .trait-entry.bad::before { background: #b0634a; }
-.skill-book .trait-entry.mixed::before { background: #c9a04a; } .skill-book .trait-entry.rare::before { background: linear-gradient(#ffd977, #b9862a); }
+ .skill-book .trait-entry.rare::before { background: linear-gradient(#ffd977, #b9862a); }
 .skill-book .trait-entry.scar::before { background: #9a7aa0; } .skill-book .trait-entry.wound::before { background: #c0452a; }
 .skill-book .trait-entry { border-color: #b98d4555; box-shadow: inset 0 1px 0 #ffffff10, 0 2px 6px #0006; }
 .skill-book .trait-grid, .trait-book .skill-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
@@ -8209,7 +8207,6 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 .tb-trait b { font-size: 13px; } .tb-trait small { font-size: 11px; opacity: .85; line-height: 1.3; }
 .tb-trait.up { border-color: #6fbf5f; background: #2b4a2255; } .tb-trait.up b { color: #9fe08c; }
 .tb-trait.down { border-color: #c0604f; background: #4a222255; } .tb-trait.down b { color: #ff9f8c; }
-.tb-trait.mixed { border-color: #d8b24a; background: #4a3d2255; } .tb-trait.mixed b { color: #f0d080; }
 .tb-trait.hidden { border-style: dashed; border-color: #b6a6e0; } .tb-trait.hidden b { color: #cfc2f2; }
 .tb-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
 .tb-stat { display: grid; grid-template-columns: 16px 30px 1fr auto; align-items: center; gap: 5px; font-size: 12px; }
@@ -8525,7 +8522,7 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 #end .gain.revealed { border-color: #6b8fc4; }
 #end .gain .gain-pic em.trait-pop { position: absolute; left: 50%; top: -7px; transform: translateX(-50%); white-space: nowrap; font-style: normal; font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 6px; color: #fff; background: rgba(36,80,150,.95); border: 1px solid #4f86d6; box-shadow: 0 2px 4px rgba(0,0,0,.45); animation: trait-rise .5s ease-out both; }
 #end .gain .gain-pic em.trait-pop.bad { background: rgba(140,56,24,.95); border-color: #c0703f; }
-#end .gain .gain-pic em.trait-pop.mixed { background: rgba(110,80,30,.95); border-color: #c9a050; }
+
 #end .gain .gain-pic em.trait-pop.rare { background: rgba(96,60,140,.95); border-color: #a888e0; }
 @keyframes trait-rise { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (max-height: 480px) { #end .gain .gain-pic { width: 40px; height: 40px; } }
@@ -8539,6 +8536,7 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 #unit-panel .up-head { display: flex; align-items: baseline; gap: 6px; } #unit-panel .up-head b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #unit-panel .up-head small { color: #c9b48a; white-space: nowrap; }
 #unit-panel .up-hp { position: relative; height: 13px; border-radius: 4px; background: #000a; overflow: hidden; }
 #unit-panel .up-hp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#5f9be0, #2f63a8); }
+#unit-panel .up-shield { margin-top: 2px; } #unit-panel .up-shield i { background: linear-gradient(#c9a46a, #8a6436); }
 #unit-panel .up-hp span { position: relative; display: block; text-align: center; font-size: 10px; line-height: 13px; font-weight: 700; text-shadow: 0 1px 1px #000; }
 #unit-panel .up-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 14px; }
 #unit-panel .up-stats span { display: flex; justify-content: space-between; } #unit-panel .up-stats small { color: #b9a37a; } #unit-panel .up-stats b { font-weight: 700; }
@@ -8546,8 +8544,8 @@ body[data-tut="battle"][data-coach="3"] #coach-next { animation: tut-glow 1.1s e
 #unit-panel .up-chips { display: flex; flex-wrap: wrap; gap: 3px; }
 #unit-panel .up-chip { padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 700; background: #4a3a26; border: 1px solid #7a6040; }
 #unit-panel .up-chip.good { background: rgba(36,80,150,.95); border-color: #4f86d6; } #unit-panel .up-chip.bad { background: rgba(140,56,24,.95); border-color: #c0703f; }
-#unit-panel .up-chip.mixed { background: rgba(110,80,30,.95); border-color: #c9a050; } #unit-panel .up-chip.rare { background: rgba(96,60,140,.95); border-color: #a888e0; }
-#unit-panel .up-chip.scar { background: #555; border-color: #888; } #unit-panel .up-chip.wound { background: #f2efe6; color: #5a2a14; border-color: #c0703f; } #unit-panel .up-chip.hidden-t { background: #333; border-color: #777; }
+ #unit-panel .up-chip.rare { background: rgba(96,60,140,.95); border-color: #a888e0; }
+#unit-panel .up-chip.scar { background: #555; border-color: #888; } #unit-panel .up-chip.wound { background: #f2efe6; color: #5a2a14; border-color: #c0703f; }
 #unit-panel .up-chip.way { background: #3a3024; border-color: #6a583c; color: #e8d6a8; }
 @media (max-height: 560px) { #unit-panel { width: 270px; } #unit-panel .up-pic { flex-basis: 70px; height: 90px; } }
 #unit-panel .up-row { display: flex; align-items: flex-start; gap: 6px; padding-top: 3px; border-top: 1px solid #ffffff1a; }
@@ -8647,14 +8645,11 @@ body.boss-cine #hud.cinematic > #bars { visibility: visible; } /* 보스 입장:
 #village.ev-book .evb-story h2 { font-size: clamp(22px, 2.1vw, 36px); }
 #village.ev-book .evb-story p { font-size: clamp(15px, 1.3vw, 21px); color: #eadcbc; }
 
-/* 0.213.6 기질 색: 장점 파랑 · 약점 붉은색 · 양날 노랑 · 희귀 보라 (확실히 구분되게) */
+/* 0.213.6 기질 색: 장점 파랑 · 약점 붉은색 · 희귀 보라 (확실히 구분되게) */
 .traits .trait.bad, #village .hire-cell .hire-trait em.bad, #unit-panel .up-chip.bad { background: #8e1f1f !important; color: #ffe0e0 !important; border-color: #e05555 !important; }
-.traits .trait.mixed, #village .hire-cell .hire-trait em.mixed, #unit-panel .up-chip.mixed { background: #c9a018 !important; color: #2a1c00 !important; border-color: #ffe066 !important; }
 .trait-entry.bad { border-color: #e05555 !important; } .trait-entry.bad b { color: #ffb0b0 !important; }
-.trait-entry.mixed { border-color: #ffd84a !important; } .trait-entry.mixed b { color: #ffe066 !important; }
-.skill-book .trait-entry.bad::before { background: #c83030 !important; } .skill-book .trait-entry.mixed::before { background: #f0c020 !important; }
-.tip-trait.down { color: #ff7a7a !important; } .tip-trait.mixed { color: #ffd84a !important; } .tip-trait.up { color: #8cc4ff !important; }
-.tb-trait.mixed { border-color: #ffd84a !important; } .tb-trait.mixed b { color: #ffe066 !important; }
+.skill-book .trait-entry.bad::before { background: #c83030 !important; }
+.tip-trait.down { color: #ff7a7a !important; } .tip-trait.up { color: #8cc4ff !important; }
 /* 0.213.7: on a shorter screen two cards and the confirm button fit without scrolling (the second card was cut off at 900px) */
 @media (max-height: 1000px) {
   [data-ui] #village.ev-book .evb-card { padding: 10px 16px !important; gap: 12px; grid-template-columns: 54px minmax(0, 1fr); }
@@ -8756,7 +8751,7 @@ body.boss-cine #hud.cinematic > #bars { visibility: visible; } /* 보스 입장:
 .evr-row.g-later { border-left-color: #d6aa60; } .evr-row.g-later .evr-txt b { font-style: italic; color: #e8cf98; }
 .evr-row .trait { font: 700 13px 'Noto Sans KR', sans-serif; padding: 3px 10px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
 .evr-row .trait.good { background: #1f4f8e; color: #e0eeff; border-color: #5aa0ff; } .evr-row .trait.rare { background: #5a2a8e; color: #f0e0ff; border-color: #b07aff; }
-.evr-row .trait.bad { background: #8e1f1f; color: #ffe0e0; border-color: #e05555; } .evr-row .trait.mixed { background: #c9a018; color: #2a1c00; border-color: #ffe27a; }
+.evr-row .trait.bad { background: #8e1f1f; color: #ffe0e0; border-color: #e05555; }
 .evr.small .evr-row { grid-template-columns: 24px auto auto; gap: 6px; padding: 2px 8px 2px 2px; animation: none; }
 .evr.small .evr-ic { width: 24px; height: 24px; border-width: 1px; } .evr.small .evr-txt small { display: none; } .evr.small .evr-txt b { font-size: 12.5px; } .evr.small .evr-big { font-size: 13px; }
 .evr.small .evr-row .trait { font-size: 11px; padding: 1px 6px; }

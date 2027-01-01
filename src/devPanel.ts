@@ -106,8 +106,8 @@ export function openDevPanel(ctx: DevCtx, start: Tab = '장비') {
     const wound = section('부상', chip('없음', !who.hurt, () => { who.hurt = undefined; if (!isHero) sol.wound = undefined; changed('부상 없앰'); }),
       ...(isHero ? [chip('부상', !!who.hurt, () => { who.hurt = true; changed('장수 부상'); })]
         : (Object.keys(WOUNDS) as WoundId[]).map((w) => chip(WOUNDS[w].name, !!sol.hurt && sol.wound === w, () => { sol.hurt = true; sol.wound = w; changed(`${WOUNDS[w].name} 지정`); }, WOUNDS[w].note))));
-    if (isHero) return [list, wound, h('p', { className: 'dev-help' }, '장수는 기질 대신 특성을 씁니다.')];
-    const groups: [string, (t: TraitId) => boolean][] = [['좋은 기질', (t) => TRAITS[t].good && !TRAITS[t].rare && !TRAITS[t].scar], ['나쁜 기질', (t) => !TRAITS[t].good && !TRAITS[t].scar && !TRAITS[t].mixed], ['양면 기질', (t) => !!TRAITS[t].mixed], ['희귀 기질', (t) => !!TRAITS[t].rare], ['흉터', (t) => !!TRAITS[t].scar]];
+    if (isHero) return [list, wound, h('p', { className: 'dev-help' }, '장수는 기질이 없습니다.')];
+    const groups: [string, (t: TraitId) => boolean][] = [['희귀 기질', (t) => !!TRAITS[t].rare], ['흉터', (t) => !!TRAITS[t].scar]];
     const seen = new Set<TraitId>();
     const traitSecs = groups.map(([name, f]) => section(name, ...(Object.keys(TRAITS) as TraitId[]).filter((t) => !seen.has(t) && f(t)).map((t) => {
       seen.add(t);

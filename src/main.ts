@@ -382,7 +382,6 @@ const GUIDE_INFO: Record<GuideStep, { title: string; line: string; where: string
     pics: () => [['square', '밀집', '한데 붙어 다가온 적과만 싸우고 쫓아가지 않는다'], ['loose', '산개', '간격을 벌린 채 저마다 제자리 근처의 적과 싸운다']].map(([f, n, t]) => [formArt(f as Formation), n, t] as [string, string, string]) },
   doctrine: { title: '교리', where: '1장 보스', tips: [], line: `교리는 저절로 켜진다. 부대와 상관없이 출전한 병사 중 그 교리에 맞는 병사를 센다. 근접·원거리·보병·방패는 ${DOCTRINE.wideAt.join('·')}명, 나머지는 ${DOCTRINE.at.join('·')}명이면 1·2·3단계가 켜진다. 3단계는 보스를 이기고 그 교리를 각성해야 켜진다. 대상마다 서로 반대인 교리가 둘 있어, 하나를 고르면 다른 하나는 이번 원정에 나오지 않는다. 출발할 때 고른 뭉치에 더해, 목표 전투와 보스에서 새 교리를 얻는다.` },
   house: { title: '귀족 가문', where: '2장', tips: ['noble'], line: '이제 마을에 그 땅을 다스리는 가문의 병사가 나온다. 처음부터 높은 계급이라 강하지만 값이 비싸다.' },
-  hidden: { title: '숨은 기질', where: '2장 중간 목표', tips: ['hidden'], line: '이제 고용할 병사 중 일부는 기질 하나를 물음표로 숨기고 있다. 첫 전투를 치르면 드러난다. 좋을 수도, 나쁠 수도 있다.' },
   perk: { title: '원정 준비', where: '3장', tips: [], line: '다음 원정부터 출발할 때 장수 셋 중 하나, 병사 셋, 교리 뭉치를 직접 골라 원정의 방향을 정한다.' },
 };
 const guideQueue: GuideStep[] = [];
@@ -410,7 +409,6 @@ function guideArt(step: GuideStep): Node {
     case 'formation': return img(formArt('loose'));
     case 'doctrine': { const d = army.docOffer?.[0] ?? DOCTRINE_LIST[0], box = el('div', { className: 'svg' }); box.innerHTML = DOCTRINE_ART[d]; return box; }
     case 'house': { const o = houseOf(realmOf(army.route)); return img((CRESTS as readonly string[]).includes(o) ? crestSrc(o as (typeof CRESTS)[number]) : `${B}assets/crests/crown.webp`); }
-    case 'hidden': return el('b', { className: 'glyph' }, '?');
     case 'perk': return img(`${B}assets/${RUN_PERKS.renown.art}`);
   }
 }
@@ -1570,9 +1568,8 @@ function renderCodex() {
       el('div', { className: 'skill-grid' }, ...list.map((id) => el('div', { className: `skill-entry trait-entry ${traitClass(id)}` }, el('b', {}, TRAITS[id].name), el('p', {}, TRAITS[id].note))))];
     const wounds = (Object.keys(WOUNDS) as WoundId[]);
     $('codex-body').replaceChildren(
-      el('p', { className: 'trait-book-lead' }, `타고난 기질 0~2개 (${Math.round(TRAIT.none * 100)}%는 없음) · 두 번째 기질은 첫 출전 뒤 공개 · 부상이 나으면 흉터가 남을 수 있음`),
-      ...group('양날', '장점과 대가가 함께', ids.filter((id) => !TRAITS[id].scar && !TRAITS[id].rare && TRAITS[id].mixed)),
-      ...group('희귀', `${Math.round(TRAIT.rare * 100)}% 확률`, ids.filter((id) => !TRAITS[id].scar && TRAITS[id].rare)),
+      el('p', { className: 'trait-book-lead' }, '흉터는 부상이 나을 때 남을 수 있음'),
+      ...group('희귀', `모집 병사의 ${Math.round(TRAIT.born * 100)}%`, ids.filter((id) => !TRAITS[id].scar && TRAITS[id].rare)),
       ...group('흉터', '부상이 나은 뒤 남음', ids.filter((id) => TRAITS[id].scar)),
       el('h3', { className: 'book-head' }, el('span', {}, '부상'), el('small', {}, `${wounds.length}종 · 회복될 때까지`)),
       el('div', { className: 'skill-grid' }, ...wounds.map((w) => el('div', { className: 'skill-entry trait-entry wound' }, el('b', {}, WOUNDS[w].name), el('p', {}, WOUNDS[w].note), el('p', { className: 'who' }, el('em', {}, '흉터'), TRAITS[WOUNDS[w].scar].name)))));
@@ -2026,7 +2023,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
   // the plain number, then what gear, 부상, 숙련 and relics make of it for the next fight: 60 (+8)
   const one = 'soldier' in p && p.soldier !== undefined ? army?.soldiers.find((x) => x.id === p.soldier) : undefined;
   const base = readyStats([], kind, { hero: !!h, heroId: h?.id, power: pow });
-  const now = readyStats(army?.relics ?? [], kind, { hero: !!h, heroId: h?.id, power: pow, star: one?.star, hurt: h?.hurt, gear: (h ?? one)?.equipment, mods: one && army ? soldierMods(army.seed, one, true) : undefined });
+  const now = readyStats(army?.relics ?? [], kind, { hero: !!h, heroId: h?.id, power: pow, star: one?.star, hurt: h?.hurt, gear: (h ?? one)?.equipment, mods: one && army ? soldierMods(army.seed, one) : undefined });
   const num = (v: number, dp: number) => Math.round(v * 10 ** dp) / 10 ** dp;
   const shown = (k: keyof typeof base, dp: number, unit = '', lowBetter = false, tail = '') => {
     const a = num(base[k], dp), d = num(now[k] - base[k], dp);
@@ -2125,14 +2122,14 @@ function tipChip(cls: string, name: string, note: string) {
   return c;
 }
 /** A 기질's colour: a scar, a rare one, a two-edged one, a strength or a weakness. */
-const traitClass = (id: TraitId) => { const d = TRAITS[id]; return d.scar ? 'scar' : d.rare ? 'rare' : d.mixed ? 'mixed' : d.good ? 'good' : 'bad'; };
+const traitClass = (id: TraitId) => { const d = TRAITS[id]; return d.scar ? 'scar' : d.rare ? 'rare' : d.good ? 'good' : 'bad'; };
 /** 기질 · 흉터 · 부상: a soldier's chips under its name, the names alone; a click opens its note in a small bubble. */
 function traitChips(s: Soldier): Node[] {
   const t = shownTraits(army.seed, s);
   const chip = tipChip;
   const named = (id: TraitId) => chip(traitClass(id), TRAITS[id].name, TRAITS[id].note);
   const chips = [...t.traits.map(named),
-    ...(t.hidden ? [chip('hidden', '?', '숨은 기질: 첫 출전 후 드러남')] : []), ...t.scars.map(named),
+    ...t.scars.map(named),
     ...(s.hurt ? [chip('wound', WOUNDS[s.wound ?? 'body'].name, WOUNDS[s.wound ?? 'body'].note)] : [])];
   return chips.length ? [el('div', { className: 'traits' }, ...chips)] : [];
 }
@@ -2271,10 +2268,6 @@ function gainStrip(rep: ReturnType<typeof settle>, newlyReady: Set<Soldier>, man
     const spot = woundSpot.get(src);
     if (spot) { const m = el('em', { className: 'wound-spot' }); m.style.left = `${spot.x * 100}%`; m.style.top = `${spot.y * 100}%`; pic.append(m); }
     card(pic, f.wound ? WOUNDS[f.wound].name : '부상', 'hurt', `${f.name} · ${f.wound ? WOUNDS[f.wound].name : '부상'}`, '✚');
-  }
-  for (const f of rep.faces?.revealed ?? []) { // the trait found, written over the man's head
-    const t = TRAITS[f.trait!], pic = el('span', { className: 'gain-pic' }, face(f.kind), el('em', { className: `trait-pop ${traitClass(f.trait!)}` }, t.name));
-    card(pic, '기질 발견', 'revealed', `${f.name} · ${t.name}: ${t.note}`);
   }
   for (const f of rep.faces?.recovered ?? []) card(who(f), '부상 회복', 'healed', `부상 회복: ${f.name}`, '♥');
   return cards.length ? [el('div', { className: 'gains' }, ...cards)] : [];
@@ -2674,7 +2667,7 @@ const UI_ART = `${import.meta.env.BASE_URL}assets/ui/`;
 /** The round medal at the top of a confirm window: a painted one (assets/ui/crest-*), its old symbol kept for the paper theme. */
 /** 처음 보는 것 안내: each card's painted picture (an icon without its own round frame sits in the brass ring); the glyph only when pictures are off. */
 const TIP_ART: Record<TipId, [string, boolean]> = {
-  village: ['i-hut', true], shop: ['i-anvil', true], hidden: ['i-help', false], noble: ['i-rank', true], wound: ['i-shield', false],
+  village: ['i-hut', true], shop: ['i-anvil', true], noble: ['i-rank', true], wound: ['i-shield', false],
   death: ['i-skull', false], recover: ['i-pouch', false], scar: ['i-swords', false], promote: ['i-promote', true], relic: ['p-relic', true],
   gear: ['i-anvil', true], hero: ['i-banner', false], perk: ['crest-star', false], delegate: ['i-cog', false],
 };
@@ -3045,7 +3038,7 @@ function drawMap() {
  *  a guided first run hears of it once the whole board is open to it. */
 interface MapHire { kind: UnitKind; n: number; cost: number; noble: boolean; trade: boolean }
 function mapHires(p: Place): MapHire[] {
-  if (practiceStage || !guideOpen(army, 'house') || !guideOpen(army, 'hidden')) return [];
+  if (practiceStage || !guideOpen(army, 'house')) return [];
   const by = new Map<string, MapHire>(), then = { ...army, route: { ...army.route, row: placeAt(army, p).row } }; // the price of the day it gets there: each step of the road asks more
   hireBoard(army, p).forEach((row) => row.forEach((slot) => {
     if (!slot || slot.sold) return;
@@ -3208,7 +3201,6 @@ function showVillage(v: Place) {
   const o = ORIGINS[v.origin!];
   const board = hireBoard(army, v);
   wantTip('village');
-  if (board.some((r) => r.some((x) => x && !x.sold && x.hidden))) wantTip('hidden');
   if (board.some((r) => r.some((x) => x && !x.sold && isHouse(x.origin)))) wantTip('noble');
   if (v.equipmentWares?.length && guideOpen(army, 'gear')) wantTip('shop');
   keep('here');
@@ -3236,7 +3228,7 @@ function showVillage(v: Place) {
         el('span', { className: 'hire-tier' }, el('b', {}, u.name), el('i', { className: 'hire-pips', ariaLabel: `${u.tier ?? 1}티어` }, '●'.repeat(u.tier ?? 1), el('s', {}, '●'.repeat(Math.max(0, 4 - (u.tier ?? 1)))))),
         // 강점 칩(원거리·빠름 등)은 칸에서 빼 어지럽지 않게: 칸을 누르면 카드에서 보임
         el('span', { className: 'hire-cost' }, slot.sold ? '매진' : `${slotCost(army, slot)}`),
-        ...(!slot.sold && (slot.traits?.length || slot.hidden) ? [el('span', { className: 'hire-trait' }, ...(slot.traits ?? []).map((t) => el('em', { className: traitClass(t) }, TRAITS[t].name)), ...(slot.hidden ? [el('em', { className: 'hidden' }, '?')] : []))] : []),
+        ...(!slot.sold && slot.traits?.length ? [el('span', { className: 'hire-trait' }, ...(slot.traits ?? []).map((t) => el('em', { className: traitClass(t) }, TRAITS[t].name)))] : []),
         );
       if (!slot.sold) cell.onclick = () => tapHire(v, ri, ci);
       hoverTip(cell, () => hireCard(slot.kind, slot, slotCost(army, slot), block));
@@ -3308,7 +3300,7 @@ function pickLegend(list: Soldier[], level: number) {
   const kept = readLegends(localStorage);
   let sel: Soldier | null = null;
   // 기질 and 흉터 go with a legend into later runs: what each does is shown for the one picked (a hidden 기질 is known by now)
-  const known = (s: Soldier) => [...(s.traits ?? []), ...(s.hidden && !(s.traits ?? []).includes(s.hidden) ? [s.hidden] : []), ...(s.scars ?? [])].filter((t) => TRAITS[t]);
+  const known = (s: Soldier) => [...(s.traits ?? []), ...(s.scars ?? [])].filter((t) => TRAITS[t]);
   const detail = el('div', { className: 'legend-detail' }, '');
   const show = (s: Soldier) => {
     const u = UNITS[s.kind], ts = known(s);
@@ -3972,7 +3964,6 @@ function hireCard(k: UnitKind, slot: HireSlot, cost: number, block: string | nul
   // 기질 as the status card has them: names only (a mouse on a cell's chip shows the note)
   const traits = slot.sold ? [] : [
     ...(slot.traits ?? []).map((t) => el('span', { className: `trait ${traitClass(t)}` }, TRAITS[t].name)),
-    ...(slot.hidden ? [el('span', { className: 'trait hidden' }, '?')] : []),
   ];
   const poor = !army.developerMode && !slot.sold && army.gold < cost;
   return [el('div', { className: 'tb-card' },
@@ -3986,8 +3977,7 @@ function hireCard(k: UnitKind, slot: HireSlot, cost: number, block: string | nul
       el('div', { className: 'tb-ln' }, el('span', { className: 'tb-k bad' }, '약함'), el('span', {}, role.weak)),
       ...(traits.length ? [el('div', { className: 'tb-ln' }, el('span', { className: 'tb-k trait' }, '기질'), el('div', { className: 'traits tb-traits' }, ...traits))] : []),
       // each 기질's note right on the card, so no chip needs its own tip
-      ...(slot.sold ? [] : [...(slot.traits ?? []).map((t) => el('div', { className: 'tb-ln tb-trait-note' }, el('span', { className: 'tb-k' }, ''), el('span', {}, `${TRAITS[t].name}: ${TRAITS[t].note}`))),
-        ...(slot.hidden ? [el('div', { className: 'tb-ln tb-trait-note' }, el('span', { className: 'tb-k' }, ''), el('span', {}, '?: 숨은 기질, 첫 출전 후 드러남'))] : [])])),
+      ...(slot.sold ? [] : [...(slot.traits ?? []).map((t) => el('div', { className: 'tb-ln tb-trait-note' }, el('span', { className: 'tb-k' }, ''), el('span', {}, `${TRAITS[t].name}: ${TRAITS[t].note}`)))])),
     ...(grow.length ? [el('div', { className: 'tb-grow' }, el('small', {}, '승급하면'), ...grow.map((g) => el('span', {}, `${UNITS[g].name.replace(/^\S+ /, '')} · ${roleOf(g).tag}`)))] : []),
     el('div', { className: 'tb-stats foldable' },
       statBar(k, 'hp', '체력', 'heart'), statBar(k, 'dmg', '공격', 'sword'), statBar(k, 'cooldown', '간격', 'clock', `${fmt(u.cooldown)}초`),
@@ -4177,6 +4167,7 @@ function gainRow(g: Gain): HTMLElement {
     case 'recruit': pic(portrait(g.kind, UNITS[g.kind].tier ?? 1)); ic.classList.add('face'); name = UNITS[g.kind].name; sub = '부대에 합류'; big = '+1'; break;
     case 'hurt': pic(portrait(g.kind, UNITS[g.kind].tier ?? 1)); ic.classList.add('face', 'hurt'); name = UNITS[g.kind].name; sub = `부상 · ${g.what}`; big = '부상'; break;
     case 'trait': pic(portrait(g.kind, UNITS[g.kind].tier ?? 1)); ic.classList.add('face'); name = UNITS[g.kind].name; sub = TRAITS[g.trait].note; break;
+    case 'xp1': pic(portrait(g.kind, UNITS[g.kind].tier ?? 1)); ic.classList.add('face'); name = `${UNITS[g.kind].name} 경험치`; big = `+${g.n}`; break;
     case 'xp': ui('ev-recruit'); name = '병사 모두 경험치'; big = `+${g.n}`; break;
     case 'merit': ui('ev-pray'); name = '장수 출전 기록'; sub = g.ups.replace(/^ · /, ''); big = `+${g.n}`; break;
     case 'heal': ui('ev-pray'); name = '부상자 회복'; big = `${g.n}명`; break;
@@ -5102,7 +5093,6 @@ function updateUnitPanel() {
     if (sold && army) {
       const t = shownTraits(army.seed, sold);
       for (const id of [...t.traits, ...t.scars]) chips.push(tipOf(el('span', { className: `up-chip ${traitClass(id)}` }, TRAITS[id].name), TRAITS[id].name, TRAITS[id].note));
-      if (t.hidden) chips.push(tipOf(el('span', { className: 'up-chip hidden-t' }, '숨은 기질 ?'), '숨은 기질', '첫 전투를 치르면 드러납니다'));
     }
     if (u.wounded) { const w = sold?.wound ? WOUNDS[sold.wound] : null; hurts.push(tipOf(el('span', { className: 'up-chip wound' }, w ? w.name : '부상'), w ? w.name : '부상', w ? w.note : '다친 채 출전: 약해짐')); }
     const gear = u.equipment ? EQUIPMENT[u.equipment] : null;
@@ -5112,6 +5102,7 @@ function updateUnitPanel() {
       el('div', { className: 'up-body' },
         el('div', { className: 'up-head' }, el('b', {}, name), el('small', {}, hero ? `장수 · 공훈 ${army ? armyMerit(army, hero) : ''}` : `${u.side === 'enemy' ? '적 · ' : ''}${name !== st.name ? `${st.name} · ` : ''}${st.tier ?? u.tier}티어${u.star ? ' ★' : ''}`)), // a named man: what he is, beside his name
         el('div', { className: 'up-hp' }, el('i'), el('span')),
+        ...(u.shieldMax && !u.gen ? [el('div', { className: 'up-hp up-shield' }, el('i'), el('span'))] : []),
         el('div', { className: 'up-stats' }, ...stats.map(([k, v]) => el('span', {}, el('small', {}, k), el('b', {}, v)))),
         el('div', { className: 'up-gear' }, gi, el('span', {}, gear ? gear.name : '–'), ...(st.ammo !== undefined || st.quiver !== undefined ? [el('em', { className: 'up-ammo' })] : [])), // 탄창: what a thrower or a horse archer has left
         // each its own row, named: what the kind does, what the man is, where he is hurt
@@ -5122,6 +5113,8 @@ function updateUnitPanel() {
   const frac = Math.max(0, Math.min(1, u.hp / u.maxHp));
   (panel.querySelector('.up-hp i') as HTMLElement).style.width = `${frac * 100}%`;
   panel.querySelector('.up-hp span')!.textContent = `${Math.ceil(u.hp)} / ${Math.round(u.maxHp)}`;
+  const sh = panel.querySelector('.up-shield') as HTMLElement | null;
+  if (sh) { (sh.firstChild as HTMLElement).style.width = `${100 * u.shieldHp! / u.shieldMax!}%`; sh.lastChild!.textContent = u.shattered ? '방패 부서짐' : `방패 ${Math.ceil(u.shieldHp!)} / ${u.shieldMax}`; }
   panel.querySelectorAll('.up-stats b')[5].textContent = String(u.kills ?? 0);
   panel.querySelectorAll('.up-stats b')[1].textContent = String(Math.round(defOf(u) * 10) / 10); // 성문지기 and the like come and go as it moves
   const ammo = panel.querySelector<HTMLElement>('.up-ammo');

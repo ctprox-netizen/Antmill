@@ -300,12 +300,12 @@ test('villages in one row of the map offer different men and never the same hero
     // the same cell of the same kind must not carry the same 기질 in every village
     for (let ri = 0; ri < boards[0].length; ri++) for (let ci = 0; ci < HIRE.cols; ci++) {
       const s = boards.map((b) => b[ri]?.[ci]);
-      if (s.every((x) => x && x.kind === s[0]!.kind)) { cells++; if (s.every((x) => JSON.stringify(x!.traits) === JSON.stringify(s[0]!.traits) && x!.hidden === s[0]!.hidden)) sameTraits++; }
+      if (s.every((x) => x && x.kind === s[0]!.kind) && s.some((x) => x!.traits?.length)) { cells++; if (s.every((x) => JSON.stringify(x!.traits) === JSON.stringify(s[0]!.traits))) sameTraits++; }
     }
     const heroes = row.flatMap((v) => heroOffer(army, v));
     assert.equal(new Set(heroes).size, heroes.length, `seed ${seed}: a hero at two inns`);
   }
-  assert.ok(cells === 0 || sameTraits / cells < 0.5, `${sameTraits}/${cells} cells alike in all three villages`);
+  assert.ok(cells === 0 || sameTraits / cells < 0.2, `${sameTraits}/${cells} cells alike in all three villages`);
 });
 
 test('4장 귀한 손님: both villages draw from all houses without repeats, even after a save',()=>{

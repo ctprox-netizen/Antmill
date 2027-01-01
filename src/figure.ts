@@ -97,7 +97,7 @@ Object.assign(SPECS, {
   lancer: { body: '#5a7ac0', trim: '#2c4577', helm: 'great', weapon: 'pike', shield: 'kite', cape: '#3d7be0', gold: true, size: 0.74, horse: '#6a4a30' },
   knight: { body: '#9aa4b8', trim: '#3a4a74', helm: 'crest', weapon: 'pike', shield: 'kite', cape: '#2a4ab0', gold: true, size: 0.8, horse: '#e8e4dc', barding: true },
   repeater: { body: '#5f9fc0', trim: '#356a86', helm: 'kettle', weapon: 'crossbow', cape: '#86d8ff', gold: true, size: 0.8, xbow: 'repeat' },
-  paviseGuard: { body: '#376d78', trim: '#244650', helm: 'sallet', weapon: 'crossbow', shield: 'tower', cape: '#4d9ca8', gold: true, size: 0.84, pavise: true },
+  paviseGuard: { body: '#376d78', trim: '#244650', helm: 'sallet', weapon: 'crossbow', shield: 'buckler', cape: '#4d9ca8', gold: true, size: 0.84 },
   // noble: deep navy and silver, a house that still keeps its colours
   // 회색 탑 가문: blue-grey and white, the grey tower on the shield; the helm grows with rank
   greyRetainer: { body: '#9aa2ac', trim: '#8a97a6', helm: 'sallet', weapon: 'sword', shield: 'kite', cape: '#8a97a6', size: 0.82, house: '#3a4048' },
@@ -580,6 +580,7 @@ function build(s: Spec) {
   const lancePart = s.horse && (s.weapon === 'spear' || s.weapon === 'pike') ? new THREE.Group() : null;
   const gripWeapon = separateMelee(s) ? new THREE.Group() : null;
   const rigged = !!gripWeapon || !!s.backSword || bowWeapon(s.weapon) || s.weapon === 'crossbow'; // a crossbow: both hands on the stock
+  const armShield = s.shield === 'buckler' && s.weapon === 'crossbow' && !s.hipSword ? new THREE.Group() : null;
   const bowPart = bowWeapon(s.weapon) && s.weapon !== 'swordbow' && !s.horseMelee ? new THREE.Group() : null;
   const gripUpper = rigged ? new THREE.Group() : null, gripFore = rigged ? new THREE.Group() : null;
   if (gripUpper && gripFore) {
@@ -1291,7 +1292,12 @@ function build(s: Spec) {
     const p = shape(body, new THREE.SphereGeometry(0.15, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), s.metal ?? STEEL, x * 0.28, 0.72);
     p.scale.set(1.1, 0.7, 1.1);
   }
-  if (s.shield === 'buckler' && s.hipSword) { // 니코: a small round steel buckler strapped to the left forearm, facing out, a boss in the middle
+  if (armShield) { // 해안 방패 석궁병: both hands are on the crossbow, so a small buckler is strapped to the outside of the left forearm (drawn on that segment: +Y runs down to the hand)
+    const face = new THREE.Vector3(-0.85, 0.5, 0).normalize(), up = new THREE.Vector3(0, 1, 0);
+    for (const [geo, c, d] of [[new THREE.CylinderGeometry(0.17, 0.17, 0.04, 12), s.cape ?? s.trim, 0], [new THREE.CylinderGeometry(0.185, 0.185, 0.025, 12), s.gold ? GOLD : STEEL, -0.012], [new THREE.SphereGeometry(0.055, 6, 4), s.metal ?? STEEL, 0.02]] as const) {
+      const m = shape(armShield, geo, c, -0.04 + face.x * (0.1 + d), GRIP_SEGMENT * 0.12 + face.y * (0.1 + d), face.z * (0.1 + d)); m.quaternion.setFromUnitVectors(up, face);
+    }
+  } else if (s.shield === 'buckler' && s.hipSword) { // 니코: a small round steel buckler strapped to the left forearm, facing out, a boss in the middle
     const face = new THREE.Vector3(-0.55, 0.1, 0.83).normalize(), up = new THREE.Vector3(0, 1, 0);
     for (const [geo, c, d] of [[new THREE.CylinderGeometry(0.17, 0.17, 0.035, 12), s.metal ?? STEEL, 0], [new THREE.CylinderGeometry(0.175, 0.175, 0.02, 12), s.trim, -0.012], [new THREE.SphereGeometry(0.055, 6, 4), GOLD, 0.02]] as const) {
       const m = shape(armL, geo, c, -0.055 + face.x * d, -0.11 + face.y * d, 0.29 + face.z * d); m.quaternion.setFromUnitVectors(up, face); // held by its centre grip: the fist behind the boss, never through the board
@@ -1551,7 +1557,7 @@ function build(s: Spec) {
   }
   const headY = head.position.y;
   head.position.y = 0;
-  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, throwPart: throwPart ? bake(throwPart) : null, lancePart: lancePart ? bake(lancePart) : null, bowPart: bowPart ? bake(bowPart) : null, crossbowPart: crossbowPart ? bake(crossbowPart) : null, pavisePart: pavisePart ? bake(pavisePart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
+  return { body: bake(body), head: bake(head), headY, feet, gripWeapon: gripWeapon ? bake(gripWeapon) : null, gripUpper: gripUpper ? bake(gripUpper) : null, gripFore: gripFore ? bake(gripFore) : null, armShield: armShield ? bake(armShield) : null, throwPart: throwPart ? bake(throwPart) : null, lancePart: lancePart ? bake(lancePart) : null, bowPart: bowPart ? bake(bowPart) : null, crossbowPart: crossbowPart ? bake(crossbowPart) : null, pavisePart: pavisePart ? bake(pavisePart) : null, armR: bake(armR), armL: bake(armL), cape, swapXbow: swapXbow ? bake(swapXbow) : null, swapSword: swapSword ? bake(swapSword) : null };
 }
 
 /** How a horse is shaped. Legs tuck into the body; the seat and hips follow from these. */
@@ -1714,6 +1720,9 @@ export class Figure {
   /** 양손 무기 (대검, 방패 없는 큰도끼): both hands on the grip, and every swing made heavy with the body. */
   private great = false;
   private gripWeapon: THREE.Group | null = null;
+  private armShield: THREE.Group | null = null; // a buckler strapped to the left forearm
+  private bareArm = 0; // the shield broken: 0..1, settling into the stance of a man without one
+  private lostShield = false;
   private gripArms: GripArm[] = [];
   private gripFrame: { move: Move; k: number } | null = null;
   private poleLow = 0; // a spear: 0 carried upright at ease, 1 levelled with both hands
@@ -1913,6 +1922,7 @@ export class Figure {
           hand.name = 'grip-hand-' + (side === 1 ? 'right' : 'left');
           hand.position.y = GRIP_SEGMENT;
           attach(b.gripUpper, upper); attach(b.gripFore, fore); fore.add(hand);
+          if (side === -1 && b.armShield) { this.armShield = new THREE.Group(); this.armShield.name = 'arm-shield'; attach(b.armShield, this.armShield); fore.add(this.armShield); }
           this.body.add(upper, fore); this.gripArms.push({upper, fore, hand, side});
         }
       }
@@ -2271,13 +2281,31 @@ export class Figure {
     const key = `${this.bakeId || this.kind}bare`; // its own tier and look, the shield alone gone
     let b = baked.get(key);
     if (!b) { b = build({ ...this.spec, shield: undefined }); baked.set(key, b); }
-    for (const m of [...this.armL.children]) if (m instanceof THREE.Mesh) this.armL.remove(m);
-    for (const [geo, mat] of [[b.armL.solid, this.solid], [b.armL.cloth, this.cloth]] as const) {
-      if (!geo) continue;
-      const m = new THREE.Mesh(geo, mat);
-      m.castShadow = true;
-      this.armL.add(m);
+    const bare = (from: { solid: THREE.BufferGeometry | null; cloth: THREE.BufferGeometry | null }, into: THREE.Group) => {
+      for (const m of [...into.children]) if (m instanceof THREE.Mesh) into.remove(m);
+      for (const [geo, mat] of [[from.solid, this.solid], [from.cloth, this.cloth]] as const) {
+        if (!geo) continue;
+        const m = new THREE.Mesh(geo, mat);
+        m.castShadow = true;
+        into.add(m);
+      }
+    };
+    bare(b.armL, this.armL);
+    if (this.armShield) { this.armShield.removeFromParent(); this.armShield = null; }
+    this.lostShield = true;
+    this.fidgets = this.fidgets.filter((f) => f !== 'shield'); if (this.fidget?.kind === 'shield') this.fidget = null;
+    if (b.gripWeapon && b.gripUpper && b.gripFore && !this.gripWeapon) { // a spear held beside a shield: the freed hand takes the shaft too
+      const attach = (part: ReturnType<typeof bake>, into: THREE.Group) => bare(part, into);
+      bare(b.armR, this.armR);
+      this.gripWeapon = new THREE.Group(); this.gripWeapon.name = 'twohand-weapon'; attach(b.gripWeapon, this.gripWeapon); this.body.add(this.gripWeapon);
+      for (const side of [1, -1]) {
+        const upper = new THREE.Group(), fore = new THREE.Group(), hand = new THREE.Object3D();
+        hand.position.y = GRIP_SEGMENT; attach(b.gripUpper, upper); attach(b.gripFore, fore); fore.add(hand);
+        this.body.add(upper, fore); this.gripArms.push({ upper, fore, hand, side });
+      }
+      this.poleLow = 0; // one hand first, then both bring it level
     }
+    if (this.spec.pavise) { bare(b.body, this.body); if (this.pavise) { this.root.remove(this.pavise); this.pavise = null; } this.planted = false; this.paviseK = 0; } // the board rode on its back
   }
   private fadeMats: THREE.Material[] | null = null;
   /** Gone into the ground: 0 whole, 1 nothing left. Its own copies of the paints, so no living one fades with it. */
@@ -2299,7 +2327,7 @@ export class Figure {
     if (!this.shield || this.sculpted || this.fell >= 0) return null;
     const s = this.spec;
     this.root.updateMatrixWorld(true);
-    const at = this.armL.localToWorld(new THREE.Vector3(0, -0.12, 0.3));
+    const at = this.armShield ? this.armShield.getWorldPosition(new THREE.Vector3()) : this.armL.localToWorld(new THREE.Vector3(0, -0.12, 0.3));
     const face = s.greatShield ? '#6b5434' : s.shield === 'rect' ? '#2a2b30' : s.shield === 'buckler' ? '#8a5a32' : s.trim;
     const size = (s.shield === 'buckler' ? 0.34 : s.shield === 'tower' ? (s.greatShield ? 0.94 : 0.72) : s.shield === 'rect' ? 0.66 : 0.56) * s.size;
     this.dropShield();
@@ -2621,6 +2649,12 @@ export class Figure {
       }
       armL.rotation.x += st * (this.shield ? 0.25 : this.ranged ? 0.08 : 0.15);
       if (this.shield) { armL.position.z += st * 0.06; armL.position.y += st * 0.025; }
+      if (this.lostShield && !this.ranged && !this.horse && !this.twoHandGrip) { // no shield to stand behind: weapon shoulder forward, the free hand drawn back and low
+        this.bareArm += (1 - this.bareArm) * Math.min(1, dt * 4);
+        const k = this.bareArm * st;
+        body.rotation.y -= 0.38 * k; if (head) head.rotation.y += 0.38 * k;
+        armL.rotation.x += 0.45 * k; armL.rotation.z -= 0.28 * k; armL.position.z -= 0.05 * k;
+      }
       if (head) { head.rotation.x += st * (heavy ? 0.07 : 0.1); head.rotation.y -= st * Math.sin(f * 0.9 + s) * 0.14; } // eyes on the foe
       if (hh) hh.rotation.x += st * Math.sin(f * 2.4 + s) * 0.1;
     }

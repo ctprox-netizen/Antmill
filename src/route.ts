@@ -7,7 +7,7 @@ import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, equipmentTierForRow, type
 export type PlaceType = 'battle' | 'elite' | 'village' | 'camp' | 'event' | 'goal' | 'boss';
 // stock: recruits a village can still spare, or 1 while a camp's or meeting's choice is still to make
 /** One cell of a village's hiring board: who can be hired there; sold once taken. */
-export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean; traits?: TraitId[]; hidden?: TraitId } // traits: the would-be soldier's 기질 (hidden: a second, unseen till its first fight)
+export interface HireSlot { origin: Origin; kind: UnitKind; sold?: boolean; traits?: TraitId[] } // traits: the would-be soldier's 기질
 export interface Place { ambush?: true; sig?: import('./data.ts').SigKind; legend?: string | null; legendHired?: true; revealed?: true; scene?: string; storyNote?: string; storyLast?: import('./roadStory.ts').StoryLast; storyLoot?: number; storyDigs?: number; storyWin?: string; foreignHouse?: Origin; type: PlaceType; origin: Origin | null; field: Field | null; stock: number; lane: number; next: number[]; elite?: EliteKind; event?: EventId; goal?: GoalKind; mode?: BattleMode; wares?: RelicId[]; equipmentWares?: EquipmentId[]; cleared?: boolean; slots?: (HireSlot | null)[][]; heroes?: number[]; extraWare?: boolean; coastAssault?: true; clash?: true; convoy?: true; street?: true; throne?: true; stub?: true; locked?: true; title?: string; allyVillage?: true; skipped?: true }
 // rows[r]: the places of step r, top to bottom; row -1: not started; trail: the column picked at each step so far
 /** 4장's road keeps what one place leaves for the next: the carts that came through the forest (for the siege's rams), the

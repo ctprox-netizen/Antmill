@@ -1,7 +1,7 @@
 // 병종 특수 기술: what a kind's stats do in a fight, with the real numbers, for the codex and the roster.
-import { baseOf, BIG_WALL, THROUGH, KILL_RUSH, TAUNT_REACH, SHIELD_WALL_REACH, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, FOES, PAVISE, BATTLE, FOE_KIT, RAID, TACTICS, UNITS, type UnitKind } from './data.ts';
+import { SHIELD_NAME, shieldSize, shieldHp, shieldMelee, baseOf, BIG_WALL, THROUGH, KILL_RUSH, TAUNT_REACH, SHIELD_WALL_REACH, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, FOES, PAVISE, BATTLE, FOE_KIT, RAID, TACTICS, UNITS, type UnitKind } from './data.ts';
 
-export type SkillKey = 'pavise' | 'cover' | 'shield' | 'guard' | 'pierce' | 'trueAim' | 'shieldBreak' | 'cleave' | 'charge' | 'antiCharge' | 'mounted'
+export type SkillKey = 'pavise' | 'cover' | 'shield' | 'armour' | 'pierce' | 'trueAim' | 'shieldBreak' | 'cleave' | 'charge' | 'antiCharge' | 'mounted'
   | 'xbow' | 'flank' | 'stunHit' | 'slowHit' | 'through' | 'killRush' | 'breakaway' | 'rage' | 'volley' | 'throw' | 'quiver' | 'closeIn'
   | 'skirt' | 'kite' | 'pikeRank' | 'wall' | 'drill' | 'herald' | 'recharge' | 'flees' | 'taunt' | 'highSaddle' | 'bigWall' | 'escort' | 'shieldWall' | 'rally' | 'lasso' | 'hounds' | 'raise';
 
@@ -10,11 +10,11 @@ const cut = (mul: number) => `${Math.round((1 - mul) * 100)}%`;
 
 /** Every skill: its name and what it does in general (the 기술 codex). The numbers that differ by kind are in skillsOf. */
 export const SKILL_INFO: Record<SkillKey, { name: string; about: string }> = {
-  shield: { name: '방패', about: '화살·투척 무기에 받는 피해가 줄어든다. 병종마다 줄어드는 정도가 다르다.' },
-  guard: { name: '방패 막기', about: '근접 공격으로 받는 피해가 줄어든다.' },
+  shield: { name: '방패', about: '앞에서 오는 피해를 줄인다(옆은 절반, 뒤는 못 막음). 막은 만큼 방패 체력이 닳고, 다 닳으면 그 전투 동안 방패를 잃는다.' },
+  armour: { name: '두꺼운 갑옷', about: '화살·투척 무기에 받는 피해가 줄어든다.' },
   pierce: { name: '관통', about: '공격할 때 상대 방어력의 일부를 무시한다. 중갑 상대에 강하다.' },
   trueAim: { name: '명궁', about: '화살이 상대의 회피를 무시하고 명중률 그대로 맞는다.' },
-  shieldBreak: { name: '방패 깨기', about: '방패를 든 상대에게 피해가 배로 들어간다.' },
+  shieldBreak: { name: '방패 깨기', about: '방패 체력을 몇 배로 깎아 빨리 부순다.' },
   cleave: { name: '휩쓸기', about: `근접 공격이 대상 옆의 적까지 함께 벤다. 추가로 맞는 적은 ${pct(TACTICS.cleaveDmg)} 피해.` },
   charge: { name: '돌격', about: `기병은 평지에서 달려와 친 타격이 ×${BATTLE.chargeHitMul}이고 회피할 수 없음, 보병 돌격은 첫 타격이 ×${BATTLE.footChargeHitMul}. 돌격 저지 병종에게 막히면 ${BATTLE.chargeStun}초 멈춘다.` },
   antiCharge: { name: '돌격 저지', about: `달려오는 돌격을 멈춰 세우고, 돌격해 온 상대에게 반격 피해 ×${BATTLE.spearVsChargeMul}.` },
@@ -68,10 +68,9 @@ export const SKILL_LIST = Object.keys(SKILL_INFO) as SkillKey[];
 export interface UnitSkill { key: SkillKey; name: string; text: string; val?: number }
 /** How a skill's number reads, one kind's value or the range over many (the 도감's 수치 범위). Skills with none have fixed numbers. */
 export const SKILL_RANGE: Partial<Record<SkillKey, (lo: number, hi: number) => string>> = {
-  shield: (lo, hi) => `원거리 피해 ${span(lo, hi, '%')} 감소`,
-  guard: (lo, hi) => `근접 피해 ${span(lo, hi, '%')} 감소`,
+  shield: (lo, hi) => `방패 체력 ${span(lo, hi)}`,
   pierce: (lo, hi) => `방어력 ${span(lo, hi, '%')} 무시`,
-  shieldBreak: (lo, hi) => `방패 든 상대에게 ×${span(lo, hi)}`,
+  shieldBreak: (lo, hi) => `방패 체력 ${span(lo, hi)}배로 깎음`,
   cleave: (lo, hi) => `옆의 적 ${span(lo, hi, '명')}`,
   flank: (lo, hi) => `옆·뒤 공격 ×${span(lo, hi)}`,
   stunHit: (lo, hi) => `상대 ${span(lo, hi, '초')} 멈춤`,
@@ -89,8 +88,7 @@ const span = (lo: number, hi: number, unit = '') => lo === hi ? `${lo}${unit}` :
 export function skillValue(k: UnitKind, key: SkillKey): number | undefined {
   const st = UNITS[k], r = (v: number) => Math.round(v * 100) / 100;
   switch (key) {
-    case 'shield': return st.shield === undefined ? undefined : Math.round((1 - st.shield) * 100);
-    case 'guard': return st.guard === undefined ? undefined : Math.round((1 - st.guard) * 100);
+    case 'shield': return shieldHp(k) || undefined;
     case 'pierce': { const v = Math.max(st.pierce ?? 0, st.meleePierce ?? 0); return v ? Math.round(v * 100) : undefined; }
     case 'shieldBreak': return st.shieldBreak && r(st.shieldBreak);
     case 'cleave': return st.cleave;
@@ -111,12 +109,13 @@ export function skillValue(k: UnitKind, key: SkillKey): number | undefined {
 export function skillsOf(k: UnitKind): UnitSkill[] {
   const st = UNITS[k], out: UnitSkill[] = [];
   const add = (key: SkillKey, text: string, name = SKILL_INFO[key].name) => out.push({ key, name, text, val: skillValue(k, key) });
-  if (st.shield !== undefined) add('shield', `화살·투척 피해 ${cut(st.shield)} 감소 (받는 피해 ${pct(st.shield)})`);
-  if (st.guard) add('guard', `근접 피해 ${cut(st.guard)} 감소 (받는 피해 ${pct(st.guard)})`);
+  const z = shieldSize(k);
+  if (z) add('shield', `방패 체력 ${shieldHp(k)}. 근접 피해 ${cut(shieldMelee(k))}${st.shield !== undefined ? `, 화살·투척 피해 ${cut(st.shield)}` : ''} 감소`, SHIELD_NAME[z]);
+  else if (st.shield !== undefined) add('armour', `화살·투척 피해 ${cut(st.shield)} 감소`);
   if (st.meleePierce !== undefined) add('pierce', `사격은 방어력 ${pct(st.pierce ?? 0)}, 근접은 ${pct(st.meleePierce)} 무시`);
   else if (st.pierce) add('pierce', `상대 방어력 ${pct(st.pierce)} 무시`, st.origin === 'noble' ? '철퇴' : SKILL_INFO.pierce.name);
   if (st.trueAim) add('trueAim', '화살이 상대 회피를 무시');
-  if (st.shieldBreak) add('shieldBreak', `방패 든 상대에게 피해 ×${st.shieldBreak}`);
+  if (st.shieldBreak) add('shieldBreak', `방패 체력을 ${st.shieldBreak}배로 깎음`);
   if (st.cleave) add('cleave', `대상 옆의 적 ${st.cleave}명까지 ${pct(TACTICS.cleaveDmg)} 피해`);
   if (st.charge) add('charge', st.mounted ? `평지에서 달려와 친 타격 ×${BATTLE.chargeHitMul}, 회피 불가. 돌격 저지에 막히면 ${BATTLE.chargeStun}초 멈춤` : `첫 타격 ×${BATTLE.footChargeHitMul}`);
   if (st.recharge) add('recharge', `${BATTLE.footChargeRun}만큼 다시 달리면 또 돌격`);

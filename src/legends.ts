@@ -46,7 +46,7 @@ export function keepLegend(store: Store, s: Soldier, level: number): Legend | nu
   const list = readLegends(store), key = s.legend ?? `${Date.now().toString(36)}-${s.id}`;
   const old = list.find((l) => l.key === key);
   const h = s.history;
-  const known = [...(s.traits ?? []), ...(s.hidden && !(s.traits ?? []).includes(s.hidden) ? [s.hidden] : [])]; // a hidden 기질 shows by now
+  const known = s.traits ?? [];
   const l: Legend = {
     key, name: s.name!, ...(s.nickname ? { nickname: s.nickname } : {}), origin: UNITS[s.kind].origin!, was: s.kind,
     ...(known.length ? { traits: known } : {}), ...(s.scars?.length ? { scars: [...s.scars] } : {}),

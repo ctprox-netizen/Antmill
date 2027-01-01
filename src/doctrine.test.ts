@@ -211,7 +211,7 @@ test('무기: 맞히면 생기는 일', () => {
   near(ratio('pikeman', 'horseBane', 2, undefined, 'boneRider'), 1 + fx('horseBane', 2).vsMounted!); near(ratio('pikeman', 'horseBane', 2), 1);
   for (const [tier, n] of [[2, 1], [3, 2]]) { const s = duel('pikeman', 'pikeThrough', tier), back = [1.6, 2.4].map((d) => s.put('enemy', 'thrall', d)); blow(s.b, s.me, s.foe); assert.equal(back.filter((x) => x.hp < 1e6).length, n); }
   // 도끼
-  near(ratio('axeman', 'shieldSplit', 2, undefined, 'ironShield'), 1 + fx('shieldSplit', 2).shieldDmg!); near(ratio('axeman', 'shieldSplit', 2), 1);
+  near(ratio('axeman', 'shieldSplit', 2, ({ foe }) => { foe.shattered = true; }, 'ironShield'), 1 + fx('shieldSplit', 2).bareDmg!); near(ratio('axeman', 'shieldSplit', 2, undefined, 'ironShield'), 1); near(ratio('axeman', 'shieldSplit', 2), 1);
   near(ratio('axeman', 'execution', 2, ({ foe }) => { foe.hp = foe.maxHp * 0.39; }), 1 + fx('execution', 2).finish!); near(ratio('axeman', 'execution', 2), 1);
   const x = duel('axeman', 'execution', 3); x.foe.maxHp = 100; x.foe.hp = 1; blow(x.b, x.me, x.foe); assert.ok(x.foe.fallen && x.me.cd <= 0.15, '처형하면 바로 다음 공격');
   // 철퇴
@@ -233,9 +233,12 @@ test('무기: 맞히면 생기는 일', () => {
   const k = duel('nomadJavelin', 'sparing', 2), ammo = k.me.ammo; blow(k.b, k.me, k.foe); assert.equal(k.me.ammo, ammo, '줄지 않음');
 });
 
-test('방패 부수기: 세 번 맞히면 방패가 깨지고, 적장의 방패는 깨지지 않는다', () => {
+test('방패 부수기: 단계마다 방패를 더 빨리 깎고, 3단계는 부순 적을 1초 멈춘다. 적장의 방패는 깨지지 않는다', () => {
   const s = duel('axeman', 'shieldSplit', 3, 'ironShield');
-  blow(s.b, s.me, s.foe); blow(s.b, s.me, s.foe); assert.ok(!s.foe.shattered);
+  const p = duel('axeman', 'shieldSplit', 2, 'ironShield');
+  s.foe.shieldHp = p.foe.shieldHp = s.foe.shieldMax = p.foe.shieldMax = 1e3;
+  blow(s.b, s.me, s.foe); blow(p.b, p.me, p.foe); near((1e3 - s.foe.shieldHp) / (1e3 - p.foe.shieldHp!), 3 / 2);
+  s.foe.shieldHp = p.foe.shieldHp = 1; blow(p.b, p.me, p.foe); assert.ok(p.foe.shattered && p.foe.stun < 1);
   blow(s.b, s.me, s.foe); assert.ok(s.foe.shattered && s.foe.stun >= 1);
   assert.equal(kitOf(s.foe).shield, undefined); assert.ok(UNITS.ironShield.shield !== undefined);
   const g = duel('axeman', 'shieldSplit', 3, 'ironShield'); (g.foe as { gen?: unknown }).gen = {};

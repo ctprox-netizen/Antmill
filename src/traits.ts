@@ -1,41 +1,27 @@
-// 기질 · 부상 · 흉터: each soldier born with a 기질 (now and then a second, hidden till the first fight), each wound a kind of
-// its own, each healed wound maybe a scar. All drawn from their own seeded streams (the army's seed and the soldier's id or
-// the hiring cell), so they never move the campaign's own dice: the same run plays the same with or without them.
+// 기질 · 부상 · 흉터: a few soldiers born with a rare 기질, each wound a kind of its own, each healed wound maybe a scar.
+// All drawn from their own seeded streams (the army's seed and the soldier's id or the hiring cell), so they never move the campaign's own dice: the same run plays the same with or without them.
 import { rng } from './hex.ts';
 import { TRAIT, TRAITS, TRAIT_ALIAS, WOUNDS, type TraitId, type TraitMods, type WoundId } from './data.ts';
 
-export interface Born { traits: TraitId[]; hidden?: TraitId }
+export interface Born { traits: TraitId[] }
 /** Anything that carries 기질: a soldier (or a hiring cell's would-be soldier). */
-export interface Traited { legendWins?: number; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; hurt?: boolean; wound?: WoundId }
+export interface Traited { legendWins?: number; traits?: TraitId[]; scars?: TraitId[]; hurt?: boolean; wound?: WoundId }
 
-const ALL = Object.keys(TRAITS) as TraitId[];
-const MIXED = ALL.filter((t) => TRAITS[t].mixed);
-const RARE = ALL.filter((t) => TRAITS[t].rare);
-const clash = (a: TraitId, b: TraitId) => a === b || !!TRAITS[a].not?.includes(b) || !!TRAITS[b].not?.includes(a);
+const RARE = (Object.keys(TRAITS) as TraitId[]).filter((t) => TRAITS[t].rare);
 
-/** A recruit's 기질 from a key (fixed: the same key always gives the same soldier). Now and then none at all (평범함). */
+/** A recruit's 기질 from a key (fixed: the same key always gives the same soldier): most have none. */
 export function bornTraits(key: number): Born {
   const r = rng(Math.abs(Math.floor(key)) % 2147483646 + 1);
   for (let i = 0; i < 3; i++) r(); // the first draws of a fresh stream are close for close keys
-  const from = (list: TraitId[], not?: TraitId) => { const ok = list.filter((t) => !not || !clash(t, not)); return ok[Math.floor(r() * ok.length)]; };
-  const roll = r(), kind = r(); // always the same draws, so one chance does not move the next
-  const first = roll < TRAIT.none ? undefined : from(kind < TRAIT.rare ? RARE : MIXED);
-  const born: Born = { traits: first ? [first] : [] };
-  if (r() < TRAIT.second) born.hidden = from(MIXED, first);
-  // very seldom a third: a second 기질 in plain sight (drawn after all the rest, so no other soldier changes)
-  if (first && born.hidden && r() < TRAIT.third) {
-    const ok = MIXED.filter((t) => !clash(t, first) && !clash(t, born.hidden!));
-    if (ok.length) born.traits.push(ok[Math.floor(r() * ok.length)]);
-  }
-  return born;
+  return { traits: r() < TRAIT.born ? [RARE[Math.floor(r() * RARE.length)]] : [] };
 }
 /** 기질 축소: an old save's or legend's 기질 put on the nearest kept (or dropped), so none stays a name with no effect. */
-export function fixTraits(s: { traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[] }) {
+export function fixTraits(s: { traits?: TraitId[]; scars?: TraitId[] }) {
   const one = (t: string): TraitId | null => (t in TRAITS ? (t as TraitId) : TRAIT_ALIAS[t] ?? null);
   const list = (l?: TraitId[]) => l && [...new Set(l.map(one).filter((t): t is TraitId => !!t))];
   if (s.traits) s.traits = list(s.traits);
   if (s.scars) s.scars = list(s.scars);
-  if (s.hidden !== undefined) { const h = one(s.hidden); if (h && !s.traits?.includes(h)) s.hidden = h; else delete s.hidden; }
+  delete (s as { hidden?: unknown }).hidden; // 숨은 기질 (0.326.0 이전)
 }
 /** The key of a soldier already in the army (start, events, rescues): the run and its id. */
 export const soldierKey = (seed: number, id: number) => seed * 7919 + id * 104729 + 17;
@@ -46,20 +32,15 @@ export const slotKey = (seed: number, row: number, people: number, col: number, 
 /** Give a soldier its 기질 if it has none yet (old saves, and those who joined other than by hiring). */
 export function ensureTraits(seed: number, s: Traited & { id: number }) {
   if (s.traits) return;
-  const b = bornTraits(soldierKey(seed, s.id));
-  s.traits = b.traits;
-  if (b.hidden) s.hidden = b.hidden;
+  s.traits = bornTraits(soldierKey(seed, s.id)).traits;
 }
-/** What the player can see of a soldier's 기질 (the hidden one stays a question mark). */
-export function shownTraits(seed: number, s: Traited & { id: number }): { traits: TraitId[]; hidden: boolean; scars: TraitId[] } {
-  const b = s.traits ? { traits: s.traits, hidden: s.hidden } : bornTraits(soldierKey(seed, s.id));
-  return { traits: b.traits, hidden: !!b.hidden, scars: s.scars ?? [] };
+/** A soldier's 기질 and scars. */
+export function shownTraits(seed: number, s: Traited & { id: number }): { traits: TraitId[]; scars: TraitId[] } {
+  return { traits: s.traits ?? bornTraits(soldierKey(seed, s.id)).traits, scars: s.scars ?? [] };
 }
-/** Everything that bears on a soldier's numbers: its 기질 (the hidden one too: it is there before anyone knows), its scars,
- *  and the wound it carries. known: only what the player knows of (the cards: a hidden 기질 must not show in the numbers). */
-export function soldierMods(seed: number, s: Traited & { id: number }, known = false): TraitMods {
-  const b = s.traits ? { traits: s.traits, hidden: s.hidden } : bornTraits(soldierKey(seed, s.id));
-  const list = [...b.traits, ...(b.hidden && !known ? [b.hidden] : []), ...(s.scars ?? [])].map((t) => TRAITS[t].mods);
+/** Everything that bears on a soldier's numbers: its 기질, its scars, and the wound it carries. */
+export function soldierMods(seed: number, s: Traited & { id: number }): TraitMods {
+  const t = shownTraits(seed, s), list = [...t.traits, ...t.scars].map((x) => TRAITS[x].mods);
   if (s.hurt) list.push(WOUNDS[s.wound ?? 'body'].mods);
   const m: TraitMods = {};
   for (const x of list) for (const k of Object.keys(x) as (keyof TraitMods)[]) m[k] = (m[k] ?? 0) + x[k]!;

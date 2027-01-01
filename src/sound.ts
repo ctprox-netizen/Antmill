@@ -450,6 +450,8 @@ export class Sound {
   }
   cry() { this.uiAt = performance.now(); if (this.ready('cry', 1.2)) this.take('cry', 0.7, 0.03); }
   clank() { if (this.ready('clank', 0.2)) { this.tone('square', 900, 700, 0.12, 0.08); this.tone('triangle', 1300, 1100, 0.2, 0.08, 0.01); } }
+  /** 방패 체력: one shield's boards giving way (shorter and lighter than a boss's rage). */
+  splinter() { if (this.ready('splinter', 0.25)) { this.hiss(0.16, 900, 0.7, 0.3, 'bandpass', 260); this.clank(); } }
   shatter() { if (this.ready('shatter', 0.5)) { this.hiss(0.4, 400, 0.6, 0.45, 'lowpass', 120); this.bones(); } }
   perk() { if (this.ready('perk', 0.3)) this.tone('triangle', 660, 880, 0.15, 0.1); }
   /** A sealed find opening: a rattle, then a rising shimmer, brighter for a better find. */
@@ -485,6 +487,7 @@ export class Sound {
         else if (e.move === 'rage') this.shatter();
         else if (e.move === 'horn') this.horn();
         break;
+      case 'shatter': this.splinter(); break;
       case 'charging': this.gallop(); break; // a charge called: the full hoofbeats, over the quiet ones of riders on the move
       case 'end': if (e.won) this.win(); else this.lose(); break;
       case 'sig': if (e.what === 'blast') this.cannon(); else if (e.what === 'aim') this.cannonFar(); else if (e.what === 'hack') this.chip(b.sig?.kind === 'purge'); else if (e.what === 'dread') this.dread(); else if (e.what === 'stone') { this.hit(true); this.bell(130, 0.12, 2); } else if (e.what === 'cart' || e.what === 'silenced') this.perk(); break;

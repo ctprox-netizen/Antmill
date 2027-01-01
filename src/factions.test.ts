@@ -206,7 +206,7 @@ test('mountain shield wall survives promotion and only the strongest wall protec
   b.units = [mate]; b.t = 5;
   const foe = addUnitAt(b, 'enemy', 'skeleton', mate.x, mate.z);
   const shield = addUnitAt(b, 'ally', 'shieldbearer', mate.x, mate.z);
-  const loss = () => { mate.hp = mate.maxHp; const h = mate.hp; hurt(b, mate, 30, foe, true); return h - mate.hp; };
+  const loss = () => { mate.hp = mate.maxHp; mate.shieldHp = mate.shieldMax; const h = mate.hp; hurt(b, mate, 30, foe, true); return h - mate.hp; };
   shield.fallen = true; const base = loss(); shield.fallen = false;
   for (const k of ['shieldbearer', 'ironclad', 'ironwall'] as const) {
     shield.kind = k;

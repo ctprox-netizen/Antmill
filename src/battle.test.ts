@@ -8,7 +8,7 @@ import { linked, makeIsland, propAt, steps } from './island.ts';
 import { drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, squadsOpen, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { shieldMelee, RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
@@ -547,13 +547,13 @@ test('branch rules: 방어력 comes off every blow but a floor gets through, bol
   const as = (u: Unit, k: UnitKind) => { u.kind = k; return u; };
   foe.tier = 1;
   assert.equal(took(me, as(foe, 'archerSkel'), true), (10 - 3) * 0.6, 'shield reduces the arrow, 방어력 still counts');
-  assert.equal(took(me, as(foe, 'skeleton'), false), 10 - 3, 'no shield effect up close');
+  assert.equal(took(me, as(foe, 'skeleton'), false), Math.round((10 - 3) * shieldMelee('swordsman') * 1e6) / 1e6, 'the shield turns some of a blow up close');
   assert.equal(took(as(foe, 'armoredSkel'), as(me, 'crossbow'), true), 10 * COUNTERS.armoredSkel!.mul - 5 * 0.5, 'a bolt goes through half the 방어력 (and is the bane of armour)');
   assert.equal(took(foe, as(me, 'skirmisher'), false), 10 - 5, 'a small blade meets it all');
   assert.equal(took(foe, me, false, 4), 4 * BATTLE.defFloor, 'a blow smaller than the 방어력 still does a little');
   const plain = took(foe, me, false);
   assert.ok(took(as(foe, 'boneKnight'), me, false) < plain, 'the line\'s next tier (망자 철갑기사) is thicker still');
-  assert.equal(took(as(foe, 'shieldSkel'), as(me, 'axeman'), false), (10 * COUNTERS.shieldSkel!.mul - 2) * 1.5, 'an axe breaks a shield');
+  assert.equal(took(as(foe, 'shieldSkel'), as(me, 'axeman'), false), Math.round((10 - 2) * shieldMelee('shieldSkel') * 1e6) / 1e6, 'an axe hurts the man no more: it is his shield it breaks (shield.test.ts)');
 });
 
 test('명중 and 회피: misses happen as often as the 명중률 less the 회피, a 명궁 never misses, a galloping rider is harder to hit', () => {

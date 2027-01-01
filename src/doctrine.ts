@@ -33,7 +33,7 @@ export interface DoctrineFx {
   // 무기
   riposte?: number; riposteEva?: number; flank?: number; flankPierce?: number;
   braceStun?: number; vsMounted?: number; braceTwice?: true; spearPierce?: number; spearDeep?: true;
-  shieldDmg?: number; shatter?: number; finish?: number; finishAgain?: true;
+  shieldWear?: number; bareDmg?: number; shatterStun?: number; finish?: number; finishAgain?: true;
   sunder?: number; sunderBare?: number; stunAdd?: number; stunSlow?: number;
   sweep?: number; cleaveAdd?: number; cleaveReset?: number; mainDmg?: number; mainPierce?: number; sideCut?: number; mainStun?: number;
   shotPierce?: number; shotThrough?: number; shotSlow?: number; shotCd?: number; shotDmg?: number; extraShot?: number; shieldThrough?: number; reload?: true;
@@ -54,8 +54,6 @@ export const DOCTRINE = {
   wideAt: [4, 7, 10] as const, // 근접·원거리·보병·방패: the subjects most of a host falls under
 };
 export const WIDE_TARGETS: readonly DocTarget[] = ['melee', 'ranged', 'infantry', 'shield'];
-/** 방패 부수기: a broken shield. Never a general's; once broken it is gone for the fight, with all it guarded. */
-export const SHATTER = { stun: 1, taken: 0.3 };
 /** The rules' own numbers. Distances are the field's own (a tile is 3 across); times in seconds. */
 export const DOC_RULE = {
   capDmg: 1, // the most all of one soldier's doctrine damage adds up to
@@ -201,9 +199,9 @@ export const DOCTRINES: Record<DoctrineId, Doctrine> = {
     ['찌르기가 바로 뒤 적까지 관통 (피해 70%)', { spearPierce: 0.7 }],
     ['뒤의 적 둘까지 관통한다', { spearDeep: true }])),
   shieldSplit: doc('axe', '방패 부수기', ...grow(
-    ['방패 든 적에게 피해 +30%', { shieldDmg: 0.3 }],
-    ['방패 든 적에게 피해 +50%', { shieldDmg: 0.5 }],
-    ['같은 적을 3번 맞히면 방패가 깨진다: 1초 경직, 받는 피해 +30%', { shatter: 3 }])),
+    ['방패 체력을 1.5배로 깎는다. 방패가 부서진 적에게 피해 +20%', { shieldWear: 1.5, bareDmg: 0.2 }],
+    ['방패 체력을 2배로 깎는다. 방패가 부서진 적에게 피해 +35%', { shieldWear: 2, bareDmg: 0.35 }],
+    ['방패 체력을 3배로 깎고, 부수면 적 1초 경직', { shieldWear: 3, shatterStun: 1 }])),
   execution: doc('axe', '처형', ...grow(
     ['체력 40% 이하인 적에게 피해 +40%', { finish: 0.4 }],
     ['체력 40% 이하인 적에게 피해 +80%', { finish: 0.8 }],

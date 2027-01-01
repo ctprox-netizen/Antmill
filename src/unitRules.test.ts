@@ -66,7 +66,7 @@ test('습지·사막: every kind has its own line, and the numbers in it are its
     if (!u.bigWall) same(read(/화살·투척 피해 -(\d+)%/), u.shield && pct(1 - u.shield), 'shield');
     same(read(/방어력 (\d+)% ?무시/), u.pierce && pct(u.pierce), 'pierce');
     same(read(/([\d.]+)초 경직/), u.stunHit, 'stun'); same(read(/회피 (\d+)%/), u.eva, 'eva'); same(read(/사거리 ([\d.]+)/), u.range, 'range');
-    same(read(/방패 든 적에게 피해 ([\d.]+)배/), u.shieldBreak, 'shield break'); same(read(/적 (\d)명까지/), u.cleave, 'cleave');
+    same(read(/방패 체력을 ([\d.]+)배/), u.shieldBreak, 'shield break'); same(read(/적 (\d)명까지/), u.cleave, 'cleave');
     same(read(/(?:투창|돌) (\d)회/), u.ammo, 'ammo'); same(read(/방어력 (\d+)의/), u.def, 'def');
     if (u.antiCharge && !u.bigWall) assert.match(u.note, /돌격 저지/, k);
     if (u.stunHit) assert.match(u.note, /경직/, k);

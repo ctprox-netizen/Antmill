@@ -11,7 +11,7 @@ const village = (): Place => ({ type: 'village', origin: 'coast', stock: 5, next
 
 test('전설의 용사: a named survivor is kept, starts again at his line\'s first rung with his name, 기질 and scars', () => {
   const store = memory();
-  const vet = { id: 4, kind: 'phalanx', xp: 0, name: '하랄', nickname: '돌벽', traits: ['tough'], hidden: 'brave', scars: ['limpR'], history: { battles: 20, kills: 31, survived: 20, falls: 1, bestIsland: 30 } } as any;
+  const vet = { id: 4, kind: 'phalanx', xp: 0, name: '하랄', nickname: '돌벽', traits: ['tough', 'brave'], scars: ['limpR'], history: { battles: 20, kills: 31, survived: 20, falls: 1, bestIsland: 30 } } as any;
   const unnamed = { id: 5, kind: 'pikeman', xp: 0 } as any;
   assert.ok(canBeLegend(vet)); assert.ok(!canBeLegend(unnamed));
   assert.equal(keepLegend(store, unnamed, 1), null);

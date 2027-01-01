@@ -5,7 +5,7 @@ DOCTRINE_TEST.off = true; // 교리는 기본으로 켜진다: 다른 수치를 
 import { newArmy } from './army.ts';
 import { makeIsland, makeContinentalBattlefield, propAt, linked } from './island.ts';
 import { attackArc, realmTargetWeight, activeEnemyCommand, updateEnemyCommands, updateEnemyOperations, commandTargetWeight, commandShotValue, strikeFor, startBattle, step, tileAt, order, modeState, holdGround, stop, hurt, attack, mountedCharging, recordMountedStep, separate, addUnitAt, nearTree, type Unit } from './battle.ts';
-import { BATTLE, GOAL, UNITS, codexRealmOrder, codexOriginOrder, CH1_EXTRA_LIVE } from './data.ts';
+import { shieldMelee, BATTLE, GOAL, UNITS, codexRealmOrder, codexOriginOrder, CH1_EXTRA_LIVE } from './data.ts';
 import { toWorld, dist } from './hex.ts';
 
 test('quick battle smoke: a battle initializes and advances without invalid unit state', () => {
@@ -627,10 +627,10 @@ test('thrown axes gain their shield modifier and citadel sword pierce is distinc
   const victim:Unit={...axe,id:9990,side:'enemy',kind:'swordsman',hp:1000,maxHp:1000,hero:false,gearShield:1,gearDef:0,star:false,perks:undefined,foe:null};
   b.units=[axe,cross,victim];
   hurt(b,victim,20,axe,true);
-  assert.ok(Math.abs((1000-victim.hp)-(20-3)*.6*1.5)<1e-6,'shield bonus works on thrown axe');
+  assert.ok(Math.abs((1000-victim.hp)-(20-3)*.6)<1e-6,'a thrown axe is stopped like any shot: what it gains is on the shield');
   victim.kind='ironclad';victim.facing=Math.atan2(cross.x-victim.x,cross.z-victim.z);victim.hp=1000;
   hurt(b,victim,40,cross,false);
-  assert.ok(Math.abs((1000-victim.hp)-(40-6*.8))<1e-6,'sword pierces only 20%');
+  assert.ok(Math.abs((1000-victim.hp)-(40-6*.8)*shieldMelee('ironclad'))<1e-6,'sword pierces only 20%');
   victim.hp=1000;hurt(b,victim,40,cross,true);
   assert.ok(Math.abs((1000-victim.hp)-(40-6*.15)*.5)<1e-6,'bolts pierce 85%');
 });
@@ -898,7 +898,7 @@ test('directional combat preserves armour, weakens shield protection laterally a
   Object.assign(holder,{x:0,z:0,tile:tileAt(b,0,0)!,facing:0,gearShield:undefined,gearDef:undefined,perks:undefined,hp:1000,maxHp:1000});
   b.units=[holder,attacker]; b.rand=()=>.9;
   const damage=(x:number,z:number,ranged:boolean)=>{
-    Object.assign(attacker,{x,z,tile:tileAt(b,x,z)!});holder.hp=1000;
+    Object.assign(attacker,{x,z,tile:tileAt(b,x,z)!});holder.hp=1000;holder.shieldHp=holder.shieldMax;
     hurt(b,holder,20,attacker,ranged);return 1000-holder.hp;
   };
   assert.equal(attackArc(holder,{x:0,z:1}),'front');
@@ -906,11 +906,12 @@ test('directional combat preserves armour, weakens shield protection laterally a
   assert.equal(attackArc(holder,{x:0,z:-1}),'rear');
   assert.equal(attackArc(holder,holder),'front');
   const approx=(a:number,c:number)=>assert.ok(Math.abs(a-c)<1e-6,`${a} != ${c}`);
-  approx(damage(0,1,false),17);approx(damage(1,0,false),19);approx(damage(0,-1,false),21);
+  const m=shieldMelee('swordsman');
+  approx(damage(0,1,false),17*m);approx(damage(1,0,false),19*(1+m)/2);approx(damage(0,-1,false),21);
   approx(damage(0,3,true),17*.6);approx(damage(3,0,true),17*.8);approx(damage(0,-3,true),17);
   // Enemy defenders use exactly the same directional rules.
   holder.side='enemy';attacker.side='ally';
-  approx(damage(0,1,false),17);approx(damage(0,-1,false),21);
+  approx(damage(0,1,false),17*m);approx(damage(0,-1,false),21);
 });
 test('a held infantry unit cannot instantly reverse its combat facing',()=>{
   const {b,ally,enemy}=withdrawalFixture();

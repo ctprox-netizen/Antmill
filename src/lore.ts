@@ -42,7 +42,7 @@ export const LORE: Partial<Record<UnitKind, string>> = {
   lancer: '말발굽 소리가 들리면, 이미 늦었다.',
   knight: '왕국은 무너졌지만 그의 갑옷엔 아직 문장이 남아 있다.',
   repeater: '정확함보다 숫자. 화살이 비처럼 쏟아진다.',
-  paviseGuard: '큰 방패 뒤에서 장전하고, 큰 방패 뒤에서 기다린다.',
+  paviseGuard: '팔에 찬 방패로 화살을 쳐내고, 그 팔로 다시 시위를 당긴다.',
   // 산악 부족
   highlander: '산에서 자란 아이는 도끼를 장난감으로 쥔다.',
   axeman: '"방패? 그건 장작이다."',

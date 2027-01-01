@@ -86,7 +86,7 @@ export interface UnitStats {
   guard?: number; // 방패 막기: damage taken from melee blows, multiplier (the fjord lord's shield men)
   meleePierce?: number; // optional melee-only override for a hybrid weapon
   pierce?: number; // share of the target's 방어력 it ignores (crossbows, javelins)
-  shieldBreak?: number; // axes: damage multiplier against shield bearers
+  shieldBreak?: number; // axes: the shield that stops its blow wears this many times faster (방패 체력); nothing extra to the man
   cleave?: number; // melee: also hits this many more foes in front, at 60%
   rage?: boolean; // 분노: below half health it strikes faster and dodges more
   flees?: boolean; // the living foe: when its band breaks it runs for its boat
@@ -146,9 +146,9 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   nomadHorseBow: { name: '사막 기마궁병', origin:'nomad', tier:3, hp:91, dmg:12, cooldown:1.65, range:7, speed:4, def:2, mounted:true,ranged:true,quiver:14,closeIn:1.6,melee:{dmg:12,cooldown:1.1},acc:84,eva:15, note:'기마궁술·화살 소진 후 곡도' },
   nomadEliteHorseBow: { name: '사막 정예 기마궁수', origin:'nomad', tier:4, hp:118, dmg:15, cooldown:1.6, range:7.5, speed:4.2, def:3, mounted:true,ranged:true,quiver:18,breakaway:true,closeIn:1.6,melee:{dmg:16,cooldown:1.05},acc:88,eva:17, note:'화살 18발, 달리며 사격. 다 쏘면 빠졌다가 곡도로 돌아와 침' },
   marshRecruit: { name: '습지 징집병', origin:'wetland', tier:1, hp:67, dmg:8, cooldown:1.25, range:MELEE+.15, speed:2.15, def:1, eva:5, note:'조금 긴 무기로 버티는 신병, 느린 발' },
-  marshBill: { name: '습지 갈고리창병', origin:'wetland', tier:2, hp:86, dmg:11, cooldown:1.4, range:MELEE+.4, speed:2.05, def:2, antiCharge:true,shieldBreak:1.2, note:'돌격 저지, 방패 든 적에게 피해 1.2배' },
-  marshGlaive: { name: '습지 언월도병', origin:'wetland', tier:3, hp:116, dmg:17, cooldown:1.65, range:MELEE+.45, speed:1.95, def:3, cleave:1,shieldBreak:1.25, note:'옆의 적 1명까지 함께 베기, 방패 든 적에게 피해 1.25배' },
-  marshReaper: { name: '습지 장병기 수호병', origin:'wetland', tier:4, hp:150, dmg:20, cooldown:1.8, range:MELEE+.55, speed:1.9, def:5, cleave:2,shieldBreak:1.3,slowHit:1, note:'맞은 적 1초간 이동 절반, 옆의 적 2명까지 함께 베기, 방패 든 적에게 피해 1.3배' },
+  marshBill: { name: '습지 갈고리창병', origin:'wetland', tier:2, hp:86, dmg:11, cooldown:1.4, range:MELEE+.4, speed:2.05, def:2, antiCharge:true,shieldBreak:3, note:'돌격 저지, 방패 체력을 3배로 깎음' },
+  marshGlaive: { name: '습지 언월도병', origin:'wetland', tier:3, hp:116, dmg:17, cooldown:1.65, range:MELEE+.45, speed:1.95, def:3, cleave:1,shieldBreak:3.5, note:'옆의 적 1명까지 함께 베기, 방패 체력을 3.5배로 깎음' },
+  marshReaper: { name: '습지 장병기 수호병', origin:'wetland', tier:4, hp:150, dmg:20, cooldown:1.8, range:MELEE+.55, speed:1.9, def:5, cleave:2,shieldBreak:4,slowHit:1, note:'맞은 적 1초간 이동 절반, 옆의 적 2명까지 함께 베기, 방패 체력을 4배로 깎음' },
   marshPike: { name: '습지 장창병', origin:'wetland', tier:3, hp:112, dmg:12, cooldown:1.35, range:MELEE+.65, speed:2, def:2, antiCharge:true, note:'보병 중 손꼽히게 긴 창으로 돌격 저지' },
   marshMace: { stunHit: 0.2, name: '습지 철퇴방패병', origin:'wetland', tier:2, hp:98, dmg:10, cooldown:1.3, range:MELEE, speed:1.95, def:3, shield:.62,pierce:.2, note:'철퇴에 맞은 적 0.2초 경직, 화살·투척 피해 -38%' },
   marshVeteranMace: { stunHit: 0.25, name: '습지 중철퇴병', origin:'wetland', tier:3, hp:137, dmg:15, cooldown:1.4, range:MELEE, speed:1.85, def:5, shield:.56,pierce:.35, note:'철퇴에 맞은 적 0.25초 경직, 방어력 35% 무시, 화살·투척 피해 -44%' },
@@ -182,13 +182,13 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   lancer: { name: '해안 창기병', tier: 3, origin: 'coast', mounted: true, charge: true, hp: 112, dmg: 18, cooldown: 1.95, range: MELEE + 0.3, speed: 4.0, def: 3, eva: 10, note: '평지 2.5칸 도움닫기 후 돌격 3배. 직접 이동으로 재돌격. 창병에 막힘' },
   knight: { name: '해안 중기병', tier: 4, origin: 'coast', mounted: true, charge: true, hp: 157, dmg: 24, cooldown: 2.0, range: MELEE + 0.3, speed: 3.6, def: 6, note: '높은 방어. 평지 2.5칸 도움닫기 후 돌격 3배. 직접 이동으로 재돌격' },
   repeater: { name: '해안 연노병', tier: 3, origin: 'coast', hp: 55, dmg: 9, cooldown: 0.95, range: 7, speed: 2.1, ranged: true, acc: 78, eva: 5, note: '연사. 방어력 없는 적에 강함' },
-  paviseGuard: { name: '해안 방패 석궁병', tier: 3, origin: 'coast', hp: 106, dmg: 17, cooldown: 2.2, range: 7.5, speed: 1.55, ranged: true, shield: 0.45, def: 3, acc: 86, note: '큰 방패로 화살 피해 감소. 느리지만 잘 버팀' },
+  paviseGuard: { name: '해안 방패 석궁병', tier: 3, origin: 'coast', hp: 106, dmg: 17, cooldown: 2.2, range: 7.5, speed: 1.55, ranged: true, shield: 0.45, def: 3, acc: 86, note: '팔에 찬 작은 방패로 화살 피해 감소. 느리지만 잘 버팀' },
   // 산악 부족: 도끼와 갑옷. 두 갈래가 길게 이어진다
   highlander: { name: '산악 징집병', tier: 1, origin: 'mountain', hp: 74, dmg: 7, cooldown: 1.3, range: MELEE, speed: 1.8, def: 2, eva: 5, note: '튼튼한 도끼 신병' },
-  axeman: { name: '산악 도끼병', shieldBreak: 1.5, tier: 2, origin: 'mountain', hp: 108, dmg: 15, cooldown: 1.5, range: MELEE, speed: 1.8, def: 2, acc: 90, eva: 5, note: '크게 베기. 방패에 1.5배' },
-  warlord: { name: '산악 양손도끼병', shieldBreak: 1.5, cleave: 2, tier: 3, origin: 'mountain', hp: 130, dmg: 19, cooldown: 1.9, range: MELEE + 0.2, speed: 1.8, def: 3, acc: 85, note: '앞의 적 셋 베기. 방패에 1.5배' },
-  berserker: { name: '산악 광전사', shieldBreak: 1.5, rage: true, tier: 4, origin: 'mountain', hp: 174, dmg: 16.5, cooldown: 1.1, range: MELEE, speed: 2.4, def: 3, acc: 90, eva: 15, note: '쌍도끼 연타. 체력 60% 아래: 분노(공격 속도 대폭 상승·회피 상승)' },
-  axethrower: { name: '산악 투척도끼병', shieldBreak: 1.5, ammo: 5, closeIn: 1.4, melee: { dmg: 16, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 140, dmg: 23, cooldown: 2.4, range: 4, speed: 1.9, ranged: true, def: 2, acc: 80, eva: 10, note: '투척 도끼 5자루: 맞으면 경직. 투척·근접 방패에 1.5배' },
+  axeman: { name: '산악 도끼병', shieldBreak: 5, tier: 2, origin: 'mountain', hp: 108, dmg: 16.5, cooldown: 1.5, range: MELEE, speed: 1.8, def: 2, acc: 90, eva: 5, note: '크게 베기. 방패를 5배 빨리 깸' },
+  warlord: { name: '산악 양손도끼병', shieldBreak: 5, cleave: 2, tier: 3, origin: 'mountain', hp: 130, dmg: 21, cooldown: 1.9, range: MELEE + 0.2, speed: 1.8, def: 3, acc: 85, note: '앞의 적 셋 베기. 방패를 5배 빨리 깸' },
+  berserker: { name: '산악 광전사', shieldBreak: 5, rage: true, tier: 4, origin: 'mountain', hp: 174, dmg: 18, cooldown: 1.1, range: MELEE, speed: 2.4, def: 3, acc: 90, eva: 15, note: '쌍도끼 연타. 체력 60% 아래: 분노(공격 속도 대폭 상승·회피 상승)' },
+  axethrower: { name: '산악 투척도끼병', shieldBreak: 5, ammo: 5, closeIn: 1.4, melee: { dmg: 17.5, cooldown: 1.3 }, tier: 3, origin: 'mountain', hp: 140, dmg: 25, cooldown: 2.4, range: 4, speed: 1.9, ranged: true, def: 2, acc: 80, eva: 10, note: '투척 도끼 5자루: 맞으면 경직. 투척·근접 모두 방패를 5배 빨리 깸' },
   shieldbearer: { name: '산악 방패병', shieldWall: true, shield: 0.55, tier: 2, origin: 'mountain', hp: 120, dmg: 8, cooldown: 1.4, range: MELEE, speed: 1.6, def: 4, note: '방패벽: 뒤 아군 화살 피해 -25%' },
   ironclad: { name: '산악 중갑병', shieldWall: true, shield: 0.5, tier: 3, origin: 'mountain', hp: 145, dmg: 9, cooldown: 1.4, range: MELEE, speed: 1.5, def: 6, note: '높은 방어력. 주변 아군 화살 피해 -25%' },
   ironwall: { name: '산악 철벽수호병', shieldWall: true, shield: 0.4, tier: 4, origin: 'mountain', hp: 175, dmg: 10, cooldown: 1.4, range: MELEE, speed: 1.5, def: 7, note: '가장 단단한 방패병. 주변 아군 화살 피해 -25%' },
@@ -240,7 +240,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   heroThrow: { name: '투창 장수', ranged: true, ammo: 10, closeIn: 1.4, pierce: 0.4, meleePierce: 0, hp: 115, dmg: 16, cooldown: 2.0, range: 5, speed: 2.6, def: 1, acc: 88, eva: 10, melee: { dmg: 13, cooldown: 1.0 }, note: '투창을 던지다 다 떨어지면 칼로 싸운다' },
   heroSling: { name: '돌팔매 장수', ranged: true, ammo: 24, closeIn: 1.4, hp: 112, dmg: 12, cooldown: 1.5, range: 6.5, speed: 2.4, def: 1, acc: 86, eva: 12, melee: { dmg: 10, cooldown: 1.1 }, note: '돌을 던져 적을 움찔하게 한다' },
   heroLance: { name: '기마 창 장수', mounted: true, charge: true, hp: 185, dmg: 21, cooldown: 2.0, range: MELEE + 0.3, speed: 3.7, def: 6, eva: 5, note: '돌격 기병. 평지 도움닫기 후 돌격 3배, 직접 이동으로 재돌격' },
-  heroAxes: { name: '쌍도끼 장수', flank: 1.25, shieldBreak: 1.5, hp: 140, dmg: 8, cooldown: 0.72, range: MELEE, speed: 2.6, def: 0, eva: 8, note: '빠른 연타. 방패에 1.5배, 옆·뒤를 치면 더 아프다. 갑옷이 없다' },
+  heroAxes: { name: '쌍도끼 장수', flank: 1.25, shieldBreak: 5, hp: 140, dmg: 8, cooldown: 0.72, range: MELEE, speed: 2.6, def: 0, eva: 8, note: '빠른 연타. 방패를 5배 빨리 깸, 옆·뒤를 치면 더 아프다. 갑옷이 없다' },
   heroRapier: { name: '결투검 장수', hp: 125, dmg: 12, cooldown: 0.95, range: MELEE + 0.2, speed: 2.6, def: 1, acc: 98, eva: 20, note: '높은 회피. 한 명씩 정확히 찌른다' },
   heroBuckler: { name: '경쇠뇌 장수', ranged: true, closeIn: 1.6, shield: 0.8, guard: 0.85, pierce: 0.3, meleePierce: 0, melee: { dmg: 11, cooldown: 0.9 }, hp: 135, dmg: 13, cooldown: 1.9, range: 7, speed: 2.5, def: 2, acc: 90, eva: 10, note: '가벼운 쇠뇌로 쏘다가, 적이 붙으면 숏소드와 버클러로 싸운다' },
   heroStaff: { name: '막대 장수', hp: 175, dmg: 8, cooldown: 1.0, range: MELEE + 0.5, speed: 2.4, def: 1, eva: 15, note: '피해는 낮지만 맞힐 때마다 밀쳐내고 멈춰 세운다' },
@@ -265,7 +265,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   pirateHarpoon: { name: '작살잡이', tier: 2, hp: 41, dmg: 11, cooldown: 2.1, range: 4.8, speed: 1.95, ranged: true, ammo: 2, acc: 80, pierce: .25, meleePierce: 0, melee: { dmg: 7, cooldown: 1.35 }, note: '작살 두 자루를 던진 뒤 곡도로 싸움' },
   pirateCrossbow: { name: '해적 석궁병', tier: 3, hp: 31, dmg: 11, cooldown: 2.9, range: 6.5, speed: 1.65, ranged: true, pierce: .35, acc: 78, note: '재장전이 길지만 방어력 35%를 무시' },
   pirateTwins: { name: '쌍검 해적', tier: 3, hp: 51, dmg: 8, cooldown: .85, range: MELEE, speed: 2.3, eva: 8, note: '양손의 커틀러스로 번갈아 베는 근접 공격수' },
-  banditAxe: { name: '산채 도끼병', tier: 3, hp: 64, dmg: 11, cooldown: 1.5, range: MELEE, speed: 1.75, def: 2, shieldBreak: 1.3, note: '큰 도끼로 방패째 내려찍는 산채의 행동대' },
+  banditAxe: { name: '산채 도끼병', tier: 3, hp: 64, dmg: 11, cooldown: 1.5, range: MELEE, speed: 1.75, def: 2, shieldBreak: 4, note: '큰 도끼로 방패째 내려찍는 산채의 행동대' },
   banditHunter: { name: '숲 사냥꾼', tier: 3, hp: 34, dmg: 9, cooldown: 2, range: 7, speed: 2, ranged: true, acc: 80, note: '장궁으로 멀리서 노림. 숲에서 사슴을 잡던 솜씨' },
   banditBlade: { name: '복면 칼잡이', tier: 4, hp: 54, dmg: 9, cooldown: .85, range: MELEE, speed: 3.2, eva: 18, flank: 1.6, note: '쌍단검의 우두머리. 교전 중인 적의 측후방 피해 1.6배' },
   banditRavenXbow: { name: '까마귀 쇠뇌수', tier: 4, hp: 42, dmg: 15, cooldown: 3, range: 7, speed: 1.7, ranged: true, pierce: .35, acc: 80, note: '바르칸이 직접 고른 사수. 쇠뇌가 방어력 35%를 무시' },
@@ -299,7 +299,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   frostShield: { name: '서리 방패대장', tier: 4, antiCharge: true, shield: 0.3, hp: 96, dmg: 11, cooldown: 1.45, range: MELEE + 0.4, speed: 1.45, def: 6, note: '서리 문양 큰 방패. 화살에 매우 강함, 돌격 저지' },
   berserkRaider: { name: '분노 전사', tier: 2, rage: true, hp: 52, dmg: 11, cooldown: 0.95, range: MELEE, speed: 2.6, eva: 10, note: '빠름, 체력 절반 아래 분노' },
   warmonger: { name: '전쟁광', tier: 3, rage: true, cleave: 1, hp: 66, dmg: 13, cooldown: 0.95, range: MELEE + 0.1, speed: 2.6, def: 1, eva: 10, note: '쌍도끼로 앞의 둘을 벰. 분노' },
-  bloodBreaker: { name: '피의 파쇄자', tier: 4, rage: true, cleave: 2, shieldBreak: 1.5, hp: 86, dmg: 18, cooldown: 1.35, range: MELEE + 0.2, speed: 2.4, def: 2, eva: 5, note: '큰 도끼로 앞의 셋을 벰. 방패에 1.5배, 분노' },
+  bloodBreaker: { name: '피의 파쇄자', tier: 4, rage: true, cleave: 2, shieldBreak: 5, hp: 86, dmg: 18, cooldown: 1.35, range: MELEE + 0.2, speed: 2.4, def: 2, eva: 5, note: '큰 도끼로 앞의 셋을 벰. 방패를 5배 빨리 깸, 분노' },
   javelinRaider: { name: '투창수', tier: 2, flees: true, ammo: 3, closeIn: 1.4, pierce: 0.4, melee: { dmg: 8, cooldown: 1.3 }, hp: 42, dmg: 13, cooldown: 2.4, range: 4.5, speed: 2.0, ranged: true, acc: 75, eva: 5, note: '창 3자루 투척 후 근접' },
   bowRaider: { name: '북방 사냥꾼', tier: 3, flees: true, ammo: 5, closeIn: 1.4, pierce: 0.4, melee: { dmg: 10, cooldown: 1.3 }, hp: 54, dmg: 14, cooldown: 2.3, range: 5.5, speed: 2.1, ranged: true, def: 1, acc: 80, eva: 10, note: '사냥창 5자루. 더 멀리, 더 많이 던짐' },
   stormJavelin: { name: '폭풍 투창수', tier: 4, volley: 2, ammo: 5, closeIn: 1.4, pierce: 0.5, melee: { dmg: 12, cooldown: 1.3 }, hp: 68, dmg: 11, cooldown: 2.6, range: 5.5, speed: 2.1, ranged: true, def: 2, acc: 80, eva: 10, note: '한 번에 창 두 자루. 관통 50%' },
@@ -329,7 +329,7 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   royalGuard: { name: '철왕국 근위대', tier: 4, wall: true, antiCharge: true, shield: 0.3, hp: 86, dmg: 11, cooldown: 1.45, range: MELEE + 0.3, speed: 1.35, def: 6, note: '방패벽과 창. 붙어 설수록 단단함, 돌격 저지' },
   maceman: { name: '철퇴병', tier: 2, stunHit: 0.2, pierce: 0.25, hp: 54, dmg: 10, cooldown: 1.4, range: MELEE, speed: 1.6, def: 2, note: '철퇴. 맞으면 잠깐 경직' },
   heavyMace: { name: '중갑 철퇴병', tier: 3, stunHit: 0.25, pierce: 0.35, hp: 68, dmg: 13, cooldown: 1.45, range: MELEE, speed: 1.5, def: 4, note: '무거운 철퇴. 경직, 방어력 35% 무시' },
-  crusher: { name: '파쇄 중보병', tier: 4, stunHit: 0.35, pierce: 0.45, shieldBreak: 1.4, hp: 83, dmg: 17, cooldown: 1.6, range: MELEE + 0.15, speed: 1.45, def: 5, note: '전투 망치. 경직, 방패에 1.4배' },
+  crusher: { name: '파쇄 중보병', tier: 4, stunHit: 0.35, pierce: 0.45, shieldBreak: 4.5, hp: 83, dmg: 17, cooldown: 1.6, range: MELEE + 0.15, speed: 1.45, def: 5, note: '전투 망치. 경직, 방패를 4.5배 빨리 깸' },
   ironXbow: { name: '석궁병', tier: 2, flees: true, drill: 1.1, pierce: 0.5, hp: 34, dmg: 11, cooldown: 2.8, range: 7, speed: 1.6, ranged: true, acc: 85, note: '석궁. 넷 이상 모이면 일제사격 1.1배' },
   heavyXbow: { name: '중장 석궁병', tier: 3, drill: 1.1, pierce: 0.6, shield: 0.6, hp: 43, dmg: 15, cooldown: 3.0, range: 7.5, speed: 1.5, ranged: true, def: 2, acc: 88, note: '갑옷 입은 석궁병. 넷 이상 모이면 일제사격 1.1배' },
   ironPiercer: { name: '철갑 관통수', tier: 4, drill: 1.1, pierce: 0.8, shield: 0.55, hp: 52, dmg: 19, cooldown: 3.2, range: 8, speed: 1.5, ranged: true, def: 3, acc: 92, note: '관통 80%. 넷 이상 모이면 일제사격 1.1배' },
@@ -342,14 +342,14 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   whiteSpear: { name: '연맹 창병', tier: 2, hp: 70, dmg: 10, cooldown: 1.45, range: MELEE + 0.42, speed: 1.85, antiCharge: true, pikeRank: true, def: 2, note: '인접 창병과 정면 대열 방어·공격 보너스' },
   whitePike: { name: '연맹 장창병', tier: 3, hp: 86, dmg: 13, cooldown: 1.55, range: MELEE + 0.78, speed: 1.72, antiCharge: true, pikeRank: true, def: 3, note: '긴 장창. 뒤줄 찌르기와 전열 엄호' },
   whiteVeteranPike: { name: '정예 장창병', tier: 4, hp: 109, dmg: 16, cooldown: 1.6, range: MELEE + 0.95, speed: 1.65, antiCharge: true, pikeRank: true, def: 4, note: '최장 장창. 정면 방진과 돌격 저지' },
-  whiteAxe: { name: '연맹 도끼병', tier: 2, hp: 68, dmg: 13, cooldown: 1.45, range: MELEE + 0.1, speed: 1.95, shieldBreak: 1.5, def: 1, note: '양손 도끼, 방패에 강함' },
-  whiteHalberd: { name: '연맹 미늘창병', tier: 3, hp: 86, dmg: 15, cooldown: 1.65, range: MELEE + 0.48, speed: 1.8, antiCharge: true, shieldBreak: 1.4, cleave: 1, def: 3, note: '미늘창. 방패 파괴와 휩쓸기' },
-  whiteVeteranHalberd: { name: '정예 미늘창병', tier: 4, hp: 111, dmg: 19, cooldown: 1.75, range: MELEE + 0.6, speed: 1.72, antiCharge: true, shieldBreak: 1.5, cleave: 1, pierce: 0.25, def: 4, note: '양손 미늘창. 방패와 중갑에 강함' },
+  whiteAxe: { name: '연맹 도끼병', tier: 2, hp: 68, dmg: 13, cooldown: 1.45, range: MELEE + 0.1, speed: 1.95, shieldBreak: 5, def: 1, note: '양손 도끼. 방패를 5배 빨리 깸' },
+  whiteHalberd: { name: '연맹 미늘창병', tier: 3, hp: 86, dmg: 15, cooldown: 1.65, range: MELEE + 0.48, speed: 1.8, antiCharge: true, shieldBreak: 4.5, cleave: 1, def: 3, note: '미늘창. 방패 파괴와 휩쓸기' },
+  whiteVeteranHalberd: { name: '정예 미늘창병', tier: 4, hp: 111, dmg: 19, cooldown: 1.75, range: MELEE + 0.6, speed: 1.72, antiCharge: true, shieldBreak: 5, cleave: 1, pierce: 0.25, def: 4, note: '양손 미늘창. 방패와 중갑에 강함' },
   whiteXbow: { name: '연맹 쇠뇌병', tier: 2, hp: 45, dmg: 13, cooldown: 2.9, range: 6.6, speed: 1.85, ranged: true, acc: 78, pierce: 0.4, note: '쇠뇌. 측면 기습에 취약' },
   whitePavise: { name: '연맹 방패 쇠뇌병', tier: 3, hp: 60, dmg: 16, cooldown: 3.1, range: 7, speed: 1.65, ranged: true, shield: 0.65, acc: 82, pierce: 0.48, def: 2, note: '대형 파비스. 사격 방어 및 관통' },
   whiteVeteranXbow: { name: '정예 쇠뇌병', tier: 4, hp: 74, dmg: 19, cooldown: 3.2, range: 7.4, speed: 1.6, ranged: true, shield: 0.6, acc: 86, pierce: 0.55, def: 3, note: '숙련 쇠뇌병. 원거리 지원' },
   whiteBanner: { name: '용병대 기수', hp: 65, dmg: 5, cooldown: 1.6, range: MELEE, speed: 1.8, herald: true, def: 2, note: '백십자 군기. 주변 용병의 공격 속도 증가' },
-  whiteGreatsword: { name: '연맹 대검병', hp: 112, dmg: 21, cooldown: 1.95, range: MELEE + 0.35, speed: 1.82, cleave: 2, shieldBreak: 1.35, def: 4, note: '양손 대검. 장창 전열을 엄호하는 특수병' },
+  whiteGreatsword: { name: '연맹 대검병', hp: 112, dmg: 21, cooldown: 1.95, range: MELEE + 0.35, speed: 1.82, cleave: 2, shieldBreak: 4, def: 4, note: '양손 대검. 장창 전열을 엄호하는 특수병' },
   whiteCaptain: { name: '용병대장', hp: 690, dmg: 18, cooldown: 1.85, range: MELEE + 0.45, speed: 1.55, def: 6, cleave: 1, note: '장 보스. 장창 방진·갈고리·대검 근위, 육상 증원' },
   alpineRetainer: { name: '은고개 파비스 종사', tier: 2, origin: 'alpine', ranged: true, pavise: 0.5, pierce: 0.3, hp: 53, dmg: 17, cooldown: 2.7, range: 8, speed: 1.8, def: 1, acc: 88, note: '1초 서 있으면 파비스를 앞에 세움(화살 피해 −50%, 방어 +3). 쇠뇌를 파비스에 걸고 쏨' },
   alpineHalberd: { name: '은고개 파비스 석궁병', tier: 3, origin: 'alpine', ranged: true, pavise: 0.6, pierce: 0.75, hp: 77, dmg: 24, cooldown: 2.8, range: 8.5, speed: 1.75, def: 2, acc: 90, note: '파비스를 세운 동안 화살 피해 −60%. 관통 50%' },
@@ -396,6 +396,38 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   ashenOathKnight: { name: '잿빛 장원 서약기사', tier: 4, origin: 'ashen', antiCharge: true, hp: 193, dmg: 27.5, cooldown: 1.8, range: MELEE + 0.45, speed: 1.7, def: 5, pierce: 0.5, cleave: 1, note: '가문의 최정예. 관통 50%, 휩쓸기, 돌격 저지' },
 };
 export const UNITS = BASE_UNITS as Record<UnitKind, UnitStats>;
+
+// ---------- 방패 체력: a shield holds only so much ----------
+/** A shield is small, middling or big, as it looks (tested against figure.ts), and that alone sets how long it lasts and how
+ *  much of a blow up close it turns; how well it stops arrows stays each kind's own (UnitStats.shield). Whatever it kept off
+ *  its bearer comes off the shield; at nothing it breaks for the rest of the fight. Never a boss's. */
+export type ShieldSize = 'small' | 'mid' | 'big';
+export const SHIELD = {
+  hp: { small: 12, mid: 19, big: 28 } as Record<ShieldSize, number>,
+  tier: 0.3, // each 티어 above the first: this much more of it
+  melee: { small: 0.85, mid: 0.8, big: 0.75 } as Record<ShieldSize, number>, // what a blow up close still does through it (a kind's own guard, if better)
+  stagger: 0.4, // its bearer, as it breaks
+};
+export const SHIELD_NAME: Record<ShieldSize, string> = { small: '작은 방패', mid: '방패', big: '큰 방패' };
+const SMALL_SHIELDS = new Set(['paviseGuard', 'nomadSaber', 'nomadVeteranJav', 'sandRetainer', 'heroBuckler', 'pirateDuelist', 'sandLevy', 'gladiator']);
+const BIG_SHIELDS = new Set(['marshTowerShield', 'crownShield', 'crownHeavy', 'crownGuard', 'phalanx', 'guardsman', 'ironwall', 'oathguard', 'heroSword', 'boneKnight', 'shieldRaider', 'spearRaider', 'frostShield',
+  'whitePavise', 'whiteVeteranXbow', 'alpineRetainer', 'alpineHalberd', 'alpineGuard']);
+const ARMOUR_ONLY = new Set(['crownCrossbow', 'heavyXbow', 'wolfKhan']); // their `shield` is thick armour against arrows: nothing in the hand to break
+/** The size of the shield a kind carries; none: it has no shield. */
+export function shieldSize(k: UnitKind): ShieldSize | undefined {
+  if (!shieldSizes.has(k)) shieldSizes.set(k, sizeOfShield(k)); // asked at every blow
+  return shieldSizes.get(k);
+}
+const shieldSizes = new Map<UnitKind, ShieldSize | undefined>();
+function sizeOfShield(k: UnitKind): ShieldSize | undefined {
+  const st = UNITS[k], b = k.replace(/^p_/, '');
+  if (ARMOUR_ONLY.has(b) || (st.shield === undefined && !st.guard && !st.pavise)) return undefined;
+  return SMALL_SHIELDS.has(b) ? 'small' : BIG_SHIELDS.has(b) ? 'big' : 'mid';
+}
+/** 방패 체력 of a kind (before the unit's own might). */
+export const shieldHp = (k: UnitKind) => { const z = shieldSize(k); return z ? Math.round(SHIELD.hp[z] * (1 + SHIELD.tier * ((UNITS[k].tier ?? 3) - 1))) : 0; };
+/** What a blow up close still does through a kind's shield (1: no shield). */
+export const shieldMelee = (k: UnitKind) => { const z = shieldSize(k); return z ? Math.min(SHIELD.melee[z], UNITS[k].guard ?? 1) : 1; };
 
 export const ORIGINS = {} as Record<Origin, { name: string; recruit: UnitKind; blurb: string }>;
 Object.assign(ORIGINS, {
@@ -886,22 +918,22 @@ const isBow = (k: UnitKind) => ['hunter','longbow','marksman','swordbow','horseA
 const isShooter = (k: UnitKind) => !!UNITS[k].ranged && !k.startsWith('hero');
 /**
  * 상성: each of the dead has its bane, whose blows on it count `mul` times; some have a prey, whom their own blows
- * on count `preyMul` times. Shields against arrows, axes against shields and spears against a charge work on top.
+ * on count `preyMul` times. Shields against arrows, axes breaking shields and spears against a charge work on top.
  */
-export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKind) => boolean; mul: number; prey?: string; preys?: (k: UnitKind) => boolean; preyMul?: number }>> = {
-  crownShield: { bane:'도끼', hits:isAxe, mul:2 },
+export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKind) => boolean; mul?: number /* none: the axe, whose gift is the shield it breaks (shieldBreak) */; prey?: string; preys?: (k: UnitKind) => boolean; preyMul?: number }>> = {
+  crownShield: { bane:'도끼', hits:isAxe },
   crownPike: { bane:'활', hits:isBow, mul:1.5 },
   crownCrossbow: { bane:'기병', hits:isRider, mul:1.8 },
   crownMace: { bane:'석궁·투척', hits:isBolt, mul:1.8 },
-  crownHeavy: { bane:'도끼', hits:isAxe, mul:1.8 },
+  crownHeavy: { bane:'도끼', hits:isAxe },
   crownKnight: { bane:'창', hits:isSpear, mul:2, prey:'원거리', preys:isShooter, preyMul:1.6 },
-  crownGuard: { bane:'도끼', hits:isAxe, mul:1.8, prey:'기병', preys:isRider, preyMul:1.6 },
+  crownGuard: { bane:'도끼', hits:isAxe, prey:'기병', preys:isRider, preyMul:1.6 },
   // 1장 도적단·해적단 (0.321.6): their banes, by each one's own note and the 정예 전술's advice, as the dead's are set
   banditThug: { bane: '기병', hits: isRider, mul: 1.5 },
   banditRaider: { bane: '활', hits: isBow, mul: 1.5 },
   banditKnife: { bane: '창', hits: isSpear, mul: 1.8 },
   banditArcher: { bane: '기병·방패', hits: isRider, mul: 1.8 },
-  banditShield: { bane: '도끼', hits: isAxe, mul: 2 },
+  banditShield: { bane: '도끼', hits: isAxe },
   banditAssassin: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.4 },
   banditAxe: { bane: '활', hits: isBow, mul: 1.8 },
   banditHunter: { bane: '기병·방패', hits: isRider, mul: 1.6 },
@@ -911,7 +943,7 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   pirateSwab: { bane: '기병', hits: isRider, mul: 1.5 },
   pirateDeckhand: { bane: '활', hits: isBow, mul: 1.5 },
   pirateCutlass: { bane: '창', hits: isSpear, mul: 2 },
-  pirateShield: { bane: '도끼', hits: isAxe, mul: 2 },
+  pirateShield: { bane: '도끼', hits: isAxe },
   pirateHarpoon: { bane: '기병·방패', hits: isRider, mul: 1.8 },
   pirateCrossbow: { bane: '기병·방패', hits: isRider, mul: 1.8 },
   pirateTwins: { bane: '창', hits: isSpear, mul: 1.8 },
@@ -920,7 +952,7 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   pirateMarksman: { bane: '기병·방패', hits: isRider, mul: 1.6 },
   pirateBoatswain: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
   charger: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
-  shieldSkel: { bane: '도끼·기병', hits: (k) => isAxe(k) || isRider(k), mul: 1.6 },
+  shieldSkel: { bane: '도끼·기병', hits: isRider, mul: 1.6 },
   archerSkel: { bane: '기병·방패', hits: isRider, mul: 1.8 },
   armoredSkel: { bane: '석궁·투척', hits: isBolt, mul: 2.2 },
   spearSkel: { bane: '활·연노', hits: isBow, mul: 2.2, prey: '기병', preys: isRider, preyMul: 2 },
@@ -932,11 +964,11 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   wraithArcher: { bane: '기병·방패', hits: isRider, mul: 1.6 },
   ghoul: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
   boneRider: { bane: '창', hits: isSpear, mul: 2.2 },
-  shieldRaider: { bane: '도끼', hits: isAxe, mul: 2 },
+  shieldRaider: { bane: '도끼', hits: isAxe },
   berserkRaider: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.4 },
   javelinRaider: { bane: '기병', hits: isRider, mul: 1.8 },
   bowRaider: { bane: '기병', hits: isRider, mul: 1.8 },
-  spearRaider: { bane: '도끼', hits: isAxe, mul: 1.8, prey: '기병', preys: isRider, preyMul: 2 },
+  spearRaider: { bane: '도끼', hits: isAxe, prey: '기병', preys: isRider, preyMul: 2 },
   frostShield: { bane: '석궁·투척', hits: isBolt, mul: 1.8, prey: '기병', preys: isRider, preyMul: 1.6 },
   warmonger: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.4 },
   bloodBreaker: { bane: '창', hits: isSpear, mul: 1.6 },
@@ -957,12 +989,12 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   horseScout: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.5 },
   horseRaider: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
   desertCavalry: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 },
-  sandGuard: { bane: '도끼', hits: isAxe, mul: 1.8 },
+  sandGuard: { bane: '도끼', hits: isAxe },
   warDrummer: { bane: '활', hits: isBow, mul: 2 },
   ironLevy: { bane: '활', hits: isBow, mul: 1.6 },
-  ironShield: { bane: '도끼', hits: isAxe, mul: 2 },
-  heavyShield: { bane: '도끼', hits: isAxe, mul: 1.8 },
-  royalGuard: { bane: '도끼', hits: isAxe, mul: 1.8, prey: '기병', preys: isRider, preyMul: 1.6 },
+  ironShield: { bane: '도끼', hits: isAxe },
+  heavyShield: { bane: '도끼', hits: isAxe },
+  royalGuard: { bane: '도끼', hits: isAxe, prey: '기병', preys: isRider, preyMul: 1.6 },
   maceman: { bane: '활', hits: isBow, mul: 1.8 },
   heavyMace: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
   crusher: { bane: '석궁·투척', hits: isBolt, mul: 1.6 },
@@ -971,8 +1003,8 @@ export const COUNTERS: Partial<Record<UnitKind, { bane: string; hits: (k: UnitKi
   ironPiercer: { bane: '기병', hits: isRider, mul: 1.6 },
   executioner: { bane: '석궁·투척', hits: isBolt, mul: 1.8 },
   standardBearer: { bane: '활', hits: isBow, mul: 2 },
-  lionPeasant: { bane: '기병', hits: isRider, mul: 1.5 }, lionMilitia: { bane: '도끼', hits: isAxe, mul: 1.5 },
-  lionSword: { bane: '도끼', hits: isAxe, mul: 1.8 }, lionManAtArms: { bane: '석궁·투척', hits: isBolt, mul: 1.8 }, lionRoyalGuard: { bane: '석궁·투척', hits: isBolt, mul: 1.6 },
+  lionPeasant: { bane: '기병', hits: isRider, mul: 1.5 }, lionMilitia: { bane: '도끼', hits: isAxe },
+  lionSword: { bane: '도끼', hits: isAxe }, lionManAtArms: { bane: '석궁·투척', hits: isBolt, mul: 1.8 }, lionRoyalGuard: { bane: '석궁·투척', hits: isBolt, mul: 1.6 },
   lionSquire: { bane: '창', hits: isSpear, mul: 2.2, prey: '원거리', preys: isShooter, preyMul: 1.5 }, lionKnight: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, lionHeavyHorse: { bane: '창', hits: isSpear, mul: 1.8, prey: '원거리', preys: isShooter, preyMul: 1.6 },
   lionBow: { bane: '기병', hits: isRider, mul: 2 }, lionLongbow: { bane: '기병', hits: isRider, mul: 1.8 }, lionRoyalBow: { bane: '기병', hits: isRider, mul: 1.6 },
   lionBanner: { bane: '활', hits: isBow, mul: 2 }, lionHoundmaster: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.6 }, lionHound: { bane: '창', hits: isSpear, mul: 2, prey: '원거리', preys: isShooter, preyMul: 1.4 },
@@ -1750,7 +1782,7 @@ export const PERKS: Record<Perk, { name: string; auto?: number; note: string }> 
   spearWall: { name: '창벽', note: '자기 부대 돌격 저지 병사 공격 +15% × 그 수 (최대 60%)' },
   thrust: { name: '돌파 찌르기', auto: 12, note: '12초마다 일직선 5명 2배 찌르기' },
   wideSweep: { name: '넓게 베기', note: '셋까지 벤다. 공격 간격 +15%' },
-  armorSplit: { name: '갑옷 쪼개기', note: '방어력 40% 무시, 방패에 1.5배' },
+  armorSplit: { name: '갑옷 쪼개기', note: '방어력 40% 무시, 방패를 3배 빨리 깸' },
   whirl: { name: '휘돌려 베기', auto: 7, note: '적이 셋 이상이면 7초마다 회전 베기' },
   momentum: { name: '함성', note: '처치 시 곁의 자기 부대 근접병 공격 속도 +30% (5초)' },
   execute: { name: '마무리 일격', note: '자기 부대: 체력 30% 아래 적에게 1.5배' },
@@ -1791,29 +1823,19 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
  *  wounded on falling; recover: the chance to recover. */
 export interface TraitMods { hp?: number; dmg?: number; def?: number; speed?: number; cooldown?: number; eva?: number; xp?: number; wound?: number; recover?: number }
 export type TraitId =
-  | 'reckless' | 'careful' | 'bloodthirsty' | 'shirker' | 'lateBloomer'
-  | 'champion' | 'ironBody' | 'prodigy' | 'giant'
+  | 'bloodthirsty' | 'champion' | 'ironBody' | 'prodigy' | 'giant'
   | 'stiffArm' | 'limp' | 'grim' | 'survivor';
 /** 기질 축소 (0.310.0, docs/UNIFICATION_MAP.md 6장): the plain ± pairs and the gold 기질 are gone; an old save's (and an old
  *  legend's) is put on the nearest one kept, or dropped (null). */
-export const TRAIT_ALIAS: Record<string, TraitId | null> = { // not here: dropped (0.326.0: 질긴 목숨·불운·빠른 회복·더딘 회복, and all that had become them)
-  strong: 'reckless', gambler: 'reckless', hothead: 'reckless', deft: 'bloodthirsty',
-  swift: 'shirker', nimble: 'shirker', wiry: 'shirker', timid: 'shirker',
-  steady: 'careful', soldierKin: 'careful', learner: 'lateBloomer',
+export const TRAIT_ALIAS: Record<string, TraitId | null> = { // not here: dropped (0.326.0: 질긴 목숨·불운·빠른 회복·더딘 회복, then the two-edged ones, and all that had become them)
   shadowStep: 'champion', luckyStar: 'ironBody',
   stiffArmL: 'stiffArm', stiffArmR: 'stiffArm', limpL: 'limp', limpR: 'limp', // 좌우 부상 통합
 };
-/** good: a strength (false: a weakness); mixed: a strength with its price; rare: the find of a village; scar: left by a wound.
- *  not: 기질 it never comes with (its opposite). */
-export interface TraitDef { name: string; note: string; good: boolean; mixed?: boolean; rare?: boolean; scar?: boolean; mods: TraitMods; not?: TraitId[] }
+/** good: a strength (false: a weakness); rare: born with it, the find of a village; scar: left by a wound. */
+export interface TraitDef { name: string; note: string; good: boolean; rare?: boolean; scar?: boolean; mods: TraitMods }
 export const TRAITS: Record<TraitId, TraitDef> = {
-  // 양날: a strength with its price
-  reckless: { name: '무모함', note: '공격력 +18%, 방어력 -1', good: true, mixed: true, mods: { dmg: 0.18, def: -1 }, not: ['careful', 'shirker'] },
-  careful: { name: '신중함', note: '방어력 +1, 회피 +4%, 공격력 -8%', good: true, mixed: true, mods: { def: 1, eva: 4, dmg: -0.08 }, not: ['reckless', 'bloodthirsty'] },
-  bloodthirsty: { name: '피에 굶주림', note: '공격력 +15%, 공격 간격 -8%, 부상 확률 30% 증가. 적을 쓰러뜨리면 체력 8% 회복', good: true, mixed: true, mods: { dmg: 0.15, cooldown: 0.08, wound: 0.3 }, not: ['careful', 'shirker'] },
-  shirker: { name: '몸 사림', note: '회피 +10%, 부상 확률 30% 감소, 공격력 -15%. 체력이 35% 아래면 받는 피해 -25%', good: true, mixed: true, mods: { eva: 10, wound: -0.3, dmg: -0.15 }, not: ['reckless', 'bloodthirsty'] },
-  lateBloomer: { name: '대기만성', note: '경험치 +40%, 공격력 -8%', good: true, mixed: true, mods: { xp: 0.4, dmg: -0.08 } },
-  // 드문 기질: the find of a village
+  // 희귀 기질: the find of a village, each a strength
+  bloodthirsty: { name: '피에 굶주림', note: '공격력 +15%. 적을 쓰러뜨리면 체력 10% 회복', good: true, rare: true, mods: { dmg: 0.15 } },
   champion: { name: '타고난 용사', note: '체력·공격력 +20%', good: true, rare: true, mods: { hp: 0.2, dmg: 0.2 } },
   ironBody: { name: '강철 몸', note: '방어력 +2, 부상 확률 50% 감소', good: true, rare: true, mods: { def: 2, wound: -0.5 } },
   prodigy: { name: '천재', note: '경험치 +60%, 공격 간격 -8%', good: true, rare: true, mods: { xp: 0.6, cooldown: 0.08 } },
@@ -1832,13 +1854,10 @@ export const WOUNDS: Record<WoundId, { name: string; note: string; mods: TraitMo
   head: { name: '머리 부상', note: '체력·공격력 -15%', mods: { hp: -0.15, dmg: -0.15 }, scar: 'grim' },
   body: { name: '몸통 부상', note: '체력 -30%', mods: { hp: -0.3 }, scar: 'survivor' },
 };
-/** 피에 굶주림·몸 사림 at work in a fight. */
-export const TRAIT_FX = { bloodHeal: 0.08, shirkLow: 0.35, shirkCut: 0.25 };
+/** 희귀 기질 at work in a fight, and seen: 피에 굶주림 heals on a kill, 거인의 피 stands this much taller. */
+export const TRAIT_FX = { bloodHeal: 0.1, giantSize: 1.18 };
 export const TRAIT = {
-  none: 0.4, // a recruit is born plain (no 기질 to be seen) this often
-  rare: 0.08, // ...otherwise one of the rare ones this often, and a two-edged one the rest
-  third: 0.04, // and of those with a hidden one, this few have a third in plain sight
-  second: 0.2, // a second, hidden 기질 this often (a plain one too): found out after the soldier's first fight
+  born: 0.1, // a recruit is born with one of the rare 기질 this often; the rest have none
   scarChance: 0.3, // a wound that heals leaves its scar this often (no cap on how many: each part scars once)
 };
 
