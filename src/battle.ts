@@ -302,6 +302,7 @@ export interface Battle {
   n: number; // which island of the run, from 1
   tactics?: Tactic[]; // 적 전술: how the foe fights this island (협공·휩쓸기·기습), rolled fresh each battle
   realm: Realm; // who is fought: the dead, or a later chapter's foe
+  even?: boolean; // 모의 전투: the two sides fight by the same numbers (no chapter, level or realm might, one accuracy, no pause after a swing)
   foeMight: number; // later chapters: every foe hits and lasts this much more
   level?: number; // 난이도 단계: FOES.levelMight (levelBossMight for the generals) on every foe
   boss: boolean;
@@ -1406,7 +1407,7 @@ const levelMight = (b: Battle, kind: UnitKind) => { const l = Math.max(0, Math.m
 function addUnit(b: Battle, side: Unit['side'], kind: UnitKind, tile: Tile, hero: boolean, armyId: number, power = 1, equipment?: EquipmentId): Unit {
   const st = UNITS[kind];
   const c = toWorld(tile);
-  if (side === 'enemy') { power *= (b.foeMight ?? 1) * levelMight(b, kind); const fr = BOSS_OWN_SKIP.has(kind) ? null : foeRealm(kind); if (fr) power *= FOE_REALM_MIGHT[fr] ?? 1; } // a later chapter's foes are tougher all round; the 난이도 단계 on top
+  if (side === 'enemy' && !b.even) { power *= (b.foeMight ?? 1) * levelMight(b, kind); const fr = BOSS_OWN_SKIP.has(kind) ? null : foeRealm(kind); if (fr) power *= FOE_REALM_MIGHT[fr] ?? 1; } // a later chapter's foes are tougher all round; the 난이도 단계 on top
   const gear: EquipmentStats | undefined = equipment ? EQUIPMENT[equipment].stats : undefined;
   const throwGear = !!equipment && gearFit(equipment) === 'thrown'; // 투척 장비의 공격력은 투척에만, 그 밖의 장비 공격력은 투척에 안 붙는다
   const u: Unit = {
@@ -1982,6 +1983,8 @@ const shielded = (o: Unit) => shieldSize(o.kind) !== undefined && !o.shattered;
 const gearArrow = (o: Unit) => (o.shattered && o.equipment && gearFit(o.equipment) === 'shield' ? 1 : o.gearShield ?? 1);
 /** A shield up on its front: carried, or the 파비스 while it is planted. */
 const bearsFront = (o: Unit) => kitOf(o).shield !== undefined || !!o.planted;
+/** Its shield is where a blow up close meets it: not the 파비스 slung on the back. */
+const shieldUp = (o: Unit) => shielded(o) && (UNITS[o.kind].pavise === undefined || !!o.planted);
 /** How many times faster a blow of his wears the shield that stops it: the axe's whole gift, and what adds to it. */
 function shieldWear(by: Unit, ranged: boolean): number {
   if (ranged && by.kind !== 'axethrower') return 1;
@@ -4408,7 +4411,7 @@ function solidsNear(b: Battle, x: number, z: number): { x: number; z: number; r:
 /** 명중 %: the attacker's 명중률 less the target's 회피 (a rider or charger in full gallop more), never under BATTLE.minHit. */
 export function hitChance(b: Battle, u: Unit, o: Unit, shoot: boolean) {
   const st = UNITS[u.kind], ot = UNITS[o.kind];
-  let acc = st.acc !== undefined && (shoot || !st.melee) ? st.acc : u.side === 'enemy' ? 90 : 95;
+  let acc = st.acc !== undefined && (shoot || !st.melee) ? st.acc : u.side === 'enemy' && !b.even ? 90 : 95;
   if (shoot && st.trueAim) return acc;
   if (shoot && u.hk === 'bayar' && b.t - (u.movedAt ?? -1) < 0.2) acc += HF.bayar.moveAcc; // 달리며 쏘기
   let eva = (ot.eva ?? 0) + (o.gearEva ?? 0);
@@ -4456,7 +4459,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (u.side === 'enemy') u.engagedFoe = o;
   const st = UNITS[u.kind];
   const shoot = shooting(u, o);
-  if (u.side === 'enemy' && !shoot) u.meleeRecoveryUntil = b.t + BATTLE.meleeRecovery;
+  if (u.side === 'enemy' && !shoot && !b.even) u.meleeRecoveryUntil = b.t + BATTLE.meleeRecovery;
   const blow = !shoot && st.melee ? st.melee : st; // a thrower or archer fighting hand to hand
   if (shoot && has(u, 'burst') && fire(b, u, 'burst')) u.burstUntil = b.t + 5;
   u.cd = Math.max(0.25, blow.cooldown * (u.hb?.cooldown ?? 1) * (1 - (u.gearCooldown ?? 0)) - (u.gearCooldownFlat ?? 0)) * (shoot ? 1 - (gearFx(u.equipment).shotCd ?? 0) : (u.sheathUntil ?? 0) > b.t ? 0.75 : 1) * (0.9 + b.rand() * 0.2) * pace(b, u, shoot); // 짧은 합성궁: the bow only
@@ -5488,8 +5491,9 @@ export function attackArc(defender: Pick<Unit,'x'|'z'|'facing'>, attacker: {x:nu
   const dot=Math.cos(Math.atan2(dx,dz)-defender.facing);
   return dot>=.5?'front':dot<=-.5?'rear':'side';
 }
-const directionalGuard = (arc: ReturnType<typeof attackArc>, multiplier: number) =>
-  1-(1-multiplier)*(arc==='front'?1:arc==='side'?.5:0);
+/** What a shield stops of a blow from there. */
+const ARC_SHARE = { front: 1, side: 0.5, rear: 0 } as const;
+const directionalGuard = (arc: ReturnType<typeof attackArc>, multiplier: number) => 1 - (1 - multiplier) * ARC_SHARE[arc];
 const chargeBraced = (b:Battle, defender:Unit, attacker:Unit) =>
   spearman(b,defender) && attackArc(defender,attacker)==='front';
 
@@ -5546,7 +5550,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   const pierce = Math.min(1, pierce0 + (bf ? ranged ? bf.shotPierce ?? 0 : (arc !== 'front' ? bf.flankPierce ?? 0 : 0) + (aimed ? bf.mainPierce ?? 0 : 0) : 0)); // 교리
   // 방패 밀집: wall-bearers shoulder to shoulder are the harder to get through
   const locked = ot.wall && arc !== 'rear' ? (arc==='side'?.5:1)* Math.min(FOE_KIT.wallMax, b.units.filter((w) => w !== o && w.side === o.side && kitOf(w).wall && alive(w) && d2(w, o) <= FOE_KIT.wallReach).length) : 0;
-  const guard = Math.max(0, defOf(o) - sundered(b, o)) * ((o.openUntil ?? 0) > b.t ? 0.5 : 1); // 갑옷 분쇄, 방패 치기
+  const guard = Math.max(0, defOf(o) - sundered(b, o) - (o.planted ? PAVISE.def * (1 - ARC_SHARE[arc]) : 0)) * ((o.openUntil ?? 0) > b.t ? 0.5 : 1); // 갑옷 분쇄, 방패 치기
   if (!plain) dmg = Math.max(dmg * BATTLE.defFloor, dmg - (guard + locked) * (1 - pierce)); // 방어력: off every blow, a small one most of all
   if (ranged && !has(by, 'bodkin') && !gearFx(by.equipment).ignoreShield && !((o.shieldOffUntil ?? 0) > b.t)) { const d = dmg; dmg *= directionalGuard(arc, 1 - (1 - (ot.shield ?? 1) * gearArrow(o)) * (1 - (bf?.shieldThrough ?? 0))); if (ot.shield !== undefined) kept += d - dmg; }
   if (ranged) o.grudge = by;
@@ -5565,13 +5569,13 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     })) dmg *= .8;
   }
   if (ranged && (o.wallUntil ?? 0) > b.t) dmg *= JARL.wallCut; // 족장 방패벽, 모래바람 // the trees take some of the arrows
-  if ((!ranged || by.kind === 'axethrower') && shielded(o)) {
+  if ((!ranged || by.kind === 'axethrower') && shieldUp(o)) {
     if (by.side === 'ally' && shieldWear(by, ranged) > 1) b.events.push({ type: 'counter', id: o.id, word: '방패 깨기' });
   }
   if (ranged && has(o, 'pavise')) dmg *= directionalGuard(arc,.4);
   if (ranged && o.side === 'ally') dmg *= 1 - perHead(b, aura(b, o, 'shieldDrill', 4), SHIELDED, 0.15);
   if (!ranged && has(o, 'spearWall')) dmg *= 0.8;
-  if (!ranged && !plain && by.side !== o.side && shielded(o)) { const d = dmg; dmg *= directionalGuard(arc, shieldMelee(o.kind)); kept += d - dmg; } // 방패 막기: every shield turns some of a blow up close
+  if (!ranged && !plain && by.side !== o.side && shieldUp(o)) { const d = dmg; dmg *= directionalGuard(arc, shieldMelee(o.kind)); kept += d - dmg; } // 방패 막기: every shield turns some of a blow up close
   if ((o.standUntil ?? 0) > b.t) dmg = 0; // 최후의 저항: nothing gets through
   if (!ranged && !plain && cmd(b, o, 'breach')) dmg *= 1 + COMMAND_FX.breach.take; // 강습: the price of pressing on
   if (o.hp < o.maxHp * COMMAND_FX.hold.under && cmd(b, o, 'hold')) dmg *= 1 - cv(b, COMMAND_FX.hold.cut); // 버티기: the hurt stand longer
@@ -5596,7 +5600,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (f.crowdCut && foesNear(b, o, BATTLE.unitRadius * 2 + 1.2).length >= DOC_RULE.crowdAt) { cut += f.crowdCut; proc(o, 'heavyHorse'); }
     dmg *= 1 - cut;
   }
-  if (ranged && o.planted) { kept += dmg * (ot.pavise ?? 0); dmg *= 1 - (ot.pavise ?? 0); } // 파비스: behind the planted board (no shield at all till then)
+  if (ranged && o.planted) { const d = dmg; dmg *= directionalGuard(arc, 1 - (ot.pavise ?? 0)); kept += d - dmg; } // 파비스: behind the planted board (no shield at all till then)
   if (ranged && !plain && o.side === 'ally' && ot.shield !== undefined && by.side !== o.side && alive(by) && relU(b, o, 'helm')) hurt(b, by, dmg * 0.3, o, false, true); // 되받는 방패: the arrow's sting goes back
   if (o.side === 'ally' && !o.hero && SHIELDED(o.kind) && o.hp < o.maxHp * 0.5 && relU(b, o, 'gateShield')) dmg *= 0.65; // 성문 방패
   if ((o.braceGuardUntil ?? 0) > b.t) dmg *= 0.7; // 창벽 군령
@@ -5633,11 +5637,11 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   // 방벽 묶음: 거목 방벽 (self 60%, near 50%) > 파비스 엄호 (30%) > 방패벽 (25%): only the strongest applies; no aura stacking. 파비스 세우기 (its own board) multiplies apart.
   if (ranged) {
     const near = (r: number, is: (w: Unit) => boolean) => b.units.filter((w) => w !== o && w.side === o.side && alive(w) && d2(w, o) <= r && is(w));
-    const lee = (w: Unit, mul: number) => { warden = w; spared = dmg * (1 - mul); dmg *= mul; }; // what a planted shield keeps off a friend comes off that shield
+    const lee = (w: Unit, mul: number) => { const d = dmg; dmg *= directionalGuard(attackArc(w, by), mul); warden = w; spared = d - dmg; }; // what a planted shield keeps off a friend comes off that shield
     let w: Unit | undefined;
-    if (ot.bigWall && stillFor(b, o, BIG_WALL.after)) { kept += dmg * (1 - BIG_WALL.self); dmg *= BIG_WALL.self; }
-    else if ((w = near(BIG_WALL.reach, (x) => !!kitOf(x).bigWall && stillFor(b, x, BIG_WALL.after))[0])) lee(w, BIG_WALL.near);
-    else if ((w = near(PAVISE.coverReach, (x) => !!x.planted && !!kitOf(x).cover && d2(by, x) < d2(by, o)).sort((x, y) => kitOf(y).cover! - kitOf(x).cover!)[0])) lee(w, 1 - kitOf(w).cover!); // 파비스 엄호: in the lee of a planted board, the shooter on the far side
+    if (ot.bigWall && stillFor(b, o, BIG_WALL.after)) { const d = dmg; dmg *= directionalGuard(arc, BIG_WALL.self); kept += d - dmg; }
+    else if ((w = near(BIG_WALL.reach, (x) => !!kitOf(x).bigWall && stillFor(b, x, BIG_WALL.after) && attackArc(x, by) !== 'rear').sort((x, y) => ARC_SHARE[attackArc(y, by)] - ARC_SHARE[attackArc(x, by)])[0])) lee(w, BIG_WALL.near);
+    else if ((w = near(PAVISE.coverReach, (x) => !!x.planted && !!kitOf(x).cover && d2(by, x) < d2(by, o) && attackArc(x, by) !== 'rear').sort((x, y) => kitOf(y).cover! - kitOf(x).cover!)[0])) lee(w, 1 - kitOf(w).cover!); // 파비스 엄호: in the lee of a planted board, the shooter on the far side
     else if (o.side === 'ally' && !ot.shieldWall && b.units.some((w) => w !== o && kitOf(w).shieldWall && alive(w) && w.side === o.side && d2(w, o) <= SHIELD_WALL_REACH)) dmg *= BATTLE.wallCut;
   }
   if (!plain && by.side !== o.side && ot.mounted) dmg *= 1 + (gearFx(by.equipment).antiHorse ?? 0); // 창날 덧쇠, 갈고리 창

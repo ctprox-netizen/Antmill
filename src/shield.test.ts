@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { UNITS, SHIELD, shieldSize, shieldHp, shieldMelee, type UnitKind } from './data.ts';
 import { newArmy } from './army.ts';
 import { HERO_DEFS } from './heroes.ts';
-import { startBattle, addUnitAt, hurt, kitOf, type Battle, type Unit } from './battle.ts';
+import { startBattle, addUnitAt, hitChance, hurt, kitOf, type Battle, type Unit } from './battle.ts';
 import { makeIsland } from './island.ts';
 
 const field = (kind: UnitKind, foe: UnitKind) => {
@@ -78,4 +78,27 @@ test('땅에 세운 방패: 곁의 아군을 가려 준 만큼도 닳고, 깨지
     const lee = shot(); assert.ok(worn(me) > 0, k);
     me.shieldHp = 0.1; shot(); assert.ok(me.shattered, k); assert.ok(shot() > lee * 1.3, k);
   }
+});
+
+test('땅에 세운 방패: 앞은 전부, 옆은 절반만 막고 뒤는 막지 못한다. 등에 멘 파비스는 아무것도 막지 못한다', () => {
+  const blow = (k: UnitKind, x: number, z: number, ranged: boolean, up: boolean) => {
+    const { b, me, by, at } = field(k, 'banditThug'); at(x, z); b.t = 50; me.eva = 0; me.movedAt = up ? 0 : b.t; me.planted = up && !!UNITS[k].pavise;
+    const h = me.hp; hurt(b, me, 40, by, ranged); return { took: h - me.hp, worn: worn(me) };
+  };
+  for (const k of ['marshTowerShield', 'alpineRetainer', 'alpineHalberd', 'alpineGuard'] as const) {
+    const [front, side, rear] = [[0, 1], [1, 0], [0, -1]].map(([x, z]) => blow(k, x, z, true, true));
+    assert.ok(front.took < side.took && side.took < rear.took && front.worn > side.worn && rear.worn === 0, k);
+    assert.ok(Math.abs(rear.took - blow(k, 0, -1, true, false).took) < 1e-6, `${k}: 뒤에서는 세우지 않은 것과 같다`);
+  }
+  for (const k of ['alpineRetainer', 'alpineHalberd', 'alpineGuard'] as const) {
+    assert.equal(blow(k, 0, 1, false, false).worn, 0, `${k}: 메고 있으면`); assert.ok(blow(k, 0, 1, false, true).worn > 0, `${k}: 세우면`);
+  }
+});
+
+test('모의 전투: 두 편이 같은 수치로 싸운다', () => {
+  const b = startBattle(makeIsland(3), newArmy(HERO_DEFS[0].id, ['conscript'], 3), 3), c = b.units[0];
+  const pair = () => (['ally', 'enemy'] as const).map((s) => addUnitAt(b, s, 'swordsman', c.x, c.z));
+  const [a0, e0] = pair(); assert.ok(e0.maxHp < a0.maxHp, '1장 적은 약하다');
+  b.even = true; const [a, e] = pair();
+  assert.equal(e.maxHp, a.maxHp); assert.equal(e.power, a.power); assert.equal(hitChance(b, a, e, false), hitChance(b, e, a, false));
 });

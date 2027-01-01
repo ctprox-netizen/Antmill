@@ -5585,8 +5585,8 @@ function startTest() {
     u.hp = u.maxHp = UNITS[u.kind].hp * u.power;
   }
   const host: UnitKind[] = [], tiers: number[] = [], powers: (number | undefined)[] = [];
-  for (const [kind, tier, n] of foeRows) for (let i = 0; i < n; i++) { host.push(kind); tiers.push(FOE_KINDS.includes(kind) ? tier : 1); powers.push(FOE_KINDS.includes(kind) ? undefined : 1); }
-  Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], captain: -1, nextWave: 1, hunt: !!testSetup.auto, huts: undefined, tactics: [] }); // 모의 전투: no 적 전술 (협공·난타·기습), just the two hosts
+  for (const [kind, tier, n] of foeRows) for (let i = 0; i < n; i++) { host.push(kind); tiers.push(FOE_KINDS.includes(kind) ? tier : 1); powers.push(FOE_KINDS.includes(kind) ? deadPower(kind, tier) : 1); }
+  Object.assign(battle, { waves: [host], tiers: [tiers], powers: [powers], even: true, captain: -1, nextWave: 1, hunt: !!testSetup.auto, huts: undefined, tactics: [] }); // 모의 전투: no 적 전술 (협공·난타·기습), just the two hosts
   { // 상대 장수: at the first wave's grave, ready from the start
     const g = battle.island.graves[0], at = g ? toWorld(g) : { x: 0, z: 0 };
     testSetup.foe.filter((r) => r[3]).forEach((r, i) => addFoeHero(battle, r[3]!, at.x + (i % 3 - 1) * 0.9, at.z + Math.floor(i / 3) * 0.9));
