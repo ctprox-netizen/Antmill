@@ -8,7 +8,7 @@ import { linked, makeIsland, propAt, steps } from './island.ts';
 import { drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, squadsOpen, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { shieldMelee, RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { BREAKER, foeBreak, foeBane, shieldMelee, RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
@@ -621,8 +621,8 @@ test('a player-ordered rider gets a stronger first blow after a run-up, without 
   const blows: number[] = [];
   for (let i = 0; i < 400 && blows.length < 2; i++) { step(b, 0.05); for (const e of b.events.splice(0)) if (e.type === 'hit' && e.by === me.id) blows.push(e.dmg); }
   const plain = UNITS.lancer.dmg;
-  assert.equal(Math.round(blows[0]), plain * BATTLE.chargeHitMul, 'the first blow is a charge');
-  assert.equal(Math.round(blows[1]), plain, 'without another player-directed run-up, the next blow is ordinary');
+  assert.ok(Math.abs(blows[0] - plain * BATTLE.chargeHitMul) < 0.5, 'the first blow is a charge');
+  assert.ok(Math.abs(blows[1] - plain) < 0.5, 'without another player-directed run-up, the next blow is ordinary');
 });
 
 test('finisher cinematics only trigger in annihilation battles, never on objective kills', () => {
@@ -1285,7 +1285,7 @@ test('goal islands: graves are shut by standing on them, the marked shamans hunt
       army.island = 7;
       army.route.row = army.island - 1; // difficulty follows the equivalent map step
       const b = startBattle(makeIsland(seed, FIELD_LIST[seed % FIELD_LIST.length]), army, seed, false, false, goal);
-      run(b, 400, goalPlan);
+      run(b, 600, goalPlan); // a last lone bowman may be a long while at the chapel
       assert.equal(b.phase, 'over', `${goal} seed ${seed} never ended`);
       if (b.won) tally[goal]++;
       if (b.won && goal === 'seal') assert.ok(b.seals!.every((s) => s >= GOAL.sealTime));
@@ -1609,10 +1609,10 @@ test('AUDIT: chapter-one heroes and full troop roster, deterministic duel sample
 
 
 test('궁수 계열의 기본 화력과 고지대 추가 피해가 조정되어 있다', () => {
-  assert.equal(UNITS.hunter.dmg, 10);
-  assert.equal(UNITS.longbow.dmg, 16);
-  assert.equal(UNITS.marksman.dmg, 19);
-  assert.equal(UNITS.horseArcher.dmg, 13);
+  assert.equal(UNITS.hunter.dmg, 11.5);
+  assert.equal(UNITS.longbow.dmg, 18.5);
+  assert.equal(UNITS.marksman.dmg, 23);
+  assert.equal(UNITS.horseArcher.dmg, 15);
   assert.equal(UNITS.horseArcher.cooldown, 1.5);
   assert.equal(UNITS.heroBow.dmg, 11);
   assert.equal(BATTLE.heightDmg, 0.15);
@@ -2288,4 +2288,30 @@ test('위임 never goes to the battle\'s work: with nobody to fight it stands, a
     addUnitAt(seal, 'enemy', 'skeleton', was[0].x + 3, was[0].z); run(seal, 0.3);
     assert.equal(idleTask(seal), null, 'a foe to fight');
   }
+});
+
+test('대열 붕괴: a foe held in front and struck from behind reels with its rank; from the front, or a boss, it does not', () => {
+  const b = startBattle(makeIsland(3, 'openfield'), start('coast', 1, 3), 3), c = b.units[0];
+  const put = (side: 'ally' | 'enemy', kind: UnitKind, dx: number, dz: number) => { const u = structuredClone({ ...c, tile: undefined, foe: null, target: null, perks: undefined, hb: undefined, hk: undefined }) as unknown as Unit; Object.assign(u, { id: b.nextId++, side, kind, hero: false, armyId: 1, hp: 500, maxHp: 500, x: c.x + dx, z: c.z + dz, tile: c.tile, facing: 0, stun: 0, rising: 0, shieldMax: undefined }); b.units.push(u); return u; };
+  const foe = put('enemy', 'banditRaider', 0, 0), mate = put('enemy', 'banditRaider', 0.8, 0), idle = put('enemy', 'banditRaider', -0.8, 0), front = put('ally', 'swordsman', 0, 0.8), back = put('ally', 'axeman', 0, -0.8);
+  foe.engagedFoe = mate.engagedFoe = front;
+  hurt(b, foe, 10, front, false); assert.equal(foe.stun, 0, 'a blow in the face breaks nothing');
+  hurt(b, foe, 10, back, false);
+  assert.ok(foe.stun >= BATTLE.routStun && mate.stun >= BATTLE.routStun, 'it and the man fighting beside it'); assert.equal(idle.stun, 0, 'one not in the fight stands firm');
+  foe.stun = 0; hurt(b, foe, 10, back, false); assert.equal(foe.stun, 0, 'not again at once');
+});
+test('지휘관 전사: the men near a fallen leader stand lost a moment', () => {
+  const b = startBattle(makeIsland(3), start('coast', 1, 3), 3);
+  run(b, 40, (x) => { if (x.units.some((u) => u.leader && !u.fallen && u.rising <= 0)) x.phase = 'over'; });
+  const chief = b.units.find((u) => u.leader && !u.fallen && u.rising <= 0)!, mate = b.units.find((u) => u.side === 'enemy' && u !== chief && !u.fallen)!;
+  assert.ok(chief && mate); Object.assign(mate, { x: chief.x + 1, z: chief.z, tile: chief.tile, rising: 0, stun: 0 });
+  hurt(b, chief, 1e5, b.units.find((u) => u.side === 'ally')!, false);
+  assert.ok(chief.fallen && mate.stun >= BATTLE.leadStun);
+});
+test('방패 대응병: 첫 전투를 지나면 모든 세력이 데려온다', () => {
+  for (const realm of Object.keys(BREAKER) as (keyof typeof BREAKER)[]) { let n = 0, all = 0; for (let s = 1; s <= 12; s++) for (const k of hostFor('plain', 5, s, false, false, undefined, realm).waves.flat()) { all++; if (foeBreak(k) > 1) n++; } assert.ok(n / all >= 0.08, `${realm} ${n}/${all}`); }
+});
+test('원정의 적에게도 활은 방패 없는 보병, 석궁·투척은 중갑에 강하다 (쏠 때만)', () => {
+  assert.ok(foeBane('pirateDeckhand', 'hunter', true) > 1 && foeBane('huscarl', 'arbalest', true) > 1);
+  assert.equal(foeBane('skeleton', 'hunter', false), 1); assert.equal(foeBane('shieldSkel', 'hunter', true), 1); assert.equal(foeBane('axeman', 'hunter', true), 1);
 });

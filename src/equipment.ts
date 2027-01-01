@@ -104,8 +104,8 @@ const ART: readonly string[] | undefined = typeof __EQ_ART__ !== 'undefined' ? _
  *  wearer does is still found. These stay defined for old saves (paid back in gold, fixEquipment). */
 export const RETIRED_EQUIPMENT: readonly EquipmentId[] = ['cloak', 'crownHelm', 'roqueHook', 'generalHelm', 'jarlMace', 'leatherVest', 'paddedCoat', 'swiftBoots', 'gripGloves', 'luckyCharm', 'barbedHead', 'shieldStrap', 'spearGuard', 'throwPouch', 'spareQuiver', 'chainShirt', 'warBoots', 'duelistWraps', 'bloodOath', 'temperedBlade', 'steelPoint', 'crankHandle', 'reinforcedBuckler', 'barding', 'plateCoat', 'windCloak', 'guardianMedal', 'executionerEdge', 'duelistSabre', 'armorPiercer', 'longString', 'shortBow', 'spurs', 'dragonScale', 'masterBow', 'fortShield', 'steelBarding', 'kingslayer', 'phantomBoots'];
 export const EQUIPMENT_ON_SALE = EQUIPMENT_LIST.filter((id) => (!ART || ART.includes(id)) && !RETIRED_EQUIPMENT.includes(id) && !(EQUIPMENT[id] as EquipmentDef).boss);
-/** 장비 칸: only a seasoned soldier wears a piece (3티어 or up, or 숙련 ★); heroes wear none (0.326.0). */
-export const GEAR_TIER = 3;
+/** 장비 칸: a soldier who has risen once wears a piece (2티어 or up, or 숙련 ★); heroes wear none (0.326.0). */
+export const GEAR_TIER = 2;
 /** Half back for a piece sold at a village. */
 export const sellPrice = (id: EquipmentId) => Math.floor(EQUIPMENT[id].price / 2);
 export const EQUIPMENT_TIER_NAME: Record<EquipmentTier,string> = {1:'일반',2:'고급',3:'희귀',4:'전설'};

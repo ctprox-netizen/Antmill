@@ -3,7 +3,7 @@
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, DOCTRINE_TEST, DOC_RULE, doctrineCount, activeDoctrines, roleOf, mauls, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, recordDamage, type Tally } from './battleWhy.ts';
-import { SHIELD, counterOf, shieldSize, shieldHp, shieldMelee, DRUM, SQUAD_MAKE, TRAIT_FX, squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, THROUGH, KILL_RUSH, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
+import { SHIELD, counterOf, shieldSize, shieldHp, shieldMelee, DRUM, SQUAD_MAKE, TRAIT_FX, squadSlots, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, THROUGH, KILL_RUSH, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, COUNTERS, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeBreak, foeBane, BREAKER, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
 const BOSS_OWN_SKIP = new Set<UnitKind>(['varkan', 'roque']); // 섬 보스는 능력치를 직접 맞췄다
 import { soldierMods } from './traits.ts';
 import { COMMAND, DOCTRINE_LABEL, assignCommandRoles, chooseDoctrine, threatProfile, type CommandRole, type Doctrine, type Threat } from './enemyDoctrine.ts';
@@ -19,6 +19,7 @@ export interface Hut { x: number; z: number; tile: Tile; hp: number; max: number
 
 export interface Unit {
   ranks?: Ranks; // 진형: the body it was ordered with
+  brokeAt?: number; openTill?: number; // 대열 붕괴: last broken, and how long it stands open
   mauledAt?: number; // 족장의 철퇴: last stunned by it
   spared?: boolean; stride?: { x: number; z: number; t: number; until: number; way?: 'near' | 'far' }; struck?: { id: number; t: number }[]; // 구호; 강습·교대; 집중
   docSt?: DocState; // 교리: what its doctrines remember of this fight
@@ -446,6 +447,12 @@ export function hostFor(field: Field, n: number, seed: number, boss = false, eli
     }
     return foeTierOf(t);
   }));
+  // 방패 대응병: a host short of them trades a few of its plainer men for the realm's own (never in the very first fights)
+  if (!boss && !kind && !lopsided && n >= FOES.breakersFrom) {
+    let short = Math.round(total * FOES.breakers) - waves.flat().filter((k) => foeBreak(k) > 1).length;
+    const spots = waves.flatMap((w, i) => w.map((k, j) => ({ i, j, k }))).filter((s) => foeBreak(s.k) <= 1 && tiers[s.i][s.j] === 1 && (foeLine(s.k) || s.k === T.root)).sort((p, q) => Number(!!foeLine(q.k)) - Number(!!foeLine(p.k)));
+    for (; short > 0 && spots.length; short--) { const s = spots.splice(Math.floor(tr() * Math.min(spots.length, short * 2)), 1)[0]; waves[s.i][s.j] = BREAKER[realm]; }
+  }
   if (boss) { waves[waves.length - 1].push(R.boss); tiers[tiers.length - 1].push(foeTiers(n)[1]); }
   if (kind) { waves[waves.length - 1].push(foeAt(kind.captain, 3, mixRand)); tiers[tiers.length - 1].push(3); }
   return lopsided ? { waves, tiers, lopsided } : { waves, tiers };
@@ -1053,7 +1060,7 @@ export function startSkirmish(island: Island, army: Army, seed: number, edge = 1
 const commander = (u:Unit) => !!(u.leader || u.captain || u.gen);
 function rearOrder(b:Battle,men:Unit[]) {
   const rank=(u:Unit)=>UNITS[u.kind].ranged?2:
-    (UNITS[u.kind] as {pikeRank?:boolean}).pikeRank?0:1;
+    (UNITS[u.kind] as {pikeRank?:boolean}).pikeRank?0:!UNITS[u.kind].mounted&&(UNITS[u.kind].shield??1)<=.6?0.5:1; // shields before the blades
   const regular=men.filter(u=>!commander(u)).sort((p,q)=>rank(p)-rank(q));
   const chiefs=men.filter(commander).sort((p,q)=>Number(!!p.gen)-Number(!!q.gen)||Number(!!p.captain)-Number(!!q.captain));
   return {regular,chiefs};
@@ -1995,8 +2002,9 @@ const bearsFront = (o: Unit) => kitOf(o).shield !== undefined || !!o.planted;
 const shieldUp = (o: Unit) => shielded(o) && (UNITS[o.kind].pavise === undefined || !!o.planted);
 /** How many times faster a blow of his wears the shield that stops it: the axe's whole gift, and what adds to it. */
 function shieldWear(by: Unit, ranged: boolean): number {
-  if (ranged && by.kind !== 'axethrower') return 1;
-  return Math.max(UNITS[by.kind].shieldBreak ?? 1, has(by, 'armorSplit') ? 2 : 1, by.hk === 'bran' ? sv(by, HF.bran.shieldWear) : 1) * (by.docFx?.shieldWear ?? 1);
+  const own = by.side === 'enemy' ? foeBreak(by.kind) : UNITS[by.kind].shieldBreak ?? 1; // a heavy javelin sticks in the shield and drags it down
+  if (ranged && by.kind !== 'axethrower') return UNITS[by.kind].ammo !== undefined ? own : 1;
+  return Math.max(own, has(by, 'armorSplit') ? 2 : 1, by.hk === 'bran' ? sv(by, HF.bran.shieldWear) : 1) * (by.docFx?.shieldWear ?? 1);
 }
 /** 방패 체력: what the shield kept off its bearer comes off the shield (never a boss's). Called once the blow is done, so the one that
  *  breaks it is still stopped. At nothing the shield gives way: a stagger, and from now on it is a bare man. */
@@ -2668,7 +2676,7 @@ function commandEscorts(b:Battle,u:Unit) {
 function rearCommand(b:Battle,u:Unit,dt:number) {
   if(u.side!=='enemy'||u.gen||u.home||(!u.leader&&!u.captain))return false;
   const escort=commandEscorts(b,u);
-  if(!escort.length || escort.some(o=>o.engagedFoe && alive(o.engagedFoe)))return false;
+  if(!escort.length || (escort.length<BATTLE.leadEscort && escort.some(o=>o.engagedFoe && alive(o.engagedFoe))))return false; // stays behind the fight while it has men to send
   const enemies=b.units.filter(o=>o.side==='ally'&&alive(o)&&o.rising<=0).sort((a,c)=>d2(a,u)-d2(c,u));
   const threat=enemies[0];if(!threat)return false;
   const contact=enemies.find(o=>inReach(u,o,b));
@@ -5530,10 +5538,12 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (pikeRankSupported(b,o,by)) dmg *= PIKE_RANK.take;
   }
   if (!plain && by.side !== o.side) { // 상성 (COUNTERS): a bane's blow on the dead it beats, the dead's blow on its prey
-    const bane = b.even ? counterOf(o.kind) : by.side === 'ally' ? COUNTERS[o.kind] : undefined, hunter = b.even ? counterOf(by.kind) : by.side === 'enemy' ? COUNTERS[by.kind] : undefined;
-    if (bane?.mul && bane.hits(by.kind)) { dmg *= bane.mul; b.events.push({ type: 'counter', id: o.id, word: '상성!' }); }
+    const bane = b.even ? counterOf(o.kind) : undefined, hunter = b.even ? counterOf(by.kind) : by.side === 'enemy' ? COUNTERS[by.kind] : undefined;
+    const beat = b.even ? (bane?.mul && bane.hits(by.kind) ? bane.mul : 1) : by.side === 'ally' ? foeBane(o.kind, by.kind, ranged) : 1;
+    if (beat > 1) { dmg *= beat; b.events.push({ type: 'counter', id: o.id, word: '상성!' }); }
     if (hunter?.preys?.(o.kind)) dmg *= hunter.preyMul ?? 1;
   }
+  if (!plain && (o.openTill ?? 0) > b.t) dmg *= BATTLE.routTake; // 대열 붕괴: caught out of its guard
   let kept = 0, spared = 0, warden: Unit | undefined; // 방패 체력: what the shield alone took off this blow; what a friend's planted shield did
   const pierce0 = has(by, 'bodkin') || by.bare ? 1 : Math.max(Math.min(1, ((!ranged ? bt.meleePierce ?? bt.pierce : bt.pierce) ?? 0) + (by.gearPierce ?? 0)), has(by, 'armorSplit') ? 0.4 : 0);
   const bf = by.docFx, aimed = by.docSt?.main === o.id;
@@ -5696,6 +5706,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (ranged && by.ammo === undefined && relU(b, by, 'khanBow') && b.rand() < 0.2) o.slowUntil = b.t + 1; // 칸의 뿔활
   }
   b.events.push({ type: 'hit', id: o.id, by: by.id, dmg, ranged });
+  if (!plain && !ranged && arc === 'rear' && o.hp > 0 && by.side === 'ally' && !b.even) breakRank(b, o, by);
   if (kept > 0 && o.hp > 0) wearShield(b, o, kept, by, ranged);
   if (warden && by.side !== o.side) wearShield(b, warden, spared, by, ranged);
   if (!plain && !ranged && o.docFx && o.docSt && o.hp > 0 && o.side !== by.side) { // 교리: what being struck up close brings on
@@ -5766,10 +5777,25 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
 }
 
-/** A fall: a leader's band breaks its march when its leader goes down. */
+/** 대열 붕괴: a foe busy with one of ours to its front and struck from behind reels, and the nearest of its rank in the fight with it. */
+function breakRank(b: Battle, o: Unit, by: Unit) {
+  const held = (x: Unit) => !!x.engagedFoe && alive(x.engagedFoe) && x.engagedFoe !== by;
+  const ready = (x: Unit) => x.side === 'enemy' && alive(x) && !x.gen && x.rising <= 0 && (x.brokeAt ?? -99) + BATTLE.routEvery <= b.t;
+  if (!ready(o) || !held(o)) return;
+  const horse = UNITS[by.kind].mounted ? BATTLE.routHorse : 1; // riders in the back of a line scatter more of it
+  const rank = b.units.filter((x) => x !== o && ready(x) && held(x) && d2(x, o) <= BATTLE.routReach * horse).sort((p, q) => d2(p, o) - d2(q, o)).slice(0, Math.round(BATTLE.routMax * horse) - 1);
+  for (const x of [o, ...rank]) { x.brokeAt = b.t; x.stun = Math.max(x.stun, BATTLE.routStun); x.openTill = b.t + BATTLE.routStun; }
+  b.events.push({ type: 'counter', id: o.id, word: '대열 붕괴!' });
+}
+
+/** A fall: when a leader (or a banner, a horn) goes down its band breaks its march, and the men near it lose their heads a moment. */
 function fell(b: Battle, o: Unit, by: Unit) {
   if (o.side === 'ally' || by.side !== 'ally') return;
   if (o.leader && o.band !== undefined) breakBand(b, o.band);
+  if (!(o.leader || o.captain || UNITS[o.kind].herald)) return;
+  const men = b.units.filter((x) => x.side === 'enemy' && alive(x) && !x.gen && x.rising <= 0 && d2(x, o) <= BATTLE.leadReach);
+  for (const x of men) { x.stun = Math.max(x.stun, BATTLE.leadStun); x.openTill = b.t + BATTLE.leadStun; }
+  if (men.length) b.events.push({ type: 'counter', id: men[0].id, word: '지휘관 전사!' });
 }
 
 /** Set the 진형 of some allies, and have them form it up where they stand now. */

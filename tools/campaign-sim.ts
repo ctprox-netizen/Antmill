@@ -112,6 +112,24 @@ export function fight(b: Battle, pilot: string, max = 420): { orders: number; ti
       if (on.length) { setAuto(b, on.map((u) => u.id), false); holdGround(b, on.map((u) => u.id), true); orders++; }
       for (const u of off) release(u);
     }
+    // K 등 치기: 기병(없으면 가장 빠른 근접병 둘 셋)이 본대와 맞붙은 적의 등 뒤로 돌아 치고, 사수는 닿는 적 지휘관부터 쏜다
+    if (f.includes('K') && b.t > gAt) {
+      gAt = b.t + 0.75;
+      const foot = us.filter((u) => !UNITS[u.kind].ranged && !back.has(u.id)), quick = [...foot].sort((x, y) => Number(!!UNITS[y.kind].mounted) - Number(!!UNITS[x.kind].mounted) || (UNITS[y.kind].speed ?? 2) - (UNITS[x.kind].speed ?? 2));
+      for (const id of [...wing]) if (!foot.some((u) => u.id === id)) wing.delete(id);
+      if (foot.length >= 4) for (const u of quick) { if (wing.size >= Math.max(1, Math.floor(foot.length / 4))) break; wing.add(u.id); }
+      const go = foot.filter((u) => wing.has(u.id)), rest = us.filter((u) => !wing.has(u.id)), fight = foes.filter((o) => o.engagedFoe && alive(o.engagedFoe) && !wing.has(o.engagedFoe.id) && !(o.stun > 0));
+      if (foot.length < 4) { for (const u of go) { release(u); } wing.clear(); }
+      else if (fight.length) for (const u of go) {
+        const ripe = fight.filter((o) => (o.brokeAt ?? -99) + 6 <= b.t), o = (ripe.length ? ripe : fight).reduce((m, x) => (d2(x, u) < d2(m, u) ? x : m)), bx = -Math.sin(o.facing), bz = -Math.cos(o.facing);
+        const side = (u.x - o.x) * bx + (u.z - o.z) * bz, p = { x: o.x + bx * 1.3, z: o.z + bz * 1.3 };
+        if (side > 0.35 || !tileNear(b, p)) attack(b, [u.id], o); else { const sx = bz, sz = -bx, way = (u.x - o.x) * sx + (u.z - o.z) * sz >= 0 ? 1 : -1, q = { x: o.x + sx * way * 1.8 + bx * 0.5, z: o.z + sz * way * 1.8 + bz * 0.5 }; order(b, [u.id], side > -0.3 || !tileNear(b, q) ? p : q); }
+      }
+      else if (rest.length && go.length) { const c = mid(rest), n = foes.reduce((m, o) => (d2(o, c) < d2(m, c) ? o : m)); if (d2(n, c) > 5) order(b, go.map((u) => u.id), c); else attack(b, go.map((u) => u.id), n); }
+      const chief = foes.filter((o) => o.leader || o.captain || UNITS[o.kind].herald);
+      if (chief.length) for (const u of rest) if (UNITS[u.kind].ranged && !back.has(u.id) && !foes.some((o) => d2(o, u) < 1.8)) { const o = chief.find((x) => d2(x, u) <= (UNITS[u.kind].range ?? 5)); if (o && u.target !== o) attack(b, [u.id], o); else if (!o && u.target && !alive(u.target)) release(u); }
+      orders++;
+    }
     // S 창병으로 돌격 막기: 달려오는 적 기병과 아군 사수 사이에 세운다
     if (f.includes('S') && left) {
       for (const [id, until] of spear) if (b.t > until) { spear.delete(id); const u = us.find((x) => x.id === id); if (u) { holdGround(b, [id], false); release(u); } }

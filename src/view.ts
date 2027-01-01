@@ -1833,7 +1833,7 @@ diffuseColor *= texture2D(map, wuv);
           const f = b.units.find((o) => o.id === g.aim);
           if (f && !f.fallen) { let t = Math.atan2(f.x - u.x, f.z - u.z) - v.root.rotation.y; t = Math.atan2(Math.sin(t), Math.cos(t)); v.fig.riderTurn = t; }
         }
-        if ((this.dazed.get(u.id) ?? 0) > this.clock && u.stun > 0) rz = 0.16 * Math.sin(this.clock * 9); // reeling
+        if (((this.dazed.get(u.id) ?? 0) > this.clock || (u.openTill ?? 0) > b.t) && u.stun > 0) rz = 0.16 * Math.sin(this.clock * 9); // reeling
         if (sh && UNITS[u.kind].mounted && sh.t > 2.15 && sh.t < 3.2) rx = -0.55 * Math.sin(Math.PI * (sh.t - 2.15) / 1.05); // 입장: the horse rears
         let lift = 0;
         v.fig.couch = !!u.lanceDash; // 창끝 돌파: couched for the ride
@@ -3077,7 +3077,7 @@ diffuseColor *= texture2D(map, wuv);
           break;
         }
         if (v && e.word === '쳐냄!') { v.fig.staffBlock(); this.burst(v.root.position.clone().add(new THREE.Vector3(Math.sin(v.root.rotation.y) * 0.4, 0.95, Math.cos(v.root.rotation.y) * 0.4)), '#e8d8b0', 8, 2.2, null, 0.05, 0.35, v.y); }
-        const must = e.word === '저지!' || e.word === '응수!'; // 돌격 저지: always told, however busy the fight (the crowd of numbers once hid it)
+        const must = e.word === '저지!' || e.word === '응수!' || e.word === '대열 붕괴!' || e.word === '지휘관 전사!'; // 돌격 저지: always told, however busy the fight (the crowd of numbers once hid it)
         if (!v || (this.pops.length > 12 && !must)) break;
         if (must && this.pops.length > 12) { const old = this.pops.find((p) => !p.hi); if (old) { old.el.remove(); old.t = 99; } }
         const k = `${e.id}${e.word}`, last = this.called.get(k) ?? -9;

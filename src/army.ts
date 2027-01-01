@@ -891,7 +891,7 @@ export function buyEquipment(army: Army, id: EquipmentId): boolean {
  place.equipmentWares = place.equipmentWares.filter((ware) => ware !== id);
  return true;
 }
-/** 장비 칸: a soldier of 3티어 and up, or one 숙련 (★). Heroes wear none. */
+/** 장비 칸: a soldier of GEAR_TIER and up, or one 숙련 (★). Heroes wear none. */
 export const gearSlot = (x: Soldier | Hero) => !('perks' in x) && ((UNITS[x.kind].tier ?? 1) >= GEAR_TIER || !!x.star);
 export function equipEquipment(army: Army, soldierId: number, id: EquipmentId): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier||equipmentCount(army,id)<1||!canWear(soldier.kind,id)||!gearSlot(soldier))return false; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)-1; if(stock[id]<=0)delete stock[id]; if(soldier.equipment)stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; soldier.equipment=id; return true; }
 /** Whether a soldier or hero of this kind can wear a piece: a piece made for one kind of soldier fits only that kind. */

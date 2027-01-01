@@ -12,7 +12,7 @@ import { throneFor, throneHost, startThroneBattle, stepThroneBattle, throneStatu
 import { convoyFor, convoyHost, convoyCarts, convoyProgress, startConvoyBattle, stepConvoyBattle } from './chapter4Convoy.ts';
 import { clashFor, clashHost, startClashBattle, stepClashBattle, armyAlong, legionPeople, COMMANDER_NAME } from './chapter4Clash.ts';
 import { PATCH_NOTES } from './patchnotes';
-import { CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, RELIC_POOL, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
+import { foeBreak, foeRuleBane, CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, COUNTERS, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, RELIC_POOL, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
   commanderOf, HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
@@ -29,7 +29,7 @@ import {
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMANDS, COMMAND_FX, COMMAND_OF, COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
-import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
+import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, GEAR_TIER, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng, toWorld } from './hex.ts';
 import { LEGEND, legendWins, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend, type Legend } from './legends.ts';
@@ -1757,9 +1757,12 @@ const hostCount = (h: Host) => {
 const hostTiers = (h: Host) => { const t = h.tiers.flat(); const lo = Math.min(...t), hi = Math.max(...t); return `${lo === hi ? lo : `${lo}~${hi}`}티어`; };
 const deadName = (k: UnitKind) => SHORT[k] ?? UNITS[k].name;
 const hostShort = (h: Host) => `${hostCount(h).map(([k, c]) => `${deadName(k)} ${c}`).join('·')} · ${hostTiers(h)}`;
-/** The weak spots of a host, in a word each: 돌격→창 */
-const hostBane = (h: Host) => { const t = hostCount(h).filter(([k]) => COUNTERS[k]).map(([k]) => `${deadName(k)}→${COUNTERS[k]!.bane}`); return t.length ? ` · 상성 ${t.join(', ')}` : ''; };
-const hostBanes = (h: Host) => hostCount(h).filter(([k]) => COUNTERS[k]).map(([k]) => `${deadName(k)}→${COUNTERS[k]!.bane}${COUNTERS[k]!.prey ? `(${COUNTERS[k]!.prey}에 강함)` : ''}`).join(' · ') || '없음';
+/** What beats a foe and what it beats, a word or two each, for its card. */
+const foeMatch = (k: UnitKind): [string, string][] => {
+  const weak = [...new Set([...(COUNTERS[k]?.bane.split('·') ?? []), ...(foeRuleBane(k)?.split('·') ?? [])])];
+  const strong = [...(foeBreak(k) > 1 ? ['방패'] : []), ...(COUNTERS[k]?.prey ? [COUNTERS[k]!.prey!] : [])];
+  return [...(weak.length ? [['약점', weak.join('·')] as [string, string]] : []), ...(strong.length ? [['강함', strong.join('·')] as [string, string]] : [])];
+};
 
 /** 도감 · 특수 기술: the kinds that have a skill, as a bubble by its button: each one's model, name and its own number.
  *  A tap on one opens its full page. */
@@ -1906,6 +1909,7 @@ function unitCard(k: UnitKind, power = 1, sub?: string, pic = portrait(k), targe
         row('사거리', st.ranged ? String(st.range) : '근접'), row('이동', String(st.speed)),
         row('방어력', String(st.def ?? 0)), row('명중률', `${st.acc ?? (FOE_KINDS.includes(k) ? 90 : 95)}%`),
         row('회피', `${st.eva ?? 0}%`)),
+      ...(FOE_KINDS.includes(k) && foeMatch(k).length ? [el('div', { className: 'foe-match' }, ...foeMatch(k).map(([n, v]) => el('span', { className: n === '약점' ? 'weak' : 'strong' }, el('small', {}, n), ` ${v}`)))] : []),
       ...skillChips(k),
       ...(BOSS_SKILLS[k] ? [el('div', { className: 'boss-skills' }, el('b', {}, '보스 기술'), ...BOSS_SKILLS[k]!.map(([n, d]) => el('p', { className: 'trait boss-skill' }, el('strong', {}, n), ` · ${d}`)))] : []),
       ...(finalKind(k) ? [el('p', { className: 'trait star' }, `숙련 ★ (경험 ${MASTERY.xp}): 체력·공격 +${Math.round((MASTERY.power - 1) * 100)}%, 방어 +${MASTERY.def}`)] : []),
@@ -4421,8 +4425,8 @@ function openEquipment() {
    const id = open, item = EQUIPMENT[id];
    const list = el('div', { className: 'gear-wearers' });
    if (!army.soldiers.length && !army.heroes.length) list.append(el('p', { className: 'gear-empty' }, '병사 없음'));
-   const fitting = army.soldiers.filter((x) => canWear(x.kind, id) && gearSlot(x)); // 장비 칸: 3티어 and up, 숙련
-   if ((army.soldiers.length || army.heroes.length) && !fitting.length) list.append(el('p', { className: 'gear-empty' }, gearFit(id) ? `${EQUIPMENT_FIT_NAME[gearFit(id)!]} 전용 · 3티어 이상 병사만 착용` : '3티어 이상 병사만 착용'));
+   const fitting = army.soldiers.filter((x) => canWear(x.kind, id) && gearSlot(x)); // 장비 칸: GEAR_TIER and up, 숙련
+   if ((army.soldiers.length || army.heroes.length) && !fitting.length) list.append(el('p', { className: 'gear-empty' }, gearFit(id) ? `${EQUIPMENT_FIT_NAME[gearFit(id)!]} 전용 · ${GEAR_TIER}티어 이상 병사만 착용` : `${GEAR_TIER}티어 이상 병사만 착용`));
    for (const x of fitting) {
     const on = x.equipment === id, other = x.equipment && !on ? EQUIPMENT[x.equipment].name : '';
     list.append(el('button', { type: 'button', className: 'gear-wearer' + (on ? ' selected' : ''), onclick: () => {
@@ -4583,7 +4587,7 @@ function gearDrop(card: HTMLElement, x: Soldier) {
   gearCards.set(card, x);
   rosterDrag.target(card,'gear',value => {
     const id=value as EquipmentId;
-    if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); if (!canWear(x.kind, id)) toast(`${EQUIPMENT_FIT_NAME[gearFit(id)!]} 전용 장비다`); else if (!gearSlot(x)) toast('장비는 3티어 이상 병사만 착용'); return; }
+    if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); if (!canWear(x.kind, id)) toast(`${EQUIPMENT_FIT_NAME[gearFit(id)!]} 전용 장비다`); else if (!gearSlot(x)) toast(`장비는 ${GEAR_TIER}티어 이상 병사만 착용`); return; }
     sfx.ui('ok'); picked = { kind: x.kind, soldier: x.id }; keep(); renderSetup();
   });
 }
