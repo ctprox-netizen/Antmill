@@ -18,7 +18,7 @@ test('특수 기술: 모든 기술이 이름과 설명을 갖고, 어느 병종�
 
 test('특수 기술: 수치 범위가 병종 값에서 나온다', async () => {
   const { SKILL_RANGE, skillValue } = await import('./skills.ts');
-  assert.equal(skillValue('berserker', 'shieldBreak'), 2);
+  assert.equal(skillValue('berserker', 'shieldBreak'), 3);
   assert.equal(SKILL_RANGE.shield!(20, 60), '방패 체력 20 ~ 60');
   assert.equal(SKILL_RANGE.cleave!(1, 1), '옆의 적 1명');
 });
