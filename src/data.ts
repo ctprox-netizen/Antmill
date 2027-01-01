@@ -1284,13 +1284,13 @@ export const FORMATION_KEYS: Formation[] = ['base', 'square', 'loose'];
 export const FORM = {
   gap: 0.78, rank: 0.78, // 방패벽: side by side, rank behind rank
   closeReach: 3.5, looseReach: 4.5, // 진형: how near the ranks (밀집: anyone in them, 산개: a man's own place) a foe must come to be fought
+  paceFree: 7, // 진형은 가장 느린 병사에 발을 맞춰 걷는다: a foe this near any of them, and each goes at his own pace
   looseGap: 2.0, // 산개: this far apart side to side, a little less front to back
   freeReach: 3.3, // 자유: a group spread wider than this is drawn in to it
   freeGather: 0.42, // 자유: how close a gathered crowd stands (the spiral's step: about 0.75 between neighbours)
   squadGap: 1.6, // at the start of a fight: this much open ground between one squad's square and the next
 };
 
-/** 출신 평판: how each people thinks of the army, built up over a run. */
 /** A village's hiring board: a row for each people, a few cells each, the people of the place offering most. */
 export const HIRE = {
   cols: 6, // cells in a row
@@ -1298,7 +1298,6 @@ export const HIRE = {
   // shared out unevenly among the three peoples (a people may offer none, the village's own the most)
   stockMin: 5,
   stockMax: 8,
-  open: 4, // cells from the left anyone may hire; the rest need 호의 with that people
   tierShare: { 1: [0.85, 0.15, 0], 2: [0.45, 0.45, 0.1] } as Record<number, number[]>, // a common cell's 1·2·3티어 share by chapter: 1장 mostly recruits, 2장 recruits and 2티어 alike, a 3티어 now and then
   veteranExtra: 40, // a 2티어 costs this much more
   eliteExtra: 90, // a 3티어 costs this much more than a recruit
@@ -1315,12 +1314,6 @@ export const nobleExtraAt = (chapter: number) => HIRE.nobleExtraBy[Math.max(1, M
 /** 계약 용병단: a company hired for one fight, in with the second wave, steered by itself; three in ten down, half walk off. */
 export const MERCS = { n: 6, ranged: 2, standing: 3, fee: 15, gold: 120, haggle: 70, haggleOdds: 0.6, breakAt: 0.3, rethink: 1.5, joinChance: 0.25 } as const;
 export const NOBLE_COMPANY = { chance: 0.30, bulk: 5, bulkCost: 900, partial: 2, partialCost: 380 };
-
-export const REP = {
-  ranks: [0, 3], // 낯섦 · 호의
-  names: ['낯섦', '호의'],
-  hireOff: 10, // 호의: cheaper to hire
-};
 
 /** 중간 목표: one step of every chapter holds these three, one of each; whichever way is taken, one of them is fought. */
 export type GoalKind = 'seal' | 'hunt' | 'hold';
@@ -1652,7 +1645,7 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
   storyteller: { name: '이야기꾼', head: '선술집 이야기꾼', line: '이 땅의 우두머리 이야기를 안다는 노인', text: '술 한 잔이면 무엇이든 말해 준다',
     options: ['이야기 듣기: 금 10 · 이번 장 보스의 기술 공개', '술만 마시기: 병사 경험치 +10'] },
   plague: { name: '역병 도는 마을', head: '역병 도는 마을', line: '문마다 흰 천이 걸려 있다', text: '약을 나눠 주면 소문이 퍼질 것이다',
-    options: ['약 나눠 주기: 금 30 · 모든 부족 우호도 +2', '피해 가기: 다음 야영지 회복 확률 절반'] },
+    options: ['약 나눠 주기: 금 30 · 병사 1명 합류', '피해 가기: 다음 야영지 회복 확률 절반'] },
   instructor: { name: '은퇴한 교관', head: '은퇴한 교관', line: '흉터투성이 노병이 장작을 팬다', text: '한 명쯤은 제대로 가르쳐 주겠단다',
     options: ['훈련 맡기기: 금 60 · 병사 1명 즉시 승급 가능', '조언 듣기: 병사 경험치 +10'] },
   ambush: { name: '매복 흔적', head: '매복의 흔적', line: '덤불 속에 적이 숨었던 자리가 있다', text: '아직 근처에서 쉬고 있을 것이다',
@@ -1670,7 +1663,7 @@ export const EVENTS: Record<EventId, { name: string; text: string; options: [str
   sandstorm: { name: '모래폭풍', head: '모래폭풍', line: '하늘이 누렇게 물든다', text: '버틸 것인가, 돌아갈 것인가',
     options: ['버티기: 병사 경험치 +20 · 부상 위험', '우회하기: 금 -20'] },
   slavers: { name: '노예상 행렬', head: '노예상 행렬', line: '사슬에 묶인 사막 사람들이 끌려간다', text: '노예상은 값을 부른다',
-    options: ['풀어주기: 병사 2명 · 사막 우호도 +3', '거래하기: 금 +80 · 사막 우호도 -3'] },
+    options: ['풀어주기: 금 70 · 병사 2명', '거래하기: 금 +80'] },
   ironMine: { name: '철광산', head: '버려진 철광산', line: '갱도 입구에 광석 수레가 남았다', text: '대장간 도구도 그대로다',
     options: ['장비 만들기: 장비 1개', '광석 팔기: 금 +70'] },
   taxman: { name: '왕국 징세관', head: '철왕국 징세관', line: '징세관이 호위병을 거느리고 길을 막는다', text: '통행세를 내라고 한다',
@@ -1798,30 +1791,22 @@ export const HERO_PERKS: Record<HeroKind, [Perk, Perk][]> = {
  *  wounded on falling; recover: the chance to recover. */
 export interface TraitMods { hp?: number; dmg?: number; def?: number; speed?: number; cooldown?: number; eva?: number; xp?: number; wound?: number; recover?: number }
 export type TraitId =
-  | 'hardy' | 'mender' | 'unlucky' | 'slowHealer'
   | 'reckless' | 'careful' | 'bloodthirsty' | 'shirker' | 'lateBloomer'
   | 'champion' | 'ironBody' | 'prodigy' | 'giant'
-  | 'stiffArmL' | 'stiffArmR' | 'limpL' | 'limpR' | 'grim' | 'survivor';
+  | 'stiffArm' | 'limp' | 'grim' | 'survivor';
 /** 기질 축소 (0.310.0, docs/UNIFICATION_MAP.md 6장): the plain ± pairs and the gold 기질 are gone; an old save's (and an old
  *  legend's) is put on the nearest one kept, or dropped (null). */
-export const TRAIT_ALIAS: Record<string, TraitId | null> = {
-  stout: 'hardy', tough: 'hardy', looter: null, brute: 'hardy', glutton: 'hardy',
+export const TRAIT_ALIAS: Record<string, TraitId | null> = { // not here: dropped (0.326.0: 질긴 목숨·불운·빠른 회복·더딘 회복, and all that had become them)
   strong: 'reckless', gambler: 'reckless', hothead: 'reckless', deft: 'bloodthirsty',
   swift: 'shirker', nimble: 'shirker', wiry: 'shirker', timid: 'shirker',
   steady: 'careful', soldierKin: 'careful', learner: 'lateBloomer',
-  frail: 'unlucky', clumsy: 'unlucky', lumbering: 'unlucky', thinSkin: 'unlucky', slow: 'slowHealer', dull: 'slowHealer', sickly: 'slowHealer', spendthrift: null,
   shadowStep: 'champion', luckyStar: 'ironBody',
+  stiffArmL: 'stiffArm', stiffArmR: 'stiffArm', limpL: 'limp', limpR: 'limp', // 좌우 부상 통합
 };
 /** good: a strength (false: a weakness); mixed: a strength with its price; rare: the find of a village; scar: left by a wound.
  *  not: 기질 it never comes with (its opposite). */
 export interface TraitDef { name: string; note: string; good: boolean; mixed?: boolean; rare?: boolean; scar?: boolean; mods: TraitMods; not?: TraitId[] }
 export const TRAITS: Record<TraitId, TraitDef> = {
-  // 타고난 장점
-  hardy: { name: '질긴 목숨', note: '쓰러져도 부상 확률 40% 감소', good: true, mods: { wound: -0.4 }, not: ['unlucky'] },
-  mender: { name: '빠른 회복', note: '부상 회복 확률 50% 증가', good: true, mods: { recover: 0.5 }, not: ['slowHealer'] },
-  // 타고난 약점
-  unlucky: { name: '불운', note: '쓰러지면 부상 확률 40% 증가', good: false, mods: { wound: 0.4 }, not: ['hardy'] },
-  slowHealer: { name: '더딘 회복', note: '부상 회복 확률 40% 감소', good: false, mods: { recover: -0.4 }, not: ['mender'] },
   // 양날: a strength with its price
   reckless: { name: '무모함', note: '공격력 +18%, 방어력 -1', good: true, mixed: true, mods: { dmg: 0.18, def: -1 }, not: ['careful', 'shirker'] },
   careful: { name: '신중함', note: '방어력 +1, 회피 +4%, 공격력 -8%', good: true, mixed: true, mods: { def: 1, eva: 4, dmg: -0.08 }, not: ['reckless', 'bloodthirsty'] },
@@ -1834,34 +1819,27 @@ export const TRAITS: Record<TraitId, TraitDef> = {
   prodigy: { name: '천재', note: '경험치 +60%, 공격 간격 -8%', good: true, rare: true, mods: { xp: 0.6, cooldown: 0.08 } },
   giant: { name: '거인의 피', note: '체력 +35%, 공격력 +10%, 이동 속도 -8%', good: true, rare: true, mods: { hp: 0.35, dmg: 0.1, speed: -0.08 } },
   // 흉터: what a wound may leave behind once it heals
-  stiffArmL: { name: '굳은 왼팔', note: '공격력 -6% (왼팔 부상의 흉터)', good: false, scar: true, mods: { dmg: -0.06 } },
-  stiffArmR: { name: '굳은 오른팔', note: '공격력 -6% (오른팔 부상의 흉터)', good: false, scar: true, mods: { dmg: -0.06 } },
-  limpL: { name: '왼다리 절뚝임', note: '이동 속도 -8% (왼다리 부상의 흉터)', good: false, scar: true, mods: { speed: -0.08 } },
-  limpR: { name: '오른다리 절뚝임', note: '이동 속도 -8% (오른다리 부상의 흉터)', good: false, scar: true, mods: { speed: -0.08 } },
-  grim: { name: '험상궂은 흉터', note: '공격력 +6% (머리 부상의 흉터)', good: true, scar: true, mods: { dmg: 0.06 } },
-  survivor: { name: '죽다 살아남', note: '방어력 +1, 쓰러졌을 때 부상당할 확률 25% 감소 (몸통 부상을 이겨내고 남은 흉터)', good: true, scar: true, mods: { def: 1, wound: -0.25 } },
+  stiffArm: { name: '굳은 팔', note: '공격력 -6%', good: false, scar: true, mods: { dmg: -0.06 } },
+  limp: { name: '절뚝임', note: '이동 속도 -8%', good: false, scar: true, mods: { speed: -0.08 } },
+  grim: { name: '험상궂은 흉터', note: '공격력 +6%', good: true, scar: true, mods: { dmg: 0.06 } },
+  survivor: { name: '죽다 살아남', note: '방어력 +1, 부상 확률 25% 감소', good: true, scar: true, mods: { def: 1, wound: -0.25 } },
 };
-export type WoundId = 'armL' | 'armR' | 'legL' | 'legR' | 'head' | 'body';
+export type WoundId = 'arm' | 'leg' | 'head' | 'body';
 /** 부상의 종류: each hurts a soldier its own way till it heals (heroes keep the plain CAMPAIGN.injury), and may scar. */
 export const WOUNDS: Record<WoundId, { name: string; note: string; mods: TraitMods; scar: TraitId }> = {
-  armL: { name: '왼팔 부상', note: '공격력 -30%, 공격 간격 +10%', mods: { dmg: -0.3, cooldown: -0.1 }, scar: 'stiffArmL' },
-  armR: { name: '오른팔 부상', note: '공격력 -30%, 공격 간격 +10%', mods: { dmg: -0.3, cooldown: -0.1 }, scar: 'stiffArmR' },
-  legL: { name: '왼다리 부상', note: '이동 속도 -30%, 체력 -15%, 회피 -5%', mods: { speed: -0.3, hp: -0.15, eva: -5 }, scar: 'limpL' },
-  legR: { name: '오른다리 부상', note: '이동 속도 -30%, 체력 -15%, 회피 -5%', mods: { speed: -0.3, hp: -0.15, eva: -5 }, scar: 'limpR' },
+  arm: { name: '팔 부상', note: '공격력 -30%, 공격 간격 +10%', mods: { dmg: -0.3, cooldown: -0.1 }, scar: 'stiffArm' },
+  leg: { name: '다리 부상', note: '이동 속도 -30%, 체력 -15%, 회피 -5%', mods: { speed: -0.3, hp: -0.15, eva: -5 }, scar: 'limp' },
   head: { name: '머리 부상', note: '체력·공격력 -15%', mods: { hp: -0.15, dmg: -0.15 }, scar: 'grim' },
   body: { name: '몸통 부상', note: '체력 -30%', mods: { hp: -0.3 }, scar: 'survivor' },
 };
 /** 피에 굶주림·몸 사림 at work in a fight. */
 export const TRAIT_FX = { bloodHeal: 0.08, shirkLow: 0.35, shirkCut: 0.25 };
 export const TRAIT = {
-  none: 0.2, // a recruit is born plain (no 기질 to be seen) this often
-  rare: 0.06, // ...otherwise one of the rare ones this often
-  mixed: 0.55, // ...otherwise a two-edged one this often (기질 축소: the two-edged are most of them now)
-  goodShare: 0.6, // ...otherwise a strength this often, a weakness the rest
-  third: 0.04, // and of those with a hidden one, this few have a third in plain sight (about 1 in 100 recruits)
-  second: 0.3, // a second, hidden 기질 this often (a plain one too): found out after the soldier's first fight
-  secondGood: 0.3, secondMixed: 0.45, // the hidden one: a strength, a two-edged one, or else a weakness
-  scarChance: 0.3, // a wound that heals leaves its scar this often (no cap on how many: each part and side scars once)
+  none: 0.4, // a recruit is born plain (no 기질 to be seen) this often
+  rare: 0.08, // ...otherwise one of the rare ones this often, and a two-edged one the rest
+  third: 0.04, // and of those with a hidden one, this few have a third in plain sight
+  second: 0.2, // a second, hidden 기질 this often (a plain one too): found out after the soldier's first fight
+  scarChance: 0.3, // a wound that heals leaves its scar this often (no cap on how many: each part scars once)
 };
 
 /** 승천: from 2단계 on, each level adds one rule and keeps all below it (army.level >= lv). */
@@ -1953,10 +1931,10 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   bell: { tier: 1, name: '성당 종', note: '전투에서 이기면 부상병 1명이 회복 (이번 전투에서 다친 병사 제외)', fit: null },
   journal: { tier: 1, name: '노병의 일지', note: '병사가 얻는 경험치 +20%', fit: null },
   canteen: { tier: 1, name: '군용 수통', note: '근접 병종 체력 +10%', fit: 'melee' },
-  boots: { tier: 1, name: '가죽 장화', note: '체력이 절반 아래인 아군 이동 +25% (위험한 병사를 빼내기 쉽다)', fit: null },
+  boots: { tier: 1, name: '가죽 장화', note: '체력이 절반 아래인 아군 이동 +25%', fit: null },
   marchMap: { tier: 1, name: '행군 지도', note: '야영지 효과 +50%', fit: null },
   shell: { tier: 1, name: '순례자의 조가비', note: '갈림길에서 얻는 금·경험치 +30%', fit: null },
-  cloak: { tier: 1, name: '장수의 망토', note: '장수 장비 · 장수가 3칸 안의 적에게서 후퇴 명령으로 물러나면 3초간 아군 전원의 일반 이동 속도 +30% (재사용 12초)', fit: 'hero' },
+  cloak: { tier: 1, name: '장수의 망토', note: '총대장이 적 3칸 안에서 이동 명령으로 물러나면 3초간 아군 전원 이동 +30% (재사용 12초)', fit: null },
   pitch: { tier: 1, name: '송진 항아리', note: '활·쇠뇌 공격이 10% 확률로 불을 붙임 (투척 제외), 모든 불 2초 더', fit: 'ranged' },
   javQuiver: { tier: 1, name: '가죽 투창 통', note: '투척 능력 아군 던질 무기 +1', fit: 'thrown' },
   helm: { tier: 1, name: '되받는 방패', note: '방패 든 아군이 화살을 맞으면 그 피해의 30%를 쏜 적에게 돌려준다', fit: 'shield' },
@@ -1983,7 +1961,7 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   throwBelt: { tier: 3, name: '투척병의 허리띠', note: '투척 병사가 던질 무기를 다 쓰면 전투마다 한 번 2개를 다시 얻음', fit: 'thrown' },
   warhorse: { tier: 3, name: '군마 혈통서', note: '기마 병사 체력 +20%, 이동 +5%', fit: 'mounted' },
   throwGrip: { tier: 2, name: '무게추 손잡이', note: '투척 능력 아군의 투척 피해 +20%', fit: 'thrown' },
-  crownHelm: { tier: 3, name: '정복자의 투구', note: '장수 장비 · 아군이 근접으로 적을 처치하면 아군 전원의 기절과 둔화를 해제 (재사용 10초, 소환 적 제외)', fit: 'hero' },
+  crownHelm: { tier: 3, name: '정복자의 투구', note: '근접으로 적을 처치하면 아군 전원의 기절·둔화 해제 (재사용 10초)', fit: null },
   wagon: { tier: 3, name: '보급 마차', note: '부대 상한 +2명, 앞으로 들를 마을마다 지원자 +1명', fit: null },
   // 운영 (0.309.0, 특전에서 옮김)
   medics: { tier: 2, name: '야전 의무대', note: '야영지 부상 회복 확률 30% → 50%, 부상병이 다시 쓰러져도 15% 확률로 살아남음', fit: null },
@@ -1998,9 +1976,9 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
   // 보스 전리품: what a chapter boss leaves (those in MOVED_RELICS no longer). Never in an elite's spoils or on a merchant's cloth.
   generalHelm: { tier: 4, boss: 'dead', name: '장군의 검은 투구', note: '총대장이 전투마다 한 번, 쓰러질 피해를 받으면 체력 50%로 버팀', fit: 'hero' },
   tombSeal: { tier: 4, boss: 'dead', name: '왕릉의 군령패', note: '적 웨이브가 나타날 때마다 12초간 아군 공격 +20%', fit: null },
-  crowCloak: { tier: 4, boss: 'bandits', name: '까마귀 두목의 망토', note: '체력이 가득 찬 적에게 주는 아군 피해 +60% (기습)', fit: null },
+  crowCloak: { tier: 4, boss: 'bandits', name: '까마귀 두목의 망토', note: '체력이 가득 찬 적에게 주는 아군 피해 +60%', fit: null },
   varkanSack: { tier: 4, boss: 'bandits', name: '바르칸의 약탈 자루', note: '전투에서 이기면 금 +40 (정예·보스 전투는 +80)', fit: null },
-  roqueHook: { tier: 4, boss: 'pirates', name: '해적왕의 갈고리칼', note: '장수 장비 · 장수가 근접으로 맞힌 적을 4초간 같은 부대 병사들이 우선 공격 (직접 명령 우선)', fit: 'hero' },
+  roqueHook: { tier: 4, boss: 'pirates', name: '해적왕의 갈고리칼', note: '장수가 근접으로 맞힌 적을 4초간 같은 부대 병사들이 우선 공격 (직접 명령 우선)', fit: 'hero' },
   rumKeg: { tier: 4, boss: 'pirates', name: '붉은돛 럼주통', note: '체력 25% 아래로 떨어진 아군 병사가 체력 25% 회복 (병사마다 한 번, 전투마다 3명까지)', fit: null },
   jarlMace: { tier: 4, boss: 'north', name: '족장의 철퇴', note: '도끼·망치·철퇴 병사의 근접 공격 3번마다 맞은 적 0.8초 기절 (적마다 3초에 한 번)', fit: 'maul' },
   redSail: { tier: 4, boss: 'north', name: '붉은 돛', note: '전투 시작 후 8초간 아군 이동 +40%', fit: null },
@@ -2018,10 +1996,10 @@ export const RELICS: Record<RelicId, { name: string; tier: RelicTier; note: stri
 export const RELIC_LIST = Object.keys(RELICS) as RelicId[];
 /** 유물 정리 (2026-12-29, docs/BUILD_SYSTEMS_RULES.md): a soldier kind's plain numbers belong to the doctrines, so these are no longer
  *  found. Kept for the codex of old runs and old saves (an old save's are paid back in gold, retireOld). */
-export const RETIRED_RELICS: readonly RelicId[] = ['whetstone', 'arrows', 'strap', 'spearhead', 'crank', 'feather', 'canteen', 'javQuiver', 'coastFlag', 'clanShield', 'mail', 'goldQuiver', 'hornRing', 'warhorse', 'throwGrip', 'ballista'];
+export const RETIRED_RELICS: readonly RelicId[] = ['whetstone', 'arrows', 'strap', 'spearhead', 'crank', 'feather', 'canteen', 'javQuiver', 'coastFlag', 'clanShield', 'mail', 'goldQuiver', 'hornRing', 'warhorse', 'throwGrip', 'ballista', 'roqueHook'];
 /** The relics still found. */
-/** 부대장 (0.308.0): the heroes' relics are worn as 부대장 장비 now. A save holding one keeps it (on every hero, as before); no new one is drawn. */
-export const HERO_RELICS: readonly RelicId[] = ['cloak', 'crownHelm', 'roqueHook', 'seal'];
+/** Of the old heroes' relics, the one no longer drawn (장수의 망토·정복자의 투구 came back as relics in 0.326.0, with the heroes' gear slot gone). */
+export const HERO_RELICS: readonly RelicId[] = ['seal'];
 /** 유물 재분류 (0.309.0): a soldier kind's effect belongs to the doctrines; the two quickenings are
  *  one (군악대 북); 황금 초승달 is 바르칸의 약탈 자루's; 노병의 일지 is gone (XP had four sources). A save holding one keeps it. */
 export const MOVED_RELICS: readonly RelicId[] = ['horseshoe', 'pitch', 'helm', 'hammer', 'steppeBanner', 'lastArrows', 'battleSheath', 'gateShield', 'spearOrder', 'throwBelt', 'sandDrum', 'siegeXbow', 'whitePikes', 'royalBow', 'khanBow', 'redSail', 'tombSeal', 'goldCrescent', 'journal', 'varkanSack', 'roqueHook', 'royalBanner', 'pureBanner', 'mixedBanner']; // varkanSack, roqueHook (0.324.0): each boss leaves one thing of its own; the three banners (0.325.0): they went by squad

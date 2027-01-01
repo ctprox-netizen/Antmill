@@ -5,6 +5,7 @@
 //   PILOT=WS                   위임 대신 그 지휘 규칙으로 (글자는 campaign-sim.ts), FROM=파일 비교할 기준, TO=파일 저장할 곳
 //   WAY=hold …none             총대장의 지휘 방식만 바꿔 (COMMANDS의 이름)
 //   RELIC=jarlMace  FORM=square  그 유물을 갖고 / 그 진형으로 (진형은 PILOT=L 진형 위임, M 직접 진군)
+//   HEROES=1                   전투마다 장수를 바꿔 31명을 고루 (N=31이면 저마다 15전)
 //   OF=forest,coast            그 부족만   N=12 단계마다 전투 수
 // 점수 = 이긴 전투면 50 + 살아남은 체력의 절반, 지면 쓰러뜨린 적 비율의 절반 (0~100). 원정 완주율·부상 누적·모집은 재지 않는다: 배포 전에는 tools/campaign-sim.ts.
 import { spawn } from 'node:child_process';
@@ -18,7 +19,7 @@ const NAME: Record<string, string> = { coast: '해안', mountain: '산악', fore
 const TRIBES = (E.OF?.split(',') ?? Object.keys(NAME)) as Origin[];
 const STAGES: { name: string; ch: number; rows: number[]; mix: number[] }[] = [ // mix: 티어마다 비중
   { name: '1장 후반', ch: 1, rows: [5, 6, 7, 9], mix: [1, 2, 0, 0] }, { name: '2장 중반', ch: 2, rows: [2, 4, 6, 9], mix: [0, 1, 2, 0] }, { name: '3장 초반', ch: 3, rows: [1, 2, 3, 4], mix: [0, 0, 2, 1] }];
-interface Row { o: string; s: number; i: number; win: boolean; score: number }
+interface Row { o: string; s: number; i: number; win: boolean; score: number; hero?: string }
 
 if (E.PART) {
   E.MODE = 'lib';
@@ -26,7 +27,7 @@ if (E.PART) {
   const A = await import('../src/army.ts'), { UNITS, ORIGINS, RETIRED_KINDS, musterFor, realmsForChapter } = await import('../src/data.ts');
   if (E.SET) Object.assign((await import('../src/data.ts')).BATTLE, JSON.parse(E.SET)); // SET='{"arcRear":1.5}': 전투 수치를 바꿔 재 보기
   if (E.FSET) Object.assign((await import('../src/data.ts')).FORM, JSON.parse(E.FSET)); // FSET='{"closeReach":2.5}': 진형 수치를 바꿔 재 보기
-  const { COMMAND_FX } = await import('../src/heroes.ts');
+  const { COMMAND_FX, HERO_DEFS } = await import('../src/heroes.ts');
   const { makeRoute, isCombatPlace } = await import('../src/route.ts');
   const [me, of] = E.PART.split('/').map(Number);
   let job = 0;
@@ -39,7 +40,8 @@ if (E.PART) {
     const tree = A.reachOf([ORIGINS[o].recruit]).filter((k) => !RETIRED_KINDS.has(k)), tier = (t: number) => tree.filter((k) => (UNITS[k].tier ?? 1) === t);
     const slots = st.mix.flatMap((n, t) => Array(n).fill(t + 1) as number[]), seen: Record<number, number> = {};
     const men: UnitKind[] = Array.from({ length: musterFor(route.rows[r][c].field ?? 'coast', st.ch, r) }, (_, j) => { const t = slots[j % slots.length], ks = tier(t); seen[t] ??= i; return ks[seen[t]++ % ks.length]; });
-    const a = A.newArmy(1, men, seed); a.route = route; a.island = r + 1;
+    const lead = E.HEROES ? HERO_DEFS[(i * 15 + s * 5 + TRIBES.indexOf(o)) % HERO_DEFS.length] : HERO_DEFS.find((d) => d.id === 1)!;
+    const a = A.newArmy(lead.id, men, seed); a.route = route; a.island = r + 1;
     a.soldiers.forEach((x, k) => { x.kind = men[k]; x.star = false; x.traits = []; x.squad = Math.min(A.squadsOpen(a), UNITS[x.kind].ranged ? 2 : 1); });
     if (E.RELIC) a.relics = E.RELIC.split(',') as typeof a.relics;
     const b = field(a, seed);
@@ -51,7 +53,7 @@ if (E.PART) {
     fight(b, E.PILOT ?? 'auto', 240);
     const own = b.units.filter((u) => u.side === 'ally' && !u.hero && u.armyId > 0), foes = b.units.filter((u) => u.side === 'enemy');
     const hp = own.reduce((x, u) => x + (u.fallen ? 0 : u.hp / u.maxHp), 0) / own.length, host = Math.max(foes.length, b.waves.flat().length);
-    const row_: Row = { o, s, i, win: !!b.won, score: b.won ? 50 + 50 * hp : 50 * foes.filter((u) => u.fallen).length / Math.max(1, host) };
+    const row_: Row = { o, s, i, win: !!b.won, score: b.won ? 50 + 50 * hp : 50 * foes.filter((u) => u.fallen).length / Math.max(1, host), hero: lead.key };
     console.log(JSON.stringify(row_));
   }));
 } else {

@@ -18,10 +18,10 @@ test('battle keys: a key already used swaps the two actions, a squad number is r
   assert.equal(actionOf(map, 'KeyR'), 'attack');
   assert.equal(bindKey(map, 'delegate', 'Digit3'), false);
   assert.equal(actionOf(map, 'KeyA'), 'delegate');
-  assert.equal(bindKey(map, 'pace', 'KeyD'), null);
+  assert.equal(bindKey(map, 'hold', 'KeyD'), null);
   saveKeys(store, map);
   const again = loadKeys(store);
-  assert.equal(actionOf(again, 'KeyD'), 'pace');
+  assert.equal(actionOf(again, 'KeyD'), 'hold');
   assert.equal(keysOf(again, 'zoomIn'), '= / Num +');
   store.setItem('isles.keys', '{broken');
   assert.deepEqual(loadKeys(store), defaultKeys());

@@ -112,14 +112,12 @@ test('gear is not a relic: the same piece can be had again, and the store counts
 });
 
 
-test('heroes can equip, fight with bonuses, and return items; dismissal returns soldier gear only',()=>{
+test('장비는 병사만: a hero wears none, and a dismissed soldier\'s comes back',()=>{
  const a=newArmy(1,['conscript'],4), h=a.heroes[0], s=a.soldiers[0];
  a.equipmentInventory={guardianMedal:1,paddedCoat:1};
- assert.ok(equipEquipment(a,h.id,'guardianMedal')); assert.ok(equipEquipment(a,s.id,'paddedCoat'));
- const b=startBattle(makeIsland(4),a,4), u=b.units.find(x=>x.hero)!;
- assert.equal(u.gearDef,2); assert.equal(u.equipment,'guardianMedal');
+ assert.ok(!equipEquipment(a,h.id,'guardianMedal')); assert.ok(equipEquipment(a,s.id,'paddedCoat'));
  assert.ok(dismissSoldier(a,s.id)); assert.equal(a.soldiers.length,0); assert.equal(equipmentCount(a,'paddedCoat'),1);
- assert.equal(dismissSoldier(a,h.id),false);assert.ok(unequipEquipment(a,h.id));assert.equal(equipmentCount(a,'guardianMedal'),1);
+ assert.equal(dismissSoldier(a,h.id),false); assert.equal(equipmentCount(a,'guardianMedal'),1);
 });
 
 test('a piece made for one kind of soldier is worn only by that kind', () => {
@@ -156,9 +154,9 @@ test('a save from before the rework: cut pieces turn into their replacement, mis
  const P=(id:keyof typeof EQUIPMENT)=>EQUIPMENT[id].price;
  assert.equal(army.gold-gold,P('gripGloves')*2+P('paddedCoat')+P('chainShirt')+P('reinforcedBuckler')+P('leatherVest'));
 });
-test('장비 정리: 수치만 올리는 장비는 팔지 않고, 남은 장비는 3티어 이상·숙련·장수만 단다', async () => {
+test('장비 정리: 수치만 올리는 장비는 팔지 않고, 남은 장비는 3티어 이상·숙련만 단다', async () => {
  const { EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT } = await import('./equipment.ts');
- assert.equal(EQUIPMENT_ON_SALE.length, 13); // + 장수의 망토, 정복자의 투구 (부대장 장비; the boss pieces are never sold)
+ assert.equal(EQUIPMENT_ON_SALE.length, 11);
  assert.ok(EQUIPMENT_ON_SALE.every((id) => !RETIRED_EQUIPMENT.includes(id)));
  const army=makeArmy(1,['crossbow'],905), [s]=army.soldiers; army.equipmentInventory={piercingBolt:1};
  assert.ok(!equipEquipment(army,s.id,'piercingBolt'),'2티어 병사는 못 단다');
@@ -186,14 +184,3 @@ test('promoted out of a gear class: the piece goes back to the stores, a piece t
  assert.equal(promote(b,'spearman',army),false); assert.equal(b.equipment,'chainShirt');
 });
 
-test('부대장 장비: a hero alone wears the heroes\' pieces, and they work in battle', async () => {
- const { startBattle } = await import('./battle.ts');
- const { makeIsland } = await import('./island.ts');
- const army=makeArmy(1,['conscript'],907), h=army.heroes[0], [s]=army.soldiers; s.star=true;
- army.equipmentInventory={cloak:2};
- assert.ok(!equipEquipment(army,s.id,'cloak'),'a soldier cannot');
- const plain=startBattle(makeIsland(907),army,907).units.find((u)=>u.hero)!.maxHp;
- assert.ok(equipEquipment(army,h.id,'cloak'),'a hero can');
- const worn=startBattle(makeIsland(907),army,907).units.find((u)=>u.hero)!.maxHp;
- assert.equal(worn,plain,'망토는 후퇴를 돕고 최대 체력을 바꾸지 않는다');
-});

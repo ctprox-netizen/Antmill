@@ -2309,11 +2309,11 @@ export class Figure {
   }
   /** 부상: went into the fight hurt — a white bandage round the head (the forehead, under any helmet's brim). */
   /** Bandage the wounded place; returns the cloth, so a picture can find where it sits. */
-  bandage(where: 'head' | 'body' | 'armL' | 'armR' | 'legL' | 'legR' = 'head'): THREE.Object3D | null {
+  bandage(where: 'head' | 'body' | 'arm' | 'leg' = 'head'): THREE.Object3D | null {
     const mat = new THREE.MeshLambertMaterial({ color: '#f2efe6', flatShading: true });
     this.ownedMaterials.add(mat);
     // an arm or a leg: wound round the limb itself, a little above its middle; a limb with no mesh of its own falls back to the head
-    const limb = where === 'armL' ? this.armL : where === 'armR' ? this.armR : where === 'legL' ? (this.legsAt[1] ?? this.legsAt[0])?.leg : where === 'legR' ? this.legsAt[0]?.leg : where === 'body' ? this.body : null;
+    const limb = where === 'arm' ? this.armR : where === 'leg' ? this.legsAt[0]?.leg : where === 'body' ? this.body : null;
     let first: THREE.Object3D | null = null;
     if (limb) {
       this.root.updateMatrixWorld(true);

@@ -66,11 +66,11 @@ test('목표 전투의 교리 추가는 각성과 분리하고 카드 하나만 
   assert.ok(!a.loot && a.docSet?.includes(got) && !a.doctrines?.includes(got));
 });
 
-function scene(gear?: 'cloak'|'crownHelm'|'roqueHook') {
+function scene(relic: 'cloak'|'crownHelm') {
   const kinds: UnitKind[]=['pikeman','pikeman','hunter','hunter','hunter','pikeman'];
   const a=newArmy(1,kinds,33);
   a.soldiers.forEach((s,i)=>{s.kind=kinds[i]; s.squad=i>=4?2:1;});
-  a.heroes[0].equipment=gear;
+  a.relics=[relic];
   const b=startBattle(makeIsland(33),a,33);
   const h=b.units.find(u=>u.hero && u.side==='ally')!;
   const [x,,bow,,other]=b.units.filter(u=>!u.hero && u.side==='ally');
@@ -78,11 +78,7 @@ function scene(gear?: 'cloak'|'crownHelm'|'roqueHook') {
   return {b,h,x,bow,other,e};
 }
 
-test('장수 장비: 망토와 투구는 아군 전원에게 닿고, 직접 지정한 표적은 바꾸지 않는다', () => {
-  const {b,h,x,other,e}=scene('roqueHook');
-  const target = addUnitAt(b,'enemy','conscript',h.x+2,h.z); x.target=target;
-  hurt(b,e,15,h,false);
-  assert.equal(x.hookTarget,e.id); assert.equal(other.hookTarget,undefined); assert.equal(x.target,target);
+test('망토와 투구는 아군 전원에게 닿는 유물: 총대장이 물러나면 이동, 근접 처치면 기절 해제', () => {
   const c=scene('crownHelm');
   c.x.stun=c.other.stun=2;
   hurt(c.b,c.e,999,c.h,false);
@@ -103,13 +99,15 @@ test('후방 기병 피해의 시간과 피격 병종은 피해 유형과 별도
   assert.match(nextMove(t,ctx)!,/창병.*측후방/);
 });
 
-test('장수 유물이 남은 저장은 장비로 한 번만 전환한다', async () => {
+test('장수 장비가 남은 저장: 망토·투구는 유물로, 갈고리칼은 금화로, 병사 장비는 보관함으로', async () => {
   const { fixEquipment } = await import('./army.ts');
-  const a = newArmy(1,['conscript'],7);
-  a.relics=['cloak','roqueHook','crownHelm'];
+  const a = newArmy(1,['conscript'],7), gold = a.gold;
+  a.equipmentInventory={roqueHook:1,crownHelm:1}; a.heroes[0].equipment='cloak';
+  a.heroes.push({...a.heroes[0],id:2,equipment:'cleaveAxe'});
   fixEquipment(a); fixEquipment(a);
-  assert.deepEqual(a.relics,[]);
-  assert.deepEqual(a.equipmentInventory,{cloak:1,roqueHook:1,crownHelm:1});
+  assert.deepEqual([...a.relics].sort(),['cloak','crownHelm']);
+  assert.deepEqual(a.equipmentInventory,{cleaveAxe:1}); assert.equal(a.gold,gold+190);
+  assert.ok(a.heroes.every(h=>!h.equipment));
 });
 
 test('목표 보상과 남방 보상에서 이어 해도 각성이 보존되고 선택이 반복되지 않는다', async () => {

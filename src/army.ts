@@ -1,12 +1,12 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { hasSkill } from './skills.ts';
 import { activeDoctrines, doctrineCount, isDoctrine, mendDoctrines, opposite, stepsAt, DOCTRINES, DOCTRINE_LIST, type DoctrineId, roleOf, mauls } from './doctrine.ts';
-import { BOSS_MEN, playKind, RETIRED_KINDS, BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, REP, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { BOSS_MEN, playKind, RETIRED_KINDS, BOSS_DOCTRINE, SQUAD_MAKE, squadSlots, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fixTraits } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, HERO_LOCAL, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, HERO_GEAR, EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT, GEAR_TIER, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, drawEquipment, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT, GEAR_TIER, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, drawEquipment, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
 import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; led?: number; /* 총대장: kills by the soldiers while this hero commanded */ survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number; carried?: boolean; stops?: number; saves?: number; held?: number; clutch?: number } // 활약: charges stopped, comrades saved, battles it held the line, battles it came back from near death // carried: a legend's, begun from his record of every run before
@@ -38,7 +38,6 @@ export interface Army {
   offer?: RelicId[]; // an elite's spoils, still to choose from (kept in the save, so a reload does not lose them)
   loot?: Loot[]; // 일반 전투 전리품: a plain fight's three cards, one to take or none (kept in the save like the elite's)
   formation?: Partial<Record<UnitKind, Formation>>; // 진형 by kind: only in 0.70–0.71 saves (each soldier and hero now holds its own)
-  rep?: Partial<Record<Origin, number>>; // 출신 평판
   peoples?: Origin[]; // 이번 원정의 다섯 세력 (적 세력 플레이어블 포함); none: the five islanders
   heroSquads?: boolean; // heroes are formed like soldiers (0.139): in older saves a hero's squad 0 meant 'apart, but fighting'
   commander?: number; // 총대장: the hero chosen (his id); see commanderOf
@@ -228,23 +227,21 @@ export function hireLegend(army: Army, village: Place, l: import('./legends.ts')
   if (mustered(army).length >= capsOf(army).muster) s.squad = 0;
   army.soldiers.push(s);
   village.legendHired = true;
-  gainRep(army, l.origin, 1);
   return true;
 }
 /** Every soldier with its 기질 (old saves; those who joined by a road event or a rescue get theirs here). */
 export function giveTraits(army: Army) { for (const s of army.soldiers) ensureTraits(army.seed, s); }
 
 /** Hire one recruit from a village, if it has any left and the army has gold and room. */
-export const hireCost = (army: Army, origin?: Origin | null) =>
-  Math.round((CAMPAIGN.hireCost + Math.max(0, army.route.row) * CAMPAIGN.hirePerRow + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter) * (asc(army.level, 3) ? ASC.hireMul : 1)) - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0) - (origin && (rankOf(army, origin) >= 1) ? REP.hireOff : 0);
+export const hireCost = (army: Army) =>
+  Math.round((CAMPAIGN.hireCost + Math.max(0, army.route.row) * CAMPAIGN.hirePerRow + Math.max(0, army.route.chapter - 1) * CAMPAIGN.hirePerChapter) * (asc(army.level, 3) ? ASC.hireMul : 1)) - (owns(army, 'levy') ? RELIC_DROP.levyOff : 0);
 export const canHire = (army: Army, village: Place) =>
-  village.type === 'village' && village.stock > 0 && army.gold >= hireCost(army, village.origin) && hasRoom(army);
+  village.type === 'village' && village.stock > 0 && army.gold >= hireCost(army) && hasRoom(army);
 export function hire(army: Army, village: Place): boolean {
   if (!canHire(army, village)) return false;
-  army.gold -= hireCost(army, village.origin);
+  army.gold -= hireCost(army);
   village.stock--;
   addRecruit(army, ORIGINS[village.origin!].recruit);
-  gainRep(army, village.origin!, 1);
   return true;
 }
 
@@ -352,15 +349,13 @@ function traitBoard(army: Army, slots: (HireSlot | null)[][], village: Place) {
 type Dice = Pick<Army, 'rand'>;
 /** 전문 병종: a people's 2티어 (or higher) kinds whose line runs on to 4티어 — its own trade, as the tree rules have it (UNIT_BALANCE_RULES). */
 export const isSpecialist = (k: UnitKind) => (UNITS[k].tier ?? 1) >= 2 && reachOf([k]).some((x) => (UNITS[x].tier ?? 1) >= 4);
-/** A village always has one of its own people's specialists among the cells anyone may hire: a recruit gives up his place, the count stays. */
+/** A village always has one of its own people's specialists among its cells: a recruit gives up his place, the count stays. */
 function keepSpecialist(kinds: UnitKind[], o: Origin, dice: Dice) {
-  const open = Math.min(HIRE.open, kinds.length);
-  if (!open || kinds.slice(0, open).some(isSpecialist)) return;
+  if (!kinds.length || kinds.some(isSpecialist)) return;
   const trades = (PROMOTIONS[ORIGINS[o].recruit] ?? []).filter(isSpecialist);
   if (!trades.length) return;
   kinds[0] = trades[Math.floor(dice.rand() * trades.length)];
-  const front = kinds.slice(0, open).sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
-  kinds.splice(0, open, ...front);
+  kinds.sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1));
 }
 /** An index drawn by these shares. */
 const pick = (dice: Dice, shares: number[]) => { let x = dice.rand() * shares.reduce((a, b) => a + b, 0), i = 0; while (i < shares.length - 1 && (x -= shares[i]) > 0) i++; return i; };
@@ -372,40 +367,28 @@ function climb(dice: Dice, k: UnitKind, steps: number): UnitKind {
 /** What one cell costs: a recruit as ever, a 2티어 more, a 3티어 more again; a house's retainer dearer still. */
 export const slotCost = (army: Army, slot: HireSlot) => {
   const t = UNITS[slot.kind].tier ?? 1, base = isHouse(slot.origin) ? 2 : 1; // a house's root is its 2티어
-  return hireCost(army, slot.origin) + (t > 1 ? HIRE.veteranExtra : 0) + (t > base && t >= 3 ? HIRE.eliteExtra : 0) + (isHouse(slot.origin) ? nobleExtraAt(army.route.chapter) : 0);
+  return hireCost(army) + (t > 1 ? HIRE.veteranExtra : 0) + (t > base && t >= 3 ? HIRE.eliteExtra : 0) + (isHouse(slot.origin) ? nobleExtraAt(army.route.chapter) : 0);
 };
-/** Cells right of the open ones need 호의 with that people; a house's (귀한 손님) open once that many of its guests are hired. */
-export const slotOpen = (army: Army, slot: HireSlot, col: number) => col < HIRE.open || rankOf(army, slot.origin) >= 1;
 /** Why a cell cannot be hired now, or '' if it can. */
-export function slotBlock(army: Army, slot: HireSlot, col: number): string {
+export function slotBlock(army: Army, slot: HireSlot): string {
   if (slot.sold) return '매진';
-  if (!slotOpen(army, slot, col)) return isHouse(slot.origin) ? `귀한 손님 ${Math.min(repOf(army, slot.origin), REP.ranks[1])}/${REP.ranks[1]}명 고용하면 합류` : `${ORIGINS[slot.origin].name.split(' ')[0]} 호의 필요`;
   if (!hasRoom(army)) return '부대 정원이 가득 찼다';
   if (army.gold < slotCost(army, slot)) return '금화가 모자란다';
   return '';
 }
-/** Hire the soldier of one cell: it is sold, the army pays, that people's regard grows. */
+/** Hire the soldier of one cell: it is sold, and the army pays. */
 export function hireSlot(army: Army, village: Place, row: number, col: number): boolean {
   const slot = hireBoard(army, village)[row]?.[col];
-  if (!slot || slotBlock(army, slot, col)) return false;
+  if (!slot || slotBlock(army, slot)) return false;
   army.gold -= slotCost(army, slot);
   slot.sold = true;
   village.stock = Math.max(0, village.stock - 1);
   addRecruit(army, slot.kind, slot);
-  gainRep(army, slot.origin, 1);
   return true;
 }
 
-// ---------- 출신 평판 ----------
-export const repOf = (army: Army, o: Origin) => army.rep?.[o] ?? 0;
-/** 0 낯섦, 1 호의 */
-export const rankOf = (army: Army, o: Origin) => REP.ranks.filter((r) => repOf(army, o) >= r).length - 1;
-/** Add to a people's regard; true if it reached a new rank. */
-export function gainRep(army: Army, o: Origin, n: number): boolean {
-  const before = rankOf(army, o);
-  (army.rep ??= {})[o] = repOf(army, o) + n;
-  return rankOf(army, o) > before;
-}
+/** How many of this people serve in the army: who the coalition (4장) and the next road's peoples lean to. */
+export const menOf = (army: Army, o: Origin) => army.soldiers.filter((s) => UNITS[s.kind].origin === o).length;
 
 /** A camp: drill (every soldier learns some) or forage (gold). Once per camp. Returns what happened, for the screen. */
 /** The camp's rest: each wounded soldier or hero recovers at the camp's chance (times mult); the names of those who did. */
@@ -455,7 +438,7 @@ export function makeCamp(army: Army, place: Place, choice: 0 | 1 | 2, healed?: {
   const heal = (hasOp(army, 'medics') ? PERK_FX.medicsHeal : CAMP.healChance) * campMul(army); // 야전 의무대
   const rested: string[] = [];
   for (const unit of [...army.soldiers, ...army.heroes]) {
-    if (!unit.hurt || army.rand() >= heal * (1 + (modsOf(army, unit).recover ?? 0))) continue; // 빠른 회복
+    if (!unit.hurt || army.rand() >= heal * (1 + (modsOf(army, unit).recover ?? 0))) continue;
     recoverUnit(unit, army);
     rested.push('perks' in unit ? unit.name : soldierLabel(unit));
   }
@@ -527,7 +510,6 @@ function meetOnce(army: Army, place: Place, choice: 0 | 1 | 2): string {
     const house = houseOf(realmOf(army.route)), kind = ORIGINS[house].recruit;
     army.gold -= gold;
     for (let i = 0; i < n; i++) addRecruit(army, kind);
-    gainRep(army, house, n);
     return `${UNITS[kind].name} ${n}명 영입 · 금 -${gold}`;
   }
   if (choice === 2) throw new Error('cannot choose that');
@@ -595,7 +577,6 @@ function meetOnce(army: Army, place: Place, choice: 0 | 1 | 2): string {
       army.gold -= eventHirePrice(army, 'refugees');
       const from = routePeoples(army.route)[Math.floor(army.rand() * routePeoples(army.route).length)], kind = ORIGINS[from].recruit;
       addRecruit(army, kind);
-      gainRep(army, from, 2); // word of it gets home
       return `${UNITS[kind].name} 영입`;
     }
     case 'chapel': {
@@ -650,7 +631,6 @@ function meetOnce(army: Army, place: Place, choice: 0 | 1 | 2): string {
       addRecruit(army, kind);
       const s = army.soldiers[army.soldiers.length - 1];
       s.xp = Math.max(s.xp, promoteXp(s.kind));
-      gainRep(army, from, 1);
       return `${UNITS[kind].name} 영입 · 바로 승급 가능`;
     }
     case 'abbey': {
@@ -818,7 +798,6 @@ export function meritUps(army: Army, battles: number) {
 /** 운영: a run's 특전 of old, or the relic it became (0.309.0). */
 export const hasOp = (army: Army, r: 'medics' | 'smith' | 'dealer' | 'mapmaker' | 'prisoners') => army.perk === r || owns(army, r);
 export function take(army: Army, r: RelicId) {
-  if ((HERO_GEAR as readonly string[]).includes(r)) { const stock = army.equipmentInventory ??= {}; const id = r as EquipmentId; stock[id] = (stock[id] ?? 0) + 1; return; } // 부대장 장비: a boss's hero piece goes to the stores
   if (owns(army, r)) return;
   army.relics.push(r);
   if (r === 'smith') { const common = EQUIPMENT_ON_SALE.filter((id) => EQUIPMENT[id].tier <= 2); const id = common[Math.floor(army.rand() * common.length)]; if (id) { const stock = army.equipmentInventory ??= {}; stock[id] = (stock[id] ?? 0) + 1; } } // 대장장이 동행: a piece to begin with
@@ -882,10 +861,10 @@ export function developerChapter(army: Army, chapter: number, realm: Realm) {
   clearSpoils(army); army.loot = undefined;
   fillMuster(army);
 }
-/** Equal reputation: deterministic draw among the previously available tied cultures. */
+/** The people with most men in the army; level, a deterministic draw among those already on the road. */
 export function closestPeople(army: Army, chapter: number): Origin {
-  const top = Math.max(...peoplesOf(army).map(o => repOf(army,o)));
-  const tied = peoplesOf(army).filter(o => repOf(army,o) === top);
+  const top = Math.max(...peoplesOf(army).map(o => menOf(army,o)));
+  const tied = peoplesOf(army).filter(o => menOf(army,o) === top);
   const prior = tied.filter(o => routePeoples(army.route).includes(o));
   const pool = prior.length ? prior : tied;
   return pool[Math.floor(rng(army.seed*1777+chapter*37)()*pool.length)];
@@ -920,8 +899,8 @@ export function buyEquipment(army: Army, id: EquipmentId): boolean {
  place.equipmentWares = place.equipmentWares.filter((ware) => ware !== id);
  return true;
 }
-/** 장비 칸: a hero, or a soldier of 3티어 and up, or one 숙련 (★). */
-export const gearSlot = (x: Soldier | Hero) => 'perks' in x || (UNITS[x.kind].tier ?? 1) >= GEAR_TIER || !!(x as Soldier).star;
+/** 장비 칸: a soldier of 3티어 and up, or one 숙련 (★). Heroes wear none. */
+export const gearSlot = (x: Soldier | Hero) => !('perks' in x) && ((UNITS[x.kind].tier ?? 1) >= GEAR_TIER || !!x.star);
 export function equipEquipment(army: Army, soldierId: number, id: EquipmentId): boolean { const soldier=[...army.soldiers,...army.heroes].find(s=>s.id===soldierId); if(!soldier||equipmentCount(army,id)<1||!canWear(soldier.kind,id)||!gearSlot(soldier))return false; const stock=army.equipmentInventory??={}; stock[id]=(stock[id]??0)-1; if(stock[id]<=0)delete stock[id]; if(soldier.equipment)stock[soldier.equipment]=(stock[soldier.equipment]??0)+1; soldier.equipment=id; return true; }
 /** Whether a soldier or hero of this kind can wear a piece: a piece made for one kind of soldier fits only that kind. */
 export function canWear(kind: UnitKind, id: EquipmentId): boolean { return fitsKind(kind, gearFit(id)); }
@@ -942,7 +921,7 @@ export function fitsKind(kind: UnitKind, fit: EquipmentFit | undefined): boolean
   }
 }
 /** Someone in the army could wear it. */
-export const anyWears = (army: Army, id: EquipmentId) => [...army.soldiers, ...army.heroes].some((s) => canWear(s.kind, id));
+export const anyWears = (army: Army, id: EquipmentId) => army.soldiers.some((s) => canWear(s.kind, id));
 /** Sell one spare piece from the stores at a village, for half its price. */
 export function sellEquipment(army: Army, id: EquipmentId): boolean {
   if (army.route.rows[army.route.row]?.[army.route.col]?.type !== 'village' || equipmentCount(army, id) < 1) return false;
@@ -967,7 +946,7 @@ function mendArmyDoctrines(army: Army) {
 export function fixEquipment(army: Army) {
   mendArmyDoctrines(army);
   const now = (id: string) => (EQUIPMENT_RENAMED[id] ?? (id in EQUIPMENT ? id : undefined)) as EquipmentId | undefined;
-  for (const id of ['generalHelm', 'jarlMace'] as const) { // 0.325.0: worn by one hero before, the whole army's relic now
+  for (const id of ['generalHelm', 'jarlMace', 'cloak', 'crownHelm'] as const) { // worn by one hero before, the whole army's relic now (0.325.0, 0.326.0)
     let had = !!army.equipmentInventory?.[id];
     if (had) delete army.equipmentInventory![id];
     for (const h of [...army.heroes, ...army.soldiers]) if (h.equipment === id) { delete h.equipment; had = true; }
@@ -982,11 +961,6 @@ export function fixEquipment(army: Army) {
     else { if (to) stock[to] = (stock[to] ?? 0) + 1; delete s.equipment; }
   }
   // 장비 정리: a piece no longer found is paid back at its full price; so is a relic no longer found (40 each)
-  // Pre-equipment saves held the commander's item as an army-wide relic.
-  for (const id of ['cloak', 'crownHelm', 'roqueHook'] as const) if (army.relics?.includes(id)) {
-    army.relics = army.relics.filter((r) => r !== id);
-    stock[id] = (stock[id] ?? 0) + 1;
-  }
   for (const id of RETIRED_EQUIPMENT) { const n = stock[id] ?? 0; if (n) { army.gold += EQUIPMENT[id].price * n; delete stock[id]; } }
   for (const s of army.soldiers) fixTraits(s); // 기질 축소
   // 포로 부대 정리 (0.312.0): the old 포로 부대 joins the army as soldiers, waiting at camp; a foe kind as its played-side version
@@ -1358,7 +1332,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
       if (s.legend) fallenLegends.push(s.legend);
       fallenSoldiers.push({ id: s.id, kind: s.kind, name: s.name ?? '', nickname: s.nickname, history: s.history && { ...s.history }, island: army.island });
       if (res.won && s.name) (army.fallenVeterans ??= []).push({ id: s.id, kind: s.kind, name: s.name, nickname: s.nickname, history: s.history && { ...s.history }, island: army.island });
-    } else if ((res.won && army.guide && !army.guideWounded && army.soldiers.includes(s)) || army.rand() < (asc(army.level, 4) ? ASC.woundChance : CAMPAIGN.woundChance) * Math.max(0, 1 + (army.soldiers.includes(s) ? modsOf(army, s).wound ?? 0 : 0))) { // 질긴 목숨 · 불운
+    } else if ((res.won && army.guide && !army.guideWounded && army.soldiers.includes(s)) || army.rand() < (asc(army.level, 4) ? ASC.woundChance : CAMPAIGN.woundChance) * Math.max(0, 1 + (army.soldiers.includes(s) ? modsOf(army, s).wound ?? 0 : 0))) { // 기질: 피에 굶주림, 몸 사림, 강철 몸
       s.hurt = true; if (army.guide && res.won) army.guideWounded = true; // 입문: the first fall is sure to wound (and teach the rule of the wounded)
       const w = army.soldiers.includes(s) ? (s.wound = rollWound(army.seed, s.id, army.island)) : undefined; // which wound: its own dice
       if (res.won && s.history) s.history.wounds = (s.history.wounds ?? 0) + 1;

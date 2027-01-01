@@ -5,10 +5,10 @@ import { sample as samples } from './testScale.ts';
 import { DOCTRINE_TEST } from './doctrine.ts';
 DOCTRINE_TEST.off = true; // 교리는 기본으로 켜진다: 다른 수치를 재는 이 파일에서는 끈다 (교리는 doctrine.test.ts)
 import { linked, makeIsland, propAt, steps } from './island.ts';
-import { drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, squadsOpen, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, rankOf, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
-import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, matchPace, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
+import { drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, squadsOpen, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
+import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, REP, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, COUNTERS, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
@@ -945,13 +945,13 @@ test('상성: a bane hits its dead harder, the dead hit their prey harder, other
   assert.equal(took(as(foe, 'shaman'), as(me, 'lancer'), false), 10 * COUNTERS.shaman!.mul, 'a rider on a shaman');
 });
 
-test('장수 명부: 31 fixed heroes, 14 common, 1 for each first-chapter realm, 1-3 for each later realm, every one with a story, a passive and a skill', () => {
+test('장수 명부: 31 fixed heroes, 14 common, 1 for each first-chapter realm, 1-3 for each later realm, every one with a story and a 개성', () => {
   assert.equal(HERO_DEFS.length, 31);
   assert.equal(new Set(HERO_DEFS.map((d) => d.id)).size, 31);
   assert.equal(HERO_DEFS.filter((d) => d.region === null).length, 14);
   for (const r of ['dead', 'bandits', 'pirates'] as const) assert.equal(HERO_DEFS.filter((d) => d.region === r).length, 1, r);
   for (const r of ['north', 'south', 'west', 'white', 'lion', 'wolf'] as const) { const n = HERO_DEFS.filter((d) => d.region === r).length; assert.ok(n >= 1 && n <= 3, r); }
-  for (const d of HERO_DEFS) { assert.ok(d.bio.length > 120, d.name); assert.ok(d.passive.note && d.skill.cooldown > 0 && !!d.merit, d.name); }
+  for (const d of HERO_DEFS) { assert.ok(d.bio.length > 120, d.name); assert.ok(d.trait.note && !!d.merit, d.name); }
   // the old five keep their ids
   assert.deepEqual([1, 2, 3, 4, 5].map((id) => HERO_DEFS.find((d) => d.id === id)!.name), ['바르크', '엘린', '카이', '미라', '로탄']);
 });
@@ -1447,18 +1447,10 @@ test('장수: each hero is one person, with its own name and colour, in the figh
   assert.equal(b.units.find((u) => u.hero && u.armyId === 15)!.look, 115);
 });
 
-test('출신 평판: hiring raises it (a win does not); 호의 hires cheaper', () => {
-  const army = start('coast', 1, 7);
-  army.gold = 1000;
+test('모집: 몇 명을 고용하든 값은 같고 모든 칸이 열려 있다', () => {
+  const army = start('coast', 1, 7); army.gold = 1000;
   const v = (): Place => ({ type: 'village', origin: 'coast', field: null, stock: 2, lane: 0, next: [] });
-  assert.equal(hireCost(army, 'coast'), CAMPAIGN.hireCost);
-  for (let i = 0; i < 3; i++) hire(army, v());
-  assert.equal(rankOf(army, 'coast'), 1);
-  assert.equal(hireCost(army, 'coast'), CAMPAIGN.hireCost - REP.hireOff);
-  // a win alone does not move it
-  const r = start('forest', 1, 8);
-  settle(r, { ...result(startBattle(makeIsland(8), r, 8)), won: true, fallen: [] }, false);
-  assert.equal(r.rep, undefined);
+  for (let i = 0; i < 4; i++) { assert.equal(hireCost(army), CAMPAIGN.hireCost); hire(army, v()); }
 });
 
 test('shoved hard off the shore: one of the dead sinks for good (a kill), a soldier swims back and sits the fight out', () => {
@@ -1836,14 +1828,15 @@ test('순찰 (P): an ally walks to the point, then back to where it started, and
   assert.equal(u.patrol, undefined);
 });
 
-test('발걸음 맞춤: matched allies march at the slowest one\'s pace and arrive together; off, the fast run ahead', () => {
-  const gap = (on: boolean) => {
+test('진형의 발맞춤: 밀집은 가장 느린 병사에 맞춰 걷고, 자유는 저마다, 적이 가까우면 밀집도 저마다', () => {
+  const gap = (form: 'base' | 'square', foe = false) => {
     const army = newArmy(1, ['lancer', 'pikeman'], 5);
     const b = startBattle(makeIsland(5), army, 5);
     b.nextWave = Infinity;
     const us = b.units.filter((u) => u.side === 'ally' && !u.hero);
     const ids = us.map((u) => u.id);
-    matchPace(b, ids, on);
+    for (const u of us) u.form = form;
+    if (foe) { const e = addUnitAt(b, 'enemy', 'conscript', us[0].x + 0.5, us[0].z); e.stun = 1e6; e.hp = 1e6; }
     const far = toWorld(b.island.graves[0]);
     order(b, ids, far);
     const walked = us.map(() => 0); // the ground each covered, bends of the way and all
@@ -1854,7 +1847,8 @@ test('발걸음 맞춤: matched allies march at the slowest one\'s pace and arri
     }
     return Math.abs(walked[0] - walked[1]);
   };
-  const off = gap(false), on = gap(true);
+  const off = gap('base'), on = gap('square');
+  assert.ok(gap('square', true) > on * 2, '적이 가까우면 풀린다');
   assert.ok(on < 0.35 && off > on * 2, `apart after 2s: off ${off.toFixed(2)} on ${on.toFixed(2)}`);
 });
 

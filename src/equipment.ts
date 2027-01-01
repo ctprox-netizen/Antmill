@@ -83,7 +83,7 @@ export const EQUIPMENT = {
  twinAxe:{name:'쌍날 투척도끼',tier:4,price:186,fit:'thrown',note:'던질 때 20% 확률로 하나 더 던진다 (무기는 하나만 줄어듦)',stats:{fx:{doubleThrow:.2}}},
  steelBarding:{name:'강철 마갑',tier:4,price:190,fit:'mounted',note:'최대 체력 +25%, 받는 근접 피해 -15%',stats:{hp:.25,fx:{meleeTaken:.15}}},
  kingslayer:{name:'왕살해자의 검',tier:4,price:195,fit:'melee',note:'공격력 +20%, 방어력 관통 +10%',stats:{dmg:.20,pierce:.10}},
- // 부대장 장비 (0.308.0): what were the heroes' relics, now worn by one hero; battle.ts reads them by id (heroGear)
+ // 옛 장수 장비: old saves only (fixEquipment turns them into the relics they were, or gold)
  cloak:{name:'장수의 망토',tier:2,price:64,fit:'hero',note:'장수가 3칸 안의 적에게서 후퇴 명령으로 물러나면 3초간 아군 전원의 일반 이동 속도 +30% (재사용 12초)',stats:{}},
  crownHelm:{name:'정복자의 투구',tier:3,price:110,fit:'hero',note:'아군이 근접으로 적을 처치하면 아군 전원의 기절과 둔화를 해제 (재사용 10초, 소환 적 제외)',stats:{}},
  generalHelm:{name:'장군의 검은 투구',tier:4,price:190,fit:'hero',boss:true,note:'전투마다 한 번, 쓰러질 피해를 받으면 체력 50%로 버팀',stats:{}},
@@ -102,11 +102,9 @@ export const gearFx = (id: EquipmentId | undefined): EquipmentFx => (id ? gearDe
 const ART: readonly string[] | undefined = typeof __EQ_ART__ !== 'undefined' ? __EQ_ART__ : undefined;
 /** 장비 정리 (2026-12-29, docs/BUILD_SYSTEMS_RULES.md): plain numbers are not gear any more; only a piece that changes what its
  *  wearer does is still found. These stay defined for old saves (paid back in gold, fixEquipment). */
-export const RETIRED_EQUIPMENT: readonly EquipmentId[] = ['generalHelm', 'jarlMace', 'leatherVest', 'paddedCoat', 'swiftBoots', 'gripGloves', 'luckyCharm', 'barbedHead', 'shieldStrap', 'spearGuard', 'throwPouch', 'spareQuiver', 'chainShirt', 'warBoots', 'duelistWraps', 'bloodOath', 'temperedBlade', 'steelPoint', 'crankHandle', 'reinforcedBuckler', 'barding', 'plateCoat', 'windCloak', 'guardianMedal', 'executionerEdge', 'duelistSabre', 'armorPiercer', 'longString', 'shortBow', 'spurs', 'dragonScale', 'masterBow', 'fortShield', 'steelBarding', 'kingslayer', 'phantomBoots'];
+export const RETIRED_EQUIPMENT: readonly EquipmentId[] = ['cloak', 'crownHelm', 'roqueHook', 'generalHelm', 'jarlMace', 'leatherVest', 'paddedCoat', 'swiftBoots', 'gripGloves', 'luckyCharm', 'barbedHead', 'shieldStrap', 'spearGuard', 'throwPouch', 'spareQuiver', 'chainShirt', 'warBoots', 'duelistWraps', 'bloodOath', 'temperedBlade', 'steelPoint', 'crankHandle', 'reinforcedBuckler', 'barding', 'plateCoat', 'windCloak', 'guardianMedal', 'executionerEdge', 'duelistSabre', 'armorPiercer', 'longString', 'shortBow', 'spurs', 'dragonScale', 'masterBow', 'fortShield', 'steelBarding', 'kingslayer', 'phantomBoots'];
 export const EQUIPMENT_ON_SALE = EQUIPMENT_LIST.filter((id) => (!ART || ART.includes(id)) && !RETIRED_EQUIPMENT.includes(id) && !(EQUIPMENT[id] as EquipmentDef).boss);
-/** 부대장 장비 that were relics: the relic id each came from is its own id. */
-export const HERO_GEAR = ['cloak', 'crownHelm', 'roqueHook'] as const satisfies readonly EquipmentId[];
-/** 장비 칸: only a seasoned soldier wears a piece (3티어 or up, or 숙련 ★), and every hero. */
+/** 장비 칸: only a seasoned soldier wears a piece (3티어 or up, or 숙련 ★); heroes wear none (0.326.0). */
 export const GEAR_TIER = 3;
 /** Half back for a piece sold at a village. */
 export const sellPrice = (id: EquipmentId) => Math.floor(EQUIPMENT[id].price / 2);

@@ -222,7 +222,7 @@ test('a road meeting that offers men asks more in each later chapter', () => {
 });
 
 
-test('rare local fifth noble is hireable after three hires; a foreign house of the same 장 takes the ruling house row, saved, now and then', () => {
+test('rare local fifth noble is hireable like any other; a foreign house of the same 장 takes the ruling house row, saved, now and then', () => {
   let foreign = 0, five = 0;
   for (let seed = 1; seed <= 1500; seed++) {
     const a = newArmy(1, [], seed);
@@ -231,8 +231,7 @@ test('rare local fifth noble is hireable after three hires; a foreign house of t
     const count = board[3].filter(Boolean).length;
     if (count === 5) {
       five++;
-      assert.equal(hireSlot(a,v,3,4),false);
-      for (const i of [0,1,2,3,4]) assert.ok(hireSlot(a,v,3,i));
+      for (const i of [4,0,1,2,3]) assert.ok(hireSlot(a,v,3,i));
       assert.equal(a.soldiers.length,5);
     }
     assert.equal(board.length, 4); // never a fifth row: a foreign house takes the ruling house's row
@@ -353,7 +352,7 @@ test('1장 귀한 손님: 망자는 회색 탑, 도적단은 참나무 언덕, �
   }
 });
 
-test('전문 병종: every people has its own trades, and its villages always show one among the cells anyone may hire', () => {
+test('전문 병종: every people has its own trades, and its villages always show one', () => {
   const trades = (o: keyof typeof ORIGINS) => (PROMOTIONS[ORIGINS[o].recruit] ?? []).filter(isSpecialist).sort();
   assert.deepEqual(trades('coast'), ['crossbow', 'spearman']);
   assert.deepEqual(trades('mountain'), ['axeman', 'shieldbearer']);
@@ -363,7 +362,7 @@ test('전문 병종: every people has its own trades, and its villages always sh
     const army = newArmy(1, [], seed);
     for (let ch = 1; ch <= 3; ch++) {
       for (const v of army.route.rows.flat().filter((p) => p.type === 'village')) {
-        const row = hireBoard(army, v)[hirePeoples(army, v).indexOf(v.origin!)].slice(0, HIRE.open);
+        const row = hireBoard(army, v)[hirePeoples(army, v).indexOf(v.origin!)];
         assert.ok(row.some((s) => s && isSpecialist(s.kind)), `${v.origin} ${seed}/${ch}`);
         const tiers = row.filter(Boolean).map((s) => UNITS[s!.kind].tier ?? 1);
         assert.deepEqual(tiers, [...tiers].sort((a, b) => a - b), 'lowest tier first still');

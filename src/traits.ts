@@ -9,8 +9,6 @@ export interface Born { traits: TraitId[]; hidden?: TraitId }
 export interface Traited { legendWins?: number; traits?: TraitId[]; hidden?: TraitId; scars?: TraitId[]; hurt?: boolean; wound?: WoundId }
 
 const ALL = Object.keys(TRAITS) as TraitId[];
-const GOOD = ALL.filter((t) => TRAITS[t].good && !TRAITS[t].mixed && !TRAITS[t].rare && !TRAITS[t].scar);
-const BAD = ALL.filter((t) => !TRAITS[t].good && !TRAITS[t].scar);
 const MIXED = ALL.filter((t) => TRAITS[t].mixed);
 const RARE = ALL.filter((t) => TRAITS[t].rare);
 const clash = (a: TraitId, b: TraitId) => a === b || !!TRAITS[a].not?.includes(b) || !!TRAITS[b].not?.includes(a);
@@ -20,15 +18,13 @@ export function bornTraits(key: number): Born {
   const r = rng(Math.abs(Math.floor(key)) % 2147483646 + 1);
   for (let i = 0; i < 3; i++) r(); // the first draws of a fresh stream are close for close keys
   const from = (list: TraitId[], not?: TraitId) => { const ok = list.filter((t) => !not || !clash(t, not)); return ok[Math.floor(r() * ok.length)]; };
-  const roll = r(), kind = r(), pick = r(); // always the same draws, so one chance does not move the next
-  const first = roll < TRAIT.none ? undefined
-    : kind < TRAIT.rare ? from(RARE) : kind < TRAIT.rare + TRAIT.mixed ? from(MIXED) : pick < TRAIT.goodShare ? from(GOOD) : from(BAD);
+  const roll = r(), kind = r(); // always the same draws, so one chance does not move the next
+  const first = roll < TRAIT.none ? undefined : from(kind < TRAIT.rare ? RARE : MIXED);
   const born: Born = { traits: first ? [first] : [] };
-  if (r() < TRAIT.second) { const w = r(); born.hidden = from(w < TRAIT.secondGood ? GOOD : w < TRAIT.secondGood + TRAIT.secondMixed ? MIXED : BAD, first); }
+  if (r() < TRAIT.second) born.hidden = from(MIXED, first);
   // very seldom a third: a second 기질 in plain sight (drawn after all the rest, so no other soldier changes)
   if (first && born.hidden && r() < TRAIT.third) {
-    const w = r(), list = w < TRAIT.secondGood ? GOOD : w < TRAIT.secondGood + TRAIT.secondMixed ? MIXED : BAD;
-    const ok = list.filter((t) => !clash(t, first) && !clash(t, born.hidden!));
+    const ok = MIXED.filter((t) => !clash(t, first) && !clash(t, born.hidden!));
     if (ok.length) born.traits.push(ok[Math.floor(r() * ok.length)]);
   }
   return born;
@@ -72,11 +68,9 @@ export function soldierMods(seed: number, s: Traited & { id: number }, known = f
 /** Which wound a fall leaves, from its own stream. */
 export function rollWound(seed: number, id: number, island: number, n = 0): WoundId {
   const r = rng((seed * 52711 + id * 3301 + island * 977 + n * 131) % 2147483646 + 1); r(); r();
-  // the part first (팔 · 다리 · 머리 · 몸통 alike), then for a limb its side, half and half
-  const part = Math.floor(r() * 4), left = r() < 0.5;
-  return part === 0 ? (left ? 'armL' : 'armR') : part === 1 ? (left ? 'legL' : 'legR') : part === 2 ? 'head' : 'body';
+  return (['arm', 'leg', 'head', 'body'] as const)[Math.floor(r() * 4)];
 }
-/** A wound heals: maybe a scar of its kind (not one already carried: each part and side scars once; no cap on how many). */
+/** A wound heals: maybe a scar of its kind (not one already carried: each part scars once; no cap on how many). */
 export function rollScar(seed: number, s: Traited & { id: number }, island: number): TraitId | null {
   const scar = WOUNDS[s.wound ?? 'body'].scar;
   if ((s.scars ?? []).includes(scar)) return null;

@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {newArmy,type Army} from './army.ts';
 import {COMMON_HEROES} from './heroes.ts';
 import {makeChapter4Clash,startClashBattle,stepClashBattle,clashFor,legionPeople,legionKindsOf} from './chapter4Clash.ts';
-import {UNITS} from './data.ts';
+import {UNITS,ORIGINS,type Origin} from './data.ts';
 import {extendChapter4,makeRoute,routePeoples} from './route.ts';
 import {tileAt} from './battle.ts';
 import {walk,type Tile} from './island.ts';
@@ -87,14 +87,12 @@ test('with both towers taken a ram gets to the gate and breaks it, and the way i
   assert.equal(b.clash!.breached,true);
   assert.ok(c.map.wallGate.every(t=>!t.wall));
 });
-test('the coalition is of the people the army stands best with; level at the top, any of those',()=>{
-  const a=army(); a.rep={mountain:4,forest:2};
-  assert.equal(legionPeople(a,()=>0.99),'mountain');
-  a.rep={coast:3,forest:3};
-  assert.equal(legionPeople(a,()=>0),'coast'); assert.equal(legionPeople(a,()=>0.99),'forest');
-  a.rep={}; assert.ok(routePeoples(a.route).includes(legionPeople(a,()=>0.5))); // all level: one of the route's own peoples
+test('the coalition is of the people with most men in the army; level, one of the road\'s own',()=>{
+  const of=(o:Record<string,number>)=>{const a=army();a.soldiers=Object.entries(o).flatMap(([k,n])=>Array.from({length:n},(_,i)=>({id:900+i,kind:ORIGINS[k as Origin].recruit,xp:0})));return a;};
+  assert.equal(legionPeople(of({mountain:4,forest:2}),()=>0.99),'mountain');
+  const e=of({}); assert.ok(routePeoples(e.route).includes(legionPeople(e,()=>0.5)));
   for(const o of ['coast','mountain','forest'] as const) assert.ok(legionKindsOf(o).every(k=>UNITS[k].origin===o&&!UNITS[k].mounted));
-  const c=startClashBattle(Object.assign(army(),{rep:{forest:5}})),b=c.battle;
+  const c=startClashBattle(of({forest:5})),b=c.battle;
   for(let i=0;i<10*20;i++)stepClashBattle(c,.05);
   assert.ok(b.units.filter(u=>u.legion).every(u=>UNITS[u.kind].origin==='forest'));
 });

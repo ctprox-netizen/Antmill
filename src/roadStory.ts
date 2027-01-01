@@ -1,7 +1,7 @@
 // 이야기 이벤트 (슬레이 더 스파이어식): a road meeting in scenes. A choice may be locked to what the army holds (a hero's
 // weapon, men of a people, a kind of soldier, gold, the hurt), may be a gamble with its odds shown, may mark a soldier with a
 // 기질 for good or ill, may lead into a fight with a prize, and may set something going that pays out a few steps later.
-import { drillPick, nursePick, recoverUnit, soldierLabel, mercCompany, addRecruit, campHeal, campHealPct, eventHirePrice, gainRep, hasRoom, heal, injure, meetGold, restAtMeeting, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
+import { drillPick, nursePick, recoverUnit, soldierLabel, mercCompany, addRecruit, campHeal, campHealPct, eventHirePrice, hasRoom, heal, injure, meetGold, restAtMeeting, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
 import { MEETING, MERCS, CAMP, NOBLE_COMPANY, ORIGINS, PROMOTIONS, RELICS, RELIC_DROP, TRAITS, UNITS, WOUNDS, houseOf, promoteXp, rewardMul, type EventId, type RelicId, type TraitId, type UnitKind } from './data.ts';
 import { realmOf, routePeoples, type Place } from './route.ts';
 import type { Field } from './data.ts';
@@ -106,9 +106,9 @@ export const STORIES: Partial<Record<EventId | 'camp', Story>> = {
   chapel: { start: 'nave', scenes: {
     nave: { line: '무너진 예배당', text: '헌금함이 남은 폐허. 제단 밑 갈라진 틈으로 찬 바람이 올라온다.', choices: [
       { ic: 'pray', title: '기도한다', chips: () => [{ t: '장수 출전 기록 +2', c: 'g' }], win: end((a) => { merit(a, 2); return '촛불 앞에 무릎을 꿇자 마음이 가라앉는다.'; }) },
-      { ic: 'loot', title: '헌금함을 턴다', chips: (a) => [{ t: `금 +${goldOf(a, 70)}`, c: 'g' }, { t: '35%: 병사 1명 「불운」', c: 'r' }],
+      { ic: 'loot', title: '헌금함을 턴다', chips: (a) => [{ t: `금 +${goldOf(a, 70)}`, c: 'g' }, { t: '35%: 병사 1명 부상', c: 'r' }],
         odds: () => 0.65, win: end((a) => { gainGold(a, 70); return '헌금함의 은화를 쓸어 담았다. 아무 일도 없었다.'; }),
-        lose: end((a) => { gainGold(a, 70); mark(anyone(a), 'unlucky'); return '은화를 챙기는 순간 종이 저절로 울렸다. 누군가 벌을 받았다.'; }) },
+        lose: end((a) => { gainGold(a, 70); hurt(a); return '은화를 챙기는 순간 종이 저절로 울렸다. 누군가 벌을 받았다.'; }) },
       { ic: 'take', title: '제단 밑을 살핀다', chips: () => [{ t: '다음 장면', c: 'n' }], win: { fx: () => '제단을 밀어내자 돌계단이 어둠 속으로 이어진다.', next: 'crypt' } },
       { ic: 'pray', title: '다친 병사를 눕혀 쉬게 한다', need: { label: '부상자', ok: (a) => [...a.soldiers, ...a.heroes].some((s) => s.hurt) },
         chips: () => [{ t: '부상자 모두 회복', c: 'g' }], win: end((a) => { healAll(a); return '고요한 예배당에서 하룻밤을 쉬었다.'; }) },
@@ -294,15 +294,15 @@ const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
   nobleCompany: { start: 'camp', scenes: {
     camp: { line: '섬길 주군을 잃은 종사들', text: '함께 싸워 온 정예병들이 새 주군을 찾는다. 대장이 우리 실력부터 보자고 한다.', choices: [
       { ic: 'recruit', title: `전원 영입 (${NOBLE_COMPANY.bulk}명)`, gold: NOBLE_COMPANY.bulkCost, chips: () => [{ t: `금 -${NOBLE_COMPANY.bulkCost}`, c: 'r' }, { t: `귀족병 ${NOBLE_COMPANY.bulk}명`, c: 'g' }],
-        win: end((a) => { pay(a, NOBLE_COMPANY.bulkCost); const h = houseOf(realmOf(a.route)); hire(a, ORIGINS[h].recruit, NOBLE_COMPANY.bulk); gainRep(a, h, NOBLE_COMPANY.bulk); return '종사들이 무릎을 꿇고 새 주군께 검을 바쳤다.'; }) },
+        win: end((a) => { pay(a, NOBLE_COMPANY.bulkCost); const h = houseOf(realmOf(a.route)); hire(a, ORIGINS[h].recruit, NOBLE_COMPANY.bulk); return '종사들이 무릎을 꿇고 새 주군께 검을 바쳤다.'; }) },
       { ic: 'recruit', title: `일부 영입 (${NOBLE_COMPANY.partial}명)`, gold: NOBLE_COMPANY.partialCost, chips: () => [{ t: `금 -${NOBLE_COMPANY.partialCost}`, c: 'r' }, { t: `귀족병 ${NOBLE_COMPANY.partial}명`, c: 'g' }],
-        win: end((a) => { pay(a, NOBLE_COMPANY.partialCost); const h = houseOf(realmOf(a.route)); hire(a, ORIGINS[h].recruit, NOBLE_COMPANY.partial); gainRep(a, h, NOBLE_COMPANY.partial); return '가장 젊은 둘이 앞으로 나섰다.'; }) },
+        win: end((a) => { pay(a, NOBLE_COMPANY.partialCost); const h = houseOf(realmOf(a.route)); hire(a, ORIGINS[h].recruit, NOBLE_COMPANY.partial); return '가장 젊은 둘이 앞으로 나섰다.'; }) },
       { ic: 'escort', title: '대장과 대련한다', chips: () => [{ t: '55%: 귀족병 1명 무료', c: 'g' }, { t: '45%: 고참 부상', c: 'r' }], odds: () => 0.55,
-        win: end((a) => { const h = houseOf(realmOf(a.route)); hire(a, ORIGINS[h].recruit); gainRep(a, h, 1); return '우리 고참이 대장의 검을 떨어뜨렸다. 하나가 웃으며 따라나섰다.'; }),
+        win: end((a) => { const h = houseOf(realmOf(a.route)); hire(a, ORIGINS[h].recruit); return '우리 고참이 대장의 검을 떨어뜨렸다. 하나가 웃으며 따라나섰다.'; }),
         lose: end((a) => { hurt(a); return '대장의 칼등이 고참의 어깨를 내리쳤다. 종사들은 고개를 젓고 떠났다.'; }) },
       { ic: 'pray', title: '장수들이 함께 맹세를 받는다', need: { label: '장수 2명 이상', ok: (a) => a.heroes.length >= 2 }, gold: Math.round(NOBLE_COMPANY.bulkCost * 0.6),
         chips: () => [{ t: `금 -${Math.round(NOBLE_COMPANY.bulkCost * 0.6)}`, c: 'r' }, { t: `귀족병 ${NOBLE_COMPANY.bulk}명`, c: 'g' }],
-        win: end((a) => { pay(a, Math.round(NOBLE_COMPANY.bulkCost * 0.6)); const h = houseOf(realmOf(a.route)); hire(a, ORIGINS[h].recruit, NOBLE_COMPANY.bulk); gainRep(a, h, NOBLE_COMPANY.bulk); return '장수들의 이름을 들은 종사들이 값을 깎아 주었다.'; }) },
+        win: end((a) => { pay(a, Math.round(NOBLE_COMPANY.bulkCost * 0.6)); const h = houseOf(realmOf(a.route)); hire(a, ORIGINS[h].recruit, NOBLE_COMPANY.bulk); return '장수들의 이름을 들은 종사들이 값을 깎아 주었다.'; }) },
     ] },
   } },
   armory: { start: 'pile', scenes: {
@@ -358,9 +358,9 @@ const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
       { ic: 'relic', title: '명검을 주문한다', gold: 60, chips: () => [{ t: '금 -60', c: 'r' }, { t: '다음 장면', c: 'n' }], win: { fx: (a) => { pay(a, 60); return '대장장이가 풀무질을 시작한다. 담금질 방식을 정하라고 한다.'; }, next: 'quench' } },
     ] },
     quench: { line: '담금질', text: '한 번에 식히면 단단하지만 갈라질 수 있다. 천천히 식히면 무난하다.', choices: [
-      { ic: 'loot', title: '단번에 식힌다', chips: () => [{ t: '50%: 고참 「무모함」', c: 'g' }, { t: '50%: 고참 「불운」', c: 'r' }], odds: () => 0.5,
-        win: end((a) => { mark(veteran(a), 'reckless'); return '쨍 하는 소리와 함께 푸른 날이 섰다.'; }), lose: end((a) => { mark(veteran(a), 'unlucky'); return '칼이 갈라졌다. 손에 맞지 않는 칼을 억지로 쥐었다.'; }) },
-      { ic: 'pray', title: '천천히 식힌다', chips: () => [{ t: '고참 「질긴 목숨」', c: 'g' }], win: end((a) => { mark(veteran(a), 'hardy'); return '묵직하고 튼튼한 칼이 나왔다.'; }) },
+      { ic: 'loot', title: '단번에 식힌다', chips: () => [{ t: '50%: 고참 「무모함」', c: 'g' }, { t: '50%: 병사 1명 부상', c: 'r' }], odds: () => 0.5,
+        win: end((a) => { mark(veteran(a), 'reckless'); return '쨍 하는 소리와 함께 푸른 날이 섰다.'; }), lose: end((a) => { hurt(a); return '칼이 갈라졌다. 손에 맞지 않는 칼을 억지로 쥐었다.'; }) },
+      { ic: 'pray', title: '천천히 식힌다', chips: () => [{ t: '고참 「신중함」', c: 'g' }], win: end((a) => { mark(veteran(a), 'careful'); return '묵직하고 튼튼한 칼이 나왔다.'; }) },
     ] },
   } },
   lionManor: { start: 'hall', scenes: {
@@ -465,7 +465,7 @@ const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
   whalers: { start: 'shore', scenes: {
     shore: { line: '작살 든 사내들이 일을 찾는다', text: '바다에 익은 손이다. 먼바다에 고래가 떴다며 함께 나가자고도 한다.', choices: [
       { ic: 'recruit', title: '한 명을 고용한다', gold: hirePrice('whalers'), chips: (a) => [{ t: `금 -${eventHirePrice(a, 'whalers')}`, c: 'r' }, { t: '병사 1명 · 바로 승급 가능', c: 'g' }],
-        win: end((a) => { pay(a, eventHirePrice(a, 'whalers')); const from = routePeoples(a.route).includes('coast') ? 'coast' : routePeoples(a.route)[0]; const k = ORIGINS[from].recruit; hire(a, k); const s = a.soldiers.at(-1); if (s && s.kind === k) s.xp = Math.max(s.xp, promoteXp(k)); gainRep(a, from, 1); return '작살잡이가 배에서 내려 우리 줄에 섰다.'; }) },
+        win: end((a) => { pay(a, eventHirePrice(a, 'whalers')); const from = routePeoples(a.route).includes('coast') ? 'coast' : routePeoples(a.route)[0]; const k = ORIGINS[from].recruit; hire(a, k); const s = a.soldiers.at(-1); if (s && s.kind === k) s.xp = Math.max(s.xp, promoteXp(k)); return '작살잡이가 배에서 내려 우리 줄에 섰다.'; }) },
       { ic: 'sell', title: '고래기름을 사서 판다', chips: (a) => [{ t: `금 +${goldOf(a, 55)}`, c: 'g' }], win: end((a) => { gainGold(a, 55); return '기름통을 다음 마을에 넘겼다.'; }) },
       { ic: 'loot', title: '함께 고래를 잡으러 나간다', chips: (a) => [{ t: `55%: 금 +${goldOf(a, 120)}`, c: 'g' }, { t: '45%: 병사 부상 · 금 소량', c: 'r' }], odds: () => 0.55,
         win: end((a) => { gainGold(a, 120); xpAll(a, 10); return '작살이 꽂히고 고래가 지쳐 떠올랐다. 마을이 잔치를 벌였다.'; }), lose: end((a) => { hurt(a); gainGold(a, 25); return '꼬리에 배가 뒤집혔다. 건진 것은 기름 몇 통뿐.'; }) },
@@ -474,8 +474,8 @@ const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
   abbey: { start: 'door', scenes: {
     door: { line: '문이 부서지고 다친 이들이 누웠다', text: '수도사 하나가 홀로 돌본다. 제단의 성물은 아직 남아 있다.', choices: [
       { ic: 'pray', title: '다친 이들을 돌본다', chips: () => [{ t: '부상자 모두 회복', c: 'g' }, { t: '장수 출전 기록 +1', c: 'g' }], win: end((a) => { healAll(a); merit(a, 1); return '수도사와 함께 밤새 붕대를 갈았다.'; }) },
-      { ic: 'loot', title: '성물을 챙긴다', chips: () => [{ t: '유물 1개', c: 'b' }, { t: '50%: 병사 「불운」', c: 'r' }], odds: () => 0.5,
-        win: end((a, p) => { relic(a, p); return '수도사는 말없이 등을 돌렸다.'; }), lose: end((a, p) => { relic(a, p); mark(anyone(a), 'unlucky'); return '성물을 집는 순간 수도사가 저주를 읊조렸다.'; }) },
+      { ic: 'loot', title: '성물을 챙긴다', chips: () => [{ t: '유물 1개', c: 'b' }, { t: '50%: 병사 1명 부상', c: 'r' }], odds: () => 0.5,
+        win: end((a, p) => { relic(a, p); return '수도사는 말없이 등을 돌렸다.'; }), lose: end((a, p) => { relic(a, p); hurt(a); return '성물을 집는 순간 수도사가 저주를 읊조렸다.'; }) },
       { ic: 'take', title: '약탈자의 행방을 묻는다', chips: () => [{ t: '다음 장면', c: 'n' }], win: { fx: () => '수도사가 북쪽 해안의 불빛을 가리킨다. 그들이 아직 거기 있다.', next: 'trail' } },
     ] },
     trail: { line: '약탈자의 불빛', text: '빼앗긴 성물과 은그릇이 그들 손에 있다.', choices: [
@@ -555,7 +555,6 @@ export function storyPending(a: Army): Pending[] {
 // 새 이벤트 25종 (events-2102에서 옮겨 와 이야기로 다시 씀). 그림 public/assets/ui/ev-<id>.webp 가 들어오면 길에 나온다.
 // ======================================================================================================================
 const gear = (a: Army) => { const id = drawEquipment(a.rand, equipmentTierForRow(Math.max(0, a.route.row))); const inv = a.equipmentInventory ??= {}; inv[id] = (inv[id] ?? 0) + 1; put({ k: 'none', what: `장비: ${EQUIPMENT[id].name} (보관함)` }); };
-const repAll = (a: Army, n: number) => { for (const o of routePeoples(a.route)) gainRep(a, o, n); put({ k: 'none', what: `모든 부족 우호도 ${n > 0 ? '+' : ''}${n}` }); };
 const climbKind = (a: Army, k: UnitKind, steps: number) => { for (let i = 0; i < steps; i++) { const up = PROMOTIONS[k]; if (!up?.length) break; k = up[Math.floor(a.rand() * up.length)]; } return k; };
 const hireUp = (a: Army, steps: number) => { if (!hasRoom(a)) return put({ k: 'none', what: '정원이 차서 합류하지 못함' }); const k = climbKind(a, peopleKind(a), steps); addRecruit(a, k); put({ k: 'recruit', kind: k }); };
 const healOne = (a: Army) => { const s = [...a.soldiers, ...a.heroes].find((x) => x.hurt); if (!s) return put({ k: 'none', what: '다친 이 없음' }); s.hurt = false; put({ k: 'heal', n: 1 }); };
@@ -572,7 +571,7 @@ Object.assign(STORY_WINS, {
   lantern: { chips: (a: Army) => [{ t: '유물 1개', c: 'b' }, { t: `금 +${goldOf(a, 40)}`, c: 'g' }], give: (a: Army, p: Place) => { relic(a, p); gainGold(a, 40); } },
   taxGuard: { chips: (a: Army) => [{ t: `금 +${goldOf(a, 90)}`, c: 'g' }, { t: '장비 1개', c: 'b' }], give: (a: Army) => { gainGold(a, 90); gear(a); } },
   tomb: { chips: (a: Army) => [{ t: '유물 1개', c: 'b' }, { t: `금 +${goldOf(a, 100)}`, c: 'g' }], give: (a: Army, p: Place) => { relic(a, p); gainGold(a, 100); } },
-  slavers: { chips: () => [{ t: '병사 3명 합류', c: 'g' }, { t: '사막 우호도 +3', c: 'g' }], give: (a: Army) => { recruit(a, 3); if (routePeoples(a.route).includes('nomad')) { gainRep(a, 'nomad', 3); put({ k: 'none', what: '사막 우호도 +3' }); } } },
+  slavers: { chips: () => [{ t: '병사 3명 합류', c: 'g' }], give: (a: Army) => { recruit(a, 3); } },
   oldField: { chips: (a: Army) => [{ t: '유물 1개', c: 'b' }, xpChip(15)], give: (a: Army, p: Place) => { relic(a, p); xpAll(a, 15); } },
 });
 Object.assign(ECHOES, {
@@ -613,7 +612,7 @@ const NEW_STORIES: Partial<Record<EventId, Story>> = {
     tent: { line: '약초 냄새 나는 천막에 의원이 있다', text: '돈을 내면 모두 돌봐 주겠단다. 일손이 모자라 보인다.', choices: [
       { ic: 'pray', title: '모두 치료받는다', gold: 40, chips: () => [{ t: '금 -40', c: 'r' }, { t: '부상자 모두 회복', c: 'g' }], win: end((a) => { pay(a, 40); healAll(a); return '의원이 밤새 붕대를 감았다.'; }) },
       { ic: 'take', title: '약초만 얻는다', chips: () => [{ t: '부상자 1명 회복', c: 'g' }], win: end((a) => { healOne(a); return '쓴 약초 한 줌으로 한 명을 돌봤다.'; }) },
-      { ic: 'food', title: '일손을 거든다', chips: () => [{ t: '부상자 1명 회복', c: 'g' }, { t: '병사 1명 「빠른 회복」', c: 'g' }], win: end((a) => { healOne(a); mark(anyone(a), 'mender'); return '의원 곁에서 일한 병사 하나가 상처 돌보는 법을 익혔다.'; }) },
+      { ic: 'food', title: '일손을 거든다', chips: () => [{ t: '부상자 2명 회복', c: 'g' }], win: end((a) => { healOne(a); healOne(a); return '병사들이 거든 덕에 둘이나 자리에서 일어났다.'; }) },
     ] },
   } },
   duel: { start: 'field', scenes: {
@@ -651,8 +650,8 @@ const NEW_STORIES: Partial<Record<EventId, Story>> = {
     rock: { line: '차갑고 맑은 물이 솟는다', text: '병사들이 앞다퉈 물통을 채운다. 샘 바닥에 동전이 반짝인다.', choices: [
       { ic: 'pray', title: '쉬어 간다', chips: () => [{ t: '부상자 모두 회복', c: 'g' }], win: end((a) => { healAll(a); return '찬물에 상처를 씻고 푹 쉬었다.'; }) },
       { ic: 'sell', title: '물을 길어 판다', chips: (a) => [{ t: `금 +${goldOf(a, 25)}`, c: 'g' }], win: end((a) => { gainGold(a, 25); return '물통을 채워 다음 마을에 팔았다.'; }) },
-      { ic: 'loot', title: '샘 바닥의 동전을 줍는다', chips: (a) => [{ t: `금 +${goldOf(a, 45)}`, c: 'g' }, { t: '50%: 병사 「불운」', c: 'r' }], odds: () => 0.5,
-        win: end((a) => { gainGold(a, 45); return '소원을 빌던 동전이 한 주먹이었다.'; }), lose: end((a) => { gainGold(a, 45); mark(anyone(a), 'unlucky'); return '동전을 주운 병사의 얼굴이 어두워졌다. 남의 소원을 훔친 셈이다.'; }) },
+      { ic: 'loot', title: '샘 바닥의 동전을 줍는다', chips: (a) => [{ t: `금 +${goldOf(a, 45)}`, c: 'g' }, { t: '50%: 병사 1명 부상', c: 'r' }], odds: () => 0.5,
+        win: end((a) => { gainGold(a, 45); return '소원을 빌던 동전이 한 주먹이었다.'; }), lose: end((a) => { gainGold(a, 45); hurt(a); return '동전을 주운 병사의 얼굴이 어두워졌다. 남의 소원을 훔친 셈이다.'; }) },
     ] },
   } },
   hunt: { start: 'woods', scenes: {
@@ -676,7 +675,7 @@ const NEW_STORIES: Partial<Record<EventId, Story>> = {
     cart: { line: '수레에 모루를 싣고 다니는 장인', text: '쓸 만한 물건을 몇 개 만들어 두었다. 쇠만 있으면 더 만들 수 있다고 한다.', choices: [
       { ic: 'relic', title: '장비를 산다', gold: 40, chips: () => [{ t: '금 -40', c: 'r' }, { t: '장비 1개', c: 'b' }], win: end((a) => { pay(a, 40); gear(a); return '대장장이가 물건을 기름천에 싸 주었다.'; }) },
       { ic: 'sell', title: '고철을 판다', chips: (a) => [{ t: `금 +${goldOf(a, 30)}`, c: 'g' }], win: end((a) => { gainGold(a, 30); return '부서진 무기를 모루 옆에 내려놓았다.'; }) },
-      { ic: 'take', title: '장비 손질을 맡긴다', chips: () => [{ t: '고참 「질긴 목숨」', c: 'g' }], win: end((a) => { mark(veteran(a), 'hardy'); return '고참의 갑옷 이음매가 새로 조여졌다.'; }) },
+      { ic: 'take', title: '장비 손질을 맡긴다', chips: () => [{ t: '고참 「신중함」', c: 'g' }], win: end((a) => { mark(veteran(a), 'careful'); return '고참의 갑옷 이음매가 새로 조여졌다.'; }) },
     ] },
   } },
   oldField: { start: 'grass', scenes: {
@@ -709,9 +708,9 @@ const NEW_STORIES: Partial<Record<EventId, Story>> = {
   } },
   plague: { start: 'gate', scenes: {
     gate: { line: '문마다 흰 천이 걸려 있다', text: '약을 나눠 주면 소문이 퍼질 것이다. 하지만 병이 옮을 수도 있다.', choices: [
-      { ic: 'pray', title: '약을 나눠 준다', gold: 30, chips: () => [{ t: '금 -30', c: 'r' }, { t: '모든 부족 우호도 +2', c: 'g' }], win: end((a) => { pay(a, 30); repAll(a, 2); return '약을 받은 이들이 우리 깃발을 기억하겠다고 했다.'; }) },
-      { ic: 'food', title: '직접 들어가 돌본다', chips: () => [{ t: '뒷날 장정 1명', c: 'n' }, { t: '50%: 병사 「더딘 회복」', c: 'r' }], odds: () => 0.5,
-        win: end((a) => { flag(a, 'plagueThanks'); later(); return '병사들이 마스크를 쓰고 집집마다 돌았다.'; }), lose: end((a) => { flag(a, 'plagueThanks'); later(); mark(anyone(a), 'slowHealer'); return '마을은 살았지만 병사 하나가 기침을 달고 나왔다.'; }) },
+      { ic: 'pray', title: '약을 나눠 준다', gold: 30, chips: () => [{ t: '금 -30', c: 'r' }, { t: '병사 1명 합류', c: 'g' }], win: end((a) => { pay(a, 30); recruit(a, 1); return '병이 나은 젊은이 하나가 따라나섰다.'; }) },
+      { ic: 'food', title: '직접 들어가 돌본다', chips: () => [{ t: '뒷날 장정 1명', c: 'n' }, { t: '50%: 병사 1명 부상', c: 'r' }], odds: () => 0.5,
+        win: end((a) => { flag(a, 'plagueThanks'); later(); return '병사들이 마스크를 쓰고 집집마다 돌았다.'; }), lose: end((a) => { flag(a, 'plagueThanks'); later(); hurt(a); return '마을은 살았지만 병사 하나가 기침을 달고 나왔다.'; }) },
       { ic: 'fast', title: '피해 간다', chips: (a) => [{ t: `금 +${goldOf(a, 10)}`, c: 'g' }], win: end((a) => { gainGold(a, 10); return '멀찍이 돌아가다 버려진 동전을 주웠다.'; }) },
     ] },
   } },
@@ -757,10 +756,10 @@ const NEW_STORIES: Partial<Record<EventId, Story>> = {
   runestone: { start: 'stone', scenes: {
     stone: { line: '피로 새긴 룬이 희미하게 빛난다', text: '맹세하면 힘을 주지만 대가를 요구한다고 한다.', choices: [
       { ic: 'pray', title: '피로 맹세한다', chips: () => [{ t: '뒷날 고참 「무모함」', c: 'g' }, { t: '병사 1명 부상', c: 'r' }], win: end((a) => { hurt(a); flag(a, 'runeOath'); later(); return '손바닥을 그어 비석에 피를 바쳤다.'; }) },
-      { ic: 'sell', title: '비석을 깬다', chips: (a) => [{ t: `금 +${goldOf(a, 50)}`, c: 'g' }, { t: '50%: 병사 「불운」', c: 'r' }], odds: () => 0.5,
-        win: end((a) => { gainGold(a, 50); return '비석 속에 은 조각이 박혀 있었다.'; }), lose: end((a) => { gainGold(a, 50); mark(anyone(a), 'unlucky'); return '비석이 쪼개지는 순간 찬바람이 병사 하나를 스쳤다.'; }) },
-      { ic: 'take', title: '북방 병사가 룬을 읽는다', need: { label: '해안 출신 병사 2명 이상', ok: (a) => count(a, ofPeople('coast')) >= 2 }, chips: () => [{ t: '병사 1명 「질긴 목숨」', c: 'g' }, xpChip(10)],
-        win: end((a) => { mark(anyone(a), 'hardy'); xpAll(a, 10); return '룬은 쓰러지지 않는 자의 이름을 새기고 있었다.'; }) },
+      { ic: 'sell', title: '비석을 깬다', chips: (a) => [{ t: `금 +${goldOf(a, 50)}`, c: 'g' }, { t: '50%: 병사 1명 부상', c: 'r' }], odds: () => 0.5,
+        win: end((a) => { gainGold(a, 50); return '비석 속에 은 조각이 박혀 있었다.'; }), lose: end((a) => { gainGold(a, 50); hurt(a); return '비석이 쪼개지는 순간 찬바람이 병사 하나를 스쳤다.'; }) },
+      { ic: 'take', title: '북방 병사가 룬을 읽는다', need: { label: '해안 출신 병사 2명 이상', ok: (a) => count(a, ofPeople('coast')) >= 2 }, chips: () => [{ t: '병사 1명 「신중함」', c: 'g' }, xpChip(10)],
+        win: end((a) => { mark(anyone(a), 'careful'); xpAll(a, 10); return '룬은 쓰러지지 않는 자의 이름을 새기고 있었다.'; }) },
     ] },
   } },
   oasis: { start: 'palms', scenes: {
@@ -782,10 +781,10 @@ const NEW_STORIES: Partial<Record<EventId, Story>> = {
   slavers: { start: 'chain', scenes: {
     chain: { line: '사슬에 묶인 사막 사람들이 끌려간다', text: '노예상은 값을 부른다. 호위는 몇 안 된다.', choices: [
       { ic: 'escort', title: '노예상을 친다', chips: fightChips('slavers'), win: fight('slavers', '부대가 노예상의 호위를 향해 달려든다.') },
-      { ic: 'pouch', title: '몸값을 치르고 풀어 준다', gold: 70, chips: () => [{ t: '금 -70', c: 'r' }, { t: '병사 2명 합류', c: 'g' }, { t: '사막 우호도 +3', c: 'g' }],
-        win: end((a) => { pay(a, 70); recruit(a, 2); if (routePeoples(a.route).includes('nomad')) { gainRep(a, 'nomad', 3); put({ k: 'none', what: '사막 우호도 +3' }); } return '사슬이 풀린 이들이 무릎을 꿇었다.'; }) },
-      { ic: 'sell', title: '거래한다', chips: (a) => [{ t: `금 +${goldOf(a, 80)}`, c: 'g' }, { t: '사막 우호도 -3', c: 'r' }],
-        win: end((a) => { gainGold(a, 80); if (routePeoples(a.route).includes('nomad')) { gainRep(a, 'nomad', -3); put({ k: 'none', what: '사막 우호도 -3' }); } return '노예상과 손을 잡았다. 사막 사람들의 눈길이 차가웠다.'; }) },
+      { ic: 'pouch', title: '몸값을 치르고 풀어 준다', gold: 70, chips: () => [{ t: '금 -70', c: 'r' }, { t: '병사 2명 합류', c: 'g' }],
+        win: end((a) => { pay(a, 70); recruit(a, 2); return '사슬이 풀린 이들이 무릎을 꿇었다.'; }) },
+      { ic: 'sell', title: '거래한다', chips: (a) => [{ t: `금 +${goldOf(a, 80)}`, c: 'g' }],
+        win: end((a) => { gainGold(a, 80); return '노예상과 손을 잡았다. 사막 사람들의 눈길이 차가웠다.'; }) },
     ] },
   } },
   ironMine: { start: 'shaft', scenes: {

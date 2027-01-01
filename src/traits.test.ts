@@ -25,7 +25,7 @@ test('기질: fixed by key, never a clashing pair, about the shares asked for, n
   const some = (N - none) / N;
   assert.ok(Math.abs(none / N - TRAIT.none) < 0.02, `none ${none / N}`);
   assert.ok(Math.abs(rare / N - TRAIT.rare * some) < 0.02, `rare ${rare / N}`);
-  assert.ok(Math.abs(mixed / N - TRAIT.mixed * some) < 0.03, `mixed ${mixed / N}`);
+  assert.ok(Math.abs(mixed / N - (1 - TRAIT.rare) * some) < 0.03, `mixed ${mixed / N}`);
   assert.ok(Math.abs(second / N - TRAIT.second) < 0.03, `second ${second / N}`);
   const born = (Object.keys(TRAITS) as TraitId[]).filter((t) => !TRAITS[t].scar);
   assert.deepEqual(born.filter((t) => !seen.has(t)), [], 'every 기질 turns up');
@@ -33,22 +33,22 @@ test('기질: fixed by key, never a clashing pair, about the shares asked for, n
 });
 
 test('기질 · 흉터 · 부상: the mods add up, a wound brings its own kind', () => {
-  const s = { id: 5, traits: ['reckless'] as TraitId[], hidden: 'giant' as TraitId, scars: ['limpR'] as TraitId[], hurt: true, wound: 'armR' as const };
+  const s = { id: 5, traits: ['reckless'] as TraitId[], hidden: 'giant' as TraitId, scars: ['limp'] as TraitId[], hurt: true, wound: 'arm' as const };
   const m = soldierMods(1, s);
-  assert.equal(Math.round((m.dmg ?? 0) * 100), Math.round((TRAITS.reckless.mods.dmg! + TRAITS.giant.mods.dmg! + WOUNDS.armR.mods.dmg!) * 100));
-  assert.equal(Math.round((m.speed ?? 0) * 100), Math.round((TRAITS.giant.mods.speed! + (TRAITS.limpR.mods.speed ?? 0)) * 100));
+  assert.equal(Math.round((m.dmg ?? 0) * 100), Math.round((TRAITS.reckless.mods.dmg! + TRAITS.giant.mods.dmg! + WOUNDS.arm.mods.dmg!) * 100));
+  assert.equal(Math.round((m.speed ?? 0) * 100), Math.round((TRAITS.giant.mods.speed! + (TRAITS.limp.mods.speed ?? 0)) * 100));
   const known = soldierMods(1, s, true); // the card: the hidden one does not show
-  assert.equal(Math.round((known.speed ?? 0) * 100), Math.round((TRAITS.limpR.mods.speed ?? 0) * 100));
+  assert.equal(Math.round((known.speed ?? 0) * 100), Math.round((TRAITS.limp.mods.speed ?? 0) * 100));
 });
 
 test('흉터: never one already carried, no cap on how many', () => {
-  const s = { id: 3, scars: ['stiffArmR'] as TraitId[], hurt: true, wound: 'armR' as const };
+  const s = { id: 3, scars: ['stiffArm'] as TraitId[], hurt: true, wound: 'arm' as const };
   for (let i = 0; i < 50; i++) assert.equal(rollScar(i, s, i), null);
   let many = 0; // no cap: a soldier with scars on both legs and the head can still scar its body
-  for (let i = 0; i < 50; i++) if (rollScar(i, { id: 3, scars: ['limpL', 'limpR', 'grim'] as TraitId[], hurt: true, wound: 'body' }, i)) many++;
+  for (let i = 0; i < 50; i++) if (rollScar(i, { id: 3, scars: ['limp', 'grim'] as TraitId[], hurt: true, wound: 'body' }, i)) many++;
   assert.ok(many > 0);
   let n = 0;
-  for (let i = 0; i < 400; i++) if (rollScar(i, { id: i, hurt: true, wound: 'legL' }, 1)) n++;
+  for (let i = 0; i < 400; i++) if (rollScar(i, { id: i, hurt: true, wound: 'leg' }, 1)) n++;
   assert.ok(Math.abs(n / 400 - TRAIT.scarChance) < 0.08, `scars ${n / 400}`);
 });
 
@@ -56,10 +56,10 @@ test('기질 on the field: a soldier fights with its traits and wound, not the p
   const army = newArmy(HERO_DEFS[0].id, ['conscript', 'conscript'], 11);
   const [a, b] = army.soldiers;
   a.traits = []; delete a.hidden; a.scars = [];
-  b.traits = ['champion']; delete b.hidden; b.scars = []; b.hurt = true; b.wound = 'legL';
+  b.traits = ['champion']; delete b.hidden; b.scars = []; b.hurt = true; b.wound = 'leg';
   const bt = startBattle(makeIsland(3), army, 3);
   const ua = bt.units.find((u) => u.armyId === a.id)!, ub = bt.units.find((u) => u.armyId === b.id)!;
-  assert.ok(Math.abs(ub.maxHp / ua.maxHp - (1 + TRAITS.champion.mods.hp! + WOUNDS.legL.mods.hp!)) < 1e-6);
+  assert.ok(Math.abs(ub.maxHp / ua.maxHp - (1 + TRAITS.champion.mods.hp! + WOUNDS.leg.mods.hp!)) < 1e-6);
   assert.ok(Math.abs(ub.power / ua.power - (1 + TRAITS.champion.mods.dmg!)) < 1e-9, 'a leg wound leaves the arm alone');
   assert.ok((ub.gearSpeed ?? 0) - (ua.gearSpeed ?? 0) < -0.29);
   assert.ok(ub.wounded);
@@ -79,21 +79,20 @@ test('숨은 기질: shown after the first fight; every soldier gets its traits'
   assert.ok(Array.isArray(old.traits));
 });
 
-test('부상: the part alike, a limb side half and half', () => {
+test('부상: 팔·다리·머리·몸통이 고루', () => {
   const n: Record<string, number> = {};
   for (let i = 0; i < 4000; i++) { const w = rollWound(7, i, 3); n[w] = (n[w] ?? 0) + 1; }
-  for (const w of ['head', 'body']) assert.ok(Math.abs(n[w] / 4000 - 0.25) < 0.03, `${w} ${n[w]}`);
-  for (const w of ['armL', 'armR', 'legL', 'legR']) assert.ok(Math.abs(n[w] / 4000 - 0.125) < 0.025, `${w} ${n[w]}`);
+  for (const w of ['arm', 'leg', 'head', 'body']) assert.ok(Math.abs(n[w] / 4000 - 0.25) < 0.03, `${w} ${n[w]}`);
 });
 
-test('기질 축소: 13 born 기질 and 6 scars; an old save\'s is put on the nearest kept, the gold ones dropped', () => {
-  assert.equal(Object.keys(TRAITS).filter((t) => !TRAITS[t as TraitId].scar).length, 13);
-  assert.equal(Object.keys(TRAITS).filter((t) => TRAITS[t as TraitId].scar).length, 6);
-  const s = { traits: ['strong', 'looter', 'reckless'] as unknown as TraitId[], hidden: 'stout' as unknown as TraitId, scars: ['grim'] as TraitId[] };
+test('기질 축소: 9 born 기질 and 4 scars; an old save\'s is put on the nearest kept, the gold ones dropped', () => {
+  assert.equal(Object.keys(TRAITS).filter((t) => !TRAITS[t as TraitId].scar).length, 9);
+  assert.equal(Object.keys(TRAITS).filter((t) => TRAITS[t as TraitId].scar).length, 4);
+  const s = { traits: ['strong', 'looter', 'hardy', 'reckless'] as unknown as TraitId[], hidden: 'stout' as unknown as TraitId, scars: ['grim', 'limpL', 'limpR'] as unknown as TraitId[] };
   fixTraits(s);
   assert.deepEqual(s.traits, ['reckless']);
-  assert.equal(s.hidden, 'hardy');
-  assert.deepEqual(s.scars, ['grim']);
+  assert.equal(s.hidden, undefined);
+  assert.deepEqual(s.scars, ['grim', 'limp']);
   for (let k = 1; k < 400; k++) { const b = bornTraits(k); for (const t of [...b.traits, ...(b.hidden ? [b.hidden] : [])]) assert.ok(TRAITS[t], `${k}: ${t}`); }
 });
 

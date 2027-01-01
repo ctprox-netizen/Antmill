@@ -6,7 +6,7 @@ import { ORIGINS, PEOPLES, PROMOTIONS, UNITS, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 import { Figure } from './figure.ts';
 
-test('each run has three distinct cultures, all represented in villages; strongest reputation survives chapters', () => {
+test('each run has three distinct cultures, all represented in villages; the people with most men in the army stays on the road', () => {
   const seen = new Set<string>(), combinations = new Set<string>();
   for (let seed=1; seed<=120; seed++) {
     const army = newArmy(1, [], seed);
@@ -27,7 +27,7 @@ test('each run has three distinct cultures, all represented in villages; stronge
         for(const k of rollStart(rng(seed),active).kinds) assert.ok(active.includes(UNITS[k].origin!));
       }
       if(chapter<3) {
-        const favored=active[2]; army.rep={[favored]:1000};
+        const favored=active[2]; army.soldiers=[{id:900,kind:ORIGINS[favored].recruit,xp:0}];
         nextChapter(army); assert.equal(routePeoples(army.route)[0],favored);
       }
     }
@@ -92,7 +92,7 @@ test('all five cultures supply chapter 4 villages, siege troops, ram crews and s
   for (const o of PEOPLES) {
     const army = newArmy(1, [ORIGINS[o].recruit], 812);
     army.route = makeRoute(812, 3);
-    army.rep = { [o]: 100 };
+    army.soldiers = [{ id: 900, kind: ORIGINS[o].recruit, xp: 0 }];
     nextChapter(army);
     assert.equal(routePeoples(army.route)[0], o);
     for (const village of army.route.rows.flat().filter(p => p.allyVillage)) {
@@ -132,10 +132,9 @@ test('all five cultures supply chapter 4 villages, siege troops, ram crews and s
   }
 });
 
-test('chapter 4 reputation ties resolve consistently and save/load keeps recruitment and soldier kinds', () => {
+test('chapter 4 ties resolve consistently and save/load keeps recruitment and soldier kinds', () => {
   const army = newArmy(1, ['marshRecruit','nomadRecruit'], 23);
   army.route = makeRoute(23,3,undefined,'wetland');
-  army.rep = { wetland: 100, nomad: 100 };
   nextChapter(army);
   const favored = routePeoples(army.route)[0];
   assert.equal(legionPeople(army,()=>0),favored);
