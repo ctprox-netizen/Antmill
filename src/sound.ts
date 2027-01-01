@@ -49,15 +49,15 @@ export type UiSound = 'click' | 'open' | 'close' | 'ok' | 'cancel' | 'error' | '
 const UI_SOUNDS: UiSound[] = ['click', 'open', 'close', 'ok', 'cancel', 'error', 'tab', 'item'];
 const UI_VOL = 0.8; // the clips are evened to one quiet level; this keeps them under the battle
 /** The battle's recorded sounds and how many takes of each (b-<name><n>.mp3): one take is picked at random each time. */
-const BATTLE: Record<string, number> = { sword: 6, spear: 5, great: 6, bow: 3, xbow: 5, throw: 4, hit: 6, heavy: 6, block: 6, break: 3, fall: 6, gallop: 3, cry: 3,
-  dead: 3, bandits: 1, pirates: 2, south: 2, west: 2, white: 3, lion: 2, windup: 2, clank: 4, cannon: 3, chip: 3, stone: 2, // each host's entrance, the bosses, the fields of their own
+const BATTLE: Record<string, number> = { sword: 6, spear: 5, great: 6, bow: 3, xbow: 5, throw: 4, hit: 6, heavy: 6, block: 6, break: 3, fall: 6, bones: 5, gallop: 3, cry: 3,
+  dead: 3, bandits: 3, pirates: 2, south: 2, west: 2, white: 3, lion: 2, windup: 2, clank: 4, cannon: 3, chip: 3, stone: 2, // each host's entrance, the bosses, the fields of their own
   horn: 3, drum: 2, win: 2, lose: 2, promote: 2, perk: 1, box: 2 };
 /** The takes that say a blow went home: they have their own share of BUSY, so a cloud of swings never silences them. */
-const STRUCK = new Set(['hit', 'heavy', 'block', 'break', 'fall']);
+const STRUCK = new Set(['hit', 'heavy', 'block', 'break', 'fall', 'bones']);
 /** Swings and shots, the other crowd. Anything else is a moment of its own and always heard. */
 const SWUNG = new Set(['sword', 'spear', 'great', 'bow', 'xbow', 'throw', 'gallop']);
 /** How loud each is played (the takes are evened to one level, three times the older war cries'). */
-const TAKE_VOL = { swing: 0.28, shot: 0.3, bolt: 0.2, hit: 0.34, heavy: 0.5, block: 0.32, break: 0.5, fall: 0.36, charge: 0.34, hooves: 0.13,
+const TAKE_VOL = { swing: 0.28, shot: 0.3, bolt: 0.2, hit: 0.34, heavy: 0.5, block: 0.32, break: 0.5, fall: 0.36, bones: 0.3, charge: 0.34, hooves: 0.13,
   dead: 0.4, bandits: 0.2, pirates: 0.2, south: 0.22, west: 0.34, white: 0.4, lion: 0.22, windup: 0.6, rage: 0.75, clank: 0.24, cannon: 0.7, far: 0.22, chip: 0.24, stone: 0.5, sweep: 0.5, rope: 0.3,
   horn: 0.3, drum: 0.7, win: 0.3, lose: 0.4, promote: 0.26, perk: 0.16, box: 0.3 };
 /** 진형 명령 음성 (v-form-<formation>.mp3): one voice at a time, the same line not again till it has finished. */
@@ -394,7 +394,7 @@ export class Sound {
   }
   /** A blow caught on a shield. */
   block() { if (this.ready('block', 0.08)) this.take('block', TAKE_VOL.block); }
-  bones() { if (this.ready('bones', 0.08)) for (let i = 0; i < 3; i++) this.hiss(0.05, 2200 + Math.random() * 1500, 6, 0.16, 'bandpass', undefined, i * 0.045); }
+  bones() { if (this.ready('bones', 0.08) && !this.take('bones', TAKE_VOL.bones)) for (let i = 0; i < 3; i++) this.hiss(0.05, 2200 + Math.random() * 1500, 6, 0.16, 'bandpass', undefined, i * 0.045); }
   /** A man down, ours or theirs. */
   fallMan() { if (this.ready('fall', 0.1) && !this.take('fall', TAKE_VOL.fall)) this.hiss(0.3, 250, 0.7, 0.3, 'lowpass', 90); }
   rise() { if (this.ready('rise', 0.4)) this.hiss(0.6, 200, 0.5, 0.2, 'lowpass', 600); }
@@ -469,7 +469,7 @@ export class Sound {
   /** 방패 체력: one shield's boards giving way (shorter and lighter than a boss's rage). */
   splinter() { if (this.ready('splinter', 0.25) && !this.take('break', TAKE_VOL.break)) { this.hiss(0.16, 900, 0.7, 0.3, 'bandpass', 260); this.clank(); } }
   /** 보스 분노: the weapon driven into the ground, deep, and what it breaks; no voice. */
-  shatter() { if (this.ready('shatter', 0.5) && !(this.take('heavy', TAKE_VOL.rage, 0.04, 0.55) && this.take('stone', 0.4, 0.04, 0.7))) { this.hiss(0.4, 400, 0.6, 0.45, 'lowpass', 120); this.bones(); } }
+  shatter() { if (this.ready('shatter', 0.5) && !(this.take('heavy', TAKE_VOL.rage, 0.04, 0.55) && this.take('stone', 0.4, 0.04, 0.7))) { this.hiss(0.4, 400, 0.6, 0.45, 'lowpass', 120); } }
   perk() { if (this.ready('perk', 0.3) && !this.take('perk', TAKE_VOL.perk, 0.04)) this.tone('triangle', 660, 880, 0.15, 0.1); }
   /** A sealed find opening: a rattle, then a rising shimmer, brighter for a better find. */
   reveal(tier: number) { if (!this.ctx || this.muted) return; if (!this.take('box', TAKE_VOL.box)) this.hiss(0.35, 1800, 3, 0.12, 'bandpass', 3800); [784, 988, 1175, 1568].slice(0, 2 + tier).forEach((f, i) => this.tone('triangle', f, f, 0.4, 0.1, 0.32 + i * 0.07)); }

@@ -30,7 +30,7 @@
 | 희귀 인카운터 몰락한 가문의 병사들 `public/assets/ui/ev-nobleCompany.webp` | 프로젝트 소유자 제공 생성 이미지 (2026-12-22 제공, Gemini Plus(2027-01-01 소유자 확인), 개별 ID 미확인) | 제공된 1536×864 WebP 원본 및 우하단 반짝이 표시 보존. 출시 전 생성 기록, 상업 이용·재배포 및 표시 조건 확인 필요. |
 | 공통 인카운터 계약 용병단 `public/assets/ui/ev-sellswords.webp`, `public/assets/ui/ev-sellswordsGone.webp` | 프로젝트 소유자 제공 생성 이미지, Gemini Plus 요금제로 생성 (2026-12-25 제공) | 864×1152로 받은 원본의 우측 하단 Gemini 워터마크를 지우고(주변 질감으로 덮음) WebP로 저장. Gemini 약관의 상업 이용 조건 확인 필요 |
 | 그 외 일러스트·문장·아이콘 등 | Gemini Plus (소유자 진술 기준; 개별 파일과 예외 확인 필요) | 생성 기록 보관. [약관](https://policies.google.com/terms) |
-| `public/assets/sfx/b-*.mp3` (105개), `ui-*.mp3` (8개) | VARCO Sound Lite (소유자가 구독 중 생성, 2027-01-01 제공, 구독 화면에 “상업적 이용 가능” 표시) | 받은 WAV를 타점별로 자르고 고음을 깎아 음량을 맞춤. 구독 화면·결제 내역 보관. [공식 안내](https://sound.varco.ai/ko) |
+| `public/assets/sfx/b-*.mp3` (112개), `ui-*.mp3` (8개) | VARCO Sound Lite (소유자가 구독 중 생성, 2027-01-01 제공, 구독 화면에 “상업적 이용 가능” 표시) | 받은 WAV를 타점별로 자르고 고음을 깎아 음량을 맞춤. 구독 화면·결제 내역 보관. [공식 안내](https://sound.varco.ai/ko) |
 | public/assets/sfx/v-form-*.mp3 (2개) | ElevenLabs 무료 | **상업용 출시 보류**: 상업 허용 플랜에서 재제작하거나 권리자 허가 확보. 비상업 배포 시에도 출처 표기 조건 확인. [공식 안내](https://elevenlabs.io/docs/overview/administration/billing) |
 
 현재 트리에는 KayKit 원본 모델 파일이 없으며, 기존 나무·바위 모델은 v0.148.0 Tripo 모델로 교체되었다. 과거 커밋·출시본은 변경하지 않는다. 현행 모델은 유지한다.
