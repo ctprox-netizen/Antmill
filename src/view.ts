@@ -1839,7 +1839,7 @@ diffuseColor *= texture2D(map, wuv);
         v.fig.couch = !!u.lanceDash; // 창끝 돌파: couched for the ride
         v.fig.planted = !!u.planted && u.hp > 0; // 은고개: the pavise down while it stands
         if (UNITS[u.kind].bigWall) { // 거목 방벽: the great shield driven into the ground after a second standing, a puff of earth as it bites
-          const wall = u.hp > 0 && !u.fallen && b.t - (u.movedAt ?? -99) >= 1;
+          const wall = u.hp > 0 && !u.fallen && !u.shattered && b.t - (u.movedAt ?? -99) >= 1;
           if (wall && !v.fig.wall) v.wallAt = this.clock;
           if (v.wallAt !== undefined && this.clock - v.wallAt >= 0.36) { const f = new THREE.Vector3(Math.sin(v.root.rotation.y), 0, Math.cos(v.root.rotation.y)); this.burst(v.root.position.clone().addScaledVector(f, 0.35).setY(v.y + 0.05), '#8a7a5a', 8, 1.1, null, 0.07, 0.5, v.y); v.wallAt = undefined; }
           v.fig.wall = wall;

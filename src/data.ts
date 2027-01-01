@@ -405,6 +405,7 @@ export type ShieldSize = 'small' | 'mid' | 'big';
 export const SHIELD = {
   hp: { small: 26, mid: 40, big: 60 } as Record<ShieldSize, number>,
   tier: 0.3, // each 티어 above the first: this much more of it
+  great: 1.5, // 거목방패: planted it stops over twice as much, its friends' share too, and wears by all of it
   melee: { small: 0.85, mid: 0.8, big: 0.75 } as Record<ShieldSize, number>, // what a blow up close still does through it (a kind's own guard, if better)
   stagger: 0.4, // its bearer, as it breaks
 };
@@ -425,7 +426,7 @@ function sizeOfShield(k: UnitKind): ShieldSize | undefined {
   return SMALL_SHIELDS.has(b) ? 'small' : BIG_SHIELDS.has(b) ? 'big' : 'mid';
 }
 /** 방패 체력 of a kind (before the unit's own might). */
-export const shieldHp = (k: UnitKind) => { const z = shieldSize(k); return z ? Math.round(SHIELD.hp[z] * (1 + SHIELD.tier * ((UNITS[k].tier ?? 3) - 1))) : 0; };
+export const shieldHp = (k: UnitKind) => { const z = shieldSize(k); return z ? Math.round(SHIELD.hp[z] * (1 + SHIELD.tier * ((UNITS[k].tier ?? 3) - 1)) * (UNITS[k].bigWall ? SHIELD.great : 1)) : 0; };
 /** What a blow up close still does through a kind's shield (1: no shield). */
 export const shieldMelee = (k: UnitKind) => { const z = shieldSize(k); return z ? Math.min(SHIELD.melee[z], UNITS[k].guard ?? 1) : 1; };
 

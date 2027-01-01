@@ -55,3 +55,27 @@ test('방패 체력: 도끼는 더 빨리 깎고, 보스의 방패는 닳지 않
   const g = field('swordsman', 'banditThug'); g.at(0, 1); (g.me as { gen?: unknown }).gen = {}; hurt(g.b, g.me, 40, g.by, false);
   assert.equal(worn(g.me), 0);
 });
+
+test('땅에 세운 방패: 더 막은 만큼 더 닳고, 깨지면 더는 세우지 못한다', () => {
+  const shot = (k: UnitKind, up: boolean) => {
+    const { b, me, by, at } = field(k, 'banditThug'); at(0, 1); b.t = 50; me.eva = 0; me.movedAt = up ? 0 : b.t; me.planted = up && !!UNITS[k].pavise;
+    const h = me.hp; hurt(b, me, 40, by, true); return { b, me, by, took: h - me.hp, worn: worn(me) };
+  };
+  for (const k of ['marshTowerShield', 'alpineRetainer', 'alpineHalberd', 'alpineGuard'] as const) {
+    const down = shot(k, false), up = shot(k, true);
+    assert.ok(up.took < down.took && up.worn > down.worn, k);
+    up.me.shieldHp = 1; hurt(up.b, up.me, 40, up.by, true);
+    assert.ok(up.me.shattered && !up.me.planted && kitOf(up.me).bigWall === undefined && kitOf(up.me).pavise === undefined, k);
+    const h = up.me.hp; hurt(up.b, up.me, 40, up.by, true); assert.ok(h - up.me.hp > up.took * 1.5, `${k}: 깨진 뒤`);
+  }
+});
+
+test('땅에 세운 방패: 곁의 아군을 가려 준 만큼도 닳고, 깨지면 가려 주지 못한다', () => {
+  for (const k of ['marshTowerShield', 'alpineGuard'] as const) {
+    const { b, me, by, at } = field(k, 'banditThug'); at(0, 4); b.t = 50; me.movedAt = 0; me.planted = !!UNITS[k].pavise;
+    const pal = addUnitAt(b, 'ally', 'hunter', me.x, me.z - 1); pal.hp = pal.maxHp = 1e5;
+    const shot = () => { const h = pal.hp; hurt(b, pal, 40, by, true); return h - pal.hp; };
+    const lee = shot(); assert.ok(worn(me) > 0, k);
+    me.shieldHp = 0.1; shot(); assert.ok(me.shattered, k); assert.ok(shot() > lee * 1.3, k);
+  }
+});

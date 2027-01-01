@@ -5540,7 +5540,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (bane?.mul && bane.hits(by.kind)) { dmg *= bane.mul; b.events.push({ type: 'counter', id: o.id, word: '상성!' }); }
     if (hunter?.preys?.(o.kind)) dmg *= hunter.preyMul ?? 1;
   }
-  let kept = 0; // 방패 체력: what the shield alone took off this blow
+  let kept = 0, spared = 0, warden: Unit | undefined; // 방패 체력: what the shield alone took off this blow; what a friend's planted shield did
   const pierce0 = has(by, 'bodkin') || by.bare ? 1 : Math.max(Math.min(1, ((!ranged ? bt.meleePierce ?? bt.pierce : bt.pierce) ?? 0) + (by.gearPierce ?? 0)), has(by, 'armorSplit') ? 0.4 : 0);
   const bf = by.docFx, aimed = by.docSt?.main === o.id;
   const pierce = Math.min(1, pierce0 + (bf ? ranged ? bf.shotPierce ?? 0 : (arc !== 'front' ? bf.flankPierce ?? 0 : 0) + (aimed ? bf.mainPierce ?? 0 : 0) : 0)); // 교리
@@ -5632,9 +5632,12 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   // 거목 방벽: the great shield planted after standing a second, for itself and those close by
   // 방벽 묶음: 거목 방벽 (self 60%, near 50%) > 파비스 엄호 (30%) > 방패벽 (25%): only the strongest applies; no aura stacking. 파비스 세우기 (its own board) multiplies apart.
   if (ranged) {
-    if (ot.bigWall && stillFor(b, o, BIG_WALL.after)) dmg *= BIG_WALL.self;
-    else if (b.units.some((w) => w !== o && kitOf(w).bigWall && alive(w) && w.side === o.side && d2(w, o) <= BIG_WALL.reach && stillFor(b, w, BIG_WALL.after))) dmg *= BIG_WALL.near;
-    else if (b.units.some((g) => g !== o && g.planted && g.side === o.side && alive(g) && kitOf(g).cover && d2(g, o) <= PAVISE.coverReach && d2(by, g) < d2(by, o))) dmg *= 1 - Math.max(...b.units.filter((g) => g !== o && g.planted && g.side === o.side && alive(g) && UNITS[g.kind].cover && d2(g, o) <= PAVISE.coverReach && d2(by, g) < d2(by, o)).map((g) => UNITS[g.kind].cover ?? 0)); // 파비스 엄호: in the lee of a planted board, the shooter on the far side
+    const near = (r: number, is: (w: Unit) => boolean) => b.units.filter((w) => w !== o && w.side === o.side && alive(w) && d2(w, o) <= r && is(w));
+    const lee = (w: Unit, mul: number) => { warden = w; spared = dmg * (1 - mul); dmg *= mul; }; // what a planted shield keeps off a friend comes off that shield
+    let w: Unit | undefined;
+    if (ot.bigWall && stillFor(b, o, BIG_WALL.after)) { kept += dmg * (1 - BIG_WALL.self); dmg *= BIG_WALL.self; }
+    else if ((w = near(BIG_WALL.reach, (x) => !!kitOf(x).bigWall && stillFor(b, x, BIG_WALL.after))[0])) lee(w, BIG_WALL.near);
+    else if ((w = near(PAVISE.coverReach, (x) => !!x.planted && !!kitOf(x).cover && d2(by, x) < d2(by, o)).sort((x, y) => kitOf(y).cover! - kitOf(x).cover!)[0])) lee(w, 1 - kitOf(w).cover!); // 파비스 엄호: in the lee of a planted board, the shooter on the far side
     else if (o.side === 'ally' && !ot.shieldWall && b.units.some((w) => w !== o && kitOf(w).shieldWall && alive(w) && w.side === o.side && d2(w, o) <= SHIELD_WALL_REACH)) dmg *= BATTLE.wallCut;
   }
   if (!plain && by.side !== o.side && ot.mounted) dmg *= 1 + (gearFx(by.equipment).antiHorse ?? 0); // 창날 덧쇠, 갈고리 창
@@ -5701,6 +5704,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
   b.events.push({ type: 'hit', id: o.id, by: by.id, dmg, ranged });
   if (kept > 0 && o.hp > 0) wearShield(b, o, kept, by, ranged);
+  if (warden && by.side !== o.side) wearShield(b, warden, spared, by, ranged);
   if (!plain && !ranged && o.docFx && o.docSt && o.hp > 0 && o.side !== by.side) { // 교리: what being struck up close brings on
     const f = o.docFx, s = o.docSt;
     if (f.slip && b.t >= (o.windReady ?? 0)) { o.windUntil = b.t + 2; o.windReady = b.t + 8; } // 전진 배치
