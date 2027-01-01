@@ -1918,6 +1918,17 @@ export const ASC = {
   bossHaste: 0.15, // 8 분노한 보스: every move comes this much sooner (wind-ups as long as ever), and FOES.levelBossMight is higher
   // 9 마지막 관문: the camp before each general is an elite fight
 };
+/** 승천 2~4: what the foe learns as the steps rise (ENEMY_BALANCE_RULES 6장). Ordinary and elite fights only.
+ *  match 상성 읽기, flank 빈 옆구리, focus 집중 사격. The dead stay simple: they only ever learn to shoot together. */
+export type Wit = 'match' | 'flank' | 'focus';
+export const WITS = {
+  from: { match: 2, flank: 3, focus: 4 } as Record<Wit, number>, every: 0.5,
+  matchPull: 0.5, matchFar: 3, // how much nearer a man it beats counts, and how much farther than the nearest he may stand
+  slipMen: 2, slipFront: 2, slipLook: 8, slipOut: 1.9, slipFar: 4.5, slipRoom: 1.3, slipMax: 7, slipRest: 4, // men at once, foes at blows first, how far off the mark, how wide (or 1.6 of it), how much longer a way, how clear of the line, how long, pause between
+  backStun: 1.5, backTake: 1.5, backEvery: 5, // 뒤를 잡힘: a soldier at blows struck from behind reels, and what he takes meanwhile
+  focusThreat: 0, focusMen: 2, focusWarn: 1, focusFor: 8, focusRest: 1, // shooters on one man, the warning before, how long they keep at him, pause between
+};
+export const witsAt = (level: number, realm: string): Wit[] => (Object.keys(WITS.from) as Wit[]).filter((w) => level >= WITS.from[w] && (realm !== 'dead' || w === 'focus'));
 export const ASCENSION: readonly { lv: number; name: string; chip: string }[] = [
   { lv: 2, name: '날 선 정예', chip: '정예 전투 적 +15%, 정예 대장 체력 +20%' },
   { lv: 3, name: '빈 주머니', chip: '시작 금 10, 고용 비용 +15%' },
