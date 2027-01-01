@@ -8,7 +8,8 @@
 - **교체함:** b-sword, spear, great, bow, xbow, throw, hit, heavy, block, break, fall, gallop(전투) / b-dead, bandits, pirates, south, west, white, lion(세력 등장) / b-windup, clank(보스) / b-cannon, chip, stone(특수 전장).
 - 낮추거나 높여 함께 쓰는 것: 휩쓸기 ← great, 밧줄 ← throw, 먼 함포 ← cannon, 나무 수레 ← block, 푸른늑대 등장 ← gallop, 보스 분노 ← heavy + stone.
 - **쓰지 않음:** 포효 3개(x-rage)는 좀비 같다는 사용자 의견으로 뺐다. 보스 분노에는 목소리를 쓰지 않는다. 휘파람 1·2번은 너무 날카로워 뺐다.
-- **남은 상업 이용 불가 (13개):** ui-* 8개, b-cry 3개, v-form 2개.
+- 2순위도 교체함: ui-* 8개 전부, b-cry 3개.
+- **남은 상업 이용 불가 (2개):** v-form-square, v-form-base (진형 음성, ElevenLabs 무료). 지우면 함성이 대신 난다.
 - 3순위도 교체함: b-horn(다음 적 예고, 북방은 더 낮게), drum, win, lose, promote, perk, box.
 - 아직 코드로 만든 소리: 망자 쓰러짐(bones), 묘지 종, 상자에서 등급을 알리는 짧은 음.
 - **날카로운 소리는 피한다**(사용자 결정). 프롬프트에 “부드럽고 낮은 소리, 날카로운 쇳소리 없음”을 붙이고, 넣을 때 2~3kHz 위를 깎는다.
