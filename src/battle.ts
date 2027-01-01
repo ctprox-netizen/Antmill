@@ -74,6 +74,7 @@ export interface Unit {
   target?: Unit | null; // allies: a foe it was told to attack; it goes after that one until it falls
   homing?: boolean; // allies: drifting back to their post after a fight, ready to take on the next foe
   cleave?: boolean; // 적 전술 휩쓸기: its melee blow also catches the living packed beside its target
+  raidStruck?: boolean; // 기습: his one hard blow is spent
   raider?: boolean; // 적 전술 기습: it runs past the front for the army's shooters
   hold?: boolean; // allies: 위치 사수 — strike only what comes into reach, never step off the post to chase
   stance?: 'charge' | 'follow'; // allies' standing orders (유지 명령): 돌격 seeks the nearest foe to the last; 따라와 keeps its place by a hero
@@ -359,11 +360,11 @@ export const TACTIC_NAMES: Record<Tactic, string> = { pincer: '협공', cleave: 
 
 /** Which tactics the foe uses: none on the first islands, one for a while, then one or two; drawn from the battle's seed. */
 /** 승천 2 and 5 deal 협공 and 난타 about twice as often; 6 적의 지휘관 is never none, and one more card. */
-export function rollTactics(n: number, seed: number, mode?: BattleMode, level = 1): Tactic[] {
+export function rollTactics(n: number, seed: number, mode?: BattleMode, level = 1, quick = true): Tactic[] {
   const more = asc(level, 6);
   if (n < TACTICS.from && !more) return [];
   const r = rng(seed * 7919 + 17);
-  const pool: Tactic[] = (['pincer', 'cleave', 'raid'] as Tactic[]).filter((t) => !(t === 'pincer' && (mode === 'ring' || mode === 'breach')) && !(t === 'raid' && mode === 'breach'));
+  const pool: Tactic[] = (['pincer', 'cleave', 'raid'] as Tactic[]).filter((t) => !(t === 'pincer' && (mode === 'ring' || mode === 'breach')) && !(t === 'raid' && (mode === 'breach' || !quick)));
   const none = r() < TACTICS.none && !more;
   const count = none ? 0 : (n >= TACTICS.twoFrom && r() < TACTICS.two ? 2 : 1) + (more ? 1 : 0);
   const out: Tactic[] = [];
@@ -491,7 +492,7 @@ export function startBattle(island: Island, army: Army, seed: number, boss = fal
   squadMake(b); // 순혈·혼성 군기: what each squad is made of
   musterSquads(b);
   for (const u of b.units) if (u.side === 'ally') u.form = 'base'; // … but stands 자유 from then on: the next order keeps the block as it is, not a formation
-  b.tactics = boss ? [] : rollTactics(n, seed, goal ? undefined : mode, army.level);
+  b.tactics = boss ? [] : rollTactics(n, seed, goal ? undefined : mode, army.level, b.waves.some((w) => w.some((k) => UNITS[k].speed >= TACTICS.raidFrom))); // 기습 only where somebody is quick enough for it
   if (goal) setGoal(b, goal, mixRand);
   else if (mode && !boss && !elite) setMode(b, mode);
   if (!goal && !boss && b.mode !== 'breach' && b.mode !== 'escort') setHuts(b, mixRand);
@@ -1365,7 +1366,7 @@ function rise(b: Battle) {
   const wave = b.units.filter((u) => u.wave === b.wave && !u.gen && !UNITS[u.kind].ranged);
   const heavy = (u: Unit) => u.tier * 1e3 + u.maxHp, quick = (u: Unit) => UNITS[u.kind].speed * 10 - u.maxHp / 100;
   if (tac(b, 'cleave')) [...wave].sort((p, q) => heavy(q) - heavy(p)).slice(0, Math.max(1, Math.round(wave.length * TACTICS.cleaveShare))).forEach((u) => (u.cleave = true));
-  if (tac(b, 'raid')) wave.filter((u) => !u.cleave && !u.captain).sort((p, q) => quick(q) - quick(p)).slice(0, Math.max(1, Math.round(wave.length * TACTICS.raidShare))).forEach((u) => (u.raider = true));
+  if (tac(b, 'raid')) wave.filter((u) => !u.cleave && !u.captain && UNITS[u.kind].speed >= TACTICS.raidFrom).sort((p, q) => quick(q) - quick(p)).slice(0, Math.max(1, Math.round(wave.length * TACTICS.raidShare))).forEach((u) => (u.raider = true));
   // the wave's 우두머리: a shaman if there is one, else the highest tier, else the toughest (never the general or a captain)
   const risen = b.units.filter((u) => u.wave === b.wave && !u.gen && !u.captain);
   const rank = (u: Unit) => (baseOf(u.kind) === 'shaman' || UNITS[u.kind].herald ? 1e6 : 0) + u.tier * 1e3 + u.maxHp;
@@ -5198,7 +5199,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (beat > 1) { dmg *= beat; b.events.push({ type: 'counter', id: o.id, word: '상성!' }); }
     if (hunter?.preys?.(o.kind)) dmg *= hunter.preyMul ?? 1;
   }
-  if (by.raider && !plain && !ranged && UNITS[o.kind].ranged && o.side !== by.side) dmg *= TACTICS.raidHit; // 기습: what he came for
+  if (by.raider && !by.raidStruck && !plain && !ranged && UNITS[o.kind].ranged && o.side !== by.side) { dmg *= TACTICS.raidHit; by.raidStruck = true; } // 기습: his first blow on what he came for
   if (!plain && (o.openTill ?? 0) > b.t) dmg *= BATTLE.routTake; // 대열 붕괴: caught out of its guard
   let kept = 0, spared = 0, warden: Unit | undefined; // 방패 체력: what the shield alone took off this blow; what a friend's planted shield did
   const pierce0 = has(by, 'bodkin') || by.bare ? 1 : Math.max(Math.min(1, ((!ranged ? bt.meleePierce ?? bt.pierce : bt.pierce) ?? 0) + (by.gearPierce ?? 0)), has(by, 'armorSplit') ? 0.4 : 0);

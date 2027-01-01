@@ -2332,5 +2332,19 @@ test('기습: a raider goes round the front, touching nobody, to the shooter beh
   const r = go(true), plain = go(false);
   assert.ok(r.bow.hp < r.bow.maxHp && r.line.every((u) => u.hp === u.maxHp), 'round the front, to the bow'); assert.ok(r.near > BATTLE.unitRadius * 2, `kept clear of the front (${r.near})`); assert.equal(plain.bow.hp, plain.bow.maxHp);
   const blow = (raider: boolean) => { const { b, bow, foe } = r; foe.raider = raider; bow.hp = bow.maxHp; hurt(b, bow, 40, foe, false); return bow.maxHp - bow.hp; };
-  assert.ok(Math.abs(blow(true) / blow(false) - TACTICS.raidHit) < 0.05);
+  r.foe.raidStruck = false; const first = blow(true), second = blow(true), usual = blow(false);
+  assert.ok(Math.abs(first / usual - TACTICS.raidHit) < 0.05); assert.ok(Math.abs(second / usual - 1) < 0.05, 'the first blow only');
+});
+test('기습: only kinds quick on their feet raid, and a host with none of them never draws it', () => {
+  let quickRaids = 0;
+  for (const [ch, realm] of [[1, 'bandits'], [2, 'west'], [2, 'south'], [3, 'white']] as const) for (let seed = 1; seed <= 25; seed++) {
+    const route = { ...makeRoute(seed, ch), realm } as Army['route'], a = newArmy(1, Array(6).fill('swordsman'), seed); a.route = route; a.island = 9 + (ch - 1) * 11;
+    const b = startBattle(makeContinentalBattlefield(seed, 'openfield'), a, seed);
+    if (realm === 'west' || realm === 'white') assert.ok(!b.tactics!.includes('raid'), realm);
+    if (!b.tactics!.includes('raid')) continue;
+    for (let i = 0; i < 200; i++) step(b, 0.05);
+    const raiders = b.units.filter((u) => u.raider); quickRaids += raiders.length;
+    assert.ok(raiders.every((u) => UNITS[u.kind].speed >= TACTICS.raidFrom));
+  }
+  assert.ok(quickRaids > 0);
 });
