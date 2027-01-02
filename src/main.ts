@@ -3959,15 +3959,6 @@ function fitEvbCards() {
   const cards = document.querySelector<HTMLElement>('#village.ev-book .evb-cards');
   if (!cards) return;
   cards.style.removeProperty('--ch');
-  // a row of chips too long for its card (a long 🔒 need beside the rewards): its letters a little smaller, never cut off
-  for (const row of cards.querySelectorAll<HTMLElement>('.evb-chips')) {
-    const chips = [...row.querySelectorAll<HTMLElement>('.chip')];
-    chips.forEach((c) => c.style.removeProperty('font-size')); row.style.removeProperty('flex-wrap');
-    let size = chips[0] ? parseFloat(getComputedStyle(chips[0]).fontSize) : 0;
-    const over = () => row.scrollWidth > row.clientWidth + 1 || chips.some((c) => c.scrollWidth > c.clientWidth + 1); // a chip squeezed: its words cut
-    while (size > (innerWidth >= 1200 ? 14 : 9) && over()) { size -= 1; chips.forEach((c) => c.style.setProperty('font-size', `${size}px`, 'important')); }
-    if (over()) row.style.setProperty('flex-wrap', 'wrap', 'important');
-  }
   const side = cards.closest<HTMLElement>('.evb-side'), first = cards.querySelector<HTMLElement>('.evb-card');
   if (!side || !first) return;
   const need = Math.max(0, cards.scrollHeight - cards.clientHeight) + Math.max(0, side.scrollHeight - side.clientHeight);
@@ -3981,6 +3972,7 @@ function fitEvbCards() {
 /** A reward chip on a road event or camp card: what a name in 「」 is (기질·유물·장비·병종), on the mouse, as in 편성. */
 function rewardChip(text: string, cls: string) {
   const chip = el('span', { className: `chip ${cls}` }, text);
+  if (/^금 [+-]?[0-9,]+$/.test(text)) chip.classList.add('evb-price');
   const tips: (Node | string)[] = [];
   for (const [, name] of text.matchAll(/「([^」]+)」/g)) {
     const t = (Object.keys(TRAITS) as TraitId[]).find((id) => TRAITS[id].name === name);
@@ -4314,12 +4306,18 @@ function storyStop(p: Place, said: string) {
     const chips = [...c.chips(army, p)];
     const volunteer = c.duel && duelist(army);
     const kind = c.recruitKind?.(army);
-    const tag = volunteer ? `대련 · ${soldierLabel(volunteer)} (경험치 ${volunteer.xp})`
+    const trainee = c.campTarget?.(army);
+    const tag = trainee ? `${squadOf(trainee) ? squadOf(trainee) + '부대' : '예비대'} · #${trainee.id}${trainee.name ? ' · ' + UNITS[trainee.kind].name : ''}`
+      : volunteer ? `대련 · ${soldierLabel(volunteer)} (경험치 ${volunteer.xp})`
       : c.need?.ok(army) ? `${c.need.label} · 해금` : undefined;
     if (c.odds && !chips.some((x) => /%/.test(x.t))) chips.unshift({ t: `성공 ${Math.round(c.odds(army, p) * 100)}%`, c: 'f' });
     if (devOpen) chips.unshift({ t: `개발자: ${c.need!.label} 무시`, c: 'n' });
     // A locked duel has no roll. Keep its reason readable even with long unit names.
     if (block && c.duel) chips.length = 0;
+    if (trainee) return {
+      art: `<img class="loot-face" src="${portrait(trainee.kind, UNITS[trainee.kind].tier ?? 1, UNITS[trainee.kind].mounted ? 2.4 : 3)}" alt="">`,
+      title, tag, chips, block, tip: () => [`${soldierLabel(trainee)} #${trainee.id} · 전투 ${trainee.history?.battles ?? 0}회 · 처치 ${trainee.history?.kills ?? 0}명`, kindTip(trainee.kind)],
+    };
     const relicArt = c.art?.(army, p);
     return { ...(relicArt ? { art: RELIC_ART[relicArt] } : { ic: c.ic }), title, tag, chips, block, tip: kind ? () => [kindTip(kind)] : undefined };
   });
@@ -4880,7 +4878,7 @@ function renderSetup() {
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
     ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x), ...legendMark(x)));
-  for (const [i, x] of mine.entries()) { slotXp(soldierCards[i], xpOf(x).share); hoverTip(soldierCards[i], () => ['대기로 이동', docPreview(x, x.kind, 0)]); gearDrop(soldierCards[i], x); unitDrag(soldierCards[i], `s:${x.id}`); }
+  for (const [i, x] of mine.entries()) { slotXp(soldierCards[i], xpOf(x).share); hoverTip(soldierCards[i], () => [`${soldierLabel(x)} #${x.id} · 경험치 ${x.xp}`, '대기로 이동', docPreview(x, x.kind, 0)]); gearDrop(soldierCards[i], x); unitDrag(soldierCards[i], `s:${x.id}`); }
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
   // the 편성 cap counts soldiers only: a resting hero may always join, even with every soldier's place taken
@@ -4920,7 +4918,7 @@ function renderSetup() {
       () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = squadTab; picked = { kind: x.kind, soldier: x.id }; }, room > 0,
       ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
       ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x), ...legendMark(x));
-    if (room) hoverTip(c, () => [`${squadTab}부대 배치`, docPreview(x, x.kind, squadTab)]);
+    hoverTip(c, () => [`${soldierLabel(x)} #${x.id} · 경험치 ${x.xp}`, ...(room ? [`${squadTab}부대 배치`, docPreview(x, x.kind, squadTab)] : ['출전 정원 초과'])]);
     slotXp(c, xpOf(x).share); gearDrop(c, x); unitDrag(c, `s:${x.id}`);
     return c;
   });

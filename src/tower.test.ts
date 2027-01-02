@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newArmy } from './army.ts';
 import { makeIsland } from './island.ts';
 import { addFeatures } from './features.ts';
-import { startBattle, step, order, setAuto } from './battle.ts';
+import { startBattle, step, order, setAuto, addUnitAt, holdGround, hurt } from './battle.ts';
 import { toWorld } from './hex.ts';
 
 // 망루 수비 (0.246.1): the foe's shooter up the tower, the rest of its wave keeps a square at its foot and does not charge
@@ -86,4 +86,42 @@ test('망루 정원 초과: 사다리 중간에 멈춘 병사가 없다', async 
     assert.equal(onRungs.length, 0);
     assert.ok(al.some((u) => u.tile === w));
   } finally { delete DEV_FEATURES.tower; }
+});
+
+test('망루로 향하는 궁수는 가로막은 병사를 사격하고 길이 열리면 다시 이동한다', () => {
+  const b = startBattle(addFeatures(makeIsland(7), 7), newArmy(null, ['spearman'], 7), 7);
+  Object.assign(b, { waves: [[]], nextWave: Infinity, tactics: [], huts: undefined });
+  const man = b.units.find(u => u.side === 'ally')!;
+  b.units = [man];
+  const archer = addUnitAt(b, 'enemy', 'hunter', man.x + 1, man.z, 1);
+  man.rising = archer.rising = 0;
+  man.hp = man.maxHp = archer.hp = archer.maxHp = 999;
+  holdGround(b, [man.id], true);
+  archer.cd = 0;
+  step(b, .05);
+  assert.ok(archer.perch);
+  assert.equal(archer.foe?.id, man.id);
+  hurt(b, archer, 10, man, false);
+  for (let i = 0; i < 40 && !archer.engagedFoe; i++) step(b, .05);
+  assert.equal(archer.engagedFoe?.id, man.id);
+  const before = { x: archer.x, z: archer.z };
+  Object.assign(man, { x: man.x + 50, z: man.z + 50 });
+  for (let i = 0; i < 10; i++) step(b, .05);
+  assert.ok(Math.hypot(archer.x - before.x, archer.z - before.z) > .1);
+});
+
+test('망루로 가던 사수가 사거리 밖에서 피격되면 공격자에게 대응한다', () => {
+  const b = startBattle(addFeatures(makeIsland(7), 7), newArmy(null, ['crossbow'], 7), 7);
+  Object.assign(b, { waves: [[]], nextWave: Infinity, tactics: [], huts: undefined });
+  const man = b.units.find(u => u.side === 'ally')!;
+  b.units = [man];
+  const archer = addUnitAt(b, 'enemy', 'hunter', man.x + 1, man.z, 1);
+  man.rising = archer.rising = 0;
+  man.x += 12;
+  holdGround(b, [man.id], true);
+  step(b, .05);
+  assert.ok(archer.perch);
+  hurt(b, archer, 20, man, true);
+  step(b, .05);
+  assert.equal(archer.foe?.id, man.id);
 });

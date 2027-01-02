@@ -15,6 +15,7 @@ export interface Outcome { fx: (a: Army, p: Place) => string; next?: string | ((
 export interface StoryChoice {
   slots?: number; // reserve the whole immediate reward before taking payment or rolling
   duel?: boolean;
+  campTarget?: (a: Army) => Soldier | null;
   replaces?: number; // original scene index, while the requirement is met
   recruitKind?: (a: Army) => UnitKind;
   ic: string; title: string | ((a: Army, p: Place) => string);
@@ -223,6 +224,7 @@ export function storyOffers(a: Army, p: Place) {
 /** Why a choice cannot be taken, or null. */
 export const costOf = (a: Army, p: Place, c: StoryChoice) => (typeof c.gold === 'function' ? c.gold(a, p) : c.gold ?? 0);
 export function storyBlock(a: Army, c: StoryChoice, p?: Place): string | null {
+  if (c.campTarget && !c.campTarget(a)) return '훈련할 병사 없음';
   if (c.slots) {
     const short = c.slots - Math.max(0, armyCap(a) - a.soldiers.length);
     if (short > 0) return `정원 ${short}칸 부족`;
@@ -355,6 +357,22 @@ function forgeText(a: Army, p: Place) {
     return `${EQUIPMENT[id].name}(${EQUIPMENT[id].tier}티어 · ${fit ? EQUIPMENT_FIT_NAME[fit] : '모든 병종'})`;
   };
   return `${describe(safe)} 확정 또는 ${describe(risky)} 50%. 실패하면 장비가 깨지고 병사 1명이 다친다.`;
+}
+
+// Draw once per campsite without advancing the run's RNG on each UI redraw.
+export function campListener(a: Army): Soldier | null {
+  const soldiers = [...a.soldiers].sort((x, y) => x.id - y.id);
+  const roll = rng(a.seed * 101 + a.route.chapter * 1303 + a.route.row * 41 + a.route.col * 13)();
+  return soldiers[Math.floor(roll * soldiers.length)] ?? null;
+}
+const campLesson = 40;
+function trainingChips(s: Soldier | null, lesson: boolean): Chip[] {
+  if (!s) return [];
+  const after = lesson ? s.xp + campLesson : promoteXp(s.kind);
+  return [
+    { t: soldierLabel(s), c: 'n' },
+    { t: `경험치 ${s.xp} → ${after}${lesson ? ` (+${campLesson})` : ' · 승급 가능'}`, c: 'g' },
+  ];
 }
 
 const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
@@ -588,17 +606,28 @@ const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
     ] },
   } },
   camp: { start: 'fire', scenes: {
-    fire: { line: '불가에 모여 숨을 고른다', text: () => '다음 여정을 준비할 시간.', choices: [
+    fire: { line: '불가에 모여 숨을 고른다', text: () => '집중 훈련은 승급에 가장 가까운 병사의 경험치를 필요한 만큼 채운다.', choices: [
       // 집중 훈련 (0.244): 전원 경험치 대신 승급에 가장 가까운 한 명을 바로 승급할 수 있게 (전원 경험치는 너무 셌다)
-      { ic: 'promote', title: '모닥불 곁에서 집중 훈련', chips: (a) => { const d = drillPick(a); return [{ t: d ? `${soldierLabel(d)} 바로 승급 가능` : '승급할 병사 없음', c: d ? 'g' : 'b' }]; },
-        win: end((a) => { const d = drillPick(a); if (d) { d.xp = Math.max(d.xp, promoteXp(d.kind)); put({ k: 'none', what: `${soldierLabel(d)} 승급 준비 완료` }); } else put({ k: 'none', what: '훈련할 병사 없음' }); rest(a); return '고참이 한 명을 붙잡고 밤늦게까지 창을 휘두르게 했다.'; }) },
+      { ic: 'promote', title: '집중 훈련', campTarget: drillPick, chips: a => trainingChips(drillPick(a), false),
+        win: end((a) => {
+          const d = drillPick(a)!;
+          d.xp = promoteXp(d.kind);
+          put({ k: 'none', what: `${soldierLabel(d)} #${d.id} 승급 준비 완료` });
+          rest(a);
+          return '집중 훈련을 마쳤다. 부대 편성에서 승급할 수 있다.';
+        }) },
       { ic: 'sack', title: '주변 보급품 정리', chips: (a) => [{ t: `금 +${Math.round(CAMP.forageGold * (owns(a, 'marchMap') ? 1.5 : 1) * rewardMul(a.route.chapter))}`, c: 'g' }],
         win: end((a) => { const v = Math.round(CAMP.forageGold * (owns(a, 'marchMap') ? 1.5 : 1) * rewardMul(a.route.chapter)); a.gold += v; put({ k: 'gold', n: v }); rest(a); return '쓸 만한 것을 추려 짐을 꾸렸다.'; }) },
       // 간호 (0.244): 부상자 한 명은 반드시 완치 (나머지는 평소처럼 회복 확률)
       { ic: 'pray', title: '부상자를 밤새 간호한다', need: { label: '부상자', ok: anyHurt }, chips: (a) => { const u = nursePick(a); return u ? [{ t: `${'perks' in u ? u.name : soldierLabel(u)} 완치`, c: 'g' }] : []; },
         win: end((a) => { const u = nursePick(a); if (u) { recoverUnit(u, a); put({ k: 'heal', n: 1 }); } rest(a); return '불가에서 밤새 상처를 돌봤다.'; }) },
-      { ic: 'take', title: '고참의 옛이야기를 듣는다', chips: (a) => [{ t: '병사 1명 경험치 +40', c: 'g' }],
-        win: end((a) => { learn(anyone(a), 40); rest(a); return '젊은 병사 하나가 이야기를 하나도 놓치지 않았다.'; }) },
+      { ic: 'take', title: '고참의 옛이야기', campTarget: campListener, chips: a => trainingChips(campListener(a), true),
+        win: end((a) => {
+          const listener = campListener(a)!;
+          learn(listener, campLesson);
+          rest(a);
+          return `${soldierLabel(listener)} #${listener.id} 병사가 고참의 이야기에 귀를 기울였다.`;
+        }) },
     ] },
   } },
 };

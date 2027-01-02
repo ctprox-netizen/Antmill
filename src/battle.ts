@@ -59,6 +59,7 @@ export interface Unit {
   guardRole?: 'reserve' | 'sortie' | 'screen' | 'shooter';
   fortChase?: { id: number; d: number; t: number }; // 진지 돌파: the attacker in the camp a guard is after, and when it last got nearer
   fortLeash?: number; // 진지 돌파: until then the guard keeps its post (its last chase got nowhere)
+  perchThreat?: { attacker: Unit; until: number };
   perch?: Tile | null; perchSince?: number; perchedAt?: number; // 망루: the watchtower this shooter is sent up to hold (null: gave it up)
   guard?: boolean; // 진지 돌파: a defender at its post (home), stirring only when the living come close
   towerPost?: { x: number; z: number }; // 망루 수비 (0.246.1): the wave whose shooter holds the tower stands in a square under it, here
@@ -3317,9 +3318,27 @@ function perchStep(b: Battle, u: Unit, dt: number): boolean {
   }
   const w = u.perch; if (!w) return false;
   if (offTower(b, u)) { u.perch = null; return false; } // 기병은 오르지 않는다
-  const fire = b.units.find((o) => alive(o) && o.side !== u.side && inReach(u, o, b));
-  if (u.tile === w) { if (!u.perchedAt) { u.perchedAt = b.t; holdTower(b, u, w); } if (fire) { u.foe = fire; strike(b, u, fire); } else u.foe = null; return true; }
-  if (b.t - (u.perchSince ?? b.t) > 30) { u.perch = null; return false; }
+  const onTop = u.tile === w;
+  if (onTop && !u.perchedAt) { u.perchedAt = b.t; holdTower(b, u, w); }
+  // Finish the climb instead of stopping halfway up the ladder to aim.
+  if (u.scaling !== u.tile || onTop) {
+    if (!onTop && b.t - (u.perchSince ?? b.t) > 30) { u.perch = null; return false; }
+    const threat = u.perchThreat;
+    if (threat && (threat.until <= b.t || !alive(threat.attacker))) u.perchThreat = undefined;
+    let fire: Unit | null = null;
+    for (const o of b.units) {
+      if (o.side === u.side || !alive(o) || o.rising > 0 || !inReach(u, o, b)) continue;
+      if (!fire || d2(u, o) < d2(u, fire)) fire = o;
+    }
+    if (fire) { u.foe = fire; strike(b, u, fire); return true; }
+    if (onTop) { u.foe = null; return true; }
+    if (u.perchThreat) {
+      // Outranged or screened by terrain: close on the shooter until a shot opens up.
+      u.foe = u.perchThreat.attacker;
+      moveTo(b, u, u.foe, dt);
+      return true;
+    }
+  }
   u.foe = null; moveTo(b, u, toWorld(w), dt); return true;
 }
 /** 망루 수비: the tower taken, the rest of its shooter's wave forms a square at its foot on the side the army is, and keeps it. */
@@ -5430,6 +5449,9 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
   if (o.side === 'ally' && !o.hero && dmg > 0 && !ranged && o.side !== by.side) o.meleeTaken = (o.meleeTaken ?? 0) + Math.min(dmg, Math.max(0, o.hp)); // 활약: 전열 유지
   o.hp -= dmg;
+  if (dmg > 0 && ranged && !plain && o.side === 'enemy' && by.side !== o.side && o.perch && o.tile !== o.perch) {
+    o.perchThreat = { attacker: by, until: b.t + 3 };
+  }
   if (ranged && !plain && dmg > 0 && o.hp > 0 && o.side !== by.side && !o.gen && !o.hero && !o.captain && !by.gearSpent) {
     const seconds = gearFx(by.equipment).pinSeconds;
     if (seconds) {
