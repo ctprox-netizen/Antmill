@@ -36,7 +36,7 @@ import { rng, toWorld } from './hex.ts';
 import { LEGEND, legendWins, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend, type Legend } from './legends.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
-import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, DOC_GROUP_NAME, TARGETS, TARGET_LIST, pairOf, opposite, stepLine, docRollName, doctrineCount, doctrineTier, stepsAt, type DoctrineId, type Doctrine } from './doctrine.ts';
+import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, DOC_GROUP_NAME, TARGETS, TARGET_LIST, pairOf, opposite, stepLine, scaledLine, docRollName, doctrineCount, doctrineTier, stepsAt, type DoctrineId, type Doctrine } from './doctrine.ts';
 import { STANCE, SWORD_BOWS, HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, makeRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KEY_ACTIONS, type KeyAction, type KeyMap } from './keymap.ts';
@@ -3726,7 +3726,7 @@ function musterDocRow() {
   for (const d of list) {
     const chip = tipped(el('span', { className: `sq-doc${d.tier === 3 ? ' whole' : ''}${d.capped ? ' capped' : ''}` }), () => [doctrineCard(d.id, kinds)]);
     const art = el('i', {}); art.innerHTML = DOCTRINE_ART[d.id];
-    chip.append(art, el('b', {}, DOCTRINES[d.id].name), el('em', {}, d.capped ? '2단계 · 각성 필요' : `${d.tier}단계`));
+    chip.append(art, el('b', {}, DOCTRINES[d.id].name), el('em', {}, (d.capped ? '2단계 · 각성 필요' : `${d.tier}단계`) + mulSaid(heldMul(d.id))));
     row.append(chip);
   }
   // 꺼진 교리: those open but not on, behind one chip; a press shows them, each with how many more it wants
@@ -3755,9 +3755,9 @@ function doctrineCard(d: DoctrineId, kinds: UnitKind[], _extra: { held?: boolean
   return el('button', { className: `doctrine-card${tier === 3 ? ' whole' : ''}`, type: 'button' },
     el('span', { className: 'doc-flag', ariaHidden: 'true' }, '⚑'),
     el('small', { className: 'doc-kind' }, `교리 · ${docGroup(D)} · ${awake ? '각성함' : '3단계는 각성 필요'}`),
-    el('b', {}, D.name),
+    el('b', {}, D.name + mulSaid(heldMul(d))),
     el('span', { className: 'doc-count' }, `${D.who} ${n}명`, el('i', {}, tier ? ` · ${tier}단계` : ' · 아직 0단계')),
-    el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : i === 2 && !awake ? 'sealed' : '' }, el('em', {}, `${stepsAt(d)[i]}명${i === 2 && !awake ? ' · 각성' : ''}`), line))), ...termNote(D.steps.map((x) => x[0]).join(' ')));
+    el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : i === 2 && !awake ? 'sealed' : '' }, el('em', {}, `${stepsAt(d)[i]}명${i === 2 && !awake ? ' · 각성' : ''}`), scaledLine(line, heldMul(d)))), ...termNote(D.steps.map((x) => x[0]).join(' ')));
 }
 /** A doctrine's picture: its subject's banner, red for the one way and blue for the other (public/assets/doctrines). */
 const DOCTRINE_ART = Object.fromEntries(DOCTRINE_LIST.map((d) =>
@@ -3772,9 +3772,9 @@ function doctrineSpoilCard(d: DoctrineId, kinds: UnitKind[]) {
     el('span', { className: 'doc-pips', title: `${at.join('·')}명에서 단계가 오른다` }, ...at.map((x, i) => el('i', { className: i < tier ? 'on' : '' }, `${x}`)),
       el('em', {}, tier ? ` ${tier}단계` : ' 0단계')),
     el('p', { className: 'doc-who' }, `${D.who} ${n}명`),
-    el('p', { className: 'doc-now' }, tier ? stepLine(d, tier) : `${at[0]}명부터: ${D.steps[0][0]}`),
-    ...(tier < 3 ? [el('p', { className: 'doc-whole' }, `완성 ${at[2]}명에 추가: ${D.steps[2][0]}`)] : []));
-  hoverTip(card, () => [el('b', {}, D.name), ...D.steps.map(([line], i) => el('p', {}, `${at[i]}명 · ${line}`))]);
+    el('p', { className: 'doc-now' }, tier ? stepLine(d, tier, heldMul(d)) : `${at[0]}명부터: ${scaledLine(D.steps[0][0], heldMul(d))}`),
+    ...(tier < 3 ? [el('p', { className: 'doc-whole' }, `완성 ${at[2]}명에 추가: ${scaledLine(D.steps[2][0], heldMul(d))}`)] : []));
+  hoverTip(card, () => [el('b', {}, D.name + mulSaid(heldMul(d))), ...D.steps.map(([line], i) => el('p', {}, `${at[i]}명 · ${scaledLine(line, heldMul(d))}`))]);
   return card;
 }
 /** 지도의 교리: each one's banner as a small icon in the relic row, its step on it, as the battle shows them. */
@@ -3867,7 +3867,7 @@ function doctrineBanner(claim = false) {
   }
   if (!fresh.length) for (const d of docs.slice(0, 6)) {
     box.append(el('div', { className: 'doc-line' }, el('small', {}, `교리 ${d.tier}단계`),
-      el('b', {}, `⚑ ${DOCTRINES[d.id].name}`), el('span', {}, stepLine(d.id, d.tier))));
+      el('b', {}, `⚑ ${DOCTRINES[d.id].name}`), el('span', {}, stepLine(d.id, d.tier, heldMul(d.id)))));
   }
   const current = battle;
   const reveal = () => {
@@ -4002,16 +4002,19 @@ function stepGrew(was: string, now: string) {
 }
 /** A doctrine in a hover: its name, who it counts and how many go out now, and the three steps, the ones it lights bright. */
 const offerStrength = (d: DoctrineId) => `${Math.round(doctrineOfferMul(army, d) * 100)}%`;
+const heldMul = (d: DoctrineId) => army?.docRolls?.[d] ?? 1;
+const mulSaid = (mul: number) => mul === 1 ? '' : ` · ${Math.round(mul * 100)}%`;
 function doctrineTipBody(d: DoctrineId, preview: boolean) {
   const D = DOCTRINES[d], at = stepsAt(d), r = doctrinePreview(army, d), fresh = docIsNew(army, d);
   const wake = preview && !fresh && !awakened(d); // what taking it does: its third step opens
   const tier = preview ? r.after : r.before, awake = awakened(d) || wake;
+  const mul = preview && fresh ? doctrineOfferMul(army, d) : heldMul(d);
+  const lines = D.steps.map(([line]) => scaledLine(line, mul));
   return [el('div', { className: 'doc-tip' },
-    el('header', {}, el('b', {}, D.name), el('small', {}, D.who), el('em', {}, `${r.n}명`)),
-    el('ol', { className: 'tip-steps' }, ...D.steps.map(([line], i) => el('li', { className: `${i < tier ? 'on' : ''}${i === 2 && wake ? ' opens' : ''}` },
-      el('em', {}, `${at[i]}명`), el('span', {}, i === 1 ? stepGrew(D.steps[0][0], line) : line, ...(i === 2 && !awake ? [el('small', {}, '각성')] : i === 2 && wake ? [el('small', {}, '각성으로 열림')] : []))))),
-    ...(preview && fresh ? [el('p', { className: 'doc-instead' }, `효과 배율 ${offerStrength(d)} · 위 수치는 기본값`), ...(docOverlap(army, d) >= DOC_IGNITE.overlap ? [el('p', { className: 'doc-instead' }, `점화 ${Math.round(igniteRate(army) * 100)}% · 획득 즉시 각성`)] : []), el('p', { className: 'doc-instead' }, `✕ ${DOCTRINES[opposite(d)].name}`)]
-      : army.docRolls?.[d] !== undefined ? [el('p', { className: 'doc-instead' }, `효과 배율 ${Math.round(army.docRolls[d]! * 100)}% (${docRollName(army.docRolls[d]!)})`)] : []))];
+    el('header', {}, el('b', {}, D.name + mulSaid(mul)), el('small', {}, D.who), el('em', {}, `${r.n}명`)),
+    el('ol', { className: 'tip-steps' }, ...lines.map((line, i) => el('li', { className: `${i < tier ? 'on' : ''}${i === 2 && wake ? ' opens' : ''}` },
+      el('em', {}, `${at[i]}명`), el('span', {}, i === 1 ? stepGrew(lines[0], line) : line, ...(i === 2 && !awake ? [el('small', {}, '각성')] : i === 2 && wake ? [el('small', {}, '각성으로 열림')] : []))))),
+    ...(preview && fresh ? [...(docOverlap(army, d) >= DOC_IGNITE.overlap ? [el('p', { className: 'doc-instead' }, `점화 ${Math.round(igniteRate(army) * 100)}% · 획득 즉시 각성`)] : []), el('p', { className: 'doc-instead' }, `✕ ${DOCTRINES[opposite(d)].name}`)] : []))];
 }
 const tipped = <T extends HTMLElement>(e: T, body: () => (Node | string)[]): T => { hoverTip(e, body); return e; };
 /** 이벤트 그림책 (사건·야영지·행상인·진지): the choice cards always fit beside the picture, never a scroll — measured after
@@ -4195,7 +4198,7 @@ function showLoot() {
       const reserve = doctrineCount(id, army.soldiers.map(s => s.kind)) - n;
       const status = tier ? `${tier}단계` : '미발동';
       const tag = `${offerStrength(id)} · 출전 ${n}명 · ${status}${reserve ? ` · 예비 ${reserve}명` : ''}`;
-      const note = tier ? stepLine(id, tier) : `${d.who} ${stepsAt(id)[0]}명 출전 필요 · ${d.steps[0][0]}`;
+      const note = tier ? stepLine(id, tier, doctrineOfferMul(army, id)) : `${d.who} ${stepsAt(id)[0]}명 출전 필요 · ${scaledLine(d.steps[0][0], doctrineOfferMul(army, id))}`;
       return { art: DOCTRINE_ART[id], title: d.name, tag, pips: docPips(id, docAhead(id, sentKinds())), note, chips: [], tip: () => doctrineTipBody(id, true) };
     }
     if ('relic' in l) { const d = RELICS[l.relic]; return { art: RELIC_ART[l.relic], title: d.name, tag: `유물 · ${tierName(d.tier)}`, note: d.note, cost: d.cost, chips: [] }; }

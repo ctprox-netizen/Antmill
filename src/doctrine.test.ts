@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DOC_ROLL, DOC_RULE, DOCTRINES, rollDoctrineMul, scaleFx, DOCTRINE_LIST, TARGET_LIST, TARGETS, activeDoctrines, doctrineCount, doctrineTier, mendDoctrines, opposite, pairOf, stepsAt, targetsOf, weaponOf, type DoctrineId } from './doctrine.ts';
+import { DOC_ROLL, DOC_RULE, DOCTRINES, rollDoctrineMul, scaleFx, scaledLine, stepLine, DOCTRINE_LIST, TARGET_LIST, TARGETS, activeDoctrines, doctrineCount, doctrineTier, mendDoctrines, opposite, pairOf, stepsAt, targetsOf, weaponOf, type DoctrineId } from './doctrine.ts';
 import { doctrineOfferMul, armyDoctrines, docAhead, bossDoctrineOffer, DOC_GUARANTEE, docFlipLeft, docSkipAmount, takeDocSkip, docIsNew, docOverlap, docRerollsLeft, flipDoctrine, fixEquipment, goalDoctrines, igniteRate, lootOffer, newArmy, reachOf, rerollDoctrineOffer, runReach, takeDoctrine, takeLoot, takeSwap } from './army.ts';
 import { makeIsland } from './island.ts';
 import { addUnitAt, hitChance, hurt, kitOf, startBattle, step, strikeFor, type Battle, type Unit } from './battle.ts';
@@ -416,4 +416,13 @@ test('귀족 3가문: 피오르 guard 특화(경직 유지·스탯 하향), 등�
   // 후반 가치 보정: 귀족 T3도 숙련★ 가능, 가격 구조는 그대로
   assert.ok(nobleFinal('oathshield') && nobleFinal('greyOathKnight') && nobleFinal('beaconMarine'));
   assert.ok(!nobleFinal('retainer') && !nobleFinal('marshVeteranMace'));
+});
+
+test('교리 문구 배율: 퍼센트 수치는 배율 반영, 고정 수치는 그대로', () => {
+  assert.equal(stepLine('brawl', 1, 1.2), '같은 적을 이어 때릴 때마다 피해 +6% (최대 +30%)');
+  assert.equal(stepLine('brawl', 2, 0.85), '같은 적을 이어 때릴 때마다 피해 +8.5% (최대 +42.5%)');
+  assert.equal(scaledLine(DOCTRINES.execution.steps[0][0], 1.2), '체력 40% 이하인 적에게 피해 +48%');
+  assert.equal(scaledLine(DOCTRINES.riposte.steps[0][0], 1.2), '근접 공격을 받으면 36% 확률로 반격 (피해 60%)');
+  assert.equal(scaledLine(DOCTRINES.shieldSplit.steps[0][0], 1.2), '방패 체력을 1.44배로 깎는다. 방패가 부서진 적에게 피해 +24%');
+  assert.equal(stepLine('brawl', 1), DOCTRINES.brawl.steps[0][0]);
 });
