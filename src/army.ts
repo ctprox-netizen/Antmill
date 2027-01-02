@@ -2,7 +2,7 @@
 import { doctrineOpen, relicOpen } from './unlocks.ts';
 import { hasSkill } from './skills.ts';
 import { activeDoctrines, doctrineCount, doctrineTier, isDoctrine, mendDoctrines, opposite, rollDoctrineMul, stepsAt, weaponOf, DOCTRINES, DOCTRINE_LIST, type DoctrineId, roleOf, mauls } from './doctrine.ts';
-import { BOSS_MEN, playKind, RETIRED_KINDS, BOSS_DOCTRINE, SQUAD_MAKE, SQUADS, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
+import { BOSS_MEN, playKind, RETIRED_KINDS, BOSS_DOCTRINE, SQUAD_MAKE, SQUADS, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, nobleFinal, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fixTraits } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
@@ -191,7 +191,7 @@ export const costOf = (s: Pick<Soldier, 'kind' | 'cut'>, to: UnitKind) => Math.r
 export const promotions = (s: Soldier) => (PROMOTIONS[s.kind] ?? []).filter((to) => s.xp >= costOf(s, to));
 /** How far a soldier is from what comes next: a promotion, or the 숙련 ★ at the end of a tier-3 line. */
 export const nextXp = (s: Soldier) => {
-  if (finalKind(s.kind)) return s.star ? 0 : MASTERY.xp;
+  if (finalKind(s.kind) || nobleFinal(s.kind)) return s.star ? 0 : MASTERY.xp;
   const next = PROMOTIONS[s.kind] ?? [];
   return next.length ? Math.min(...next.map((to) => costOf(s, to))) : 0;
 };
@@ -1595,7 +1595,7 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   }
   // 숙련 ★: the end of a tier-3 line keeps learning
   const mastered: UnitKind[] = [];
-  for (const s of army.soldiers) if (finalKind(s.kind) && !s.star && s.xp >= MASTERY.xp) { s.star = true; s.xp -= MASTERY.xp; mastered.push(s.kind); }
+  for (const s of army.soldiers) if ((finalKind(s.kind) || nobleFinal(s.kind)) && !s.star && s.xp >= MASTERY.xp) { s.star = true; s.xp -= MASTERY.xp; mastered.push(s.kind); }
   // 공훈: the battle was already counted in each hero's history; name those who reached a new step
   const levelUps: Hero[] = army.heroes.filter((h) => meritBefore.has(h.id) && armyMerit(army, h) > meritBefore.get(h.id)!);
   const newHero = false; // heroes are hired in villages now; a boss pays a relic instead

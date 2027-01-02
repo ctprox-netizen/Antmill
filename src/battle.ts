@@ -4291,8 +4291,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
       b.events.push({ type: 'attack', id: o.id, target: u.id, brace: true }); // the spear thrusts into the horse's chest...
       o.facing = Math.atan2(u.x - o.x, u.z - o.z);
       shove(u, u.x - o.x, u.z - o.z, BATTLE.braceShove, o); // ...and the rider is thrown back off it
-      hurt(b, u, UNITS[o.kind].dmg * o.power * BATTLE.spearVsChargeMul, o, false);
-      if (o.docFx?.braceTwice && alive(u)) hurt(b, u, UNITS[o.kind].dmg * o.power * BATTLE.spearVsChargeMul, o, false); // 대기병창: and once more
+      hurt(b, u, UNITS[o.kind].dmg * o.power * (UNITS[o.kind].braceMul ?? BATTLE.spearVsChargeMul), o, false);
+      if (o.docFx?.braceTwice && alive(u)) hurt(b, u, UNITS[o.kind].dmg * o.power * (UNITS[o.kind].braceMul ?? BATTLE.spearVsChargeMul), o, false); // 대기병창: and once more
       return;
     }
     if (u.raider && UNITS[o.kind].ranged) u.raidStruck = true; // 기습: a charge is his hard blow, never both at once
@@ -5417,8 +5417,9 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     const g = b.units.find((h) => h.hero && alive(h) && h.side === o.side && has(h, 'guardian') && ledBy(h, o) && d2(h, o) <= 3 && h.hp >= h.maxHp * 0.4);
     if (g) { hurt(b, g, dmg * 0.25, by, ranged, true); dmg *= 0.75; }
     // 근위병 호위: one standing at its shoulder takes a share of the blow
-    const k = o.kind === 'guardsman' ? null : b.units.find((w) => w.kind === 'guardsman' && alive(w) && w.side === 'ally' && d2(w, o) <= 1.6 && w.hp >= w.maxHp * 0.3);
-    if (k) { const share = BATTLE.guardShare; hurt(b, k, dmg * share, by, ranged, true); dmg *= 1 - share; }
+    const escortOf = (w: Unit) => UNITS[w.kind].escortShare ?? (w.kind === 'guardsman' ? BATTLE.guardShare : 0);
+    const k = escortOf(o) ? null : b.units.find((w) => escortOf(w) > 0 && alive(w) && w.side === 'ally' && d2(w, o) <= 1.6 && w.hp >= w.maxHp * 0.3);
+    if (k) { const share = escortOf(k); hurt(b, k, dmg * share, by, ranged, true); dmg *= 1 - share; }
   }
   if (o.hp - dmg <= 0 && o.hero && o.side === 'ally' && rel(b, 'generalHelm') && b.cmd?.id === o.id && !o.helmSaved) { // 장군의 검은 투구: once a fight, the 총대장 holds on
     o.helmSaved = true;

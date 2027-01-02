@@ -390,3 +390,23 @@ test('무기 교리 조기 해금: 편성에 있는 무기만 첫 원정 풀에 
   assert.ok(seen.has('strongBow') || seen.has('rapidShot'), '활 교리가 나온다');
   assert.ok(!seen.has('piercingBolt') && !seen.has('quickLoad'), '석궁 교리는 아직 안 나온다');
 });
+
+test('귀족 3가문: 피오르 guard 특화(경직 유지·스탯 하향), 등대 반격 2배, 회색 탑 호위, 귀족 숙련★', async () => {
+  const { nobleFinal } = await import('./data.ts');
+  // 피오르: 철퇴 경직은 무기 정체성이라 유지, guard 강화, 상위호환 스탯 하향
+  assert.equal(UNITS.oathshield.stunHit, 0.25);
+  assert.equal(UNITS.oathshield.guard, 0.7);
+  assert.equal(UNITS.oathshield.hp, 140);
+  assert.ok(UNITS.oathshield.hp > UNITS.marshVeteranMace.hp, '습지 중철퇴보다 여전히 단단하다');
+  assert.ok(!UNITS.marshVeteranMace.guard, '습지 철퇴에는 guard가 없다');
+  // 등대: 반격 2배 (해안 3배와 차별), 뒷줄 사거리
+  assert.equal(UNITS.beaconMarine.braceMul, 2);
+  assert.ok(!UNITS.pikeman.braceMul, '해안 장창은 기본 3배');
+  assert.ok(UNITS.beaconMarine.range >= UNITS.pikeman.range);
+  // 회색 탑: 호위 기능 이전 (삭제 아님, 세이브 호환 유지)
+  assert.equal(UNITS.greyRetainer.escortShare, 0.15);
+  assert.equal(UNITS.greyOathKnight.escortShare, 0.2);
+  // 후반 가치 보정: 귀족 T3도 숙련★ 가능, 가격 구조는 그대로
+  assert.ok(nobleFinal('oathshield') && nobleFinal('greyOathKnight') && nobleFinal('beaconMarine'));
+  assert.ok(!nobleFinal('retainer') && !nobleFinal('marshVeteranMace'));
+});
