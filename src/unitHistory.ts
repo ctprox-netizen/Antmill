@@ -1,4 +1,4 @@
-import { deedRecord, honorTitle, VETERAN, type Hero, type Soldier } from './army.ts';
+import { deedRecord, honorTitle, VETERAN, type FallenVeteran, type Hero, type Soldier } from './army.ts';
 import { UNITS } from './data.ts';
 
 type HistoryEntry = { label: string; value: string } | { note: string };
@@ -39,7 +39,17 @@ export function historyEntries(hero?: Hero | null, soldier?: Soldier): HistoryEn
   return rows;
 }
 
-export function openUnitHistory(name: string, hero: Hero | null, soldier: Soldier | undefined, opener: HTMLElement, screen: HTMLElement) {
+export function memorialEntries(x: FallenVeteran): HistoryEntry[] {
+  const h = x.history;
+  if (!h) return [{ note: '남아 있는 전투 기록이 없습니다.' }];
+  return [
+    { label: '참전', value: `${h.battles}회` }, { label: '처치', value: `${h.kills}명` },
+    { label: '돌격 저지', value: `${h.stops ?? 0}회` }, { label: '아군 보호', value: `${h.saves ?? 0}회` },
+    { label: '전열 유지', value: `${h.held ?? 0}회` }, { label: '위기 생환', value: `${h.clutch ?? 0}회` },
+  ];
+}
+
+export function openUnitHistory(name: string, hero: Hero | null, soldier: Soldier | undefined, opener: HTMLElement, screen: HTMLElement, memorial?: { veteran: FallenVeteran; img: string }) {
   if (document.querySelector('.unit-history-overlay')) return;
   const make = <K extends keyof HTMLElementTagNameMap>(tag:K, cls:string, value?:string) => {
     const node=document.createElement(tag); node.className=cls;if(value!==undefined)node.textContent=value;return node;
@@ -52,7 +62,16 @@ export function openUnitHistory(name: string, hero: Hero | null, soldier: Soldie
   const close=make('button','game-confirm-cancel unit-history-close','닫기');close.type='button';
   header.append(title,close);
   const body=make('div','unit-history-body');
-  const rows=historyEntries(hero,soldier);
+  if (memorial) {
+    const { veteran, img } = memorial;
+    dialog.classList.add('memorial-dialog');
+    const portrait = make('img', 'memorial-portrait');
+    portrait.src = img; portrait.alt = '';
+    title.replaceChildren(make('h2','',name), make('span','',UNITS[veteran.kind].name),
+      make('strong','',`${veteran.island}번째 섬에서 전사`));
+    header.prepend(portrait);
+  }
+  const rows = memorial ? memorialEntries(memorial.veteran) : historyEntries(hero,soldier);
   if (!rows.length) body.append(make('p','unit-history-note','아직 부대에 합류하지 않은 병사입니다.'));
   for (const row of rows) {
     if ('note' in row) body.append(make('p','unit-history-note',row.note));

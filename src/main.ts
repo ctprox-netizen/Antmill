@@ -26,7 +26,7 @@ import {
   campMul,
   placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, takeDoctrine, takeGrant, takeMen, grantable, docSkipAmount, takeDocSkip, type DocSkipKind, docRerollsLeft, rerollDoctrineOffer, docFlipLeft, flipDoctrine, type GuideStep,
   peoplesOf,
-  battleMercs, asSoldierKind, deedRecord, retriesLeft, spendRetry } from './army.ts';
+  battleMercs, asSoldierKind, retriesLeft, spendRetry } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyOffers, costOf as storyCost, duelist, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMANDS, COMMAND_FX, COMMAND_OF, COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
@@ -2631,11 +2631,19 @@ function revealPeoples(chapter: number, ally: Origin | null, drawn: Origin[]): P
     const overlay = el('div', { className: 'game-confirm-overlay run-perk-pick ally-pick ally-reveal' });
     const go = el('button', { type: 'button', className: 'primary game-confirm-accept', disabled: true, onclick: () => { overlay.remove(); sfx.ui('ok'); resolve(); } }, ally && chapter > 1 ? '출항' : '원정 시작');
     const slot = (o: Origin, fixed: boolean) => {
-      const img = el('img', { className: 'run-perk-art ally-fig', src: pics[o], alt: '' }) as HTMLImageElement, name = el('strong', {}, ORIGINS[o].name);
+      // Reuse decoded portraits instead of requesting another image on every tick.
+      const faces = new Map((fixed ? [o] : pool).map(x => [x, el('img', { className: 'run-perk-art ally-fig', src: pics[x], alt: '' })]));
+      const name = el('strong', {}, ORIGINS[o].name);
+      let img = faces.get(o)!;
       const card = el('div', { className: `run-perk-card ally-card ${fixed ? 'locked' : 'spinning'}` }, img, name, el('small', { className: 'ally-rep' }, fixed ? (chapter === 1 ? '주력 민족' : '우호 부족') : '추첨 중…'));
-      return { card, set: (x: Origin) => { img.src = pics[x]; name.textContent = ORIGINS[x].name; card.className = `run-perk-card ally-card spinning ${x}`; } };
+      return { card, faces, set: (x: Origin) => {
+        const next = faces.get(x)!;
+        if (next !== img) { img.replaceWith(next); img = next; }
+        name.textContent = ORIGINS[x].name;
+        card.className = `run-perk-card ally-card spinning ${x}`;
+      } };
     };
-    const pool = peoplesOf(army).filter((o) => o !== ally), spins = drawn.map(() => slot(pool[0], false));
+    const pool = peoplesOf(army).filter((o) => o !== ally), spins = drawn.map((_, i) => slot(pool[(i * 2) % pool.length], false));
     overlay.append(el('section', { className: 'game-confirm-dialog run-perk-dialog ally-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: `${chapter}장 민족` },
       confirmCrest('star', '✦'), el('small', { className: 'game-confirm-kicker' }, `${chapter}장`), el('h2', {}, '이번 장의 민족'),
       el('p', {}, ally ? '나머지 두 민족은 무작위로 정해집니다.' : '이번 원정에서 병사를 내줄 세 민족을 뽑습니다.'),
@@ -2643,7 +2651,7 @@ function revealPeoples(chapter: number, ally: Origin | null, drawn: Origin[]): P
       el('div', { className: 'game-confirm-actions' }, go)));
     document.body.append(overlay);
     const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    spins.forEach((s, i) => {
+    const start = () => spins.forEach((s, i) => {
       let n = 0; const stops = quick ? 0 : 14 + i * 6;
       const tick = () => {
         if (n >= stops) {
@@ -2656,6 +2664,13 @@ function revealPeoples(chapter: number, ally: Origin | null, drawn: Origin[]): P
       };
       tick();
     });
+    if (quick) start();
+    else {
+      // Let the initial cards paint before the first short timer starts.
+      const portraits = spins.flatMap(s => Array.from(s.faces.values()));
+      void Promise.allSettled(portraits.map(img => img.decode())).then(() =>
+        requestAnimationFrame(() => requestAnimationFrame(start)));
+    }
   });
 }
 $('go').onclick = () => {
@@ -4442,6 +4457,7 @@ function showSetup(battleNext: boolean) {
   fighting = false;
   picked = null;
   beforeBattle = battleNext;
+  rosterScroll.clear(); delete $('squads').dataset.squad;
   scoutWave = -1; scoutThreat = ''; markCounters = false;
   // The roster hides the battle canvas; construct the battlefield only when combat actually starts.
   show('setup');
@@ -4614,6 +4630,7 @@ function openEquipment() {
 }
 equipmentOverlay.addEventListener('click', (e) => { if (e.target === equipmentOverlay) equipmentOverlay.hidden = true; });
 let scoutWave = -1, scoutThreat = '', markCounters = false;
+const rosterScroll = new Map<number, number>();
 let squadTab = 1; // the 부대 open in the roster
 addEventListener('keydown', (e) => { // 1, 2, 3: that 부대's tab, while the roster is open
   if ($('setup').hidden || e.ctrlKey || e.altKey || e.metaKey || (e.target as HTMLElement)?.closest?.('input, textarea')) return;
@@ -4964,15 +4981,16 @@ function renderSetup() {
   const room = Math.max(0, cap - going);
   // the 편성 cap counts soldiers only: a resting hero may always join, even with every soldier's place taken
   const restingHeroes = army.heroes.filter((h) => heroSquadOf(h) === 0).length;
-  const open = room > 0 && bench.length ? Math.min(room, Math.max(1, 4 - heroIn - soldierCards.length)) : restingHeroes ? 1 : 0;
+  const open = heroIn + soldierCards.length >= 10 ? 0 : room > 0 && bench.length ? Math.min(room, Math.max(1, 4 - heroIn - soldierCards.length)) : restingHeroes ? 1 : 0;
   const adds = Array.from({ length: open }, () => el('button', { className: 'slot add', onclick: () => {
     const row = $('squads').querySelector('.bench');
+    row?.querySelector<HTMLButtonElement>('.reserve-heading button')?.click();
     row?.classList.remove('flash'); void (row as HTMLElement | null)?.offsetWidth; row?.classList.add('flash');
   } }, el('span', { innerHTML: icon('plus') }), el('small', {}, room > 0 && bench.length ? '병사 추가' : '장수 추가')));
   const n = heroIn + soldierCards.length;
   const seat = () => el('div', { className: 'slot seat', ariaHidden: 'true' }); // a place still free: what the room is for (large screens only)
   const seats = Array.from({ length: Math.max(0, Math.min(room, 10 - n) - adds.length) }, seat);
-  const sortie = el('div', { className: `sortie${n > 10 ? ' many' : ''}` }, el('h4', {}, el('span', {}, `${squadTab}부대 출전 (${n})`), el('small', { className: 'sortie-count' }, `장수 ${army.heroes.filter((h) => heroSquadOf(h) > 0).length}/${heroCapOf(army)} · `, el('span', { className: going > cap ? 'over' : '' }, `병사 ${going}/${cap}`))),
+  const sortie = el('div', { className: 'sortie' }, el('h4', {}, el('span', {}, `${squadTab}부대 출전 (${n})`), el('small', { className: 'sortie-count' }, `장수 ${army.heroes.filter((h) => heroSquadOf(h) > 0).length}/${heroCapOf(army)} · `, el('span', { className: going > cap ? 'over' : '' }, `병사 ${going}/${cap}`))),
     commandRow(),
     musterDocRow(),
     el('div', { className: 'slots' }, ...heroCards, ...soldierCards, ...adds, ...seats, ...(n || adds.length ? [] : [el('p', { className: 'empty' }, bench.length ? '' : '대기 병력이 없다')])));
@@ -5009,8 +5027,36 @@ function renderSetup() {
     el('span', {}, `부상 ${injuryCount}명`),
     el('small', {}, `출전 ${recoveryPct(CAMPAIGN.recoveryFought)} · 대기 ${recoveryPct(CAMPAIGN.recoveryReserve)}`));
   recoverHelp.onclick = () => showRecoveryGuide(recoverHelp);
-  const camp = el('div', { className: `bench${items.length > 6 ? ' many' : ''}` }, el('h4', { title: '두 번 누르거나 끌어서 편성 · 출전 병사 위로 끌어 교환' }, el('span', {}, `대기 병력 (${bench.length + restHeroes.length}명)`), el('small', {}, `${bench.length && mine.length ? '끌어서 교환 · ' : ''}병사 ${army.soldiers.length}/${armyCap(army)}`)),
-    ...(injuryCount ? [recoverHelp] : []), el('div', { className: 'slots bench-slots' }, ...(items.length || army.soldiers.length ? items : [el('p', { className: 'empty' }, '마을에서 고용하세요')]), ...Array.from({ length: army.soldiers.length ? Math.max(0, Math.min(armyCap(army) - army.soldiers.length, 5 - items.length)) : 0 }, seat)));
+  const fallen = army.fallenVeterans ?? [];
+  const reserveList = el('div', { className: 'slots bench-slots' }, ...items,
+    ...(!items.length ? [el('p', { className: 'empty' }, army.soldiers.length ? '대기 병력이 없습니다' : '마을에서 고용하세요')] : []));
+  const camp = el('div', { className: 'bench reserve-panel' });
+  const reserveTab = el('button', { type: 'button', ariaPressed: 'true' }, `대기 병력 (${items.length}명)`);
+  const memorialTab = el('button', { type: 'button', ariaPressed: 'false' }, `전사자 명부 (${fallen.length}명)`);
+  const heading = el('div', { className: 'reserve-heading' }, reserveTab, ...(fallen.length ? [memorialTab] : []),
+    el('small', {}, `병사 ${army.soldiers.length}/${armyCap(army)}`));
+  const help = el('div', { className: 'reserve-help' },
+    el('span', {}, bench.length && mine.length ? '출전 병사 위로 끌어 교환' : '대기 병력은 승리 시 경험치를 얻습니다'),
+    ...(injuryCount ? [recoverHelp] : []));
+  const memorial = el('div', { className: 'slots memorial-grid', hidden: true });
+  const remembrance = el('div', { className: 'reserve-help', hidden: true }, '병사 카드를 누르면 전투 이력을 볼 수 있습니다');
+  function showFallen(on: boolean) {
+    if (on && !memorial.childElementCount) for (const x of fallen) {
+      const label = soldierLabel(x), img = face(x.kind);
+      const button = el('button', { type: 'button', className: 'slot memorial-card', title: label, ariaHasPopup: 'dialog' },
+        el('span', { className: 'face' }, el('img', { src: img, alt: '' }), el('i', {}, UNITS[x.kind].name)),
+        el('b', {}, x.name));
+      button.onclick = () => { sfx.ui('tab'); openUnitHistory(label, null, undefined, button, $('setup'), { veteran: x, img }); };
+      memorial.append(button);
+    }
+    reserveList.hidden = help.hidden = on;
+    memorial.hidden = remembrance.hidden = !on;
+    reserveTab.setAttribute('aria-pressed', String(!on));
+    memorialTab.setAttribute('aria-pressed', String(on));
+  }
+  reserveTab.onclick = () => showFallen(false);
+  memorialTab.onclick = () => showFallen(true);
+  camp.append(heading, help, reserveList, remembrance, memorial);
   // the host waiting on this island, so the free room under the bench tells what the army will meet
   const plan = hostHere();
   const waves = plan && showsWaves(here()!, plan);
@@ -5055,12 +5101,18 @@ function renderSetup() {
       b.onclick = (e: MouseEvent) => { e.stopPropagation(); foeCard(host, k, n, b); };
       return b;
     }))) : null;
-  unitDrop(sortie, () => squadTab, cap); unitDrop(camp, () => 0, cap);
-  const memorial = army.fallenVeterans?.length ? el('details', { className: 'bench' },
-    el('summary', {}, `전사자 명부 (${army.fallenVeterans.length}명)`),
-    ...army.fallenVeterans.map(x => el('p', { className: 'sub' },
-      `${soldierLabel(x)} · ${UNITS[x.kind].name} · 참전 ${x.history?.battles ?? 0}회 · 처치 ${x.history?.kills ?? 0}명${deedRecord(x.history) ? ` · ${deedRecord(x.history)}` : ''} · ${x.island}번째 섬에서 전사`))) : null;
-  $('squads').replaceChildren(tabs, sortie, camp, ...(foes ? [foes] : []), ...(memorial ? [memorial] : []));
+  unitDrop(sortie, () => squadTab, cap); unitDrop(reserveList, () => 0, cap);
+  const squads = $('squads');
+  const previous = squads.querySelector<HTMLElement>('.sortie .slots');
+  if (previous && squads.dataset.squad) {
+    rosterScroll.set(Number(squads.dataset.squad), previous.scrollTop);
+    const priorBench = squads.querySelector<HTMLElement>('.bench-slots');
+    if (priorBench && !priorBench.hidden) rosterScroll.set(0, priorBench.scrollTop);
+  }
+  squads.dataset.squad = String(squadTab);
+  squads.replaceChildren(tabs, sortie, camp, ...(foes ? [foes] : []));
+  sortie.querySelector<HTMLElement>('.slots')!.scrollTop = rosterScroll.get(squadTab) ?? 0;
+  reserveList.scrollTop = rosterScroll.get(0) ?? 0;
   // the heroes over the model: a face for each, to look at one
   $('setup-stage').querySelector('.hero-row')!.replaceChildren(...army.heroes.map((h) => {
     const b = el('button', { className: 'hero-face', title: h.name, onclick: () => { picked = { hero: h }; renderSetup(); } }, el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: h.name }));
