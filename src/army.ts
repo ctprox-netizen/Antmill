@@ -1251,6 +1251,15 @@ const SOLDIER_NAMES: Record<Exclude<Origin, FoeOrigin>, readonly string[]> = {
 const namesOf = (o?: Origin) => SOLDIER_NAMES[!o ? 'coast' : isFoeOrigin(o) ? houseOf(foePeopleOf(o)) as Exclude<Origin, FoeOrigin> : o];
 export const soldierLabel = (s: Pick<Soldier, 'kind' | 'name' | 'nickname'>): string =>
   s.name ? (s.nickname ? `${s.nickname} ${s.name}` : s.name) : UNITS[s.kind].name;
+/** Distinguish unnamed comrades by their order among the same kind in the current army. */
+export function rosterLabel(army: Army, s: Soldier): string {
+  const label = soldierLabel(s);
+  if (s.name) return label;
+  const peers = army.soldiers.filter(x => !x.name && x.kind === s.kind);
+  const i = peers.findIndex(x => x.id === s.id);
+  return peers.length > 1 && i >= 0 ? `${label} (${i + 1}번)` : label;
+}
+
 export function earnsName(h?: SoldierHistory): boolean {
   return !!h && (h.battles >= VETERAN.nameBattles ||
     (h.battles >= VETERAN.exceptionalBattles && h.kills + deedMerit(h) >= VETERAN.exceptionalKills)); // 활약도 처치만큼 친다

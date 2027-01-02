@@ -16,7 +16,7 @@ import { PATCH_NOTES } from './patchnotes';
 import { foeBreak, foeKinds, weakTo, strongTo, CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, RELIC_POOL, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
-  commanderOf, startHeroes, HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
+  commanderOf, startHeroes, HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel, rosterLabel,
   heroFace, settle, takeLoot, type Loot, capsOf, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, armyDoctrines, musterDoctrines, takeSwap, docAhead, doctrinePreview, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, fitSquads, gearUsers, gearPromotion, doctrineOfferMul, docOverlap, igniteRate, DOC_IGNITE, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment, gearTaker, campHealPct,
   hireBoard, isSpecialist, hireSlot, slotBlock, slotCost, menOf, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
@@ -2116,7 +2116,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
       el('span', {}, label), el('span', {}, done ? (mastery ? '완료' : `누적 ${one.xp} XP`) : `${one.xp} / ${need} XP`)),
       el('div', { className: 'xp' }, el('i', { style: `width:${share * 100}%` }), ...ticks)));
   }
-  const label = h ? h.name : one?.name ? soldierLabel(one) : st.name;
+  const label = h ? h.name : one && army ? rosterLabel(army, one) : st.name;
   const historyButton = el('button', { type: 'button', className: 'unit-history-open', onclick: () => {
     sfx.ui('tab'); openUnitHistory(label,h,one,historyButton,$(into).closest<HTMLElement>('.panel')!);
   } }, '전투 이력');
@@ -3416,28 +3416,54 @@ function heroTavern(v: Place): Node {
   return el('aside', { className: 'stall inn' }, el('h3', {}, '여관', el('small', {}, ` 장수 ${army.heroes.length}/${cap}`)), list);
 }
 function heroHireDialog(v: Place, d: HeroDef) {
-  const cost = heroCostOf(army), full = army.heroes.length >= heroCapOf(army), poor = army.gold < cost;
+  const cost = heroCostOf(army), cap = heroCapOf(army), full = army.heroes.length >= cap, poor = army.gold < cost;
+  const source = document.activeElement;
   const overlay = el('div', { className: 'game-confirm-overlay' });
-  const dialog = el('section', { className: 'game-confirm-dialog hero-hire-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: `${d.name} 고용` });
-  const close = () => overlay.remove();
+  const dialog = el('section', { className: 'game-confirm-dialog inn-profile', role: 'dialog', ariaModal: 'true', ariaLabel: `${d.name} 고용` });
+  const close = () => { overlay.remove(); if (source instanceof HTMLElement) source.focus({ preventScroll: true }); };
   const take = (replace?: number) => {
     const gone = replace !== undefined ? army.heroes.find((h) => h.id === replace)?.name : undefined;
     if (!hireHero(army, v, d.id, replace)) return;
     historyAction(army, `장수 고용: ${d.name}${gone ? ` (${gone} 떠남)` : ''}`);
     sfx.learned(); toast(`${d.name} 합류${gone ? ` · ${gone} 떠남` : ''}`); keep('here'); close(); showVillage(v);
   };
-  const actions = el('div', { className: 'game-confirm-actions' }, el('button', { onclick: close }, '닫기'));
-  if (poor) actions.append(el('button', { disabled: true }, `금 부족 (${cost})`));
+  const cancel = el('button', { type: 'button', className: 'game-confirm-cancel', onclick: close }, '닫기');
+  const actions = el('div', { className: 'game-confirm-actions' }, cancel);
+  if (poor) actions.append(el('button', { disabled: true }, `금 ${cost - army.gold} 부족`));
   else if (!full) actions.append(el('button', { className: 'primary', onclick: () => take() }, `고용 · 금 ${cost}`));
-  dialog.append(
-    el('div', { className: 'hero-hire-top' }, el('img', { src: portrait(d.kind, 0, 2.4, heroLook(d.id)), alt: '' }),
-      el('div', {}, el('h2', {}, d.name), el('p', {}, `${d.weapon} · ${d.origin}${d.region ? ` · 지역 장수` : ''}`), el('p', { className: 'sub' }, d.short))),
-    ...heroTraits(d),
-    ...(full && !poor ? [el('p', { className: 'sub' }, `내보낼 장수 선택 · 금 ${cost} · 내보낸 장수의 공훈은 사라짐`),
-      el('div', { className: 'hero-swap' }, ...army.heroes.map((h) => el('button', { type: 'button', onclick: () => confirmDismiss(h, d.name, cost, () => take(h.id)) },
-        el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: '' }), el('b', {}, h.name), el('small', {}, `공훈 ${armyMerit(army, h)}단계 · 내보내기`))))] : []),
-    actions);
+
+  const cmd = COMMANDS[COMMAND_OF[d.key]];
+  const badge = (name: 'coin' | 'helmet' | 'flag') => el('span', { className: 'inn-symbol', innerHTML: icon(name) });
+  const upgrade = (level: number, note: string) => el('div', { className: 'inn-upgrade' },
+    el('b', {}, `공훈 ${level}단계`), el('span', {}, whole(note)));
+  const identity = el('div', { className: 'inn-identity' },
+    el('small', {}, d.origin, ...(d.region ? [' · 지역 장수'] : [])),
+    el('h2', {}, d.name),
+    el('img', { src: portrait(d.kind, 0, heroZoom(d.kind), heroLook(d.id), 512), alt: '' }),
+    el('b', {}, d.weapon), el('span', {}, d.short));
+  const command = el('section', { className: 'inn-ability' },
+    el('h3', {}, cmdArt(d), cmd.name, el('small', {}, '총대장으로 임명 시')),
+    el('div', { className: 'inn-benefit' }, el('b', {}, '효과'), el('span', {}, whole(cmd.gain(0)))),
+    el('div', { className: 'inn-penalty' }, el('b', {}, '불이익'), el('span', {}, whole(cmd.cost))),
+    upgrade(1, meritGain(cmd)));
+  const trait = el('section', { className: 'inn-ability' },
+    el('h3', {}, badge('helmet'), d.trait.name, el('small', {}, '개인 특성', everyOf(d))),
+    el('div', { className: 'inn-trait' }, whole(d.trait.note)), upgrade(2, d.merit));
+  dialog.append(el('div', { className: 'inn-summary' }, identity, command, trait));
+  if (full && !poor) {
+    dialog.append(el('div', { className: 'inn-exchange' },
+      el('strong', {}, '교체할 장수 선택'), el('span', {}, '떠나는 장수의 공훈은 사라집니다')),
+      el('div', { className: 'inn-roster' }, ...army.heroes.map(h =>
+        el('button', { type: 'button', onclick: () => confirmDismiss(h, d.name, cost, () => take(h.id)) },
+          el('img', { src: portrait(h.kind, 0, heroZoom(h.kind), h.look), alt: '' }),
+          el('b', {}, h.name), el('small', {}, `공훈 ${armyMerit(army, h)}단계`), el('span', {}, '교체 ›')))));
+  }
+  dialog.append(el('footer', {},
+    el('span', {}, badge('flag'), `장수 ${army.heroes.length}/${cap}`),
+    el('span', {}, badge('coin'), `보유 ${army.gold}`),
+    el('span', {}, poor || full ? `고용 비용 ${cost}` : `고용 후 ${army.gold - cost}`), actions));
   overlay.append(dialog); document.body.append(overlay);
+  cancel.focus({ preventScroll: true });
 }
 /** 여관 교체: 내보내는 장수와 그 공훈은 돌아오지 않으니, 한 번 더 묻는다. */
 function confirmDismiss(h: Army['heroes'][number], incoming: string, cost: number, yes: () => void) {
@@ -3939,6 +3965,16 @@ function xpOf(s: Soldier) {
   const need = costs.at(-1) ?? 0, done = need === 0;
   return { mastery, costs, need, done, share: done ? 1 : Math.min(1, s.xp / need) };
 }
+function soldierTip(s: Soldier, destination: number | null) {
+  const { done, mastery, need } = xpOf(s);
+  const action = destination === null ? '출전 정원 가득 참 · 출전 병사 위로 끌어 교환'
+    : destination === 0 ? '우클릭하면 대기 병력으로 이동' : `우클릭하면 ${destination}부대에 배치`;
+  const xp = done ? `누적 경험치 ${s.xp}` : `${mastery ? '숙련' : '승급'} 경험치 ${s.xp} / ${need}`;
+  return [el('div', { className: 'soldier-tip' },
+    el('strong', {}, rosterLabel(army, s)),
+    el('span', {}, [s.name && UNITS[s.kind].name, xp].filter(Boolean).join(' · ')),
+    el('span', {}, action)), destination === null ? '' : docPreview(s, s.kind, destination)];
+}
 function meritShare(h: Hero) {
   const m = army ? armyMerit(army, h) : meritOf(h);
   return m < 2 ? Math.min(1, Math.max((h.history?.battles ?? 0) / MERIT.battles[m], meritKills(h) / MERIT.kills[m])) : 1;
@@ -4387,7 +4423,7 @@ function storyStop(p: Place, said: string) {
     const volunteer = c.duel && duelist(army);
     const kind = c.recruitKind?.(army);
     const trainee = c.campTarget?.(army);
-    const tag = trainee ? `${squadOf(trainee) ? squadOf(trainee) + '부대' : '예비대'} · #${trainee.id}${trainee.name ? ' · ' + UNITS[trainee.kind].name : ''}`
+    const tag = trainee ? `${squadOf(trainee) ? squadOf(trainee) + '부대' : '예비대'}${trainee.name ? ' · ' + UNITS[trainee.kind].name : ''}`
       : volunteer ? `대련 · ${soldierLabel(volunteer)} (경험치 ${volunteer.xp})`
       : c.need?.ok(army) ? `${c.need.label} · 해금` : undefined;
     if (c.odds && !chips.some((x) => /%/.test(x.t))) chips.unshift({ t: `성공 ${Math.round(c.odds(army, p) * 100)}%`, c: 'f' });
@@ -4396,7 +4432,7 @@ function storyStop(p: Place, said: string) {
     if (block && c.duel) chips.length = 0;
     if (trainee) return {
       art: `<img class="loot-face" src="${portrait(trainee.kind, UNITS[trainee.kind].tier ?? 1, UNITS[trainee.kind].mounted ? 2.4 : 3)}" alt="">`,
-      title, tag, chips, block, tip: () => [`${soldierLabel(trainee)} #${trainee.id} · 전투 ${trainee.history?.battles ?? 0}회 · 처치 ${trainee.history?.kills ?? 0}명`, kindTip(trainee.kind)],
+      title, tag, chips, block, tip: () => [`${rosterLabel(army, trainee)} · 전투 ${trainee.history?.battles ?? 0}회 · 처치 ${trainee.history?.kills ?? 0}명`, kindTip(trainee.kind)],
     };
     const relicArt = c.art?.(army, p);
     return { ...(relicArt ? { art: RELIC_ART[relicArt] } : { ic: c.ic }), title, tag, chips, block, tip: kind ? () => [kindTip(kind)] : undefined };
@@ -4785,7 +4821,7 @@ function reserveDrop(card: HTMLElement, outgoing: Soldier) {
     if (practiceStage === 'roster') escapeRosterHint();
   }, key => {
     const incoming = reserve(key);
-    return incoming ? `교환 · ${soldierLabel(outgoing)} #${outgoing.id} → ${soldierLabel(incoming)} #${incoming.id}\n${previewChange(army, outgoing, incoming.kind)}` : '';
+    return incoming ? `교환 · ${rosterLabel(army, outgoing)} → ${rosterLabel(army, incoming)}\n${previewChange(army, outgoing, incoming.kind)}` : '';
   }, key => !!reserve(key));
 }
 function gearDrop(card: HTMLElement, x: Soldier) {
@@ -4921,7 +4957,7 @@ function renderSetup() {
   $('setup-title').innerHTML = beforeBattle
     ? promised ? `<span class="plaque">⚔ 이야기 전투</span><small class="note">이기면 약속된 보상: <b>${promised}</b> · 일반 전투 보상(금·전리품)은 없습니다</small>`
     : here()?.throne ? `<span class="plaque">4장 · 왕궁 결전</span>${mission('대문을 부수고 알현실의 왕 모르반 처치', '', '주황 줄(돌진)·원(샹들리에) 피하기 · 왕의 방벽은 화로 곁 사제를 쓰러뜨리면 깨짐')}`
-    : here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span>${mission(`구역 깃발을 차례로 점령(${STREET.capture}초) → 근위대장 처치 후 왕궁 광장 점령`, `보급 지점: 연합군 ${STREET.storeBand}명 · 감옥 해방: 포로 ${STREET.prisoners}명씩`, '마지막 구역은 반격으로 뺏길 수 있음 · 바리케이드는 부숴서 통과')}` : here()?.convoy ? `<span class="plaque">4장 · 공성 자재 호위</span>${mission('수레를 숲길 끝까지 호송 · 성벽 앞 수비선 격파', '수레를 지킬수록 공성전 충차 강화', '수레는 아군이 곁에 있어야 움직임 · 수비선에 닿으면 양쪽에서 기병대')}` : here()?.coastAssault ? `<span class="plaque">4장 · 해안 관문 돌파</span>${mission('두 방어선을 뚫고 고지의 수비대장 처치', '관문 돌파 전에 오른쪽 봉화대 파괴 → 적 지원군이 오지 않음', '왼쪽 능선은 사격 고지')}` : here()?.clash ? `<span class="plaque">4장 · 공성전</span>${mission('망루 2곳 점령 → 충차로 성문 파괴 → 기사단장 처치 → 군기 3초 점령', '', '연합군과 함께 공략')}` : `<span class="plaque">${army.island}번째 섬 · ${lairHere ? lairHere.name : fieldName(here()!.field!)}</span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${lairHere ? lairHere.note : sig && !goal && !boss && !elite ? SIGS[sig].note : mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
+    : here()?.street ? `<span class="plaque">4장 · 왕도 시가전</span>${mission(`구역 깃발을 차례로 점령(${STREET.capture}초) → 근위대장 처치 후 왕궁 광장 점령`, `보급 지점: 연합군 ${STREET.storeBand}명 · 감옥 해방: 포로 ${STREET.prisoners}명씩`, '마지막 구역은 반격으로 뺏길 수 있음 · 바리케이드는 부숴서 통과')}` : here()?.convoy ? `<span class="plaque">4장 · 공성 자재 호위</span>${mission('수레를 숲길 끝까지 호송 · 성벽 앞 수비선 격파', '수레를 지킬수록 공성전 충차 강화', '수레는 아군이 곁에 있어야 움직임 · 수비선에 닿으면 양쪽에서 기병대')}` : here()?.coastAssault ? `<span class="plaque">4장 · 해안 관문 돌파</span>${mission('두 방어선을 뚫고 고지의 수비대장 처치', '관문 돌파 전에 오른쪽 봉화대 파괴 → 적 지원군이 오지 않음', '왼쪽 능선은 사격 고지')}` : here()?.clash ? `<span class="plaque">4장 · 공성전</span>${mission('망루 2곳 점령 → 충차로 성문 파괴 → 기사단장 처치 → 군기 3초 점령', '', '연합군과 함께 공략')}` : `<span class="plaque isle-plaque"><span>${army.island}번째 섬</span><strong>${lairHere ? lairHere.name : fieldName(here()!.field!)}</strong></span>${warn ? `<span class="isle-tag">${warn}</span>` : ''}<small class="note">${lairHere ? lairHere.note : sig && !goal && !boss && !elite ? SIGS[sig].note : mode && !goal && !boss && !elite ? MODES[mode].note : FIELDS[here()!.field!].note}</small>`
     : `<span class="plaque">부대</span>`;
   $('gold').innerHTML = purse();
   $('start').hidden = !beforeBattle;
@@ -4976,7 +5012,13 @@ function renderSetup() {
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
     ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x), ...legendMark(x)));
-  for (const [i, x] of mine.entries()) { slotXp(soldierCards[i], xpOf(x).share); hoverTip(soldierCards[i], () => [`${soldierLabel(x)} #${x.id} · 경험치 ${x.xp}`, '대기로 이동', docPreview(x, x.kind, 0)]); reserveDrop(soldierCards[i], x); gearDrop(soldierCards[i], x); unitDrag(soldierCards[i], `s:${x.id}`); }
+  for (const [i, x] of mine.entries()) {
+    const card = soldierCards[i];
+    slotXp(card, xpOf(x).share);
+    card.removeAttribute('title'); card.setAttribute('aria-label', rosterLabel(army, x));
+    hoverTip(card, () => soldierTip(x, 0));
+    reserveDrop(card, x); gearDrop(card, x); unitDrag(card, `s:${x.id}`);
+  }
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
   // the 편성 cap counts soldiers only: a resting hero may always join, even with every soldier's place taken
@@ -5017,7 +5059,8 @@ function renderSetup() {
       () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = squadTab; picked = { kind: x.kind, soldier: x.id }; }, room > 0,
       ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
       ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x), ...legendMark(x));
-    hoverTip(c, () => [`${soldierLabel(x)} #${x.id} · 경험치 ${x.xp}`, ...(room ? [`${squadTab}부대 배치`, docPreview(x, x.kind, squadTab)] : ['출전 병사 위로 끌어 교환'])]);
+    c.removeAttribute('title'); c.setAttribute('aria-label', rosterLabel(army, x));
+    hoverTip(c, () => soldierTip(x, room > 0 ? squadTab : null));
     slotXp(c, xpOf(x).share); gearDrop(c, x); unitDrag(c, `s:${x.id}`);
     return c;
   });

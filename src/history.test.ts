@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { honorTitle, newArmy, recordBattleHistory, settle, promote, promotions, nextChapter, soldierLabel, VETERAN, awardVeteranNames, recoveryRoll, makeCamp, earnsName, deedMerit, DEEDS } from './army.ts';
+import { honorTitle, newArmy, recordBattleHistory, settle, promote, promotions, nextChapter, soldierLabel, rosterLabel, VETERAN, awardVeteranNames, recoveryRoll, makeCamp, earnsName, deedMerit, DEEDS } from './army.ts';
 import { rng } from './hex.ts';
 import { CAMPAIGN } from './data.ts';
 import type { BattleResult } from './army.ts';
@@ -291,4 +291,17 @@ test('활약: deeds beyond kills are kept, and weigh toward a name and a title',
   const lost = result(false, [spear.id], [], []); lost.deeds = new Map([[spear.id, { stops: 5, saves: 0, held: false, clutch: false }]]);
   settle(a, lost, false);
   assert.equal(spear.history?.stops, 2);
+});
+
+test('같은 병종의 무명 병사만 순번으로 구분하고 부대를 옮겨도 유지한다', () => {
+  const army = newArmy(1, ['pikeman', 'hunter', 'pikeman'], 21);
+  const [first, lone, second] = army.soldiers;
+  second.id = 199;
+  assert.equal(rosterLabel(army, lone), soldierLabel(lone));
+  assert.equal(rosterLabel(army, first), `${soldierLabel(first)} (1번)`);
+  second.squad = 0;
+  assert.equal(rosterLabel(army, second), `${soldierLabel(second)} (2번)`);
+  second.name = '말릭';
+  assert.equal(rosterLabel(army, second), '말릭');
+  assert.equal(rosterLabel(army, first), soldierLabel(first));
 });
