@@ -26,13 +26,78 @@ export function lineValue(k: UnitKind) {
   return Math.sqrt(durability * damage) * (u.ranged ? 1.35 : melee) * (u.mounted || u.charge ? 1.12 : 1);
 }
 
+/** Faction warbands: how each realm actually fights, as encounter weights.
+ * A formation names a lead line and a covering line (by the line's first kind);
+ * the mixed entry keeps the generic terrain-weighted draw. No formation may
+ * exceed 40% and the mixed share stays at 20%+, so a counter is rewarded
+ * without ever being required. `signature` marks the realm's representative
+ * tactic; in the opening realms it may move more troops than the usual cap. */
+export interface WarbandFormation { name: string; lead?: UnitKind; cover?: UnitKind; weight: number; signature?: boolean }
+export const WARBAND_FORMATIONS: Record<Realm, WarbandFormation[]> = {
+  dead: [
+    { name: '해골 방진', lead: 'shieldSkel', cover: 'spearSkel', weight: 30, signature: true },
+    { name: '궁수 무리', lead: 'archerSkel', cover: 'shieldSkel', weight: 25 },
+    { name: '돌격 망자대', lead: 'charger', cover: 'archerSkel', weight: 20 },
+    { name: '혼성 망자대', weight: 25 },
+  ],
+  bandits: [
+    { name: '암살대', lead: 'banditKnife', cover: 'banditArcher', weight: 30, signature: true },
+    { name: '궁수 매복대', lead: 'banditArcher', cover: 'banditShield', weight: 25 },
+    { name: '약탈대', lead: 'banditShield', cover: 'banditKnife', weight: 25 },
+    { name: '혼성 도적단', weight: 20 },
+  ],
+  pirates: [
+    { name: '석궁 갑판대', lead: 'pirateHarpoon', cover: 'pirateShield', weight: 30, signature: true },
+    { name: '돌격 상륙대', lead: 'pirateCutlass', cover: 'pirateHarpoon', weight: 30 },
+    { name: '방패 갑판대', lead: 'pirateShield', cover: 'pirateCutlass', weight: 20 },
+    { name: '혼성 해적단', weight: 20 },
+  ],
+  north: [
+    { name: '광전사 돌격대', lead: 'berserkRaider', cover: 'shieldRaider', weight: 35, signature: true },
+    { name: '방패벽', lead: 'shieldRaider', cover: 'javelinRaider', weight: 25 },
+    { name: '투창대', lead: 'javelinRaider', cover: 'berserkRaider', weight: 20 },
+    { name: '혼성 북방군', weight: 20 },
+  ],
+  south: [
+    { name: '궁기병대', lead: 'horseScout', cover: 'javScout', weight: 30, signature: true },
+    { name: '투창 종사대', lead: 'javScout', cover: 'scimitar', weight: 25 },
+    { name: '곡도 측면대', lead: 'scimitar', cover: 'horseScout', weight: 25 },
+    { name: '혼성 남부군', weight: 20 },
+  ],
+  west: [
+    { name: '철퇴 방진', lead: 'maceman', cover: 'ironShield', weight: 30, signature: true },
+    { name: '석궁 일제사격대', lead: 'ironXbow', cover: 'ironShield', weight: 30 },
+    { name: '중갑 방진', lead: 'ironShield', cover: 'maceman', weight: 20 },
+    { name: '혼성 철왕국군', weight: 20 },
+  ],
+  white: [
+    { name: '장창 방진', lead: 'whiteSpear', cover: 'whiteXbow', weight: 30, signature: true },
+    { name: '석궁 지원대', lead: 'whiteXbow', cover: 'whiteAxe', weight: 25 },
+    { name: '도끼 정규군', lead: 'whiteAxe', cover: 'whiteSpear', weight: 25 },
+    { name: '혼성 백십자군', weight: 20 },
+  ],
+  lion: [
+    { name: '기사 돌격대', lead: 'lionSquire', cover: 'lionBow', weight: 35, signature: true },
+    { name: '왕실 방패대', lead: 'lionSword', cover: 'lionBow', weight: 25 },
+    { name: '왕실 궁병대', lead: 'lionBow', cover: 'lionSword', weight: 20 },
+    { name: '혼성 정규군', weight: 20 },
+  ],
+  wolf: [
+    { name: '궁기병 기습대', lead: 'wolfHorseBow', cover: 'wolfLightHorse', weight: 30, signature: true },
+    { name: '늑대 측면대', lead: 'wolfLightHorse', cover: 'wolfSaber', weight: 30 },
+    { name: '곡도 견제대', lead: 'wolfSaber', cover: 'wolfHorseBow', weight: 20 },
+    { name: '혼성 늑대군', weight: 20 },
+  ],
+};
+
 /** Keep the original waves, tier draws, conscripts, specialists and summon sources.
  * Only reassign line troops to other unlocked jobs of the same faction and tier. */
 export function shapeHost(base: Host, realm: Realm, field: Field, stage: number, seed: number): Host {
   const rand = rng(seed * 2909 + 379);
   const roll = rand();
-  // The original 8% single-line draw counts toward the 20% focused encounters.
-  if (base.lopsided || roll >= 1 - 0.2 / (1 - FOES.lopsided)) return base;
+  // 40% of eligible encounters take a faction formation (the 8% single-line
+  // lopsided draw stays separate); the first slice of those is concentrated.
+  if (base.lopsided || roll >= 0.4) return base;
   const focused = stage >= FOES.lopsidedFrom && roll < (0.2 - FOES.lopsided) / (1 - FOES.lopsided);
   const mix = fieldMix(realm, field);
   const lines = FOE_TREES[realm].lines.filter(([first]) => (WAVES.from[first] ?? 1) <= stage);
@@ -57,11 +122,33 @@ export function shapeHost(base: Host, realm: Realm, field: Field, stage: number,
   };
   const options = [...new Set(slots.flatMap(s => s.choices))];
   const roles = [...new Set(options.map(role))];
-  const leads = roles.map(r => {
-    const available = slots.filter(s => s.choices.some(x => role(x) === r)).length;
-    const bias = Math.max(...options.filter(k => role(k) === r).map(weight));
-    return { r, available, priority: Math.pow(rand(), 1 / bias) };
-  }).filter(x => x.available >= slots.length * 0.5).sort((a,b) => b.priority - a.priority);
+  // Draw this encounter's formation from the faction table. A named formation
+  // fixes the lead and covering lines; the mixed entry falls back to the
+  // generic terrain-weighted role draw below.
+  const table = WARBAND_FORMATIONS[realm];
+  let draw = rand() * table.reduce((sum, f) => sum + f.weight, 0);
+  const formation = table.find(f => (draw -= f.weight) < 0) ?? table[table.length - 1];
+  const lineOf = (first?: UnitKind) => lines.find(line => line[0] === first);
+  const leadLine = lineOf(formation.lead), coverLine = lineOf(formation.cover);
+  type Arm = { test: (k: UnitKind) => boolean; priority: number; signature: boolean };
+  const arms: { lead: Arm; covers: Arm[] }[] = [];
+  if (leadLine) {
+    const covers = [coverLine, ...lines.filter(line => line !== leadLine && line !== coverLine)]
+      .filter((line): line is UnitKind[] => !!line)
+      .map(line => ({ test: (k: UnitKind) => foeLine(k)?.[0] === line[0], priority: formation.weight / 100, signature: false }));
+    arms.push({ lead: { test: (k: UnitKind) => foeLine(k)?.[0] === leadLine[0], priority: formation.weight / 100, signature: !!formation.signature }, covers });
+  }
+  {
+    const leads = roles.map(r => {
+      const available = slots.filter(s => s.choices.some(x => role(x) === r)).length;
+      const bias = Math.max(...options.filter(k => role(k) === r).map(weight));
+      return { r, available, priority: Math.pow(rand(), 1 / bias) };
+    }).filter(x => x.available >= slots.length * 0.5).sort((a,b) => b.priority - a.priority);
+    for (const { r, priority } of leads) arms.push({
+      lead: { test: (k: UnitKind) => role(k) === r, priority, signature: false },
+      covers: roles.filter(c => c !== r).map(c => ({ test: (k: UnitKind) => role(k) === c, priority, signature: false })),
+    });
+  }
   const budgets = base.waves.map((wave, w) => wave.reduce((v,k,i) =>
     v + lineValue(k) * foePower(k, base.tiers[w][i]), 0));
   const budget = budgets.reduce((sum, x) => sum + x, 0);
@@ -74,14 +161,18 @@ export function shapeHost(base: Host, realm: Realm, field: Field, stage: number,
   const kinds = new Set(original).size;
   const dominant = Math.max(...roles.map(r => original.filter(k => role(k) === r).length));
   const opening = realm === 'dead' || realm === 'bandits' || realm === 'pirates';
-  const quota = Math.round(slots.length * (focused ? 0.87 : 0.68));
+  const quota = Math.round(slots.length * (focused ? 0.65 : 0.5));
 
   // Try a main arm and a covering arm. Spread the main job over the waves.
   // Keep the old draw if no pair is close enough to the original budget.
   let best: UnitKind[] | undefined, bestCost = Infinity;
-  for (const { r: lead, priority } of leads) {
-    for (const cover of roles) {
-      if (lead === cover) continue;
+  for (const [armIndex, { lead, covers }] of arms.entries()) {
+    for (const cover of covers) {
+      const priority = lead.priority;
+      // In the opening realms a signature formation may move up to four
+      // troops into its lead role instead of two, so a representative arm
+      // that the base draw rarely fields (assassins, crossbows) can appear.
+      const shiftCap = lead.signature ? 4 : 2;
       let used = 0, delta = 0, lost = 0;
       const shifted = new Map<ReturnType<typeof role>, number>();
       const shift = (k: UnitKind) => shifted.get(role(k)) ?? 0;
@@ -89,10 +180,10 @@ export function shapeHost(base: Host, realm: Realm, field: Field, stage: number,
       const pick = slots.map(({ k, choices, w, i }, j) => {
         const primary = used < Math.round((j + 1) * quota / slots.length);
         const p = pressure[w];
-        for (const r of primary ? [lead, cover] : [cover, lead]) {
-          const x = choices.find(candidate => role(candidate) === r);
+        for (const arm of primary ? [lead, cover] : [cover, lead]) {
+          const x = choices.find(candidate => arm.test(candidate));
           if (!x) continue;
-          if (opening && role(x) !== role(k) && (shift(x) >= 2 || shift(k) <= -2)) continue;
+          if (opening && role(x) !== role(k) && (shift(x) >= shiftCap || shift(k) <= -shiftCap)) continue;
           const diff = (lineValue(x) - lineValue(k)) * foePower(k, base.tiers[w][i]);
           if (Math.abs(p.delta + diff) > budgets[w] * 0.10 || Math.abs(delta + diff) > budget * 0.04) continue;
           // Preserve the breaker floor and limit consecutive stuns, volleys and charges.
@@ -107,22 +198,24 @@ export function shapeHost(base: Host, realm: Realm, field: Field, stage: number,
           p.rush += rush(x) - rush(k);
           p.delta += diff; delta += diff;
           lost += breakers(k) - breakers(x);
-          if (r === lead) used++;
+          if (arm === lead) used++;
           return x;
         }
-        if (role(k) === lead) used++;
+        if (lead.test(k)) used++;
         return k;
       });
       // A wholesale switch between archers and rushers is especially punishing
       // before the player has reserves. Keep cavalry flanks comparable as well.
-      if (opening && (Math.abs(pressure.reduce((v,p) => v + p.shots, 0)) > 2 ||
-                      Math.abs(pressure.reduce((v,p) => v + p.rush, 0)) > 2)) continue;
+      if (opening && (Math.abs(pressure.reduce((v,p) => v + p.shots, 0)) > shiftCap ||
+                      Math.abs(pressure.reduce((v,p) => v + p.rush, 0)) > shiftCap)) continue;
       const mounted = (k: UnitKind) => !!UNITS[k].mounted;
-      if (Math.abs(pick.filter(mounted).length - original.filter(mounted).length) > 3) continue;
+      // A signature mounted arm (knights, horse archers) may add up to six
+      // riders; other shaping keeps the original three-rider guardrail.
+      if (Math.abs(pick.filter(mounted).length - original.filter(mounted).length) > (lead.signature ? 6 : 3)) continue;
       const distinct = new Set(pick).size;
-      if (used < Math.max(dominant, Math.ceil(slots.length / 2)) || distinct > kinds) continue;
+      if (used < Math.max(Math.ceil(slots.length * 0.4), Math.min(dominant, quota)) || distinct > kinds) continue;
       const cost = Math.abs(delta) / budget + Math.abs(used - quota) / slots.length
-        + 0.10 * distinct - 0.15 * priority;
+        + 0.10 * distinct - 0.15 * priority + (leadLine && armIndex > 0 ? 0.05 : 0);
       if (cost < bestCost) { bestCost = cost; best = pick; }
     }
   }

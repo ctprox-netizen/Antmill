@@ -3,7 +3,7 @@ import test from 'node:test';
 import { hostFor, rollHost, type Host } from './battle.ts';
 import { FOES, FOE_TREES, UNITS, WAVES, foeBreak, foeLine, foePower, growthStep, realmsForChapter, type Field, type UnitKind } from './data.ts';
 import { hostStage } from './route.ts';
-import { lineValue } from './warband.ts';
+import { lineValue, WARBAND_FORMATIONS } from './warband.ts';
 
 const fields: Field[] = ['plain','pass','forest','coast','openfield','marsh','meadow','town'];
 const value = (h: Host, i: number) => h.waves[i].reduce((sum,k,j) => sum + lineValue(k) * foePower(k,h.tiers[i][j]),0);
@@ -22,10 +22,11 @@ for (const chapter of [1,2,3]) for (const realm of realmsForChapter(chapter)) {
       if (old.lopsided) assert.deepEqual(now, old);
       const a = old.waves.flat(), b = now.waves.flat();
       const riders = (ks: UnitKind[]) => ks.filter(k => UNITS[k].mounted).length;
-      assert.ok(Math.abs(riders(a) - riders(b)) <= 3);
+      assert.ok(Math.abs(riders(a) - riders(b)) <= 6); // signature mounted formations may add up to six riders
       if (chapter === 1) for (const trait of ['ranged','charge'] as const) {
         const count = (ks: UnitKind[]) => ks.filter(k => UNITS[k][trait]).length;
-        assert.ok(Math.abs(count(a) - count(b)) <= 2);
+        // A signature formation (assassins, crossbows) may move up to four.
+        assert.ok(Math.abs(count(a) - count(b)) <= 4);
       }
       assert.ok(breakers(b) >= Math.min(breakers(a), Math.round(b.length * FOES.breakers)));
       assert.ok(new Set(b).size <= new Set(a).size);
@@ -66,5 +67,15 @@ test('첫 두 칸·4장·보스·정예·목표와 특수 모드는 기존 편�
       const args = ['plain',8,s,boss,elite,goal,'west',2,mode,{chapter,row}] as const;
       assert.deepEqual(hostFor(...args), rollHost(...args));
     }
+  }
+});
+
+test('팩션 편제 테이블: 가중치 합 100, 주력 상한 40%, 혼성 20% 이상, 대표 편제 존재', () => {
+  for (const [realm, table] of Object.entries(WARBAND_FORMATIONS)) {
+    assert.equal(table.reduce((sum, f) => sum + f.weight, 0), 100, realm);
+    assert.ok(table.every(f => f.weight <= 40), realm);
+    assert.ok(table.filter(f => !f.lead).reduce((sum, f) => sum + f.weight, 0) >= 20, realm);
+    assert.ok(table.some(f => f.signature && f.lead), realm);
+    for (const f of table) if (f.lead) assert.ok(FOE_TREES[realm as keyof typeof FOE_TREES].lines.some(l => l[0] === f.lead), `${realm} ${f.name}`);
   }
 });
