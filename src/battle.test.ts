@@ -6,9 +6,9 @@ import { DOCTRINE_TEST } from './doctrine.ts';
 DOCTRINE_TEST.off = true; // 교리는 기본으로 켜진다: 다른 수치를 재는 이 파일에서는 끈다 (교리는 doctrine.test.ts)
 import { makeContinentalBattlefield, linked, makeIsland, propAt, steps } from './island.ts';
 import { lootOffer, takeLoot, startHeroes, drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
-import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
+import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, stop, hostFor, rollHost, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { TACTICS, BREAKER, foeBreak, weakTo, strongTo, shieldMelee, RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, BATTLE, THROUGH, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { TACTICS, BREAKER, growthStep, foeBreak, weakTo, strongTo, shieldMelee, RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, BATTLE, THROUGH, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
@@ -711,21 +711,26 @@ test('every field: battles end, and each field raises its own mix of the dead', 
       run(b, 900);
       assert.equal(b.phase, 'over', `${field} ${seed} never ended`);
     }
-  // a plain raises more chargers than a town, a town more armoured dead (as a share: a plain raises more of everything)
-  const count = (field: 'plain' | 'town', k: UnitKind) => {
-    let n = 0, all = 0;
+  // Keep the base terrain check. Warbands then redistribute troops by line,
+  // so compare all three tiers of each line in the final army.
+  const mix = (field: 'plain' | 'town') => {
+    const at = { chapter: 1, row: 5 };
+    const base: UnitKind[] = [], final: UnitKind[] = [];
     for (let seed = 1; seed <= 60; seed++) {
-      const army = start('coast', 1, seed);
-      army.island = 6;
-      army.route.row = army.island - 1; // difficulty follows the equivalent map step
-      const dead = startBattle(makeIsland(seed, field), army, seed).waves.flat();
-      n += dead.filter((x) => x === k).length;
-      all += dead.length;
+      const args = [field, hostStage(at), seed, false, false, undefined, 'dead', growthStep(at.chapter, at.row), undefined, at] as const;
+      base.push(...rollHost(...args).waves.flat());
+      final.push(...hostFor(...args).waves.flat());
     }
-    return n / all;
+    const lineShare = (kind: UnitKind) => final.filter(k => foeLine(kind)!.includes(k)).length / final.length;
+    return { armored: base.filter(k => k === 'armoredSkel').length / base.length,
+      chargers: final.filter(k => k === 'charger').length / final.length,
+      chargeLine: lineShare('charger'), shieldLine: lineShare('shieldSkel') };
   };
-  assert.ok(count('plain', 'charger') > count('town', 'charger'));
-  assert.ok(count('town', 'armoredSkel') > count('plain', 'armoredSkel'));
+  const plain = mix('plain'), town = mix('town');
+  assert.ok(plain.chargers > town.chargers);
+  assert.ok(town.armored > plain.armored);
+  assert.ok(plain.chargeLine > town.chargeLine);
+  assert.ok(town.shieldLine > plain.shieldLine);
   assert.ok(FIELDS.forest.trees > FIELDS.plain.trees);
 });
 
