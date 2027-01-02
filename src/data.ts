@@ -1079,6 +1079,7 @@ export const RAID = {
   volleyCharge: 0.6, volleyClose: 2.5, screenSight: 11, ambush: 4.5, knightSignal: 9, mercBreak: 0.3,
   wait: 1.5, // the most the leader stands for stragglers at a time (one that cannot reach its place is left to follow)
   holdMax: 25, // seconds ashore before a square charges whatever it has met
+  escortHoldMax: 8, escortAmbush: 9, // 호송: waiting raiders give up sooner, and the cart itself springs the ambush from farther off
   bossChargeRange: 2.6, bossHoldMax: 70, // 족장의 군세 (2장 보스): squares keep rank till the living are this close, arrows do not break them
 };
 export const LATER_REALMS: Realm[] = ['north', 'south', 'west'];

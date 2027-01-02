@@ -1884,7 +1884,7 @@ test('북방 상륙과 진형: a band comes in by boat, forms a square, marches,
 });
 
 // ---------- 전투 유형: 진지 돌파 · 고지 사수 · 포위망 · 호송 ----------
-import { modeState, place, wavePoints } from './battle.ts';
+import { bandHoldSeconds, modeState, place, wavePoints } from './battle.ts';
 import { MODE, MODE_LIST, type BattleMode } from './data.ts';
 
 const modeArmy = (seed: number) => { const a = start('coast', 1, seed); a.route = makeRoute(seed, 1); a.route.row = 4; return a; };
@@ -1980,6 +1980,13 @@ test('호송: 수레는 아군이 곁에 있어야 구르고, 끝에 닿으면 �
   c.shrine!.hp = 0;
   step(c, 0.05);
   assert.equal(c.won, false);
+});
+
+test('호송: 대기 부대는 일찍 풀리고, 마차가 가까이 오면 매복이 풀린다', () => {
+  assert.equal(bandHoldSeconds({ boss: false, mode: 'escort' }), RAID.escortHoldMax);
+  assert.equal(bandHoldSeconds({ boss: false, mode: undefined }), RAID.holdMax);
+  assert.equal(bandHoldSeconds({ boss: true, mode: 'escort' }), RAID.bossHoldMax);
+  assert.ok(RAID.escortHoldMax < RAID.holdMax && RAID.escortAmbush > RAID.ambush);
 });
 
 test('모닥불 장식: northern raider islands place non-blocking decorative fires; the dead realm has none', () => {
