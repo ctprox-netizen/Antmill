@@ -3931,7 +3931,7 @@ function meritShare(h: Hero) {
 const slotXp = (card: HTMLElement, share: number) => { card.classList.add('has-xp'); card.querySelector('.face')!.append(el('span', { className: `slot-xp${share >= 1 ? ' full' : ''}`, ariaHidden: 'true' }, el('u', { style: `width:${share * 100}%` }))); };
 function spoilIcon(art: string, name: string, tag: Node | string, cls: string, body: () => (Node | string)[]) {
   const a = el('div', { className: 'art' }); a.innerHTML = art;
-  const b = el('button', { className: `spoil-ico ${cls}`, type: 'button', ariaLabel: name }, a, ...(/\b(fresh|wake|grant)\b/.test(cls) ? [el('i', { className: 'doc-how' }, /\bwake\b/.test(cls) ? '각성' : /\bfresh\b/.test(cls) ? '새 교리' : '병사 고르기')] : []), el('b', {}, name), ...(tag ? [el('small', {}, tag)] : []));
+  const b = el('button', { className: `spoil-ico ${cls}`, type: 'button', ariaLabel: name }, a, ...(/\b(fresh|wake|grant|skip)\b/.test(cls) ? [el('i', { className: 'doc-how' }, /\bwake\b/.test(cls) ? '각성' : /\bfresh\b/.test(cls) ? '새 교리' : /\bskip\b/.test(cls) ? '건너뛰기' : '병사 고르기')] : []), el('b', {}, name), ...(tag ? [el('small', {}, tag)] : []));
   hoverTip(b, body); b.addEventListener('click', () => showTip(b, body));
   return b;
 }

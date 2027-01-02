@@ -437,7 +437,7 @@ button.primary { background: var(--primary); border-color: var(--rim); }
 #title nav button { box-shadow: 0 3px 10px rgba(0,0,0,.4); }
 [data-ui="paper"] #title nav button:not(.primary) { background: var(--wood); }
 [data-ui="paper"] #title nav #new-run:has(+ #continue:not([hidden])) { background: var(--wood); color: var(--ink); }
-#toast { background: var(--panel); color: var(--ink); border-radius: 2px; padding: 7px 34px; white-space: nowrap; }
+#toast { background: var(--panel); color: var(--ink); border-radius: 2px; padding: 7px 34px; white-space: normal; max-width: min(92vw, 720px); text-align: center; }
 [data-ui="wood"] #toast { background: linear-gradient(90deg, transparent, #2a1d13 12%, #2a1d13 88%, transparent); color: #ffe2a0; border-top: 1px solid var(--rim); border-bottom: 1px solid var(--rim); }
 [data-ui="paper"] #toast { background: var(--wood); border-left: 6px double var(--rim); border-right: 6px double var(--rim); box-shadow: 0 3px 8px rgba(40,25,10,.4); }
 #relic-tip { background: var(--wood); border: var(--frame); color: var(--ink); }
@@ -9919,7 +9919,7 @@ body.tut-guide[data-tut="map"] #practice-guide { width: clamp(420px, calc(100vw 
 #begin-hint:empty, #village-text:empty, .retreat-menu small:empty, #retreat small:empty, .uc small:empty, .bench-slots > .empty:empty, #end .scroll:empty { display: none !important; }
 
 /* 0.324.0: a boss's three ways, one to take: 교리 | 병사 | 보스 */
-#village.elite-spoils .spoils-ways { gap: 0; flex-wrap: nowrap; }
+#village.elite-spoils .spoils-ways { gap: 0; flex-wrap: wrap; justify-content: center; row-gap: 10px; }
 #village.elite-spoils .spoils-way { display: flex; flex-direction: column; align-items: center; padding: 0 14px; }
 #village.elite-spoils .spoils-way + .spoils-way { border-left: 1px solid #8d6a3c88; }
 #village.elite-spoils .spoils-way h3 { margin: 0 0 4px; font-size: 14px; color: #e8c98a; }
@@ -10186,7 +10186,7 @@ body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
 }
 
 /* 교리 후보 도구: 리롤·반대 교체 버튼 줄 */
-.doc-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 10px; }
+.doc-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 10px; max-height: 96px; overflow-y: auto; }
 .doc-tool { font: 400 clamp(13px, 1vw, 16px) var(--font); color: #e8d9b8; background: #2a1f12; border: 1px solid #5a4126; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
 .doc-tool:hover:not(:disabled) { background: #3a2a16; }
 .doc-tool:disabled { opacity: .45; cursor: default; }
