@@ -35,57 +35,57 @@ export function lineValue(k: UnitKind) {
 export interface WarbandFormation { name: string; lead?: UnitKind; cover?: UnitKind; weight: number; signature?: boolean }
 export const WARBAND_FORMATIONS: Record<Realm, WarbandFormation[]> = {
   dead: [
-    { name: '해골 방진', lead: 'shieldSkel', cover: 'spearSkel', weight: 30, signature: true },
-    { name: '궁수 무리', lead: 'archerSkel', cover: 'shieldSkel', weight: 25 },
-    { name: '돌격 망자대', lead: 'charger', cover: 'archerSkel', weight: 20 },
+    { name: '해골 방진', lead: 'shieldSkel', cover: 'spearSkel', weight: 40, signature: true },
+    { name: '궁수 무리', lead: 'archerSkel', cover: 'shieldSkel', weight: 20 },
+    { name: '돌격 망자대', lead: 'charger', cover: 'archerSkel', weight: 15 },
     { name: '혼성 망자대', weight: 25 },
   ],
   bandits: [
-    { name: '암살대', lead: 'banditKnife', cover: 'banditArcher', weight: 30, signature: true },
-    { name: '궁수 매복대', lead: 'banditArcher', cover: 'banditShield', weight: 25 },
-    { name: '약탈대', lead: 'banditShield', cover: 'banditKnife', weight: 25 },
+    { name: '암살대', lead: 'banditKnife', cover: 'banditArcher', weight: 40, signature: true },
+    { name: '궁수 매복대', lead: 'banditArcher', cover: 'banditShield', weight: 20 },
+    { name: '약탈대', lead: 'banditShield', cover: 'banditKnife', weight: 20 },
     { name: '혼성 도적단', weight: 20 },
   ],
   pirates: [
-    { name: '석궁 갑판대', lead: 'pirateHarpoon', cover: 'pirateShield', weight: 30, signature: true },
-    { name: '돌격 상륙대', lead: 'pirateCutlass', cover: 'pirateHarpoon', weight: 30 },
-    { name: '방패 갑판대', lead: 'pirateShield', cover: 'pirateCutlass', weight: 20 },
+    { name: '석궁 갑판대', lead: 'pirateHarpoon', cover: 'pirateShield', weight: 40, signature: true },
+    { name: '돌격 상륙대', lead: 'pirateCutlass', cover: 'pirateHarpoon', weight: 25 },
+    { name: '방패 갑판대', lead: 'pirateShield', cover: 'pirateCutlass', weight: 15 },
     { name: '혼성 해적단', weight: 20 },
   ],
   north: [
-    { name: '광전사 돌격대', lead: 'berserkRaider', cover: 'shieldRaider', weight: 35, signature: true },
-    { name: '방패벽', lead: 'shieldRaider', cover: 'javelinRaider', weight: 25 },
+    { name: '광전사 돌격대', lead: 'berserkRaider', cover: 'shieldRaider', weight: 40, signature: true },
+    { name: '방패벽', lead: 'shieldRaider', cover: 'javelinRaider', weight: 20 },
     { name: '투창대', lead: 'javelinRaider', cover: 'berserkRaider', weight: 20 },
     { name: '혼성 북방군', weight: 20 },
   ],
   south: [
-    { name: '궁기병대', lead: 'horseScout', cover: 'javScout', weight: 30, signature: true },
-    { name: '투창 종사대', lead: 'javScout', cover: 'scimitar', weight: 25 },
-    { name: '곡도 측면대', lead: 'scimitar', cover: 'horseScout', weight: 25 },
+    { name: '궁기병대', lead: 'horseScout', cover: 'javScout', weight: 40, signature: true },
+    { name: '투창 종사대', lead: 'javScout', cover: 'scimitar', weight: 20 },
+    { name: '곡도 측면대', lead: 'scimitar', cover: 'horseScout', weight: 20 },
     { name: '혼성 남부군', weight: 20 },
   ],
   west: [
-    { name: '철퇴 방진', lead: 'maceman', cover: 'ironShield', weight: 30, signature: true },
-    { name: '석궁 일제사격대', lead: 'ironXbow', cover: 'ironShield', weight: 30 },
-    { name: '중갑 방진', lead: 'ironShield', cover: 'maceman', weight: 20 },
+    { name: '철퇴 방진', lead: 'maceman', cover: 'ironShield', weight: 40, signature: true },
+    { name: '석궁 일제사격대', lead: 'ironXbow', cover: 'ironShield', weight: 25 },
+    { name: '중갑 방진', lead: 'ironShield', cover: 'maceman', weight: 15 },
     { name: '혼성 철왕국군', weight: 20 },
   ],
   white: [
-    { name: '장창 방진', lead: 'whiteSpear', cover: 'whiteXbow', weight: 30, signature: true },
-    { name: '석궁 지원대', lead: 'whiteXbow', cover: 'whiteAxe', weight: 25 },
-    { name: '도끼 정규군', lead: 'whiteAxe', cover: 'whiteSpear', weight: 25 },
+    { name: '장창 방진', lead: 'whiteSpear', cover: 'whiteXbow', weight: 40, signature: true },
+    { name: '석궁 지원대', lead: 'whiteXbow', cover: 'whiteAxe', weight: 20 },
+    { name: '도끼 정규군', lead: 'whiteAxe', cover: 'whiteSpear', weight: 20 },
     { name: '혼성 백십자군', weight: 20 },
   ],
   lion: [
-    { name: '기사 돌격대', lead: 'lionSquire', cover: 'lionBow', weight: 35, signature: true },
-    { name: '왕실 방패대', lead: 'lionSword', cover: 'lionBow', weight: 25 },
+    { name: '기사 돌격대', lead: 'lionSquire', cover: 'lionBow', weight: 40, signature: true },
+    { name: '왕실 방패대', lead: 'lionSword', cover: 'lionBow', weight: 20 },
     { name: '왕실 궁병대', lead: 'lionBow', cover: 'lionSword', weight: 20 },
     { name: '혼성 정규군', weight: 20 },
   ],
   wolf: [
-    { name: '궁기병 기습대', lead: 'wolfHorseBow', cover: 'wolfLightHorse', weight: 30, signature: true },
-    { name: '늑대 측면대', lead: 'wolfLightHorse', cover: 'wolfSaber', weight: 30 },
-    { name: '곡도 견제대', lead: 'wolfSaber', cover: 'wolfHorseBow', weight: 20 },
+    { name: '궁기병 기습대', lead: 'wolfHorseBow', cover: 'wolfLightHorse', weight: 40, signature: true },
+    { name: '늑대 측면대', lead: 'wolfLightHorse', cover: 'wolfSaber', weight: 25 },
+    { name: '곡도 견제대', lead: 'wolfSaber', cover: 'wolfHorseBow', weight: 15 },
     { name: '혼성 늑대군', weight: 20 },
   ],
 };
@@ -95,9 +95,9 @@ export const WARBAND_FORMATIONS: Record<Realm, WarbandFormation[]> = {
 export function shapeHost(base: Host, realm: Realm, field: Field, stage: number, seed: number): Host {
   const rand = rng(seed * 2909 + 379);
   const roll = rand();
-  // 40% of eligible encounters take a faction formation (the 8% single-line
+  // 55% of eligible encounters take a faction formation (the 8% single-line
   // lopsided draw stays separate); the first slice of those is concentrated.
-  if (base.lopsided || roll >= 0.4) return base;
+  if (base.lopsided || roll >= 0.55) return base;
   const focused = stage >= FOES.lopsidedFrom && roll < (0.2 - FOES.lopsided) / (1 - FOES.lopsided);
   const mix = fieldMix(realm, field);
   const lines = FOE_TREES[realm].lines.filter(([first]) => (WAVES.from[first] ?? 1) <= stage);
@@ -161,7 +161,7 @@ export function shapeHost(base: Host, realm: Realm, field: Field, stage: number,
   const kinds = new Set(original).size;
   const dominant = Math.max(...roles.map(r => original.filter(k => role(k) === r).length));
   const opening = realm === 'dead' || realm === 'bandits' || realm === 'pirates';
-  const quota = Math.round(slots.length * (focused ? 0.65 : 0.5));
+  const quotaFor = (signature: boolean) => Math.round(slots.length * (focused ? 0.7 : signature ? 0.65 : 0.5));
 
   // Try a main arm and a covering arm. Spread the main job over the waves.
   // Keep the old draw if no pair is close enough to the original budget.
@@ -169,6 +169,7 @@ export function shapeHost(base: Host, realm: Realm, field: Field, stage: number,
   for (const [armIndex, { lead, covers }] of arms.entries()) {
     for (const cover of covers) {
       const priority = lead.priority;
+      const quota = quotaFor(lead.signature);
       // In the opening realms a signature formation may move up to four
       // troops into its lead role instead of two, so a representative arm
       // that the base draw rarely fields (assassins, crossbows) can appear.
@@ -213,9 +214,9 @@ export function shapeHost(base: Host, realm: Realm, field: Field, stage: number,
       // riders; other shaping keeps the original three-rider guardrail.
       if (Math.abs(pick.filter(mounted).length - original.filter(mounted).length) > (lead.signature ? 6 : 3)) continue;
       const distinct = new Set(pick).size;
-      if (used < Math.max(Math.ceil(slots.length * 0.4), Math.min(dominant, quota)) || distinct > kinds) continue;
+      if (used < (lead.signature ? Math.ceil(slots.length * 0.4) : Math.max(Math.ceil(slots.length * 0.4), Math.min(dominant, quota))) || distinct > kinds) continue;
       const cost = Math.abs(delta) / budget + Math.abs(used - quota) / slots.length
-        + 0.10 * distinct - 0.15 * priority + (leadLine && armIndex > 0 ? 0.05 : 0);
+        + 0.10 * distinct - 0.15 * priority + (leadLine && armIndex > 0 ? 0.2 : 0);
       if (cost < bestCost) { bestCost = cost; best = pick; }
     }
   }
