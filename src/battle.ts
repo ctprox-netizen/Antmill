@@ -1,5 +1,6 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
+import { shapeHost } from './warband.ts';
 import { hasSkill } from './skills.ts';
 import { DOCTRINES, DOCTRINE_TEST, DOC_RULE, doctrineCount, activeDoctrines, roleOf, mauls, scaleFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, recordDamage, type Tally } from './battleWhy.ts';
@@ -382,12 +383,18 @@ export interface Feature { kind: FeatureKind; x: number; z: number; turn: number
 
 /** The dead an island will send, decided before the army sets out: what the map scouts and the fight then brings. */
 export interface Host { waves: UnitKind[][]; tiers: number[][]; lopsided?: UnitKind }
+export function hostFor(field: Field, n: number, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, realm: Realm = 'dead', grown = 0, mode?: BattleMode, at?: { chapter: number; row: number; scripted?: boolean }): Host {
+  const base = rollHost(field, n, seed, boss, elite, goal, realm, grown, mode, at);
+  if (!at || at.scripted || at.chapter < 1 || at.chapter > 3 || boss || elite || goal || mode || (at.chapter === 1 && at.row < 2)) return base;
+  return shapeHost(base, realm, field, n, seed);
+}
+
 /**
  * Who rises on the nth island of a field. Each island leans its own way: one kind of the dead leads (its share
  * raised by FOES.lead) and the rest are shuffled about (×FOES.sway), so no two islands ask for the same answer.
  * An elite band brings its own kinds, whether or not they have risen elsewhere yet.
  */
-export function hostFor(field: Field, n: number, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, realm: Realm = 'dead', grown = 0, mode?: BattleMode, at?: { chapter: number; row: number }): Host {
+export function rollHost(field: Field, n: number, seed: number, boss = false, elite: boolean | EliteKind = false, goal?: GoalKind, realm: Realm = 'dead', grown = 0, mode?: BattleMode, at?: { chapter: number; row: number }): Host {
   const R = REALMS[realm];
   const kind = typeof elite === 'string' ? ELITES[elite] : null;
   const mixRand = rng(seed * 31 + 7);

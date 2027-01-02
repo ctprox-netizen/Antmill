@@ -1,10 +1,11 @@
 // 원정 통째 모의: 실제 게임 함수로 1장 출발부터 3장 보스까지. 부상·전사·금·승급·교리·장비·유물이 다음 전투로 이어진다.
 //   MODE=run    ARMY=mixed|coast|mountain|forest|wetland|nomad PILOT=auto|cmd N=8 SEED=1 npx tsx tools/campaign-sim.ts
 //   MODE=pair   PILOTS=auto,still,cmd ... : 원정의 매 전투를 같은 군대·적·시드로 지휘 방식만 바꿔 싸운다 (원정은 REF로 이어 감)
+//   MODE=warband CH=1 N=40 LEVEL=1 node tools/campaign-sim.ts  기존 편제와 개편 편제의 같은 전장 비교
 //   MODE=mono   TIER=3 : 한 병종 10명과 같은 부족·같은 티어 혼성 10명 (같은 전장·시드)
 // 한 줄에 결과 하나(JSON)를 쓴다. 이야기 사건은 단순 선택지만, 저장·업적·승천은 쓰지 않는다.
 import * as A from '../src/army.ts';
-import { startBattle, step, result, hostFor, order, attack, setAuto, holdGround, holdsLine, stop, tileAt, type Battle, type Unit } from '../src/battle.ts';
+import { startBattle, step, result, hostFor, rollHost, order, attack, setAuto, holdGround, holdsLine, stop, tileAt, type Battle, type Unit } from '../src/battle.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from '../src/island.ts';
 import { CAMPAIGN, UNITS, PROMOTIONS, ORIGINS, REALMS, inlandRealm, musterFor, promoteXp, realmsForChapter, RETIRED_KINDS, GOAL, ROUTE, growthStep, type UnitKind, type Origin, type Realm, type Field, type BattleMode } from '../src/data.ts';
 import { makeRoute, choices, go, commit, isCombatPlace, finished, realmOf, routePeoples, hostStage, type Place } from '../src/route.ts';
@@ -157,14 +158,14 @@ const tileNear = (b: Battle, p: { x: number; z: number }) => { const t = tileAt(
 type Army = A.Army;
 const copy = (a: Army, seed: number): Army => ({ ...structuredClone({ ...a, rand: undefined }), rand: rng(seed) } as Army);
 const at = (a: Army): Place => a.route.rows[a.route.row][a.route.col];
-export function field(a: Army, run: number, again = 0): Battle {
+export function field(a: Army, run: number, again = 0, generate = hostFor): Battle {
   const p = at(a), seed = run * 97 + a.island, realm = realmOf(a.route), f = p.field ?? 'coast', boss = p.type === 'boss', mode = p.mode;
   let isl: Island;
   if (inlandRealm(realm)) isl = makeContinentalBattlefield(seed, f, mode, boss, realm);
   else { isl = makeIsland(seed, f, a.island <= 3, REALMS[realm].landing, mode, boss ? realm : undefined); if (realm === 'north' && !boss && mode !== 'breach' && mode !== 'height') isl = northGround(isl, seed); }
   if (!boss && !mode) isl = addFeatures(isl, seed);
   const elite = p.elite ?? p.type === 'elite';
-  const host = hostFor(f, hostStage(a.route), run * 97 + 1009 * (a.route.row + 1) + 31 * a.route.col + a.route.chapter * 7, boss, elite, p.goal, realm, A_growth(a), mode, a.route);
+  const host = generate(f, hostStage(a.route), run * 97 + 1009 * (a.route.row + 1) + 31 * a.route.col + a.route.chapter * 7, boss, elite, p.goal, realm, A_growth(a), mode, { chapter: a.route.chapter, row: a.route.row, scripted: !!(p.sig || p.ambush) });
   const b = startBattle(isl, a, seed + again * 7907, boss, elite, p.goal, host, mode);
   if (p.sig) setupSig(b, p.sig, seed);
   return b;
@@ -252,6 +253,42 @@ function trim(a: Army, plan: string) { if (plan !== 'mixed') for (const s of [..
 // ---------- 실행 ----------
 const N = num('N', 8), SEED = num('SEED', 1), MODE = E.MODE ?? 'run';
 if (MODE === 'run') for (let i = 0; i < N; i++) console.log(JSON.stringify(campaign(SEED + i, E.ARMY ?? 'mixed', E.PILOT ?? 'auto')));
+else if (MODE === 'warband') {
+  // Same progression as curve-sim, no relics or equipment. Fresh roster on every node.
+  const ch = num('CH', 1), recruits: UnitKind[] = ['conscript', 'highlander', 'woodsman'];
+  for (const realm of realmsForChapter(ch)) for (let s = SEED; s < SEED + N; s++) {
+    const seed = s * 101 + ch * 7, route = makeRoute(seed, ch, realm);
+    const points = route.rows.flatMap((line, row) => line.flatMap((p, col) =>
+      p.type === 'battle' && p.field && row >= 2 && !p.elite && !p.sig && !p.ambush && !p.mode ? [{row,col,p}] : []));
+    if (!points.length) continue;
+    const {row,col,p} = points[(s * 7 + ch) % points.length];
+    const n = ch === 1 ? Math.min(7, 3 + Math.round(row * 0.6)) : musterFor(p.field!, ch, row);
+    const play = (generate: typeof hostFor) => {
+      const army = A.newArmy(1, Array.from({length:n}, (_,i) => recruits[i%3]), seed);
+      for (let id = 2; id <= ch; id++) A.joinHero(army, id);
+      const fought = (ch - 1) * 10 + row;
+      for (const h of army.heroes) h.history = { battles: fought, kills: 0, survived: fought, falls: 0, bestIsland: 0 };
+      const prog = ch === 1 ? row / 5 : ch + row / 10;
+      army.soldiers.forEach((x,i) => {
+        const steps = Math.floor(prog + (i % 3 === 0 ? 0.5 : 0));
+        for (let k = 0; k < steps && PROMOTIONS[x.kind]; k++) {
+          const nx = PROMOTIONS[x.kind]!;
+          x.xp = promoteXp(x.kind); A.promote(x, nx[(i + k) % nx.length]);
+        }
+        if (ch >= 2 && i % 2 === 0 && !PROMOTIONS[x.kind]) x.star = true;
+        x.squad = 1;
+      });
+      army.level = num('LEVEL', 1);
+      army.route = structuredClone({...route,row,col}); army.island = (ch - 1) * 12 + row + 1;
+      const b = field(army, seed, 0, generate), types = new Set(b.waves.flat()).size;
+      const allies = b.units.filter(u => u.side === 'ally');
+      const {timeout} = fight(b, 'auto', 240), report = A.settle(army, result(b), false);
+      return { types, win: !!b.won, down: allies.filter(u => u.fallen).length, total: allies.length,
+        injured: report.injured.length, dead: report.dead.length, timeout };
+    };
+    console.log(JSON.stringify({ ch, realm, seed, row, col, before: play(rollHost), after: play(hostFor) }));
+  }
+}
 else if (MODE === 'pair') {
   const pilots = (E.PILOTS ?? 'auto,still,F,W,S,C,D,FWSC').split(',');
   for (let i = 0; i < N; i++) campaign(SEED + i, E.ARMY ?? 'mixed', E.REF ?? 'auto', (a) => {
