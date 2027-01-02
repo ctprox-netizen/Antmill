@@ -8,7 +8,7 @@ import { makeContinentalBattlefield, linked, makeIsland, propAt, steps } from '.
 import { lootOffer, takeLoot, startHeroes, drillPick, nursePick, nextChapter, heroFace, offeredFace, nextHeroSquad, nextSquad, squadOf, SQUADS, fitSquads, campaignWon, newArmy, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, rollStart, heroPower, promote, settle, hire, hireCost, joinHero, PRISONERS, makeCamp, meet, canChoose, promotions, randomBand, type Army } from './army.ts';
 import { setAuto, setStance, addUnitAt, silentWave, attack, clearQueue, queueOrder, lineOrder, has, holdGround, stop, hostFor, hitChance, setFormation, startSkirmish, startBattle, step, result, tileAt, order, hurt, sight, strikeFor, forgetTrees, type Battle, type Unit } from './battle.ts';
 import { DIRS, key, rng, toWorld } from './hex.ts';
-import { TACTICS, BREAKER, foeBreak, weakTo, strongTo, shieldMelee, RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, BATTLE, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
+import { TACTICS, BREAKER, foeBreak, weakTo, strongTo, shieldMelee, RETIRED_KINDS, isFoeOrigin, STANCE, pressAt, RELICS, bossKit, isHouse, houseOf, foeRealm, FOE_TREES, foeLine, foeAt, foePower, treeKind, REALM_EVENTS, REALM_ELITES, LATER_REALMS, HERO_LOOKS, HERO_NAMES, BATTLE, THROUGH, HUTS, CAMPAIGN, GENERAL, GOAL, FIELD_LIST, FIELDS, FOES, HERO_PERKS, PERKS, PERK_LEVELS, HERO_LEVEL, foeTier, foeTiers, stageMight, lineup, ORIGINS, PROMOTIONS, ROUTE, RAID, RAIDS, FOE_KIT, UNITS, MASTERY, WOUNDS, finalKind, promoteXp, type Origin, type UnitKind } from './data.ts';
 import { HERO_BODY, HERO_DEFS, MERIT } from './heroes.ts';
 import { choices, go, hostStage, makeRoute, realmOf, type Place } from './route.ts';
 
@@ -1617,6 +1617,9 @@ test('궁수 계열의 기본 화력과 고지대 추가 피해가 조정되어 
   assert.equal(UNITS.horseArcher.cooldown, 1.5);
   assert.equal(UNITS.heroBow.dmg, 11);
   assert.equal(BATTLE.heightDmg, 0.15);
+  assert.equal(BATTLE.heightDmgLevels, 1); // 2027-01-02: 고지 피해 보너스는 1단계(+15%)까지, 사거리는 단계마다
+  assert.equal(BATTLE.heightRange, 2);
+  assert.equal(THROUGH.share, 0.5); // 꿰뚫린 뒤쪽 감쇠 70% → 50%, 고지 보너스도 받지 않는다
   assert.ok(UNITS.marksman.dmg / UNITS.marksman.cooldown > UNITS.longbow.dmg / UNITS.longbow.cooldown, '명궁은 여전히 상위 궁수의 화력을 가져야 한다');
 });
 

@@ -84,6 +84,8 @@ export interface UnitStats {
   cover?: number; // 파비스 근위대: arrows at a friend just behind its planted pavise, cut by this share
   shield?: number; // damage taken from arrows and thrown weapons, multiplier
   guard?: number; // 방패 막기: damage taken from melee blows, multiplier (the fjord lord's shield men)
+  braceMul?: number; // 돌격 저지 반격 배율 (none: BATTLE.spearVsChargeMul)
+  escortShare?: number; // 호위: share of a neighbour's blow it takes instead (회색 탑; 해안 근위병은 BATTLE.guardShare)
   meleePierce?: number; // optional melee-only override for a hybrid weapon
   pierce?: number; // share of the target's 방어력 it ignores (crossbows, javelins)
   shieldBreak?: number; // axes: the shield that stops its blow wears this many times faster (방패 체력); nothing extra to the man
@@ -211,17 +213,17 @@ const BASE_UNITS: Record<BaseKind, UnitStats> = {
   forestGuardian: { name: '숲의 수호자', tier: 4, origin: 'forest', hp: 150, dmg: 22, cooldown: 1.75, range: MELEE + 0.3, speed: 2.25, def: 4, cleave: 3, note: '넓은 범위의 강력한 베기. 다수전에 강함' },
   // 북방 피오르 가문: a slow, armoured mace-and-shield household.
   // 회색 탑 가문 (1장): long sword and kite shield, the plainest of the great houses' foot; hired earliest, so about 80% of 2장's fjord retainers rank for rank
-  greyRetainer: { name: '회색 탑 종사', shield: 0.5, guard: 0.9, pierce: 0.2, tier: 2, origin: 'greytower', hp: 109, dmg: 11, cooldown: 1.2, range: MELEE, speed: 1.85, def: 3, eva: 5, note: '장검과 카이트 방패. 근접 피해 10% 막음' },
-  greyOathKnight: { name: '회색 탑 서약기사', shield: 0.45, guard: 0.8, pierce: 0.3, tier: 3, origin: 'greytower', hp: 133, dmg: 12, cooldown: 1.2, range: MELEE, speed: 1.75, def: 5, eva: 5, note: '사슬과 판금. 근접 피해 20% 막음' },
+  greyRetainer: { name: '회색 탑 종사', shield: 0.5, guard: 0.9, escortShare: 0.15, pierce: 0.2, tier: 2, origin: 'greytower', hp: 109, dmg: 11, cooldown: 1.2, range: MELEE, speed: 1.85, def: 3, eva: 5, note: '호위: 옆 아군 피해 15% 대신 받음. 근접 피해 10% 막음' },
+  greyOathKnight: { name: '회색 탑 서약기사', shield: 0.45, guard: 0.8, escortShare: 0.2, pierce: 0.3, tier: 3, origin: 'greytower', hp: 133, dmg: 12, cooldown: 1.2, range: MELEE, speed: 1.75, def: 5, eva: 5, note: '호위: 옆 아군 피해 20% 대신 받음. 근접 피해 20% 막음' },
   oakWarden: { name: '참나무 사냥터지기', tier: 2, origin: 'oakhill', closeIn: 1.8, melee: { dmg: 7, cooldown: 1.0 }, hp: 42, dmg: 12, cooldown: 1.55, range: 7, speed: 2.6, ranged: true, def: 1, acc: 82, eva: 6, note: '장궁과 사냥칼. 붙으면 칼로 싸움' },
   oakLongbow: { name: '참나무 장궁 종사', tier: 3, origin: 'oakhill', closeIn: 1.8, melee: { dmg: 9, cooldown: 1.0 }, hp: 66, dmg: 17.7, cooldown: 1.65, range: 8, speed: 2.5, ranged: true, def: 1, acc: 85, eva: 6, note: '사슬 셔츠와 장궁. 먼 사거리' },
   oakMarksman: { name: '참나무 영주 사수', tier: 4, origin: 'oakhill', closeIn: 1.8, melee: { dmg: 10.5, cooldown: 1.0 }, pierce: 0.25, hp: 74, dmg: 19.8, cooldown: 1.7, range: 9, speed: 2.5, ranged: true, def: 2, acc: 90, eva: 6, note: '영주가의 사수. 관통 25%, 최장 사거리' },
-  beaconSpear: { name: '등대 창병', tier: 2, origin: 'beacon', shield: 0.55, guard: 0.9, hp: 111, dmg: 12.5, cooldown: 1.35, range: MELEE + 0.3, speed: 1.9, antiCharge: true, def: 3, eva: 5, note: '창과 원형 방패. 돌격 저지, 반격 2배' },
-  beaconMarine: { name: '등대 해병', tier: 3, origin: 'beacon', shield: 0.48, guard: 0.85, pierce: 0.15, hp: 136, dmg: 13.5, cooldown: 1.35, range: MELEE + 0.45, speed: 1.85, antiCharge: true, def: 5, eva: 5, note: '긴 창. 뒷줄에서도 찌름, 돌격 저지' },
-  beaconGuard: { name: '등대 근위', tier: 4, origin: 'beacon', shield: 0.45, guard: 0.8, pierce: 0.25, hp: 170, dmg: 14, cooldown: 1.3, range: MELEE + 0.5, speed: 1.8, antiCharge: true, def: 6, eva: 5, note: '등대 성의 마지막 근위. 긴 창과 판금' },
-  greyGuard: { name: '회색 탑 근위기사', shield: 0.4, guard: 0.75, pierce: 0.4, tier: 4, origin: 'greytower', hp: 165, dmg: 13, cooldown: 1.2, range: MELEE, speed: 1.7, def: 6, eva: 5, note: '백작가의 마지막 근위. 근접 피해 25% 막음' },
-  retainer: { stunHit: 0.2, name: '피오르 철퇴 종사', shield: 0.5, guard: 0.9, pierce: 0.25, tier: 2, origin: 'noble', hp: 120, dmg: 11, cooldown: 1.2, range: MELEE, speed: 1.8, def: 3, eva: 5, note: '철퇴로 갑옷을 뭉갬. 근접 피해 10% 막음' },
-  oathshield: { stunHit: 0.25, name: '피오르 서약 철퇴병', shield: 0.45, guard: 0.8, pierce: 0.35, tier: 3, origin: 'noble', hp: 164, dmg: 14, cooldown: 1.25, range: MELEE, speed: 1.7, def: 4, note: '두꺼운 갑옷. 철퇴 관통, 근접 피해 20% 막음' },
+  beaconSpear: { name: '등대 창병', tier: 2, origin: 'beacon', shield: 0.55, guard: 0.9, braceMul: 2, hp: 111, dmg: 12.5, cooldown: 1.35, range: MELEE + 0.45, speed: 1.9, antiCharge: true, def: 3, eva: 5, note: '긴 창과 원형 방패. 돌격 저지 반격 2배 (해안 창병 3배보다 약한 대신 뒷줄 찌르기)' },
+  beaconMarine: { name: '등대 해병', tier: 3, origin: 'beacon', shield: 0.48, guard: 0.85, braceMul: 2, pierce: 0.15, hp: 136, dmg: 13.5, cooldown: 1.35, range: MELEE + 0.6, speed: 1.85, antiCharge: true, def: 5, eva: 5, note: '가장 긴 창. 뒷줄에서도 찌름, 돌격 저지 반격 2배' },
+  beaconGuard: { name: '등대 근위', tier: 4, origin: 'beacon', shield: 0.45, guard: 0.8, braceMul: 2, pierce: 0.25, hp: 170, dmg: 14, cooldown: 1.3, range: MELEE + 0.5, speed: 1.8, antiCharge: true, def: 6, eva: 5, note: '등대 성의 마지막 근위. 긴 창과 판금' },
+  greyGuard: { name: '회색 탑 근위기사', shield: 0.4, guard: 0.75, escortShare: 0.25, pierce: 0.4, tier: 4, origin: 'greytower', hp: 165, dmg: 13, cooldown: 1.2, range: MELEE, speed: 1.7, def: 6, eva: 5, note: '백작가의 마지막 근위. 호위 25%, 근접 피해 25% 막음' },
+  retainer: { stunHit: 0.2, name: '피오르 철퇴 종사', shield: 0.5, guard: 0.85, pierce: 0.25, tier: 2, origin: 'noble', hp: 108, dmg: 10.5, cooldown: 1.2, range: MELEE, speed: 1.8, def: 3, eva: 5, note: '철퇴 경직. 근접 피해 15% 막음 (습지 철퇴보다 단단히 막고 덜 때림)' },
+  oathshield: { stunHit: 0.25, name: '피오르 서약 철퇴병', shield: 0.45, guard: 0.7, pierce: 0.35, tier: 3, origin: 'noble', hp: 140, dmg: 12.5, cooldown: 1.25, range: MELEE, speed: 1.7, def: 4, note: '철퇴 경직·관통. 근접 피해 30% 막음' },
   oathguard: { stunHit: 0.35, name: '피오르 맹세의 방패', shield: 0.4, guard: 0.75, pierce: 0.45, tier: 4, origin: 'noble', hp: 173, dmg: 15, cooldown: 1.25, range: MELEE, speed: 1.65, def: 6, note: '판금과 금장 철퇴. 근접 피해 25% 막음' },
   // 남방 황금 초승달 가문: javelin, one-handed curved blade and shield; throws first, then cuts in at the side.
   sandRetainer: { name: '초승달 투창 종사', origin: 'crescent', tier: 2, ranged: true, ammo: 3, closeIn: 1.4, pierce: 0.25, shield: 0.6, flank: 1.2, melee: { dmg: 9, cooldown: 1.0 }, hp: 84, dmg: 18, cooldown: 2.4, range: 4.5, speed: 2.5, def: 2, acc: 80, eva: 9, note: '투창 3자루: 맞으면 경직. 곡도와 방패로 근접, 측면 공격 1.2배' },
@@ -504,6 +506,9 @@ export const NOBLE_XP = [0, 0, 60];
 export const RETIRED_KINDS: ReadonlySet<UnitKind> = new Set<UnitKind>(['nomadGuard', 'nomadEliteBow', 'marshPike', 'repeater', 'javelineer']);
 /** A soldier's kind whose line ends at tier 3: reached sooner, and it can still grow into 숙련 ★. Never a 귀족. */
 export const finalKind = (k: UnitKind) => !!UNITS[k].origin && !isHouse(UNITS[k].origin) && UNITS[k].tier === 3 && !PROMOTIONS[k];
+/** 귀족 후반 가치 보정 (2027-01-02): a house line ends at tier 3 like a finalKind, so it too can earn 숙련 ★
+ *  with more experience — price unchanged, growth no longer stops dead in the late game. */
+export const nobleFinal = (k: UnitKind) => isHouse(UNITS[k].origin) && UNITS[k].tier === 3 && !PROMOTIONS[k];
 /** What one step up costs: a line that ends at tier 3 is reached sooner. */
 export const promoteCost = (from: UnitKind, to: UnitKind) => (finalKind(to) ? MASTERY.fastXp : promoteXp(from));
 /** 숙련 ★: a soldier at the end of a tier-3 line that keeps learning: only stronger, about half way to a tier 4 (no skill of its own). */
@@ -516,7 +521,7 @@ export const MASTERY = {
 
 /** 파비스 세우기 (은고개): how long it stands before planting, how long the board takes to plant and to sling back, what it stops. */
 /** 꿰뚫는 볼트: what each one behind takes of the blow, and how far behind the last one struck it may stand. */
-export const THROUGH = { share: 0.7, reach: 3 };
+export const THROUGH = { share: 0.5, reach: 3 }; // 2027-01-02: 0.7 → 0.5, 꿰뚫린 뒤쪽은 고지 피해 보너스도 받지 않는다 (battle.ts)
 /** 그림자 걸음: how much quicker, walking and striking, after a kill. */
 export const KILL_RUSH = { move: 1.4, pace: 0.75 };
 /** 분노: under this share of health it strikes quicker and dodges more (광전사 sooner and harder). */
@@ -602,6 +607,7 @@ export const BATTLE = {
   braceCooldown: 3, // seconds before the same spear can stop another charge: one spearman no longer holds off a whole troop of horse
   heightRange: 2, // extra range per level a shooter stands above its target
   heightDmg: 0.15, // extra damage per level above
+  heightDmgLevels: 1, // 고지 피해 보너스는 이 단계까지만 (2027-01-02): 사거리(heightRange)는 단계마다 그대로
   uphillMelee: 0.1, uphillMin: 0.7, // 오르막 근접: a blow struck up at a foe on higher ground loses this much per level, down to uphillMin
   arcSide: 1.1, arcRear: 1.2, // 측후방: a blow struck hand to hand from the side, from behind
   treeCover: 0.6, // arrows that hit someone close beside a tree (treeNear of its trunk) do this much

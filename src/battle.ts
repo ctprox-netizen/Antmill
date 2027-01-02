@@ -1,7 +1,7 @@
 // One island battle to the last man, simulated without any drawing. Every unit moves and fights on its own;
 // tiles only decide where you can walk (cliffs need a ramp) and how high you stand.
 import { hasSkill } from './skills.ts';
-import { DOCTRINES, DOCTRINE_TEST, DOC_RULE, doctrineCount, activeDoctrines, roleOf, mauls, type DoctrineFx, type DoctrineId } from './doctrine.ts';
+import { DOCTRINES, DOCTRINE_TEST, DOC_RULE, doctrineCount, activeDoctrines, roleOf, mauls, scaleFx, type DoctrineFx, type DoctrineId } from './doctrine.ts';
 import { newTally, recordDamage, type Tally } from './battleWhy.ts';
 import { SHIELD, shieldSize, shieldHp, shieldMelee, DRUM, SQUAD_MAKE, TRAIT_FX, SQUADS, capsAt, FEATURE, TOWER_WATCH, SWORD_BOWS, baseOf, ELITE_CROWD, STANCE, MERCS, musterFor, isHouse, BIG_WALL, THROUGH, KILL_RUSH, TAUNT_REACH, SHIELD_WALL_REACH, PAVISE, RAGE, PIKE_RANK, HIGH_SADDLE, WOLF_BANNER, HOUNDS, LASSO, ASC, asc, type WoundId, CROSSBOW_SHOTS, CLASH, MACE_KINDS, inlandRealm, FOE_TREES, TACTICS, foeGrowth, growthStep, pressAt, JARL, BOSS_KITS, BOSS_OWN, bossKit, FOE_KIT, FLANK, PATH, fieldMix, RAID, REALMS, MASS, BATTLE, CAMPAIGN, CAPTAIN, ELITES, FIELDS, FOES, FORM, GENERAL, GOAL, HUTS, MODE, MODES, type BattleMode, type Formation, type GoalKind, MASTERY, MELEE, PERKS, ROUTE, UNITS, WAVES, DIRECT_FIRE, foeTier, foeTiers, foeTierOf, stageMight, treeTier, foeLine, foeBreak, BREAKER, foeAt, foePower, wavesFor, type EliteKind, type Field, type Perk, type Realm, type RelicId, type UnitKind, type UnitStats, RELIC_DROP, PROMOTIONS, type TraitMods, ISLE_BOSSES, ISLE_MOVES, isIsleBoss, foeRealm, FOE_REALM_MIGHT } from './data.ts';
 const BOSS_OWN_SKIP = new Set<UnitKind>(['varkan', 'roque']); // 섬 보스는 능력치를 직접 맞췄다
@@ -2330,7 +2330,7 @@ function setDoctrine(b: Battle, army: Army) {
   b.docs = list;
   for (const u of sent) {
     u.docIn = true;
-    const fx = list.filter((d) => DOCTRINES[d.id].counts(u.kind)).map((d) => DOCTRINES[d.id].steps[d.tier - 1][1]);
+    const fx = list.filter((d) => DOCTRINES[d.id].counts(u.kind)).map((d) => scaleFx(DOCTRINES[d.id].steps[d.tier - 1][1], army.docRolls?.[d.id] ?? 1)); // 수치 굴림
     if (!fx.length) continue;
     const f: DoctrineFx = u.docFx = Object.assign({}, ...fx); // each subject has its own numbers: nothing to weigh against another
     if (f.ammo && u.ammo !== undefined) u.ammo = Math.max(1, u.ammo + f.ammo);
@@ -3414,6 +3414,8 @@ function shrineBlow(u: Unit): Extract<BattleEvent, { type: 'shrine' }> {
 }
 /** Levels a unit stands above another, for its shot's reach and weight: 공성's tall wall counts as one (it was built for cover, not reach). */
 const liftOver = (u: Unit, o: Unit) => { const d = Math.max(0, u.tile.h - o.tile.h); return u.tile.curtain || u.tile.watch ? Math.min(1, d) : d; }; // 망루 too: one level's reach
+/** 고지 피해 보너스에 세는 단계: 사거리와 달리 BATTLE.heightDmgLevels(1단계, +15%)에서 멈춘다. */
+const heightDmgLift = (u: Unit, o: Unit) => Math.min(BATTLE.heightDmgLevels, liftOver(u, o));
 const bowReach = (u: Unit, o: Unit) => rangeOf(u) * (u.dusty ? BOSS_OWN.sandLord.dustRange : 1) + liftOver(u, o) * BATTLE.heightRange * (has(u, 'farShot') ? 2 : 1) * (u.highShot ? 2 : 1);
 const reach = (u: Unit, o: Unit) => (shooting(u, o) ? bowReach(u, o) : UNITS[u.kind].ranged ? MELEE : rangeOf(u));
 
@@ -4248,7 +4250,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
   }
   if (shoot && u.arrows !== undefined) u.arrows = Math.max(0, u.arrows - 1); // 화살통: one draw, one arrow (a double draw too)
   const thrown = throwing(u, shoot); // 투척: 장비의 공격력도 붙지 않는다
-  let dmg = ((thrown ? u.power / (1 + (u.gearDmgPct ?? 0)) * (1 + (u.gearThrowPct ?? 0)) : u.power) * blow.dmg * (u.hb?.dmg ?? 1) + (thrown ? 0 : u.gearDmgFlat ?? 0)) * (1 + liftOver(u, o) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1) * (cmd(b, u, 'ground') ? cv(b, COMMAND_FX.ground.mul) : cmd(b, o, 'ground')?.cost ?? 1)) * might(b, u, shoot)
+  const heightMul = 1 + heightDmgLift(u, o) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1) * (cmd(b, u, 'ground') ? cv(b, COMMAND_FX.ground.mul) : cmd(b, o, 'ground')?.cost ?? 1); // 고지 피해: 첫 대상만, 꿰뚫린 뒤쪽은 이 배율을 나눠 뺀다
+  let dmg = ((thrown ? u.power / (1 + (u.gearDmgPct ?? 0)) * (1 + (u.gearThrowPct ?? 0)) : u.power) * blow.dmg * (u.hb?.dmg ?? 1) + (thrown ? 0 : u.gearDmgFlat ?? 0)) * heightMul * might(b, u, shoot)
     * (shoot ? 1 : Math.max(BATTLE.uphillMin, 1 - Math.max(0, o.tile.h - u.tile.h) * BATTLE.uphillMelee * (cmd(b, u, 'ground')?.cost ?? 1))); // 오르막 근접: striking up a slope is harder
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
   if (shoot && gearFx(u.equipment).boltDmg) dmg *= 1 + gearFx(u.equipment).boltDmg!; // 공성용 쇠뇌 틀
@@ -4288,8 +4291,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
       b.events.push({ type: 'attack', id: o.id, target: u.id, brace: true }); // the spear thrusts into the horse's chest...
       o.facing = Math.atan2(u.x - o.x, u.z - o.z);
       shove(u, u.x - o.x, u.z - o.z, BATTLE.braceShove, o); // ...and the rider is thrown back off it
-      hurt(b, u, UNITS[o.kind].dmg * o.power * BATTLE.spearVsChargeMul, o, false);
-      if (o.docFx?.braceTwice && alive(u)) hurt(b, u, UNITS[o.kind].dmg * o.power * BATTLE.spearVsChargeMul, o, false); // 대기병창: and once more
+      hurt(b, u, UNITS[o.kind].dmg * o.power * (UNITS[o.kind].braceMul ?? BATTLE.spearVsChargeMul), o, false);
+      if (o.docFx?.braceTwice && alive(u)) hurt(b, u, UNITS[o.kind].dmg * o.power * (UNITS[o.kind].braceMul ?? BATTLE.spearVsChargeMul), o, false); // 대기병창: and once more
       return;
     }
     if (u.raider && UNITS[o.kind].ranged) u.raidStruck = true; // 기습: a charge is his hard blow, never both at once
@@ -4349,7 +4352,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
       if (u.wheelPhase) endEnemyWheel(b, u, false);
       u.run = BATTLE.chargeRun; u.runHeading = u.runIntent = u.facing; u.runAt = u.runTryAt = b.t; u.runStall = 0; u.cd = Math.min(u.cd, 0.15);
     }
-    if (shoot && st.through) for (let x = behind(b, u, o, THROUGH.reach), left = st.through, seen = new Set([o]); x && left > 0 && !seen.has(x); left--) { seen.add(x); const next = behind(b, u, x, THROUGH.reach); hurt(b, x, dmg * THROUGH.share, u, true); x = next; } // 꿰뚫는 볼트
+    if (shoot && st.through) for (let x = behind(b, u, o, THROUGH.reach), left = st.through, seen = new Set([o]); x && left > 0 && !seen.has(x); left--) { seen.add(x); const next = behind(b, u, x, THROUGH.reach); hurt(b, x, dmg / heightMul * THROUGH.share, u, true); x = next; } // 꿰뚫는 볼트: 뒤쪽은 고지 보너스 없이 평지 기준
     if (!shoot && st.killRush && !alive(o)) u.killRushUntil = b.t + st.killRush; // 그림자 걸음
     if (!shoot && st.stunHit && alive(o) && !o.gen) { // 철퇴: the blow staggers
       o.stun = Math.max(o.stun, st.stunHit * (o.hero ? 0.5 : 1));
@@ -5117,7 +5120,7 @@ function sweep(b: Battle, u: Unit) {
   b.events.push({ type: 'attack', id: u.id, target: u.id });
   for (const o of foesNear(b, u, G.sweepRadius + BATTLE.unitRadius)) {
     if (Math.cos(Math.atan2(o.x - u.x, o.z - u.z) - u.facing) < G.sweepArc && d2(u, o) > 0.4) continue;
-    let dmg = UNITS[u.kind].dmg * u.power * G.sweepDmg * (1 + liftOver(u, o) * BATTLE.heightDmg);
+    let dmg = UNITS[u.kind].dmg * u.power * G.sweepDmg * (1 + heightDmgLift(u, o) * BATTLE.heightDmg);
     if (kitOf(o).shield) dmg *= 0.5; // a shield takes the edge off
     hurt(b, o, dmg, u, false);
   }
@@ -5414,8 +5417,9 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     const g = b.units.find((h) => h.hero && alive(h) && h.side === o.side && has(h, 'guardian') && ledBy(h, o) && d2(h, o) <= 3 && h.hp >= h.maxHp * 0.4);
     if (g) { hurt(b, g, dmg * 0.25, by, ranged, true); dmg *= 0.75; }
     // 근위병 호위: one standing at its shoulder takes a share of the blow
-    const k = o.kind === 'guardsman' ? null : b.units.find((w) => w.kind === 'guardsman' && alive(w) && w.side === 'ally' && d2(w, o) <= 1.6 && w.hp >= w.maxHp * 0.3);
-    if (k) { const share = BATTLE.guardShare; hurt(b, k, dmg * share, by, ranged, true); dmg *= 1 - share; }
+    const escortOf = (w: Unit) => UNITS[w.kind].escortShare ?? (w.kind === 'guardsman' ? BATTLE.guardShare : 0);
+    const k = escortOf(o) ? null : b.units.find((w) => escortOf(w) > 0 && alive(w) && w.side === 'ally' && d2(w, o) <= 1.6 && w.hp >= w.maxHp * 0.3);
+    if (k) { const share = escortOf(k); hurt(b, k, dmg * share, by, ranged, true); dmg *= 1 - share; }
   }
   if (o.hp - dmg <= 0 && o.hero && o.side === 'ally' && rel(b, 'generalHelm') && b.cmd?.id === o.id && !o.helmSaved) { // 장군의 검은 투구: once a fight, the 총대장 holds on
     o.helmSaved = true;

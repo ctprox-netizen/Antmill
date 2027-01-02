@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DOC_RULE, DOCTRINES, DOCTRINE_LIST, TARGET_LIST, TARGETS, activeDoctrines, doctrineCount, doctrineTier, mendDoctrines, opposite, pairOf, stepsAt, targetsOf, weaponOf, type DoctrineId } from './doctrine.ts';
-import { armyDoctrines, docAhead, bossDoctrineOffer, docIsNew, fixEquipment, lootOffer, newArmy, reachOf, runReach, takeDoctrine, takeSwap } from './army.ts';
+import { DOC_ROLL, DOC_RULE, DOCTRINES, rollDoctrineMul, scaleFx, DOCTRINE_LIST, TARGET_LIST, TARGETS, activeDoctrines, doctrineCount, doctrineTier, mendDoctrines, opposite, pairOf, stepsAt, targetsOf, weaponOf, type DoctrineId } from './doctrine.ts';
+import { armyDoctrines, docAhead, bossDoctrineOffer, DOC_GUARANTEE, docFlipLeft, docSkipAmount, takeDocSkip, docIsNew, docOverlap, docRerollsLeft, flipDoctrine, fixEquipment, goalDoctrines, igniteRate, lootOffer, newArmy, reachOf, rerollDoctrineOffer, runReach, takeDoctrine, takeLoot, takeSwap } from './army.ts';
 import { makeIsland } from './island.ts';
 import { addUnitAt, hitChance, hurt, kitOf, startBattle, step, strikeFor, type Battle, type Unit } from './battle.ts';
-import { ORIGINS, PEOPLES, UNITS, type UnitKind } from './data.ts';
+import { ORIGINS, PEOPLES, PROMOTIONS, UNITS, type UnitKind } from './data.ts';
 import { rng } from './hex.ts';
 
 test('상반 교리: 대상 15개에 둘씩, 단계마다 글과 수치가 있고 한 병사가 받는 교리끼리 같은 수치를 올리지 않는다', () => {
@@ -12,7 +12,7 @@ test('상반 교리: 대상 15개에 둘씩, 단계마다 글과 수치가 있�
   for (const t of TARGET_LIST) { const [a, b] = pairOf(t); assert.equal(pairOf(t).length, 2, t); assert.equal(opposite(a), b); assert.equal(opposite(b), a); }
   for (const id of DOCTRINE_LIST) {
     assert.equal(DOCTRINES[id].steps.length, 3, id);
-    assert.deepEqual(stepsAt(id), ['melee', 'ranged', 'infantry', 'shield'].includes(DOCTRINES[id].target) ? [4, 7, 10] : [3, 6, 9]);
+    assert.deepEqual(stepsAt(id), ['melee', 'ranged', 'infantry', 'shield'].includes(DOCTRINES[id].target) ? [3, 5, 8] : [2, 4, 7]);
     for (const [line, fx] of DOCTRINES[id].steps) assert.ok(line.length > 4 && Object.keys(fx).length > 0, id);
   }
   for (const k of Object.keys(UNITS) as UnitKind[]) {
@@ -23,8 +23,8 @@ test('상반 교리: 대상 15개에 둘씩, 단계마다 글과 수치가 있�
       assert.deepEqual(both, [], `${k}: ${x} · ${y}`);
     }
   }
-  assert.deepEqual([3, 4, 6, 7, 9, 10].map((n) => doctrineTier(n, 'brawl')), [0, 1, 1, 2, 2, 3]);
-  assert.deepEqual([2, 3, 6, 9].map((n) => doctrineTier(n, 'pikeThrough')), [0, 1, 2, 3]);
+  assert.deepEqual([2, 3, 5, 8].map((n) => doctrineTier(n, 'brawl')), [0, 1, 2, 3]);
+  assert.deepEqual([1, 2, 4, 7].map((n) => doctrineTier(n, 'pikeThrough')), [0, 1, 2, 3]);
 });
 
 test('병종 분류: 문서의 무기표와 같다', async () => {
@@ -52,7 +52,7 @@ test('출전한 병사 전체를 부대와 상관없이 세고, 대기는 세지
   a.doctrines = ['ironWall'];
   assert.equal(startBattle(makeIsland(21), a, 21).docs!.find((d) => d.id === 'ironWall')!.tier, 3);
   a.soldiers.slice(0, 4).forEach((s) => { s.squad = 0; });
-  assert.deepEqual(activeDoctrines(a.soldiers.filter((s) => s.squad).map((s) => s.kind), armyDoctrines(a), a.doctrines).map((d) => d.tier), [1, 1]);
+  assert.deepEqual(activeDoctrines(a.soldiers.filter((s) => s.squad).map((s) => s.kind), armyDoctrines(a), a.doctrines).map((d) => d.tier), [2, 2]);
   assert.equal(doctrineCount('ironWall', ['shieldbearer', 'pikeman', 'hunter']), 1);
 });
 
@@ -82,7 +82,7 @@ test('목표 전투의 첫 후보는 공들여 키운 병사를 먼저 본다', 
   const firsts = (kinds: UnitKind[]) => Array.from({ length: 60 }, (_, seed) => { const a = newArmy(1, kinds, seed + 1); a.soldiers.forEach((s) => { s.squad = 1; }); return DOCTRINES[(lootOffer(a, 'hold')[0] as { doctrine: DoctrineId }).doctrine]; });
   const four = Object.keys(UNITS).find((k) => k === 'masterArcher' || (UNITS[k as UnitKind].tier === 4 && DOCTRINES.strongBow.counts(k as UnitKind) && !UNITS[k as UnitKind].mounted)) as UnitKind;
   assert.ok(firsts([four, four, 'conscript', 'conscript', 'conscript', 'conscript']).every((d) => d.counts(four)), '4티어 궁수 둘이 징집병 넷보다 먼저');
-  assert.ok(firsts([four, 'conscript', 'conscript', 'conscript', 'conscript']).every((d) => d.counts('conscript')), '혼자서는 아니다');
+  assert.ok(firsts([four, 'conscript', 'conscript', 'conscript', 'conscript']).some((d) => d.counts(four)), '기준이 낮아져 혼자서도 가끔 먼저 본다');
 });
 
 test('하나를 얻으면 반대 교리는 보상에 나오지 않고, 구할 수 없는 병종의 교리도 나오지 않는다', () => {
@@ -214,11 +214,11 @@ test('무기: 맞히면 생기는 일', () => {
   const soon = hitChance(r.b, r.foe, r.me, false); r.b.t += 1.6; assert.equal(hitChance(r.b, r.foe, r.me, false) - soon, 20, '반격 뒤 회피 +20');
   near(ratio('forestWarrior', 'vitalStrike', 2), 1); near(ratio('forestWarrior', 'vitalStrike', 2, ({ foe }) => { foe.facing = Math.PI / 2; }), 1 + fx('vitalStrike', 2).flank!);
   // 창
-  near(ratio('pikeman', 'horseBane', 2, undefined, 'boneRider'), 1 + fx('horseBane', 2).vsMounted!); near(ratio('pikeman', 'horseBane', 2), 1);
+  near(ratio('pikeman', 'horseBane', 2, undefined, 'boneRider'), 1 + DOC_RULE.capDmg, '대기병 +80%도 합산 상한 +60%에 걸린다'); near(ratio('pikeman', 'horseBane', 2), 1);
   for (const [tier, n] of [[2, 1], [3, 2]]) { const s = duel('pikeman', 'pikeThrough', tier), back = [1.6, 2.4].map((d) => s.put('enemy', 'thrall', d)); blow(s.b, s.me, s.foe); assert.equal(back.filter((x) => x.hp < 1e6).length, n); }
   // 도끼
   near(ratio('axeman', 'shieldSplit', 2, ({ foe }) => { foe.shattered = true; }, 'ironShield'), 1 + fx('shieldSplit', 2).bareDmg!); near(ratio('axeman', 'shieldSplit', 2, undefined, 'ironShield'), 1); near(ratio('axeman', 'shieldSplit', 2), 1);
-  near(ratio('axeman', 'execution', 2, ({ foe }) => { foe.hp = foe.maxHp * 0.39; }), 1 + fx('execution', 2).finish!); near(ratio('axeman', 'execution', 2), 1);
+  near(ratio('axeman', 'execution', 2, ({ foe }) => { foe.hp = foe.maxHp * 0.39; }), 1 + DOC_RULE.capDmg, '처형 +80%도 합산 상한 +60%에 걸린다'); near(ratio('axeman', 'execution', 2), 1);
   const x = duel('axeman', 'execution', 3); x.foe.maxHp = 100; x.foe.hp = 1; blow(x.b, x.me, x.foe); assert.ok(x.foe.fallen && x.me.cd <= 0.15, '처형하면 바로 다음 공격');
   // 철퇴
   const c = duel('marshMace', 'armorCrush', 2); for (let i = 0; i < 7; i++) blow(c.b, c.me, c.foe); assert.equal(c.foe.sunder?.n, 5);
@@ -268,11 +268,11 @@ test('기마: 짧은 거리로 돌격이 차고, 돌격으로 쓰러뜨리면 �
   const c = charge('chainCharge', 3, 1); assert.ok(c.foe.fallen && c.me.run === 7.5 && c.me.cd <= 0.15); assert.ok((charge('chainCharge', 2, 1).me.run ?? 0) < 7.5);
 });
 
-test('더해서 최대 +100%: 여러 조건이 겹쳐도 두 배를 넘지 않는다', () => {
+test('더해서 최대 +60%: 여러 조건이 겹쳐도 1.6배를 넘지 않는다', () => {
   const s = duel('axeman', 'execution', 2), n = duel('axeman', null);
   Object.assign(s.me, { docFx: { ...s.me.docFx, firstHit: 0.8 } });
   for (const x of [s, n]) { x.foe.gearDef = -9; x.foe.hp = x.foe.maxHp * 0.3; }
-  near(blow(s.b, s.me, s.foe) / blow(n.b, n.me, n.foe), 2);
+  near(blow(s.b, s.me, s.foe) / blow(n.b, n.me, n.foe), 1.6);
 });
 
 test('모든 교리를 켠 전투가 끝까지 돌아간다', () => {
@@ -297,4 +297,116 @@ test('모의 전투: a hero on the other side fights with its own skill', async 
   assert.equal(u.side, 'enemy'); assert.equal(u.kind, d.kind); assert.equal(u.hk, d.key); assert.ok(!u.hero);
   for (let i = 0; i < 200; i++) step(b, 0.05);
   assert.ok(b.units.includes(u));
+});
+
+test('켜지는 후보 보장 70%: 대부분은 지금 켜지는 것이 있지만 가끔은 전부 무작위다', () => {
+  assert.equal(DOC_GUARANTEE, 0.7);
+  let goalLive = 0, bossLive = 0; const N = 200;
+  for (let seed = 1; seed <= N; seed++) {
+    const a = newArmy(1, ['conscript', 'conscript', 'hunter', 'hunter', 'axeman', 'shieldbearer', 'pikeman'], seed);
+    a.route.chapter = 2; a.docSet = ['brawl']; a.soldiers.forEach((s) => { s.squad = 1; });
+    const kinds = a.soldiers.map((s) => s.kind);
+    const live = (d: DoctrineId) => doctrineTier(doctrineCount(d, kinds), d) >= 1;
+    if (goalDoctrines(a).some(live)) goalLive++;
+    if (bossDoctrineOffer(a).some((d) => live(d) || armyDoctrines(a).includes(d))) bossLive++;
+  }
+  assert.ok(goalLive / N > 0.75 && goalLive < N, `goal ${goalLive}/${N}`);
+  assert.ok(bossLive / N > 0.75, `boss ${bossLive}/${N}`);
+});
+
+test('수치 굴림: 20% 약함 70 · 60% 보통 100 · 20% 강함 140, 고른 뒤에 정해지고 각성은 다시 굴리지 않는다', () => {
+  assert.deepEqual([0, 0.19, 0.2, 0.79, 0.8, 0.99].map((r) => rollDoctrineMul(() => r)), [0.7, 0.7, 1, 1, 1.4, 1.4]);
+  assert.ok(Math.abs(DOC_ROLL.weakAt + (1 - DOC_ROLL.strongAt) - 0.4) < 1e-9);
+  const fx = scaleFx(DOCTRINES.strongBow.steps[1][1], 1.4);
+  assert.ok(Math.abs(fx.shotThrough! - 0.7) < 1e-9 && Math.abs(fx.shotPierce! - 0.28) < 1e-9);
+  assert.equal(scaleFx(DOCTRINES.sparing.steps[1][1], 1.4).ammo, 1, '개수는 굴림을 받지 않는다');
+  const a = newArmy(1, ['hunter', 'hunter', 'hunter', 'conscript'], 4);
+  a.route.chapter = 2; a.rand = () => 0.9; a.loot = [{ doctrine: 'strongBow' }]; takeLoot(a, 0);
+  assert.equal(a.docRolls?.strongBow, 1.4); assert.deepEqual(a.docRolled, { id: 'strongBow', mul: 1.4 });
+  a.rand = () => 0; a.docOffer = ['strongBow']; takeDoctrine(a, 'strongBow'); // 각성
+  assert.equal(a.docRolls?.strongBow, 1.4, '각성 재굴림 없음');
+  assert.equal(DOC_RULE.capDmg, 0.6, '조건부 피해 합산 상한 +60%');
+});
+
+test('교리 없이 가기: 금 120·전원 경험치 40·승급권, 보스·첫 교리 1.5배, 연속 선택 체감, 잠금·리롤 소모 없음', () => {
+  const a = newArmy(1, ['conscript', 'hunter', 'axeman'], 6);
+  a.route.chapter = 2; a.docSet = ['brawl'];
+  const offer = () => { a.loot = [{ doctrine: 'ironWall' }]; };
+  offer(); const gold0 = a.gold;
+  assert.equal(docSkipAmount(a, 'gold', false), 120); assert.equal(docSkipAmount(a, 'xp', false), 40);
+  assert.equal(docSkipAmount(a, 'gold', true), 180); assert.equal(docSkipAmount(a, 'xp', true), 60);
+  assert.equal(takeDocSkip(a, 'gold', false), 120); assert.equal(a.gold, gold0 + 120); assert.ok(!a.loot);
+  offer(); assert.equal(takeDocSkip(a, 'gold', false), 100, '연속 금 체감');
+  offer(); assert.equal(takeDocSkip(a, 'gold', false), 80);
+  offer(); assert.equal(takeDocSkip(a, 'gold', false), 80, '하한 80');
+  offer(); const xp0 = a.soldiers.map((s) => s.xp);
+  assert.equal(takeDocSkip(a, 'xp', false), 40, '다른 보상은 체감 초기화');
+  assert.deepEqual(a.soldiers.map((s) => s.xp - xp0[a.soldiers.indexOf(s)]), [40, 40, 40]);
+  offer(); assert.equal(takeDocSkip(a, 'xp', true), 45, '연속 경험치 30 × 1.5');
+  assert.ok(!armyDoctrines(a).includes('ironWall') && !armyDoctrines(a).includes('shieldBash'), '반대 잠금 없음');
+  assert.equal(docRerollsLeft(a), 2, '리롤 소모 없음');
+  const s = a.soldiers.find((x) => (PROMOTIONS[x.kind] ?? []).length)!;
+  const to = PROMOTIONS[s.kind]![0];
+  offer(); assert.equal(takeDocSkip(a, 'grant', true, s, to), 1, '승급권은 1.5배 자리에서도 1명');
+  assert.equal(s.kind, to); assert.ok(!a.docSkipLast, '승급권은 체감 단계를 초기화한다');
+});
+
+test('리롤은 원정당 두 번, 반대 교체는 한 번만', () => {
+  const a = newArmy(1, ['conscript', 'conscript', 'hunter', 'hunter', 'axeman', 'shieldbearer', 'pikeman'], 5);
+  a.route.chapter = 2; a.docSet = ['brawl']; a.soldiers.forEach((s) => { s.squad = 1; });
+  a.loot = goalDoctrines(a).map((doctrine) => ({ doctrine }));
+  assert.equal(docRerollsLeft(a), 2);
+  assert.ok(rerollDoctrineOffer(a)); assert.ok(rerollDoctrineOffer(a));
+  assert.equal(docRerollsLeft(a), 0); assert.ok(!rerollDoctrineOffer(a));
+  assert.equal(a.loot.filter((l) => 'doctrine' in l).length, 3);
+  assert.equal(docFlipLeft(a), 1);
+  assert.equal(flipDoctrine(a, 'brawl'), 'firstStrike');
+  assert.ok(armyDoctrines(a).includes('firstStrike') && !armyDoctrines(a).includes('brawl'));
+  assert.equal(docFlipLeft(a), 0); assert.equal(flipDoctrine(a, 'firstStrike'), null);
+});
+
+test('점화: 겹치는 인원 셋 이상에서만, 천장 확률까지', () => {
+  const mk = (rand: number, dry = 0) => {
+    const a = newArmy(1, ['hunter', 'hunter', 'hunter', 'hunter', 'conscript', 'conscript'], 9);
+    a.route.chapter = 2; a.docSet = ['aimedShot']; a.soldiers.forEach((s) => { s.squad = 1; });
+    a.rand = () => rand; a.docIgniteDry = dry;
+    return a;
+  };
+  assert.ok(docOverlap(mk(0), 'strongBow') >= 3);
+  const fired = mk(0.01); fired.loot = [{ doctrine: 'strongBow' }]; takeLoot(fired, 0);
+  assert.ok(fired.doctrines?.includes('strongBow') && fired.docIgnited === 'strongBow' && fired.docIgnitedRun);
+  const plain = mk(0.5); plain.loot = [{ doctrine: 'strongBow' }]; takeLoot(plain, 0);
+  assert.ok(!plain.doctrines?.includes('strongBow'));
+  assert.equal(igniteRate(mk(0, 2)), 0.08); assert.equal(igniteRate(mk(0, 3)), 0.25);
+  const pity = mk(0.2, 3); pity.loot = [{ doctrine: 'strongBow' }]; takeLoot(pity, 0);
+  assert.ok(pity.doctrines?.includes('strongBow'), '천장 25%에서는 0.2 굴림도 터진다');
+});
+
+test('무기 교리 조기 해금: 편성에 있는 무기만 첫 원정 풀에 들어온다', () => {
+  const a = newArmy(1, ['hunter', 'hunter', 'hunter', 'conscript', 'conscript', 'conscript'], 3);
+  a.pool = 0; a.soldiers.forEach((s) => { s.squad = 1; });
+  const seen = new Set<DoctrineId>();
+  for (let i = 0; i < 60; i++) goalDoctrines(a).forEach((d) => seen.add(d));
+  assert.ok(seen.has('strongBow') || seen.has('rapidShot'), '활 교리가 나온다');
+  assert.ok(!seen.has('piercingBolt') && !seen.has('quickLoad'), '석궁 교리는 아직 안 나온다');
+});
+
+test('귀족 3가문: 피오르 guard 특화(경직 유지·스탯 하향), 등대 반격 2배, 회색 탑 호위, 귀족 숙련★', async () => {
+  const { nobleFinal } = await import('./data.ts');
+  // 피오르: 철퇴 경직은 무기 정체성이라 유지, guard 강화, 상위호환 스탯 하향
+  assert.equal(UNITS.oathshield.stunHit, 0.25);
+  assert.equal(UNITS.oathshield.guard, 0.7);
+  assert.equal(UNITS.oathshield.hp, 140);
+  assert.ok(UNITS.oathshield.hp > UNITS.marshVeteranMace.hp, '습지 중철퇴보다 여전히 단단하다');
+  assert.ok(!UNITS.marshVeteranMace.guard, '습지 철퇴에는 guard가 없다');
+  // 등대: 반격 2배 (해안 3배와 차별), 뒷줄 사거리
+  assert.equal(UNITS.beaconMarine.braceMul, 2);
+  assert.ok(!UNITS.pikeman.braceMul, '해안 장창은 기본 3배');
+  assert.ok(UNITS.beaconMarine.range >= UNITS.pikeman.range);
+  // 회색 탑: 호위 기능 이전 (삭제 아님, 세이브 호환 유지)
+  assert.equal(UNITS.greyRetainer.escortShare, 0.15);
+  assert.equal(UNITS.greyOathKnight.escortShare, 0.2);
+  // 후반 가치 보정: 귀족 T3도 숙련★ 가능, 가격 구조는 그대로
+  assert.ok(nobleFinal('oathshield') && nobleFinal('greyOathKnight') && nobleFinal('beaconMarine'));
+  assert.ok(!nobleFinal('retainer') && !nobleFinal('marshVeteranMace'));
 });

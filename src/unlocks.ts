@@ -63,3 +63,13 @@ export function poolStage(store: Store, cleared: number, reached: number): PoolS
 export function notePool(store: Store, chapter: number) {
   try { if (chapter > (Math.floor(Number(store.getItem(POOL_KEY))) || 0)) store.setItem(POOL_KEY, String(Math.min(3, chapter))); } catch { /* this visit only */ }
 }
+
+const IGNITE_KEY = 'isles.igniteDry';
+/** 점화 천장: runs in a row with no ignition, kept on the device across runs. */
+export function igniteDry(store: Store): number {
+  try { return Math.max(0, Math.floor(Number(store.getItem(IGNITE_KEY))) || 0); } catch { return 0; }
+}
+/** Settle one finished run: an ignition resets the dry count, none adds one. */
+export function noteIgniteRun(store: Store, fired: boolean) {
+  try { store.setItem(IGNITE_KEY, String(fired ? 0 : igniteDry(store) + 1)); } catch { /* this visit only */ }
+}

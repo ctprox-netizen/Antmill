@@ -50,13 +50,13 @@ export interface Doctrine {
 }
 
 export const DOCTRINE = {
-  at: [3, 6, 9] as const, // counted over all sent in
-  wideAt: [4, 7, 10] as const, // 근접·원거리·보병·방패: the subjects most of a host falls under
+  at: [2, 4, 7] as const, // counted over all sent in
+  wideAt: [3, 5, 8] as const, // 근접·원거리·보병·방패: the subjects most of a host falls under
 };
 export const WIDE_TARGETS: readonly DocTarget[] = ['melee', 'ranged', 'infantry', 'shield'];
 /** The rules' own numbers. Distances are the field's own (a tile is 3 across); times in seconds. */
 export const DOC_RULE = {
-  capDmg: 1, // the most all of one soldier's doctrine damage adds up to
+  capDmg: 0.6, // the most all of one soldier's doctrine damage adds up to (상성 우위 3배 아래에 머물도록 +60%)
   firstRest: 5, duelMax: 5, aimMax: 3, runFar: 2, runFor: 3, runEvery: 4, runRider: 0.25, throughRider: 0.5, // a rider is always on the move and shoots from any side: so much of these
   marchStay: 2, marchLast: 5, holdAfter: 1, holdIn: 1, calmReach: 3, crowdAt: 3, killFor: 3,
   riposteDmg: 0.6, riposteEvery: 1, evaFor: 1.5, finishAt: 0.4,
@@ -278,6 +278,27 @@ export function mendDoctrines(list: readonly string[]): DoctrineId[] {
 }
 /** What a doctrine does at a step, told whole. */
 export const stepLine = (id: DoctrineId, tier: number) => tier < 3 ? DOCTRINES[id].steps[Math.max(0, tier - 1)][0] : `${DOCTRINES[id].steps[1][0]} · ${DOCTRINES[id].steps[2][0]}`;
+/** 수치 굴림: a doctrine is rolled once when taken — weak, plain or strong — and told only after the pick,
+ *  so the offer shows the range alone. Awakening does not reroll it. Old saves have no roll: plain (1). */
+export const DOC_ROLL = { weak: 0.7, weakAt: 0.2, strong: 1.4, strongAt: 0.8 } as const; // 20% 약함 · 60% 보통 · 20% 강함, 기대값 102%
+export const rollDoctrineMul = (rand: () => number): number => { const r = rand(); return r < DOC_ROLL.weakAt ? DOC_ROLL.weak : r >= DOC_ROLL.strongAt ? DOC_ROLL.strong : 1; };
+export const docRollName = (mul: number) => mul < 1 ? '약함' : mul > 1 ? '강함' : '보통';
+/** The step's numbers at a rolled strength. Counts and clocks (ammo, cleaveAdd, opening.n, regain, bash.every)
+ *  do not scale; every magnitude does, penalties with them. */
+export function scaleFx(fx: DoctrineFx, mul: number): DoctrineFx {
+  if (mul === 1) return fx;
+  const out: DoctrineFx = { ...fx };
+  const keep = new Set(['ammo', 'cleaveAdd', 'regain']);
+  for (const [k, v] of Object.entries(fx)) {
+    if (typeof v === 'number' && !keep.has(k)) (out as Record<string, unknown>)[k] = v * mul;
+    else if (v && typeof v === 'object') {
+      const o: Record<string, unknown> = { ...(v as Record<string, unknown>) };
+      for (const [kk, vv] of Object.entries(o)) if (typeof vv === 'number' && kk !== 'n' && kk !== 'every') o[kk] = vv * mul;
+      (out as Record<string, unknown>)[k] = o;
+    }
+  }
+  return out;
+}
 /** Tests that weigh other numbers turn the doctrines off (they are on in every fight by default). */
 export const DOCTRINE_TEST = { off: false };
 
