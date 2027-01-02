@@ -2,6 +2,11 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.345.0', d: '2027-01-03', items: [
+    '교리 없이 가기를 한 카드로 묶고, 보상 선택 화면과 뒤로 돌아가기를 정리했습니다. 보스 전리품에서는 건너뛰기 보상을 없앴습니다.',
+    '편성창 승급 표시를 카드 테두리 빛과 경험치바 위 표시로 바꿔 레이아웃이 밀리지 않게 했습니다.',
+    '교리 설명 수치가 효과 배율을 반영해 표시됩니다.',
+  ] },
   { v: '0.344.0', d: '2027-01-03', items: [
     '편성 화면 병사 카드를 다시 크게 표시하고, 승급 버튼을 이름 아래로 되돌렸습니다.',
     '교리 없이 가기 보상을 후보 화면 안에서 바로 고를 수 있게 하고, 훈련 보상은 경험치 총량을 만렙을 빼고 나눠 가지게 조정했습니다.',
