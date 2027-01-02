@@ -10190,3 +10190,16 @@ body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
 .doc-tool { font: 400 clamp(13px, 1vw, 16px) var(--font); color: #e8d9b8; background: #2a1f12; border: 1px solid #5a4126; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
 .doc-tool:hover:not(:disabled) { background: #3a2a16; }
 .doc-tool:disabled { opacity: .45; cursor: default; }
+
+/* 출전 전 정찰 */
+#setup #squads .bench.foes-panel { flex-direction: column; align-items: stretch; gap: 6px; padding: 7px 10px; max-height: none; }
+#squads .foe-heading, #squads .foe-intel { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; color: #f5cf98; font: 800 14px/1.3 var(--font); }
+#squads .foe-heading { justify-content: space-between; }
+#squads .foe-intel :is(select,button) { cursor: pointer; border: 1px solid #936b39; border-radius: 5px; padding: 4px 7px; min-height: 30px; background: #322012; color: #ffe5b7; font: inherit; }
+#squads .foe-intel :is(select,button):hover { border-color: #ffe5b7; }
+#setup #squads .counter-fit:not(.unit-over), #squads .foe-intel button[aria-pressed=true] { outline: 3px solid #8bdcc6; outline-offset: -3px; box-shadow: inset 0 0 15px #4be4bd44; }
+#setup.sheet.wide #squads .foes-panel .foe-row { flex: none; overflow-x: auto; gap: 6px; }
+#setup.sheet.wide #squads .foes-panel .foe { flex: 0 0 auto; min-width: 75px; width: auto; display: grid; grid-template-columns: auto 1fr; align-items: center; }
+#setup.sheet.wide #squads .foes-panel .foe img { grid-row: span 2; width: 36px; height: 36px; }
+#setup.sheet.wide #squads .foes-panel .foe :is(b,small) { font-size: 14px; }
+#squads .no-counter { color: #f9aa83; }

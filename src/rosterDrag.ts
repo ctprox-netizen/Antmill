@@ -2,12 +2,12 @@
  * so the actual CSS game cursor remains in control. Touch taps remain untouched. */
 type DragKind = 'unit' | 'gear';
 type Source = { element: HTMLElement; kind: DragKind; value: string };
-type Destination = { element: HTMLElement; kind: DragKind; drop: (value:string)=>void; preview?:(value:string)=>string };
+type Destination = { element: HTMLElement; kind: DragKind; drop: (value:string)=>void; preview?:(value:string)=>string; accepts?:(value:string)=>boolean };
 type Gesture = {source:Source; pointer:number; x:number; y:number; active:boolean; ghost?:HTMLElement; hint?:HTMLElement; target?:Destination};
 
 export class RosterDrag {
   private sources=new WeakMap<Element,Source>();
-  private targets=new WeakMap<Element,Destination>();
+  private targets=new WeakMap<Element,Partial<Record<DragKind, Destination>>>();
   private gesture?:Gesture;
   private suppressClick=false;
   get active(){return !!this.gesture?.active;}
@@ -26,8 +26,8 @@ export class RosterDrag {
     element.draggable=false;element.dataset.rosterDragSource=kind;
     this.sources.set(element,{element,kind,value});
   }
-  target(element:HTMLElement,kind:DragKind,drop:(value:string)=>void,preview?:(value:string)=>string){
-    this.targets.set(element,{element,kind,drop,preview});
+  target(element:HTMLElement,kind:DragKind,drop:(value:string)=>void,preview?:(value:string)=>string,accepts?:(value:string)=>boolean){
+    this.targets.set(element,{...this.targets.get(element),[kind]:{element,kind,drop,preview,accepts}});
   }
   private down=(e:PointerEvent)=>{
     this.suppressClick=false;
@@ -41,14 +41,14 @@ export class RosterDrag {
     if(button&&button!==source&&source.contains(button))return;
     this.gesture={source:s,pointer:e.pointerId,x:e.clientX,y:e.clientY,active:false};
   };
-  private targetAt(x:number,y:number,kind:DragKind){
+  private targetAt(x:number,y:number,{kind,value}:Source){
     for(let node=this.doc.elementFromPoint(x,y);node;node=node.parentElement){
-      const d=this.targets.get(node);if(d?.kind===kind)return d;
+      const d=this.targets.get(node)?.[kind];if(d && (!d.accepts || d.accepts(value)))return d;
     }
     return undefined;
   }
   private highlight(g:Gesture,x:number,y:number){
-    const next=this.targetAt(x,y,g.source.kind);
+    const next=this.targetAt(x,y,g.source);
     if(next===g.target)return;
     const cls=g.source.kind==='unit'?'unit-over':'gear-over';
     g.target?.element.classList.remove(cls);g.target=next;next?.element.classList.add(cls);

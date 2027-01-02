@@ -1,3 +1,4 @@
+import { matchups, showsWaves, waveHost, swapReserve } from './rosterIntel.ts';
 import './doctrineFeedback.css';
 import { doctrineReport, firstCompletions, previewChange } from './doctrineFeedback.ts';
 // Screens, input and the game loop.
@@ -1798,7 +1799,7 @@ const hostAt = (row: number, col: number): Host | null => {
   if (p?.street) return streetHost();
   if (p?.throne) return throneHost();
   if (!p?.field || !['battle', 'elite', 'goal', 'boss'].includes(p.type)) return null;
-  return hostFor(p.field, hostStage({ chapter: army.route.chapter, row }), runSeed * 97 + 1009 * (row + 1) + 31 * col + army.route.chapter * 7, p.type === 'boss', p.elite ?? p.type === 'elite', p.goal, realmOf(army.route), growthStep(army.route.chapter, row), p.mode, { chapter: army.route.chapter, row });
+  return hostFor(p.field, hostStage({ chapter: army.route.chapter, row }), runSeed * 97 + 1009 * (row + 1) + 31 * col + army.route.chapter * 7, p.type === 'boss', p.elite ?? p.type === 'elite', p.goal, realmOf(army.route), growthStep(army.route.chapter, row), p.mode, { chapter: army.route.chapter, row, scripted: !!(p.sig || p.ambush) });
 };
 const hostHere = () => (army.route.row < 0 ? null : hostAt(army.route.row, army.route.col));
 /** Every kind in it, most first: "돌격 4·방패 2·병사 3". */
@@ -4441,6 +4442,7 @@ function showSetup(battleNext: boolean) {
   fighting = false;
   picked = null;
   beforeBattle = battleNext;
+  scoutWave = -1; scoutThreat = ''; markCounters = false;
   // The roster hides the battle canvas; construct the battlefield only when combat actually starts.
   show('setup');
   renderSetup();
@@ -4611,6 +4613,7 @@ function openEquipment() {
  closeOnOutside(pop, btn, '#equip-btn');
 }
 equipmentOverlay.addEventListener('click', (e) => { if (e.target === equipmentOverlay) equipmentOverlay.hidden = true; });
+let scoutWave = -1, scoutThreat = '', markCounters = false;
 let squadTab = 1; // the 부대 open in the roster
 addEventListener('keydown', (e) => { // 1, 2, 3: that 부대's tab, while the roster is open
   if ($('setup').hidden || e.ctrlKey || e.altKey || e.metaKey || (e.target as HTMLElement)?.closest?.('input, textarea')) return;
@@ -4755,6 +4758,19 @@ function unitDrop(zone: HTMLElement, squad: () => number, cap: number) {
     return !squadOf(x) && squad() && mustered(army).length >= cap ? '출전 정원 초과' : docChange(x, x.kind, squad());
   });
 }
+function reserveDrop(card: HTMLElement, outgoing: Soldier) {
+  const reserve = (key: string) => key.startsWith('s:') ? army.soldiers.find(s => s.id === Number(key.slice(2)) && !squadOf(s)) : undefined;
+  rosterDrag.target(card, 'unit', key => {
+    const incoming = reserve(key);
+    if (!incoming || !swapReserve(incoming, outgoing)) return;
+    picked = { kind: incoming.kind, soldier: incoming.id };
+    sfx.ui('tab'); keep(); renderSetup();
+    if (practiceStage === 'roster') escapeRosterHint();
+  }, key => {
+    const incoming = reserve(key);
+    return incoming ? `교환 · ${soldierLabel(outgoing)} #${outgoing.id} → ${soldierLabel(incoming)} #${incoming.id}\n${previewChange(army, outgoing, incoming.kind)}` : '';
+  }, key => !!reserve(key));
+}
 function gearDrop(card: HTMLElement, x: Soldier) {
   gearCards.set(card, x);
   rosterDrag.target(card,'gear',value => {
@@ -4869,6 +4885,7 @@ function openDeveloperUnits() {
 }
 
 function renderSetup() {
+  gearCards.clear();
   fitSquads(army); if (squadTab > SQUADS) squadTab = 1; // 부대 칸: only the open squads
   fillDeveloperXp(army); // 개발자 모드: always ready to promote
   { // 개발자 모드: a button to add soldiers of any kind, beside 병종 트리
@@ -4942,7 +4959,7 @@ function renderSetup() {
     () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = 0; },
     ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
     ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x), ...legendMark(x)));
-  for (const [i, x] of mine.entries()) { slotXp(soldierCards[i], xpOf(x).share); hoverTip(soldierCards[i], () => [`${soldierLabel(x)} #${x.id} · 경험치 ${x.xp}`, '대기로 이동', docPreview(x, x.kind, 0)]); gearDrop(soldierCards[i], x); unitDrag(soldierCards[i], `s:${x.id}`); }
+  for (const [i, x] of mine.entries()) { slotXp(soldierCards[i], xpOf(x).share); hoverTip(soldierCards[i], () => [`${soldierLabel(x)} #${x.id} · 경험치 ${x.xp}`, '대기로 이동', docPreview(x, x.kind, 0)]); reserveDrop(soldierCards[i], x); gearDrop(soldierCards[i], x); unitDrag(soldierCards[i], `s:${x.id}`); }
   const bench = inSquad(0);
   const room = Math.max(0, cap - going);
   // the 편성 cap counts soldiers only: a resting hero may always join, even with every soldier's place taken
@@ -4982,7 +4999,7 @@ function renderSetup() {
       () => { picked = { kind: x.kind, soldier: x.id }; renderSetup(); }, () => { x.squad = squadTab; picked = { kind: x.kind, soldier: x.id }; }, room > 0,
       ...(promotions(x).length ? [el('button', { className: 'slot-promote', type: 'button', onclick: (e: Event) => { e.stopPropagation(); openPromotion(x); } }, '승급')] : []),
       ...(x.hurt ? [el('em', { className: 'wound' }, '부상')] : []), ...gearMark(x), ...docMark(x), ...legendMark(x));
-    hoverTip(c, () => [`${soldierLabel(x)} #${x.id} · 경험치 ${x.xp}`, ...(room ? [`${squadTab}부대 배치`, docPreview(x, x.kind, squadTab)] : ['출전 정원 초과'])]);
+    hoverTip(c, () => [`${soldierLabel(x)} #${x.id} · 경험치 ${x.xp}`, ...(room ? [`${squadTab}부대 배치`, docPreview(x, x.kind, squadTab)] : ['출전 병사 위로 끌어 교환'])]);
     slotXp(c, xpOf(x).share); gearDrop(c, x); unitDrag(c, `s:${x.id}`);
     return c;
   });
@@ -4992,11 +5009,46 @@ function renderSetup() {
     el('span', {}, `부상 ${injuryCount}명`),
     el('small', {}, `출전 ${recoveryPct(CAMPAIGN.recoveryFought)} · 대기 ${recoveryPct(CAMPAIGN.recoveryReserve)}`));
   recoverHelp.onclick = () => showRecoveryGuide(recoverHelp);
-  const camp = el('div', { className: `bench${items.length > 6 ? ' many' : ''}` }, el('h4', { title: '두 번 누르거나 끌어서 편성' }, el('span', {}, `대기 병력 (${bench.length + restHeroes.length}명)`), el('small', {}, `병사 ${army.soldiers.length}/${armyCap(army)}`)),
+  const camp = el('div', { className: `bench${items.length > 6 ? ' many' : ''}` }, el('h4', { title: '두 번 누르거나 끌어서 편성 · 출전 병사 위로 끌어 교환' }, el('span', {}, `대기 병력 (${bench.length + restHeroes.length}명)`), el('small', {}, `${bench.length && mine.length ? '끌어서 교환 · ' : ''}병사 ${army.soldiers.length}/${armyCap(army)}`)),
     ...(injuryCount ? [recoverHelp] : []), el('div', { className: 'slots bench-slots' }, ...(items.length || army.soldiers.length ? items : [el('p', { className: 'empty' }, '마을에서 고용하세요')]), ...Array.from({ length: army.soldiers.length ? Math.max(0, Math.min(armyCap(army) - army.soldiers.length, 5 - items.length)) : 0 }, seat)));
   // the host waiting on this island, so the free room under the bench tells what the army will meet
-  const host = hostHere();
-  const foes = host ? el('div', { className: 'bench foes-panel' }, el('h4', {}, el('span', {}, ...(here()?.coastAssault || here()?.clash || here()?.convoy || here()?.street ? [] : [crest(realmOf(army.route), 'foe-crest')]), `맞설 ${realmNow().foe} (${host.waves.flat().length})`), el('small', {}, hostTiers(host))),
+  const plan = hostHere();
+  const waves = plan && showsWaves(here()!, plan);
+  const host = plan && waveHost(plan, waves ? scoutWave : -1);
+  const enemies = host?.waves.flat() ?? [];
+  const advice = matchups(enemies, army.soldiers);
+  const selected = advice.find(m => m.threat === scoutThreat) ?? advice[0];
+  const intel = el('div', { className: 'foe-intel' });
+  if (host && plan) {
+    const title = `총 ${enemies.length}명`;
+    if (waves) {
+      const menu = el('select', { ariaLabel: '적 웨이브 선택', title: '예정 병력 · 추가 소환 및 임무 병력 제외' },
+        el('option', { value: '-1' }, `전체 · ${plan.waves.flat().length}명`),
+        ...plan.waves.map((w,i) => el('option', { value: String(i) }, `${i+1}차 · ${w.length}명`)));
+      menu.value = String(scoutWave);
+      menu.onchange = () => { scoutWave = Number(menu.value); scoutThreat = ''; renderSetup(); };
+      intel.append(menu);
+    } else intel.append(el('b', {}, title));
+    if (selected) {
+      const menu = el('select', { ariaLabel: '적 특성별 대응 병종', title: '적 특성은 중복 집계 · 병사 기본 능력 기준' },
+        ...advice.map(m => el('option', { value: m.threat }, `${m.threat} ${m.n}명 → ${m.answer}`)));
+      menu.value = selected.threat;
+      menu.onchange = () => { scoutThreat = menu.value; markCounters = true; renderSetup(); };
+      const toggle = el('button', { type: 'button', ariaPressed: String(markCounters),
+        onclick: () => { markCounters = !markCounters; renderSetup(); } },
+        `출전 ${selected.sent} · 대기 ${selected.reserve}  ${markCounters ? '강조 끄기' : '강조'}`);
+      intel.append(menu, selected.sent + selected.reserve ? toggle : el('span', { className: 'no-counter' }, '대응 병사 없음'));
+      if (markCounters) {
+        for (const [card, s] of gearCards) if (!('perks' in s) && selected.fits(s.kind)) card.classList.add('counter-fit');
+        for (const [i, tab] of Array.from(tabs.children).entries()) {
+          const n = inSquad(i+1).filter(s => selected.fits(s.kind)).length;
+          if (n) { tab.classList.add('counter-fit'); tab.setAttribute('title', `${selected.answer} ${n}명`); }
+        }
+      }
+    }
+  }
+  const foes = host ? el('div', { className: 'bench foes-panel' },
+    el('div', { className: 'foe-heading' }, el('b', {}, `맞설 ${realmNow().foe} · ${hostTiers(host)}`), intel),
     el('div', { className: 'foe-row' }, ...hostCount(host).map(([k, n]) => {
       const b = el('button', { type: 'button', className: 'foe', title: `${UNITS[k].name} 정보 보기` },
         el('img', { src: face(k), alt: '' }), el('b', {}, deadName(k)), el('small', {}, `×${n}`));
