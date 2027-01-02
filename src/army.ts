@@ -1,7 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { doctrineOpen, relicOpen } from './unlocks.ts';
 import { hasSkill } from './skills.ts';
-import { activeDoctrines, doctrineCount, doctrineTier, isDoctrine, mendDoctrines, opposite, stepsAt, weaponOf, DOCTRINES, DOCTRINE_LIST, type DoctrineId, roleOf, mauls } from './doctrine.ts';
+import { activeDoctrines, doctrineCount, doctrineTier, isDoctrine, mendDoctrines, opposite, rollDoctrineMul, stepsAt, weaponOf, DOCTRINES, DOCTRINE_LIST, type DoctrineId, roleOf, mauls } from './doctrine.ts';
 import { BOSS_MEN, playKind, RETIRED_KINDS, BOSS_DOCTRINE, SQUAD_MAKE, SQUADS, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fixTraits } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
@@ -57,6 +57,9 @@ export interface Army {
   docIgnitedRun?: boolean; // 점화: an ignition fired this run (the dry count resets when the run is archived)
   docIgniteCounted?: boolean; // the dry count was already settled for this run
   docIgnited?: DoctrineId; // the doctrine just ignited, for the toast; cleared once told
+  docRolls?: Partial<Record<DoctrineId, number>>; // 수치 굴림: each taken doctrine's rolled strength (0.7 약함 · 1 보통 · 1.4 강함); absent: 1 (옛 저장)
+  docRolled?: { id: DoctrineId; mul: number }; // the roll just made, for the toast; cleared once told
+  docSkipLast?: { kind: 'gold' | 'xp'; n: number }; // 교리 없이 가기: the same plain reward taken in a row, for its diminishing steps
   contract?: UnitKind[]; // 계약 용병단: the company hired for the next plain fight
   guideNamed?: boolean; guideWounded?: boolean; // 입문: the run's first name and first wound have come (each once, sure to)
   pool?: number; // 해금: how many chapter bosses have opened the relics and doctrines it can be offered (unlocks.ts); none: all of them
@@ -890,9 +893,36 @@ export function takeDoctrine(army: Army, d: DoctrineId) {
   if (army.docOffer?.includes(d) && !learnDoctrine(army, d) && docKnown(army, d) && !army.doctrines?.includes(d)) (army.doctrines ??= []).push(d);
   clearSpoils(army);
 }
+/** 교리 없이 가기: passing a doctrine offer over for a plain, sure reward instead — no opposite locked,
+ *  no reroll spent. The boss's seat and the run's first doctrine pay half as much again (승급권은 그대로 1명);
+ *  the same plain reward in a row diminishes to its floor. */
+export type DocSkipKind = 'gold' | 'xp' | 'grant';
+export const DOC_SKIP = { gold: [120, 100, 80], xp: [40, 30, 20], big: 1.5 } as const;
+export function docSkipAmount(army: Army, kind: DocSkipKind, big: boolean): number {
+  if (kind === 'grant') return 1;
+  const steps = DOC_SKIP[kind], n = army.docSkipLast?.kind === kind ? army.docSkipLast.n : 0;
+  const base = steps[Math.min(n, steps.length - 1)];
+  return big ? Math.round(base * DOC_SKIP.big) : base;
+}
+/** Take the plain reward in place of the doctrine offer on the table (a goal's cards or a boss's).
+ *  Returns what was paid (금·경험치·승급 1), or 0 if it could not be taken. */
+export function takeDocSkip(army: Army, kind: DocSkipKind, big: boolean, s?: Soldier, to?: UnitKind): number {
+  if (!army.loot?.some((l) => 'doctrine' in l) && !army.docOffer?.length) return 0;
+  if (kind === 'grant' && (!s || !to || !army.soldiers.includes(s) || !(PROMOTIONS[s.kind] ?? []).includes(to))) return 0;
+  const paid = docSkipAmount(army, kind, big);
+  if (kind === 'gold') army.gold += paid;
+  else if (kind === 'xp') for (const soldier of army.soldiers) soldier.xp += paid;
+  else { s!.xp += costOf(s!, to!); promote(s!, to!, army); }
+  army.docSkipLast = kind === 'grant' ? undefined : { kind, n: (army.docSkipLast?.kind === kind ? army.docSkipLast.n : 0) + 1 };
+  if (army.loot?.some((l) => 'doctrine' in l)) army.loot = undefined;
+  clearSpoils(army);
+  return paid;
+}
 /** 점화: a new doctrine that shares this many mustered soldiers with one already held may catch fire and arrive
  *  awakened. A low chance on a synergy the player chose, never on a plain pick; three dry runs raise it (천장). */
 export const DOC_IGNITE = { rate: 0.08, pityRate: 0.25, pityRuns: 3, overlap: 3, rerolls: 2 };
+/** 켜지는 후보 보장: how often an offer is sure to hold one that turns on for this muster. */
+export const DOC_GUARANTEE = 0.7;
 export const igniteRate = (army: Army) => (army.docIgniteDry ?? 0) >= DOC_IGNITE.pityRuns ? DOC_IGNITE.pityRate : DOC_IGNITE.rate;
 /** How many mustered soldiers the new doctrine shares with the doctrines already held. */
 export function docOverlap(army: Army, d: DoctrineId): number {
@@ -905,6 +935,8 @@ function learnDoctrine(army: Army, d: DoctrineId): boolean {
   if (!docIsNew(army, d)) return false;
   const overlap = docOverlap(army, d);
   (army.docSet ??= []).push(d);
+  const mul = rollDoctrineMul(army.rand); // 수치 굴림: rolled on the pick, told after it
+  (army.docRolls ??= {})[d] = mul; army.docRolled = { id: d, mul };
   if (overlap >= DOC_IGNITE.overlap && army.rand() < igniteRate(army)) {
     (army.doctrines ??= []).push(d); // 각성한 채로 도착
     army.docIgnited = d; army.docIgnitedRun = true;
@@ -1019,6 +1051,7 @@ function mendArmyDoctrines(army: Army) {
     army.docSet = []; army.doctrines = []; army.completedDoctrines = [];
   }
   for (const k of ['doctrines', 'docSet', 'completedDoctrines'] as const) if (army[k]) army[k] = mendDoctrines(army[k]);
+  if (army.docRolls) { for (const k of Object.keys(army.docRolls)) if (!isDoctrine(k) || ![0.7, 1, 1.4].includes(army.docRolls[k as DoctrineId]!)) delete army.docRolls[k as DoctrineId]; }
   if (army.docOffer) { army.docOffer = army.docOffer.filter(isDoctrine); if (!army.docOffer.length) army.docOffer = undefined; }
   if (army.loot) army.loot = army.loot.map((l): Loot => 'doctrine' in l && !isDoctrine(l.doctrine) ? { gold: LOOT.gold } : l);
 }
@@ -1384,9 +1417,9 @@ export function goalDoctrines(army: Army): DoctrineId[] {
     put(bestAddition(army));
     put(left.filter((d) => !out.some((x) => DOCTRINES[x].target === DOCTRINES[d].target) && ahead(d) > 0).sort((a, b) => ahead(b) - ahead(a))[0]);
   } else {
-    // 켜지는 후보 1개 보장: one of the three always turns on for this muster, drawn by chance among those
-    // that do; the other two stay chance alone. It shuts out the all-dead offer, not the hunt for a build.
-    put(shuffled(army, activeAdditions(army))[0]);
+    // 켜지는 후보 보장 70%: most offers hold one that turns on for this muster, drawn by chance among those
+    // that do; the rest of the time all three are chance alone (2027-01-02 사용자 결정).
+    if (army.rand() < DOC_GUARANTEE) put(shuffled(army, activeAdditions(army))[0]);
   }
   for (const d of left) put(d);
   return out;
@@ -1413,10 +1446,10 @@ export function bossDoctrineOffer(army: Army, realm?: string): DoctrineId[] {
   put(firstDoctrine(army) ? near(adds) : left(adds)[0]); // adds are shuffled already
   put(near(wakes));
   for (const d of shuffled(army, [...adds, ...wakes])) put(d);
-  // 켜지는 후보 1개 보장, as at a goal: if nothing offered turns on (or wakes into use), swap the last
-  // addition for one that does, when there is one to swap in.
+  // 켜지는 후보 보장 70%, as at a goal: if nothing offered turns on (or wakes into use), most of the time
+  // swap the last addition for one that does, when there is one to swap in.
   const usable = (d: DoctrineId) => wakes.includes(d) ? scores.get(d)!.gain : doctrinePreview(army, d).after >= 1;
-  if (out.length && !out.some(usable)) {
+  if (out.length && !out.some(usable) && army.rand() < DOC_GUARANTEE) {
     const live = shuffled(army, activeAdditions(army)).find((d) => !out.includes(d) && !out.includes(opposite(d)));
     if (live) { const i = out.map((d, j) => wakes.includes(d) ? -1 : j).filter((j) => j >= 0).pop(); if (i === undefined) { if (out.length < 3) out.push(live); } else out[i] = live; }
   }
@@ -1446,6 +1479,7 @@ export function flipDoctrine(army: Army, id: DoctrineId): DoctrineId | null {
   if (!docFlipLeft(army) || !armyDoctrines(army).includes(id)) return null;
   const to = opposite(id), swap = (l?: DoctrineId[]) => l?.map((d) => d === id ? to : d);
   army.docSet = swap(army.docSet); army.doctrines = swap(army.doctrines); army.completedDoctrines = swap(army.completedDoctrines);
+  if (army.docRolls?.[id] !== undefined) { army.docRolls[to] = army.docRolls[id]; delete army.docRolls[id]; } // 수치 굴림은 자리를 따라간다
   army.docFlipUsed = true;
   const stale = (d: DoctrineId) => !docIsNew(army, d) && !armyDoctrines(army).includes(d) || d === to && army.loot?.some((l) => 'doctrine' in l);
   if (army.loot?.some((l) => 'doctrine' in l && stale(l.doctrine))) {

@@ -23,7 +23,7 @@ import {
   type Face,
   hirePeoples,
   campMul,
-  placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, takeDoctrine, takeGrant, takeMen, grantable, docRerollsLeft, rerollDoctrineOffer, docFlipLeft, flipDoctrine, type GuideStep,
+  placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, takeDoctrine, takeGrant, takeMen, grantable, docSkipAmount, takeDocSkip, type DocSkipKind, docRerollsLeft, rerollDoctrineOffer, docFlipLeft, flipDoctrine, type GuideStep,
   peoplesOf,
   battleMercs, asSoldierKind, deedRecord, retriesLeft, spendRetry } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
@@ -35,7 +35,7 @@ import { rng, toWorld } from './hex.ts';
 import { LEGEND, legendWins, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend, type Legend } from './legends.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
-import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, DOC_GROUP_NAME, TARGETS, TARGET_LIST, pairOf, opposite, stepLine, doctrineCount, doctrineTier, stepsAt, type DoctrineId, type Doctrine } from './doctrine.ts';
+import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, DOC_GROUP_NAME, TARGETS, TARGET_LIST, pairOf, opposite, stepLine, docRollName, doctrineCount, doctrineTier, stepsAt, type DoctrineId, type Doctrine } from './doctrine.ts';
 import { STANCE, SWORD_BOWS, HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, makeRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KEY_ACTIONS, type KeyAction, type KeyMap } from './keymap.ts';
@@ -3625,7 +3625,7 @@ function showStop(p: Place, said = '') {
   $('leave').textContent = p.stock > 0 ? '떠나기' : '계속';
   $('village-hire').replaceChildren(picture, side);
 }
-$('leave').onclick = () => {
+const leaveHandler = () => {
   if (practiceStage === 'village') {
     if (army.soldiers.length <= practiceBase) return;
     practiceStage = 'event';
@@ -3641,6 +3641,7 @@ $('leave').onclick = () => {
   if (nextChapterDue()) return enterNextChapter();
   showMap();
 };
+$('leave').onclick = leaveHandler;
 
 // ---------- relics ----------
 /** A relic as a card: its picture, tier, name, what it does and what it costs. */
@@ -3956,7 +3957,8 @@ function doctrineTipBody(d: DoctrineId, preview: boolean) {
     el('header', {}, el('b', {}, D.name), el('small', {}, D.who), el('em', {}, `${r.n}명`)),
     el('ol', { className: 'tip-steps' }, ...D.steps.map(([line], i) => el('li', { className: `${i < tier ? 'on' : ''}${i === 2 && wake ? ' opens' : ''}` },
       el('em', {}, `${at[i]}명`), el('span', {}, i === 1 ? stepGrew(D.steps[0][0], line) : line, ...(i === 2 && !awake ? [el('small', {}, '각성')] : i === 2 && wake ? [el('small', {}, '각성으로 열림')] : []))))),
-    ...(preview && fresh ? [el('p', { className: 'doc-instead' }, `✕ ${DOCTRINES[opposite(d)].name}`)] : []))];
+    ...(preview && fresh ? [el('p', { className: 'doc-instead' }, `효과 배율 70~140% 무작위 · 고른 뒤 공개`), el('p', { className: 'doc-instead' }, `✕ ${DOCTRINES[opposite(d)].name}`)]
+      : army.docRolls?.[d] !== undefined ? [el('p', { className: 'doc-instead' }, `효과 배율 ${Math.round(army.docRolls[d]! * 100)}% (${docRollName(army.docRolls[d]!)})`)] : []))];
 }
 const tipped = <T extends HTMLElement>(e: T, body: () => (Node | string)[]): T => { hoverTip(e, body); return e; };
 /** 이벤트 그림책 (사건·야영지·행상인·진지): the choice cards always fit beside the picture, never a scroll — measured after
@@ -4088,6 +4090,33 @@ function doctrineOfferTools(): HTMLElement {
 }
 /** 점화 알림: the toast line for a doctrine that just ignited, told once. */
 const igniteSaid = () => { const d = army.docIgnited; army.docIgnited = undefined; return d ? ` · 점화! 「${DOCTRINES[d].name}」 각성한 채 획득` : ''; };
+/** 수치 굴림 알림: the roll just made, told once on the pick. */
+const rollSaid = () => { const r = army.docRolled; army.docRolled = undefined; return r ? ` · 효과 배율 ${Math.round(r.mul * 100)}% (${docRollName(r.mul)})` : ''; };
+/** 교리 없이 가기: the plain reward three-way, in place of the doctrine offer. No lock, no reroll spent. */
+function showDocSkip(big: boolean, back: () => void, done0: (said: string) => void) {
+  const done = (said: string) => { $('leave').onclick = leaveHandler; done0(said); };
+  const kinds: DocSkipKind[] = ['gold', 'xp', 'grant'];
+  const canGrant = grantable(army).length > 0;
+  const card = (k: DocSkipKind): BookCard => k === 'gold'
+    ? { ic: 'sack', title: '보급', chips: [{ t: `금 +${docSkipAmount(army, k, big)}`, c: 'g' }] }
+    : k === 'xp' ? { ic: 'promote', title: '훈련', chips: [{ t: `병사 전원 경험치 +${docSkipAmount(army, k, big)}`, c: 'g' }] }
+    : { art: `<img src="${import.meta.env.BASE_URL}assets/ui/i-rank.webp" alt="">`, title: '승급권', note: '고른 병사 한 명 바로 승급', chips: [], ...(canGrant ? {} : { block: '승급할 병사 없음' }) };
+  bookStop({ art: 'assets/ui/scene-spoils.webp', kicker: '교리 없이 가기', line: '교리 대신 확실한 보상을 챙긴다',
+    text: big ? '보스·첫 교리 자리를 넘기는 대가로 보급·훈련이 1.5배다. 반대 교리는 잠기지 않는다.' : '반대 교리는 잠기지 않고, 후보 다시 뽑기도 줄지 않는다.',
+    lead: '', go: '챙기기', cards: kinds.map(card), leave: '돌아가기',
+    onGo: (i) => {
+      const k = kinds[i];
+      if (k === 'grant') {
+        const best = [...grantable(army)].sort((a, b) => (UNITS[b.kind].tier ?? 1) - (UNITS[a.kind].tier ?? 1) || (b.history?.kills ?? 0) - (a.history?.kills ?? 0));
+        grantDialog(best, (s, to) => { if (takeDocSkip(army, k, big, s, to)) { sfx.learned(); done(`${soldierLabel(s)} · ${UNITS[to].name}(으)로 승급`); } }, () => showDocSkip(big, back, done));
+        return;
+      }
+      const paid = takeDocSkip(army, k, big);
+      if (paid) done(k === 'gold' ? `금 +${paid}` : `병사 전원 경험치 +${paid}`);
+    },
+    resultHead: '', result: '' });
+  $('leave').onclick = () => { $('leave').onclick = leaveHandler; back(); };
+}
 /** 일반 전투 전리품: three cards in the road's picture-book frame — a relic, a piece of gear, a recruit or gold — one to take, or none. */
 function showLoot() {
   const loot = army.loot ?? [];
@@ -4117,8 +4146,13 @@ function showLoot() {
   };
   const said = (l: Loot) => 'training' in l ? `병사 전원 경험치 +${l.training}` : 'hero' in l ? `${heroDef(l.hero)!.name} 합류` : 'doctrine' in l ? `교리 추가 · ${DOCTRINES[l.doctrine].name}` : 'relic' in l ? `${RELICS[l.relic].name} 획득` : 'gear' in l ? `${EQUIPMENT[l.gear].name} 획득` : 'recruit' in l ? `${UNITS[l.recruit].name} 합류` : `금 +${l.gold}`;
   bookStop({ art: `assets/ui/scene-${docs ? 'doctrine' : 'spoils'}.webp`, kicker: `${REALMS[realmOf(army.route)].name} · ${docs ? '교리' : '전리품'}`, line: docs ? '싸우는 법을 하나 익혔다' : '싸움이 끝난 들판에 쓸 만한 것이 남았다', text: '',
-    lead: '', ...(docs ? { leadNode: doctrineOfferTools() } : {}), go: '챙기기', cards: loot.map(card),
-    onGo: (i) => { const l = loot[i]; takeLoot(army, i); if (!army.developerMode && 'relic' in l) noteRelic(localStorage, l.relic); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(said(l) + igniteSaid()); if (nextChapterDue()) { void enterNextChapter(); return; } showMap(); },
+    lead: '', ...(docs ? { leadNode: doctrineOfferTools() } : {}), go: '챙기기',
+    cards: [...loot.map(card), ...(docs ? [{ ic: 'sack', title: '교리 없이 가기', tag: '건너뛰기 보상', note: '보급 · 훈련 · 승급권 중 하나. 반대 교리는 잠기지 않는다', chips: [] } as BookCard] : [])],
+    onGo: (i) => {
+      const finish = (text: string) => { spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(text); if (nextChapterDue()) { void enterNextChapter(); return; } showMap(); };
+      if (i >= loot.length) { showDocSkip(army.route.chapter === 1 && !armyDoctrines(army).length, showLoot, finish); return; }
+      const l = loot[i]; takeLoot(army, i); if (!army.developerMode && 'relic' in l) noteRelic(localStorage, l.relic); finish(said(l) + rollSaid() + igniteSaid());
+    },
     resultHead: '', result: '' });
   $('leave').textContent = '건너뛰기';
 }
@@ -4162,7 +4196,11 @@ function showSpoils() {
   const face = (k: UnitKind) => `<img src="${portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0)}" alt="">`;
   const picks: { group: string; card: HTMLElement; take: () => void }[] = docs.map((d) => ({ group: '교리',
     card: spoilIcon(DOCTRINE_ART[d], DOCTRINES[d].name, stepDots(doctrinePreview(army, d).after), `doc ${docIsNew(army, d) ? 'fresh' : 'wake'}${d === recommended ? ' best' : ''}`, () => doctrineTipBody(d, true)),
-    take: () => { const added = docIsNew(army, d); takeDoctrine(army, d); over((added ? `교리 추가 「${DOCTRINES[d].name}」` : `교리 각성 「${DOCTRINES[d].name}」`) + igniteSaid()); } }));
+    take: () => { const added = docIsNew(army, d); takeDoctrine(army, d); over((added ? `교리 추가 「${DOCTRINES[d].name}」` : `교리 각성 「${DOCTRINES[d].name}」`) + rollSaid() + igniteSaid()); } }));
+  if (docs.length) picks.push({ group: '교리',
+    card: spoilIcon(`<img src="${import.meta.env.BASE_URL}assets/ui/i-coins.webp" alt="">`, '교리 없이 가기', '', 'doc skip',
+      () => [el('b', {}, '교리 없이 가기'), el('p', {}, `보급 금 +${docSkipAmount(army, 'gold', true)} · 훈련 전원 경험치 +${docSkipAmount(army, 'xp', true)} · 승급권 중 하나`), el('p', {}, '반대 교리는 잠기지 않는다')]),
+    take: () => showDocSkip(true, showSpoils, over) });
   if (gift?.grant) {
     const best = [...grantable(army)].sort((a, b) => (UNITS[b.kind].tier ?? 1) - (UNITS[a.kind].tier ?? 1) || (b.history?.kills ?? 0) - (a.history?.kills ?? 0));
     // nobody's face on it (it read as already settled on him): a click opens the choice of whom
