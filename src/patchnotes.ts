@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.338.0', d: '2027-01-02', items: [
+    '저티어 역할형 장비 6종이 추가됐습니다. 징 박은 편자, 가죽 마갑끈, 방패 밀치기 손잡이, 짧은 보조검, 매듭 화살, 예비 시위입니다.',
+    '기마 전용 장비가 생겼고, 1티어 장비가 다시 나옵니다.',
+  ] },
   { v: '0.337.0', d: '2027-01-02', items: [
     '고지에서 아래로 쏘는 피해 증가가 최대 +15%로 제한됩니다. 사거리 증가는 그대로입니다.',
     '공성석궁병의 볼트가 뒤의 적을 꿰뚫을 때 피해가 50%로 줄고, 꿰뚫린 적에게는 고지 보너스가 적용되지 않습니다.',

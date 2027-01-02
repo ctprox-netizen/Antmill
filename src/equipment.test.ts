@@ -11,9 +11,9 @@ import { hurt, startBattle } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { makeRoute } from './route.ts';
 
-test('53 equipment definitions including legacy save data', () => {
- assert.equal(EQUIPMENT_LIST.length,53);
- assert.deepEqual([1,2,3,4].map(t=>EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier===t).length),[9,14,18,12]);
+test('59 equipment definitions including legacy save data', () => {
+ assert.equal(EQUIPMENT_LIST.length,59);
+ assert.deepEqual([1,2,3,4].map(t=>EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier===t).length),[13,16,18,12]);
  assert.deepEqual([-1,0,4,5,6,9].map(equipmentTierForRow),[3,3,3,3,4,4]);
  for(const id of EQUIPMENT_LIST) assert.ok(EQUIPMENT[id].price>0&&EQUIPMENT[id].note.length>0);
 });
@@ -156,7 +156,7 @@ test('a save from before the rework: cut pieces turn into their replacement, mis
 });
 test('장비 정리: 수치만 올리는 장비는 팔지 않고, 남은 장비는 2티어 이상·숙련만 단다', async () => {
  const { EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT } = await import('./equipment.ts');
- assert.equal(EQUIPMENT_ON_SALE.length, 14);
+ assert.equal(EQUIPMENT_ON_SALE.length, 20);
  assert.ok(EQUIPMENT_ON_SALE.every((id) => !RETIRED_EQUIPMENT.includes(id)));
  const army=makeArmy(1,['crossbow','conscript'],905), [s,c]=army.soldiers; army.equipmentInventory={piercingBolt:1,spikedShield:1};
  assert.ok(!equipEquipment(army,c.id,'spikedShield'),'1티어 병사는 못 단다');
@@ -221,4 +221,23 @@ test('each redesigned item has an independent, once-per-battle trigger', () => {
   hurt(b, enemy(), 1000, sword, false);
   assert.equal(sword.cd, 2);
   assert.ok(startBattle(makeIsland(913), a, 913).units.every(u => !u.gearSpent));
+});
+
+test('저티어 역할형 장비 6종: 1티어 4종이 채워지고 기마 전용이 생긴다', async () => {
+  const { EQUIPMENT_ON_SALE } = await import('./equipment.ts');
+  const fresh = ['studdedShoes','leatherBarding','shoveGrip','sideBlade','knotArrow','spareString'] as const;
+  for (const id of fresh) assert.ok(EQUIPMENT_ON_SALE.includes(id), id);
+  assert.deepEqual([1,2].map(t=>EQUIPMENT_ON_SALE.filter(id=>EQUIPMENT[id].tier===t).length),[4,5]);
+  assert.equal(EQUIPMENT_ON_SALE.filter(id=>gearFit(id)==='mounted').length,2);
+  const a = makeArmy(1, ['swordsman','swordsman'], 920);
+  a.equipmentInventory = { leatherBarding: 1, sideBlade: 1 };
+  a.soldiers[0].star = a.soldiers[1].star = true;
+  assert.equal(equipEquipment(a, a.soldiers[0].id, 'leatherBarding'), false);
+  assert.ok(equipEquipment(a, a.soldiers[1].id, 'sideBlade'));
+  const b = startBattle(makeIsland(920), a, 920);
+  const sword = b.units.find(u => u.armyId === a.soldiers[1].id)!;
+  const enemy = () => ({ ...sword, side: 'enemy' as const, id: 998, equipment: undefined, hp: 100, maxHp: 100, gearSpent: false, gearUses: 0 });
+  sword.cd = 2; hurt(b, enemy(), 1000, sword, false); assert.equal(sword.cd, 1);
+  sword.cd = 2; hurt(b, enemy(), 1000, sword, false); assert.equal(sword.cd, 1);
+  sword.cd = 2; hurt(b, enemy(), 1000, sword, false); assert.equal(sword.cd, 2);
 });

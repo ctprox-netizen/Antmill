@@ -23,6 +23,12 @@ export type EquipmentFx = {
   doubleThrow?: number; // 쌍날 투척도끼: this often a second weapon flies with the first (one spent)
   meleeTaken?: number; // 강철 마갑: less from blows up close
   sabreDmg?: number; fastDraw?: true; // 궁기병: harder with the sword drawn; draws it in half the time
+  rechargeRun?: number; // 징 박은 편자: the run a charge needs is this much shorter
+  chargeCatch?: true; // 가죽 마갑끈: the first shot taken mid-charge is turned aside
+  shoveBack?: number; // 방패 밀치기 손잡이: this often a melee striker is shoved back
+  sideBlade?: true; // 짧은 보조검: a kill halves the next interval, twice a battle
+  shotSlow?: number; // 매듭 화살: this often a shot slows the target for a second
+  spareString?: number; // 예비 시위: once a battle a second bolt at this share of the first
 };
 export type EquipmentStats = {
   hp?: number; dmg?: number; speed?: number; cooldown?: number; // percentage multipliers (selected tier 3–4 items)
@@ -96,6 +102,12 @@ export const EQUIPMENT = {
  arrowVest:{name:'화살받이 조끼',tier:2,price:60,note:'전투당 한 번, 처음 받는 적의 직접 원거리 피해를 막음',stats:{fx:{catchShot:true}}},
  pinHead:{name:'발묶음 화살촉',tier:3,price:105,fit:'ranged',note:'전투당 한 번, 사격으로 피해를 준 일반 병사의 이동을 1.5초간 봉쇄',stats:{fx:{pinSeconds:1.5}}},
  pursuitBlade:{name:'추격자의 검',tier:3,price:105,fit:'melee',note:'전투당 한 번, 근접으로 적을 처치하면 즉시 다음 공격 준비 (소환물 제외)',stats:{fx:{followKill:true}}},
+ studdedShoes:{name:'징 박은 편자',tier:1,price:36,fit:'mounted',note:'재돌격에 필요한 달린 거리 -30%',stats:{fx:{rechargeRun:.3}}},
+ leatherBarding:{name:'가죽 마갑끈',tier:2,price:62,fit:'mounted',note:'전투당 한 번, 돌격 중에 처음 받는 적의 직접 원거리 피해를 막음',stats:{fx:{chargeCatch:true}}},
+ shoveGrip:{name:'방패 밀치기 손잡이',tier:1,price:38,fit:'shield',note:'근접 공격을 받으면 30% 확률로 공격한 적을 밀어냄',stats:{fx:{shoveBack:.3}}},
+ sideBlade:{name:'짧은 보조검',tier:1,price:40,fit:'melee',note:'근접으로 적을 처치하면 다음 공격 간격 절반 (전투당 2회, 소환물 제외)',stats:{fx:{sideBlade:true}}},
+ knotArrow:{name:'매듭 화살',tier:1,price:36,fit:'ranged',note:'사격이 맞으면 25% 확률로 적의 이동을 1초간 절반으로 늦춤',stats:{fx:{shotSlow:.25}}},
+ spareString:{name:'예비 시위',tier:2,price:66,fit:'xbow',note:'전투당 한 번, 사격 직후 피해 50%의 볼트를 한 번 더 쏨',stats:{fx:{spareString:.5}}},
 } satisfies Record<string, EquipmentDef>;
 export type EquipmentId = keyof typeof EQUIPMENT;
 export const EQUIPMENT_LIST = Object.keys(EQUIPMENT) as EquipmentId[];
@@ -108,6 +120,7 @@ export const gearFx = (id: EquipmentId | undefined): EquipmentFx => (id ? gearDe
 // Reuse only the art. The original item IDs still get refunded when migrating old saves.
 const ART_ALIAS: Partial<Record<EquipmentId, EquipmentId>> = {
   arrowVest: 'paddedCoat', pinHead: 'barbedHead', pursuitBlade: 'duelistSabre',
+  studdedShoes: 'spurs', leatherBarding: 'barding', shoveGrip: 'shieldStrap', sideBlade: 'temperedBlade', knotArrow: 'steelPoint', spareString: 'crankHandle',
 };
 export const equipmentArtId = (id: string) => ART_ALIAS[id as EquipmentId] ?? id;
 const ART: readonly string[] | undefined = typeof __EQ_ART__ !== 'undefined' ? __EQ_ART__ : undefined;
