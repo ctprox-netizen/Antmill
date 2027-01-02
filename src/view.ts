@@ -23,7 +23,7 @@ import { tileAt, plannedWay, wavePoints, silentWave, type General, CITADEL_SWAP,
 import { EQUIPMENT, equipmentArtId } from './equipment.ts';
 /** 설정: 전투 중 머리 위 장비 표시 (on unless turned off). */
 export const GEAR_TAG = { on: (() => { try { return localStorage.getItem('isles-gear-tag') !== '0'; } catch { return true; } })() };
-import { deckAt, watchTop, siegeLadder, BLUR, INLAND_LEVEL, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
+import { deckAt, watchTop, siegeLadder, BLUR, INLAND_LEVEL, LEVEL, SEA_Y, SHORE, groundAt, levelAt, rayGround, shipSpot, wobble } from './ground.ts';
 export { LEVEL, groundAt, shipSpot };
 
 const MODELS = ['nature', 'flora', 'decor', 'build'] as const;
@@ -3434,15 +3434,18 @@ diffuseColor *= texture2D(map, wuv);
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const hit = this.ground && ray.intersectObject(this.ground, true)[0];
-    // 망루: its platform stands high over its hex, so a click on it would fall through to the ground behind; take the platform first
+    // The heightfield itself, marched analytically: raycasting the terrain mesh tested ~12,800
+    // triangles a pick on continental ground (성문 튜토리얼), and a line order pulled in from
+    // the sea picks up to 82 times at once — the frame drops 제보받은 2027-01-02.
     const isl = this.b!.island, o = ray.ray.origin, d = ray.ray.direction, R = TILE * 2 / Math.sqrt(3) * 0.95;
+    const hit = this.ground ? rayGround(isl, o, d) : null;
+    // 망루: its platform stands high over its hex, so a click on it would fall through to the ground behind; take the platform first
     for (const t of isl.tiles.values()) if (t.watch && d.y < 0) {
       const c = toWorld(t), top = watchTop(isl, t), k = (top - o.y) / d.y, x = o.x + d.x * k, z = o.z + d.z * k;
-      if (k > 0 && Math.hypot(x - c.x, z - c.z) < R && (!hit || k < hit.distance + 0.01)) return { tile: t, x, z };
+      if (k > 0 && Math.hypot(x - c.x, z - c.z) < R && (!hit || k < hit.t + 0.01)) return { tile: t, x, z };
     }
-    const tile = hit && isl.tiles.get(key(fromWorld(hit.point.x, hit.point.z)));
-    return hit && tile ? { tile, x: hit.point.x, z: hit.point.z } : null;
+    const tile = hit && isl.tiles.get(key(fromWorld(hit.x, hit.z)));
+    return hit && tile ? { tile, x: hit.x, z: hit.z } : null;
   }
 
   /** Where a point on the ground appears on screen, in client pixels. */

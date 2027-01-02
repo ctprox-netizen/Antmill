@@ -7034,8 +7034,12 @@ function updateGameCursor(x = locked() ? vc.x : mouse.x, y = locked() ? vc.y : m
   const hitTest = field && selected && gesture !== 'pan' && gesture !== 'box';
   const foe = hitTest && gesture !== 'line' && aiming !== 'move' ? foeAt(x, y) : null;
   const ally = field && !foe && !aiming && gesture === 'none' && allies().some(u => figureDist(u, x, y) < pickReach());
-  // No terrain raycast under UI, during a camera drag, or when a unit already supplies the target.
-  const ground = !!(hitTest && !foe && (!ally || !!aiming || gesture !== 'none') && view.pick(x, y));
+  // No terrain pick under UI, during a camera drag, or when a unit already supplies the target —
+  // and none at all while merely selected: resolveCursor only reads `ground` for a line/card
+  // drag or an aimed order, so picking every cursor frame as the men walk out of the gate
+  // (제보 2027-01-02) was pure waste.
+  const groundWanted = gesture === 'line' || gesture === 'card' || !!aiming;
+  const ground = !!(hitTest && groundWanted && !foe && (!ally || !!aiming || gesture !== 'none') && view.pick(x, y));
   const rangedOnly = selected && selectedUnits.every(u => {
     const stats = UNITS[u.kind];
     return !!stats.ranged && (stats.ammo === undefined || (u.ammo ?? 0) > 0) && (stats.quiver === undefined || (u.arrows ?? 0) > 0)

@@ -61,6 +61,34 @@ export function groundAt(island: Island, x: number, z: number, on?: Tile) {
   return v * LEVEL + SHORE * smoothstep(v, -0.35, -0.05); // land stands up out of the sea in a low wall
 }
 
+/** Where a downward ray meets the drawn ground, found by marching the heightfield itself.
+ *  Picking used to raycast the terrain mesh: a continental field is 320×320 segments, so even
+ *  chunked, one pick tested ~12,800 triangles — and picks happen per cursor frame and up to
+ *  82 at once when a line order's ends are pulled in from the sea (제보 2027-01-02: 성문 구간
+ *  프레임 드랍, 바다 위 선 대형 끊김). Marching groundAt is a few hundred cheap height reads.
+ *  The point may lie off the tile grid (sea, past the rim); the caller checks the tile. */
+export function rayGround(island: Island, o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }):
+  { x: number; y: number; z: number; t: number } | null {
+  if (d.y >= -1e-4) return null;
+  const horiz = Math.hypot(d.x, d.z) || 1e-4;
+  const at = (t: number) => ({ x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t });
+  const gap = (t: number) => { const p = at(t); return p.y - groundAt(island, p.x, p.z); };
+  let t = 0, f = gap(0);
+  if (f <= 0) return { ...at(0), t: 0 };
+  for (let i = 0; i < 800; i++) {
+    // wider strides while high above the ground, never wider than a tile, so no ridge is stepped over
+    const nt = t + clamp(f * 0.4, 0.25, 1.2) / horiz, nf = gap(nt);
+    if (nf <= 0) {
+      let lo = t, hi = nt;
+      for (let k = 0; k < 16; k++) { const mid = (lo + hi) / 2; if (gap(mid) > 0) lo = mid; else hi = mid; }
+      return { ...at(hi), t: hi };
+    }
+    t = nt; f = nf;
+    if (at(t).y < SEA_Y - 2) return null; // under the sea and still falling: nothing to hit
+  }
+  return null;
+}
+
 /** The same gentle sideways wobble everywhere, so tile edges never draw straight lines. */
 export function wobble(island: Island, x: number, z: number) {
   const s = island.seed % 97;
