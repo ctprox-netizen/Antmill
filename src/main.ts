@@ -4149,30 +4149,30 @@ function doctrineOfferTools(): HTMLElement {
 const igniteSaid = () => { const d = army.docIgnited; army.docIgnited = undefined; return d ? ` · 점화! 「${DOCTRINES[d].name}」 각성한 채 획득` : ''; };
 /** 수치 굴림 알림: the roll just made, told once on the pick. */
 const rollSaid = () => { const r = army.docRolled; army.docRolled = undefined; return r ? ` · 효과 배율 ${Math.round(r.mul * 100)}% (${docRollName(r.mul)})` : ''; };
-/** 교리 없이 가기: the plain reward three-way, in place of the doctrine offer. No lock, no reroll spent. */
-function showDocSkip(big: boolean, back: () => void, done0: (said: string) => void) {
-  const done = (said: string) => { $('leave').onclick = leaveHandler; done0(said); };
-  const kinds: DocSkipKind[] = ['gold', 'xp', 'grant'];
+/** 교리 없이 가기: the plain reward three-way, shown inside the doctrine offer itself — no separate
+ *  screen to back out of, no lock, no reroll spent. 훈련 shares a fixed pool, 만렙 제외. */
+const docSkipKinds: DocSkipKind[] = ['gold', 'xp', 'grant'];
+const docSkipXpEach = (big: boolean) => {
+  const n = army.soldiers.filter((s) => nextXp(s) > 0).length;
+  return n ? docSkipAmount(army, 'xp', big) / n : 0;
+};
+function docSkipCard(k: DocSkipKind, big: boolean): BookCard {
   const canGrant = grantable(army).length > 0;
-  const card = (k: DocSkipKind): BookCard => k === 'gold'
-    ? { ic: 'sack', title: '보급', chips: [{ t: `금 +${docSkipAmount(army, k, big)}`, c: 'g' }] }
-    : k === 'xp' ? { ic: 'promote', title: '훈련', chips: [{ t: `병사 전원 경험치 +${docSkipAmount(army, k, big)}`, c: 'g' }] }
-    : { art: `<img src="${import.meta.env.BASE_URL}assets/ui/i-rank.webp" alt="">`, title: '승급권', note: '고른 병사 한 명 바로 승급', chips: [], ...(canGrant ? {} : { block: '승급할 병사 없음' }) };
-  bookStop({ art: 'assets/ui/scene-spoils.webp', kicker: '교리 없이 가기', line: '교리 대신 확실한 보상을 챙긴다',
-    text: big ? '보스·첫 교리 자리를 넘기는 대가로 보급·훈련이 1.5배다. 반대 교리는 잠기지 않는다.' : '반대 교리는 잠기지 않고, 후보 다시 뽑기도 줄지 않는다.',
-    lead: '', go: '챙기기', cards: kinds.map(card), leave: '돌아가기',
-    onGo: (i) => {
-      const k = kinds[i];
-      if (k === 'grant') {
-        const best = [...grantable(army)].sort((a, b) => (UNITS[b.kind].tier ?? 1) - (UNITS[a.kind].tier ?? 1) || (b.history?.kills ?? 0) - (a.history?.kills ?? 0));
-        grantDialog(best, (s, to) => { if (takeDocSkip(army, k, big, s, to)) { sfx.learned(); done(`${soldierLabel(s)} · ${UNITS[to].name}(으)로 승급`); } }, () => showDocSkip(big, back, done));
-        return;
-      }
-      const paid = takeDocSkip(army, k, big);
-      if (paid) done(k === 'gold' ? `금 +${paid}` : `병사 전원 경험치 +${paid}`);
-    },
-    resultHead: '', result: '' });
-  $('leave').onclick = () => { $('leave').onclick = leaveHandler; back(); };
+  return k === 'gold'
+    ? { ic: 'sack', title: '교리 없이 가기 · 보급', tag: '건너뛰기 보상', note: '반대 교리는 잠기지 않는다', chips: [{ t: `금 +${docSkipAmount(army, k, big)}`, c: 'g' }] }
+    : k === 'xp' ? { ic: 'promote', title: '교리 없이 가기 · 훈련', tag: '건너뛰기 보상', note: '만렙을 빼고 나눠 가진다. 반대 교리는 잠기지 않는다',
+        chips: [{ t: `경험치 총 ${docSkipAmount(army, k, big)} · 각 +${xpText(docSkipXpEach(big))}`, c: 'g' }] }
+    : { art: `<img src="${import.meta.env.BASE_URL}assets/ui/i-rank.webp" alt="">`, title: '교리 없이 가기 · 승급권', tag: '건너뛰기 보상',
+        note: '고른 병사 한 명 바로 승급. 반대 교리는 잠기지 않는다', chips: [], ...(canGrant ? {} : { block: '승급할 병사 없음' }) };
+}
+function takeDocSkipCard(k: DocSkipKind, big: boolean, back: () => void, done: (said: string) => void) {
+  if (k === 'grant') {
+    const best = [...grantable(army)].sort((a, b) => (UNITS[b.kind].tier ?? 1) - (UNITS[a.kind].tier ?? 1) || (b.history?.kills ?? 0) - (a.history?.kills ?? 0));
+    grantDialog(best, (s, to) => { if (takeDocSkip(army, k, big, s, to)) { sfx.learned(); done(`${soldierLabel(s)} · ${UNITS[to].name}(으)로 승급`); } }, back);
+    return;
+  }
+  const paid = takeDocSkip(army, k, big);
+  if (paid) done(k === 'gold' ? `금 +${paid}` : `훈련 · 경험치 총 ${paid}을 나눠 가졌다`);
 }
 /** 일반 전투 전리품: three cards in the road's picture-book frame — a relic, a piece of gear, a recruit or gold — one to take, or none. */
 function showLoot() {
@@ -4204,10 +4204,10 @@ function showLoot() {
   const said = (l: Loot) => 'training' in l ? `병사 전원 경험치 +${l.training}` : 'hero' in l ? `${heroDef(l.hero)!.name} 합류` : 'doctrine' in l ? `교리 추가 · ${DOCTRINES[l.doctrine].name}` : 'relic' in l ? `${RELICS[l.relic].name} 획득` : 'gear' in l ? `${EQUIPMENT[l.gear].name} 획득` : 'recruit' in l ? `${UNITS[l.recruit].name} 합류` : `금 +${l.gold}`;
   bookStop({ art: `assets/ui/scene-${docs ? 'doctrine' : 'spoils'}.webp`, kicker: `${REALMS[realmOf(army.route)].name} · ${docs ? '교리' : '전리품'}`, line: docs ? '싸우는 법을 하나 익혔다' : '싸움이 끝난 들판에 쓸 만한 것이 남았다', text: '',
     lead: '', ...(docs ? { leadNode: doctrineOfferTools() } : {}), go: '챙기기',
-    cards: [...loot.map(card), ...(docs ? [{ ic: 'sack', title: '교리 없이 가기', tag: '건너뛰기 보상', note: '보급 · 훈련 · 승급권 중 하나. 반대 교리는 잠기지 않는다', chips: [] } as BookCard] : [])],
+    cards: [...loot.map(card), ...(docs ? docSkipKinds.map((k) => docSkipCard(k, false)) : [])],
     onGo: (i) => {
       const finish = (text: string) => { spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(text); if (nextChapterDue()) { void enterNextChapter(); return; } showMap(); };
-      if (i >= loot.length) { showDocSkip(army.route.chapter === 1 && !armyDoctrines(army).length, showLoot, finish); return; }
+      if (i >= loot.length) { takeDocSkipCard(docSkipKinds[i - loot.length], false, showLoot, finish); return; }
       const l = loot[i]; takeLoot(army, i); if (!army.developerMode && 'relic' in l) noteRelic(localStorage, l.relic); finish(said(l) + rollSaid() + igniteSaid());
     },
     resultHead: '', result: '' });
@@ -4254,10 +4254,13 @@ function showSpoils() {
   const picks: { group: string; card: HTMLElement; take: () => void }[] = docs.map((d) => ({ group: '교리',
     card: spoilIcon(DOCTRINE_ART[d], DOCTRINES[d].name, el('span', {}, offerStrength(d), ' · ', stepDots(doctrinePreview(army, d).after)), `doc ${docIsNew(army, d) ? 'fresh' : 'wake'}${d === recommended ? ' best' : ''}`, () => doctrineTipBody(d, true)),
     take: () => { const added = docIsNew(army, d); takeDoctrine(army, d); over((added ? `교리 추가 「${DOCTRINES[d].name}」` : `교리 각성 「${DOCTRINES[d].name}」`) + rollSaid() + igniteSaid()); } }));
-  if (docs.length) picks.push({ group: '교리',
-    card: spoilIcon(`<img src="${import.meta.env.BASE_URL}assets/ui/i-coins.webp" alt="">`, '교리 없이 가기', '', 'doc skip',
-      () => [el('b', {}, '교리 없이 가기'), el('p', {}, `보급 금 +${docSkipAmount(army, 'gold', true)} · 훈련 전원 경험치 +${docSkipAmount(army, 'xp', true)} · 승급권 중 하나`), el('p', {}, '반대 교리는 잠기지 않는다')]),
-    take: () => showDocSkip(true, showSpoils, over) });
+  if (docs.length) for (const k of docSkipKinds) {
+    const label = k === 'gold' ? `보급 금 +${docSkipAmount(army, k, true)}` : k === 'xp' ? `훈련 경험치 총 ${docSkipAmount(army, k, true)} · 각 +${xpText(docSkipXpEach(true))}` : '승급권';
+    picks.push({ group: '교리 없이 가기',
+      card: spoilIcon(`<img src="${import.meta.env.BASE_URL}assets/ui/${k === 'grant' ? 'i-rank' : 'i-coins'}.webp" alt="">`, label, '', 'doc skip',
+        () => [el('b', {}, `교리 없이 가기 · ${label}`), el('p', {}, k === 'xp' ? '만렙을 빼고 나눠 가진다' : k === 'grant' ? '고른 병사 한 명 바로 승급' : '확실한 보상'), el('p', {}, '반대 교리는 잠기지 않는다')]),
+      take: () => takeDocSkipCard(k, true, showSpoils, over) });
+  }
   if (gift?.grant) {
     const best = [...grantable(army)].sort((a, b) => (UNITS[b.kind].tier ?? 1) - (UNITS[a.kind].tier ?? 1) || (b.history?.kills ?? 0) - (a.history?.kills ?? 0));
     // nobody's face on it (it read as already settled on him): a click opens the choice of whom
@@ -4272,7 +4275,7 @@ function showSpoils() {
     picks.push({ group: '보스', card: spoilIcon(face(kind), `${u.name} ${n}명`, `${u.tier ?? 1}티어`, 't4', () => [el('b', {}, `${u.name} ${n}명`), el('p', {}, u.note ?? ''), el('p', {}, '정원이 차 있어도 합류')]),
       take: () => { takeMen(army); over(`${u.name} ${n}명 합류`); } });
   }
-  const row = el('div', { className: 'spoils-icons spoils-ways' }, ...['교리', '병사', '보스'].flatMap((g) => {
+  const row = el('div', { className: 'spoils-icons spoils-ways' }, ...['교리', '교리 없이 가기', '병사', '보스'].flatMap((g) => {
     const own = picks.filter((x) => x.group === g);
     return own.length ? [el('section', { className: 'spoils-way' }, el('h3', {}, g), el('div', {}, ...own.map((x) => x.card)))] : [];
   }));

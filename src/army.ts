@@ -201,11 +201,11 @@ export const trainingText = (t: TrainingSummary) =>
   [`${t.count}명 · 각 경험치 +${xpText(t.each)}`, t.ready && `승급 가능 ${t.ready}명`, t.stars && `숙련 ★ ${t.stars}명`].filter(Boolean).join(' · ');
 
 /** Use the same calculation for the preview and award. Only the display truncates fractions. */
-export function planTraining(army: Army, mode: 'reserve' | 'camp', fought?: ReadonlyMap<number, number>) {
+export function planTraining(army: Army, mode: 'reserve' | 'camp' | 'skip', fought?: ReadonlyMap<number, number>, pool = 0) {
   const reserve = mode === 'reserve';
   const trainees = army.soldiers.filter(s => (!reserve || (squadOf(s) === 0 && !fought?.has(s.id))) && nextXp(s) > 0);
   const count = trainees.length;
-  const each = !count ? 0 : reserve ? Math.min(CAMPAIGN.reserveLimit, CAMPAIGN.reserveTraining / count) : CAMP.groupTraining / count;
+  const each = !count ? 0 : reserve ? Math.min(CAMPAIGN.reserveLimit, CAMPAIGN.reserveTraining / count) : (mode === 'skip' ? pool : CAMP.groupTraining) / count;
   const summary: TrainingSummary = { count, each, ready: 0, stars: 0 };
   const awards = trainees.map(s => {
     const sum = s.xp + each;
@@ -932,10 +932,11 @@ export function takeDoctrine(army: Army, d: DoctrineId) {
   clearSpoils(army);
 }
 /** 교리 없이 가기: passing a doctrine offer over for a plain, sure reward instead — no opposite locked,
- *  no reroll spent. The boss's seat and the run's first doctrine pay half as much again (승급권은 그대로 1명);
- *  the same plain reward in a row diminishes to its floor. */
+ *  no reroll spent. Only the boss's seat pays half as much again (승급권은 그대로 1명);
+ *  the same plain reward in a row diminishes to its floor, and 승급권 does not reset that record.
+ *  훈련 is a fixed pool shared by everyone still able to grow (만렙 제외), like 예비대·야영지 훈련. */
 export type DocSkipKind = 'gold' | 'xp' | 'grant';
-export const DOC_SKIP = { gold: [120, 100, 80], xp: [40, 30, 20], big: 1.5 } as const;
+export const DOC_SKIP = { gold: [80, 65, 50], xp: [150, 120, 90], big: 1.5 } as const;
 export function docSkipAmount(army: Army, kind: DocSkipKind, big: boolean): number {
   if (kind === 'grant') return 1;
   const steps = DOC_SKIP[kind], n = army.docSkipLast?.kind === kind ? army.docSkipLast.n : 0;
@@ -949,9 +950,9 @@ export function takeDocSkip(army: Army, kind: DocSkipKind, big: boolean, s?: Sol
   if (kind === 'grant' && (!s || !to || !army.soldiers.includes(s) || !(PROMOTIONS[s.kind] ?? []).includes(to))) return 0;
   const paid = docSkipAmount(army, kind, big);
   if (kind === 'gold') army.gold += paid;
-  else if (kind === 'xp') for (const soldier of army.soldiers) soldier.xp += paid;
+  else if (kind === 'xp') applyTraining(planTraining(army, 'skip', undefined, paid));
   else { s!.xp += costOf(s!, to!); promote(s!, to!, army); }
-  army.docSkipLast = kind === 'grant' ? undefined : { kind, n: (army.docSkipLast?.kind === kind ? army.docSkipLast.n : 0) + 1 };
+  if (kind !== 'grant') army.docSkipLast = { kind, n: (army.docSkipLast?.kind === kind ? army.docSkipLast.n : 0) + 1 };
   if (army.loot?.some((l) => 'doctrine' in l)) army.loot = undefined;
   clearSpoils(army);
   return paid;
