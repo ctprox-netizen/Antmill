@@ -133,7 +133,7 @@ export interface Unit {
   ghost?: number; // seconds of slipping past trees, to get unstuck
   ammo?: number; // throwers: throws left
   equipment?: EquipmentId; // identity for the battle HUD; effects remain personal
-  gearSpent?: boolean; gearUses?: number; // once per battle, one equipped item per soldier (gearUses: the few that allow two)
+  gearSpent?: boolean; // once per battle, one equipped item per soldier
   gearCleave?: boolean; gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number; gearHpFlat?: number; gearDmgFlat?: number; gearDmgPct?: number; gearThrowPct?: number; gearSpeedFlat?: number; gearCooldownFlat?: number;
   run?: number; // mounted: actual uninterrupted forward movement; foot chargers retain the old counter
   runHeading?: number; runAt?: number; // most recent actual movement direction and tick
@@ -3947,8 +3947,12 @@ export function place(b: Battle, u: Unit, x: number, z: number) {
 const massOf = (u: Unit) => (u.hk === 'gunter' || u.hk === 'mira' ? 6 : MASS[u.kind] ?? 1);
 
 /** Give a body a shove: speed along (dx, dz), so it slides `dist` (for mass 1) before friction stops it. */
-function shove(u: Unit, dx: number, dz: number, dist: number, by?: Unit) {
+export function shove(u: Unit, dx: number, dz: number, dist: number, by?: Unit) {
   if (unpushed(u)) return; // 바위 같은, 고갯길 사냥꾼
+  if (by && by.side !== u.side && dist > 0 && u.chargeCalled && (u.run ?? 0) > 0 && !u.gearSpent && gearFx(u.equipment).chargeBrace) {
+    u.gearSpent = true;
+    return;
+  }
   if (by) u.shover = by;
   if (by && by.side !== u.side && dist >= 1) breakCharge(u); // thrown back by a foe's move (not the little give of an ordinary blow): the charge is broken
   const l = Math.hypot(dx, dz) || 1, v = (dist * BATTLE.friction) / massOf(u);
@@ -5413,7 +5417,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (o.docFx.bash && o.docSt) o.docSt.bashOn = true;
   }
   if (!plain && !ranged && has(o, 'block') && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0 && b.rand() < 0.3) dmg = 0;
-  if (ranged && !plain && dmg > 0 && o.side !== by.side && !o.gearSpent && (gearFx(o.equipment).catchShot || (gearFx(o.equipment).chargeCatch && o.chargeCalled && (o.run ?? 0) > 0))) { // 화살받이 조끼, 가죽 마갑끈(돌격 중만)
+  if (ranged && !plain && dmg > 0 && o.side !== by.side && !o.gearSpent && gearFx(o.equipment).catchShot) { // 화살받이 조끼
     o.gearSpent = true;
     b.events.push({ type: 'counter', id: o.id, word: '화살 방어!' });
     return;
@@ -5464,7 +5468,8 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
   if (ranged && !plain && dmg > 0 && o.hp > 0 && o.side !== by.side && !o.gen && !o.hero && !o.captain && !by.gearSpent) {
     const seconds = gearFx(by.equipment).pinSeconds;
-    if (gearFx(by.equipment).shotSlow && b.rand() < gearFx(by.equipment).shotSlow!) o.slowUntil = Math.max(o.slowUntil ?? 0, b.t + 1); // 매듭 화살
+    const slow = gearFx(by.equipment).movingSlow;
+    if (slow && !stillFor(b, o, 0.2)) o.slowUntil = Math.max(o.slowUntil ?? 0, b.t + slow);
     if (seconds) {
       by.gearSpent = true;
       o.rootUntil = Math.max(o.rootUntil ?? 0, b.t + seconds);
@@ -5498,6 +5503,11 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
       hurt(b, by, UNITS[o.kind].dmg * o.power * DOC_RULE.riposteDmg, o, false);
     }
   }
+  if (!plain && !ranged && dmg > 0 && o.hp > 0 && o.side !== by.side && !o.gearSpent && gearFx(o.equipment).sideBlade && alive(by)) {
+    o.gearSpent = true;
+    b.events.push({ type: 'attack', id: o.id, target: by.id }, { type: 'counter', id: o.id, word: '보조검!' });
+    hurt(b, by, UNITS[o.kind].dmg * o.power * 0.5, o, false, true);
+  }
   // a heavy melee blow sends the target sliding back, by its weight; drift() keeps it off cliffs
   const firm = has(o, 'unyielding') && o.hp < o.maxHp * 0.5;
   if (!plain && !firm && o.hp > 0 && !ranged && (dmg >= BATTLE.heavyHit || MACE_KINDS.has(by.kind)))
@@ -5528,10 +5538,6 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
       by.gearSpent = true;
       by.cd = 0;
       b.events.push({ type: 'counter', id: by.id, word: '추격!' });
-    }
-    if (!ranged && !plain && !o.summoned && o.side !== by.side && alive(by) && gearFx(by.equipment).sideBlade && (by.gearUses ?? 0) < 2) { // 짧은 보조검
-      by.gearUses = (by.gearUses ?? 0) + 1;
-      by.cd *= 0.5;
     }
     if (!o.summoned) by.kills++; // a summoned foe pays nothing: no gold, no experience
     { const t = o.foe; // 활약: 아군 보호 — the foe was on a bowman, a hero or a comrade near death

@@ -17,7 +17,7 @@ import { makeContinentalBattlefield, makeIsland, northGround, type Island } from
 import {
   commanderOf, startHeroes, HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
   heroFace, settle, takeLoot, type Loot, capsOf, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
-  SQUADS, armyDoctrines, musterDoctrines, takeSwap, docAhead, doctrinePreview, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, fitSquads, gearUsers, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment, gearTaker, campHealPct,
+  SQUADS, armyDoctrines, musterDoctrines, takeSwap, docAhead, doctrinePreview, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, fitSquads, gearUsers, gearPromotion, doctrineOfferMul, docOverlap, igniteRate, DOC_IGNITE, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment, gearTaker, campHealPct,
   hireBoard, isSpecialist, hireSlot, slotBlock, slotCost, menOf, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
@@ -3949,6 +3949,7 @@ function stepGrew(was: string, now: string) {
   return one && b[i].endsWith(',') && i ? `${b[i - 1]} ${left}` : left; // 수치가 여럿이면 무엇의 수치인지 함께
 }
 /** A doctrine in a hover: its name, who it counts and how many go out now, and the three steps, the ones it lights bright. */
+const offerStrength = (d: DoctrineId) => `${Math.round(doctrineOfferMul(army, d) * 100)}%`;
 function doctrineTipBody(d: DoctrineId, preview: boolean) {
   const D = DOCTRINES[d], at = stepsAt(d), r = doctrinePreview(army, d), fresh = docIsNew(army, d);
   const wake = preview && !fresh && !awakened(d); // what taking it does: its third step opens
@@ -3957,7 +3958,7 @@ function doctrineTipBody(d: DoctrineId, preview: boolean) {
     el('header', {}, el('b', {}, D.name), el('small', {}, D.who), el('em', {}, `${r.n}명`)),
     el('ol', { className: 'tip-steps' }, ...D.steps.map(([line], i) => el('li', { className: `${i < tier ? 'on' : ''}${i === 2 && wake ? ' opens' : ''}` },
       el('em', {}, `${at[i]}명`), el('span', {}, i === 1 ? stepGrew(D.steps[0][0], line) : line, ...(i === 2 && !awake ? [el('small', {}, '각성')] : i === 2 && wake ? [el('small', {}, '각성으로 열림')] : []))))),
-    ...(preview && fresh ? [el('p', { className: 'doc-instead' }, `효과 배율 70~140% 무작위 · 고른 뒤 공개`), el('p', { className: 'doc-instead' }, `✕ ${DOCTRINES[opposite(d)].name}`)]
+    ...(preview && fresh ? [el('p', { className: 'doc-instead' }, `효과 배율 ${offerStrength(d)} · 위 수치는 기본값`), ...(docOverlap(army, d) >= DOC_IGNITE.overlap ? [el('p', { className: 'doc-instead' }, `점화 ${Math.round(igniteRate(army) * 100)}% · 획득 즉시 각성`)] : []), el('p', { className: 'doc-instead' }, `✕ ${DOCTRINES[opposite(d)].name}`)]
       : army.docRolls?.[d] !== undefined ? [el('p', { className: 'doc-instead' }, `효과 배율 ${Math.round(army.docRolls[d]! * 100)}% (${docRollName(army.docRolls[d]!)})`)] : []))];
 }
 const tipped = <T extends HTMLElement>(e: T, body: () => (Node | string)[]): T => { hoverTip(e, body); return e; };
@@ -4047,9 +4048,13 @@ const relicTipBody = (r: RelicId, extra: (Node | string)[] = []): (Node | string
 };
 /** A piece of gear's effects, once each, as chips (the note says the same in words, so it is not shown beside them). */
 const gearChips = (id: EquipmentId) => el('div', { className: 'gear-effects' }, ...gearLines(id).map((t, i) => el('span', { className: i === 0 && gearFit(id) ? 'gear-fit' : '' }, t)));
+function gearRequirement(id: EquipmentId) {
+  const k = gearPromotion(army, id), fit = gearFit(id);
+  return k ? `${UNITS[k].name} 승급 시 가능` : `${fit ? EQUIPMENT_FIT_NAME[fit] + ' · ' : ''}${GEAR_TIER}티어 이상 또는 숙련★ 필요`;
+}
 const gearTipBody = (id: EquipmentId): (Node | string)[] => {
   const item = EQUIPMENT[id];
-  return [el('b', {}, `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`), gearChips(id), el('p', { className: 'tip-price' }, `금 ${item.price}`)];
+  return [el('b', {}, `${item.name} · ${EQUIPMENT_TIER_NAME[item.tier]}`), gearChips(id), ...(!gearUsers(army, id).ready ? [el('p', {}, gearRequirement(id))] : []), el('p', { className: 'tip-price' }, `금 ${item.price}`)];
 };
 
 /** A relic at work: its picture in the row lights up; the ones that act on the whole army say so (not too often). */
@@ -4130,7 +4135,7 @@ function showLoot() {
       const id = l.doctrine, d = DOCTRINES[id], { after: tier, n } = doctrinePreview(army, id);
       const reserve = doctrineCount(id, army.soldiers.map(s => s.kind)) - n;
       const status = tier ? `${tier}단계` : '미발동';
-      const tag = `출전 ${n}명 · ${status}${reserve ? ` · 예비 ${reserve}명` : ''}`;
+      const tag = `${offerStrength(id)} · 출전 ${n}명 · ${status}${reserve ? ` · 예비 ${reserve}명` : ''}`;
       const note = tier ? stepLine(id, tier) : `${d.who} ${stepsAt(id)[0]}명 출전 필요 · ${d.steps[0][0]}`;
       return { art: DOCTRINE_ART[id], title: d.name, tag, pips: docPips(id, docAhead(id, sentKinds())), note, chips: [], tip: () => doctrineTipBody(id, true) };
     }
@@ -4138,7 +4143,7 @@ function showLoot() {
     if ('training' in l) return { ic: 'promote', title: '부대 훈련', chips: [{ t: `병사 전원 경험치 +${l.training}`, c: 'g' }] };
     if ('gear' in l) {
       const e = EQUIPMENT[l.gear], { ready, vacant } = gearUsers(army, l.gear);
-      const users = ready ? `착용 가능 ${ready}명 · 미착용 ${vacant}명` : '착용 가능 0명 · 승급 필요';
+      const users = ready ? `착용 가능 ${ready}명 · 미착용 ${vacant}명` : gearRequirement(l.gear);
       return { art: `<span class="equipment-icon loot-gear" style="background-image:${equipArt(l.gear).replace(/"/g, "'")}, radial-gradient(circle at 50% 40%, #5d4a32, #1d140b)"></span>`, title: e.name, tag: `${EQUIPMENT_TIER_NAME[e.tier]} · ${users}`, note: e.note, chips: [] };
     }
     if ('recruit' in l) { const u = UNITS[l.recruit]; return { art: `<img class="loot-face" src="${portrait(l.recruit, u.tier ?? 1, u.mounted ? 2.4 : 3.0)}" alt="">`, title: u.name, tag: `신병 · ${army.soldiers.length + 1}/${armyCap(army)}명`, note: u.note, chips: [] }; }
@@ -4195,7 +4200,7 @@ function showSpoils() {
   // 보스의 세 갈래 (0.324.0): the army's way of war, one soldier, or what the boss leaves
   const face = (k: UnitKind) => `<img src="${portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0)}" alt="">`;
   const picks: { group: string; card: HTMLElement; take: () => void }[] = docs.map((d) => ({ group: '교리',
-    card: spoilIcon(DOCTRINE_ART[d], DOCTRINES[d].name, stepDots(doctrinePreview(army, d).after), `doc ${docIsNew(army, d) ? 'fresh' : 'wake'}${d === recommended ? ' best' : ''}`, () => doctrineTipBody(d, true)),
+    card: spoilIcon(DOCTRINE_ART[d], DOCTRINES[d].name, el('span', {}, offerStrength(d), ' · ', stepDots(doctrinePreview(army, d).after)), `doc ${docIsNew(army, d) ? 'fresh' : 'wake'}${d === recommended ? ' best' : ''}`, () => doctrineTipBody(d, true)),
     take: () => { const added = docIsNew(army, d); takeDoctrine(army, d); over((added ? `교리 추가 「${DOCTRINES[d].name}」` : `교리 각성 「${DOCTRINES[d].name}」`) + rollSaid() + igniteSaid()); } }));
   if (docs.length) picks.push({ group: '교리',
     card: spoilIcon(`<img src="${import.meta.env.BASE_URL}assets/ui/i-coins.webp" alt="">`, '교리 없이 가기', '', 'doc skip',
@@ -4586,7 +4591,7 @@ function openEquipment() {
    const list = el('div', { className: 'gear-wearers' });
    if (!army.soldiers.length && !army.heroes.length) list.append(el('p', { className: 'gear-empty' }, '병사 없음'));
    const fitting = army.soldiers.filter((x) => canWear(x.kind, id) && gearSlot(x)); // 장비 칸: GEAR_TIER and up, 숙련
-   if ((army.soldiers.length || army.heroes.length) && !fitting.length) list.append(el('p', { className: 'gear-empty' }, gearFit(id) ? `${EQUIPMENT_FIT_NAME[gearFit(id)!]} 전용 · ${GEAR_TIER}티어 이상 병사만 착용` : `${GEAR_TIER}티어 이상 병사만 착용`));
+   if ((army.soldiers.length || army.heroes.length) && !fitting.length) list.append(el('p', { className: 'gear-empty' }, gearRequirement(id)));
    for (const x of fitting) {
     const on = x.equipment === id, other = x.equipment && !on ? EQUIPMENT[x.equipment].name : '';
     list.append(el('button', { type: 'button', className: 'gear-wearer' + (on ? ' selected' : ''), onclick: () => {
@@ -4754,7 +4759,7 @@ function gearDrop(card: HTMLElement, x: Soldier) {
   gearCards.set(card, x);
   rosterDrag.target(card,'gear',value => {
     const id=value as EquipmentId;
-    if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); if (!canWear(x.kind, id)) toast(`${EQUIPMENT_FIT_NAME[gearFit(id)!]} 전용 장비다`); else if (!gearSlot(x)) toast(`장비는 ${GEAR_TIER}티어 이상 병사만 착용`); return; }
+    if (!equipEquipment(army, x.id, id)) { sfx.ui('error'); if (!canWear(x.kind, id)) toast(`${EQUIPMENT_FIT_NAME[gearFit(id)!]} 전용 장비다`); else if (!gearSlot(x)) toast(`${GEAR_TIER}티어 이상 또는 숙련★ 병사만 착용 가능`); return; }
     sfx.ui('ok'); picked = { kind: x.kind, soldier: x.id }; keep(); renderSetup();
   });
 }
@@ -4779,7 +4784,7 @@ function renderGearShelf() {
     const ic = el('span', { className: `equipment-icon tier-${item.tier}`, ariaHidden: 'true' });
     ic.style.backgroundImage = equipArt(id);
     const it = tipped(el('div', { className: `gear-shelf-item tier-${item.tier}` }, ic, el('b', {}, item.name), ...(stock[id]! > 1 ? [el('small', {}, `×${stock[id]}`)] : [])),
-      () => [...gearTipBody(id).slice(0, 2), el('p', { className: 'tip-price' }, '우클릭: 자동 착용 · 끌기: 병사 선택')]);
+      () => [...gearTipBody(id).slice(0, -1), el('p', { className: 'tip-price' }, '우클릭: 자동 착용 · 끌기: 병사 선택')]);
     rosterDrag.source(it,'gear',id);
     it.oncontextmenu = (e) => { // 우클릭: 맨몸인 병사 가운데 티어가 가장 높은 이가 바로 착용
       e.preventDefault(); $('relic-tip').hidden = true;

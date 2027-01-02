@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { DOCTRINE_TEST } from './doctrine.ts';
 DOCTRINE_TEST.off = true; // 교리는 기본으로 켜진다: 다른 수치를 재는 이 파일에서는 끈다 (교리는 doctrine.test.ts)
 import { drawEquipment, EQUIPMENT, EQUIPMENT_LIST, equipmentTierForRow, gearFit, rollEquipmentReward, sellPrice } from './equipment.ts';
-import { buyEquipment, canWear, dismissSoldier, promote, equipEquipment, equipmentCount, fixEquipment, newArmy as makeArmy, sellEquipment, unequipEquipment } from './army.ts';
-/** 장비 칸은 2티어 이상·숙련(★)·장수만: 이 파일은 장비 자체를 재므로 병사를 모두 숙련으로 둔다. */
+import { gearPromotion, gearUsers, buyEquipment, canWear, dismissSoldier, promote, equipEquipment, equipmentCount, fixEquipment, newArmy as makeArmy, sellEquipment, unequipEquipment } from './army.ts';
+/** 장비 칸은 2티어 이상·숙련(★) 병사만: 이 파일은 장비 자체를 재므로 병사를 모두 숙련으로 둔다. */
 const newArmy = (...a: Parameters<typeof makeArmy>) => { const x = makeArmy(...a); x.soldiers.forEach((s) => { s.star = true; }); return x; };
-import { hurt, startBattle } from './battle.ts';
+import { shove, hurt, startBattle } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { makeRoute } from './route.ts';
 
@@ -228,7 +228,11 @@ test('저티어 역할형 장비 6종: 1티어 4종이 채워지고 기마 전�
   const fresh = ['studdedShoes','leatherBarding','shoveGrip','sideBlade','knotArrow','spareString'] as const;
   for (const id of fresh) assert.ok(EQUIPMENT_ON_SALE.includes(id), id);
   assert.deepEqual([1,2].map(t=>EQUIPMENT_ON_SALE.filter(id=>EQUIPMENT[id].tier===t).length),[4,5]);
-  assert.equal(EQUIPMENT_ON_SALE.filter(id=>gearFit(id)==='mounted').length,2);
+  assert.equal(EQUIPMENT_ON_SALE.filter(id=>gearFit(id)==='mountedCharge').length,2);
+  for (const id of ['leatherBarding', 'studdedShoes'] as const) {
+    assert.ok(canWear('lancer', id));
+    assert.equal(canWear('horseArcher', id), false);
+  }
   const a = makeArmy(1, ['swordsman','swordsman'], 920);
   a.equipmentInventory = { leatherBarding: 1, sideBlade: 1 };
   a.soldiers[0].star = a.soldiers[1].star = true;
@@ -236,8 +240,48 @@ test('저티어 역할형 장비 6종: 1티어 4종이 채워지고 기마 전�
   assert.ok(equipEquipment(a, a.soldiers[1].id, 'sideBlade'));
   const b = startBattle(makeIsland(920), a, 920);
   const sword = b.units.find(u => u.armyId === a.soldiers[1].id)!;
-  const enemy = () => ({ ...sword, side: 'enemy' as const, id: 998, equipment: undefined, hp: 100, maxHp: 100, gearSpent: false, gearUses: 0 });
-  sword.cd = 2; hurt(b, enemy(), 1000, sword, false); assert.equal(sword.cd, 1);
-  sword.cd = 2; hurt(b, enemy(), 1000, sword, false); assert.equal(sword.cd, 1);
-  sword.cd = 2; hurt(b, enemy(), 1000, sword, false); assert.equal(sword.cd, 2);
+  const enemy = () => ({ ...sword, side: 'enemy' as const, id: 998, equipment: undefined, hp: 100, maxHp: 100, gearSpent: false });
+  const foe = enemy();
+  hurt(b, sword, 5, foe, true);
+  assert.equal(foe.hp, 100);
+  hurt(b, sword, 5, foe, false);
+  const after = foe.hp;
+  assert.ok(after < 100);
+  hurt(b, sword, 5, foe, false);
+  assert.equal(foe.hp, after);
+
+  const rider = { ...sword, kind: 'lancer' as const, equipment: 'leatherBarding' as const, gearSpent: false, chargeCalled: true, run: 4 };
+  shove(rider, 1, 0, 2, foe);
+  assert.equal(rider.run, 4);
+  assert.equal(rider.kv, undefined);
+  shove(rider, 1, 0, 2, foe);
+  assert.equal(rider.run, 0);
+  assert.ok(rider.kv);
+
+  const bow = { ...sword, kind: 'hunter' as const, equipment: 'knotArrow' as const, gearSpent: false };
+  const target = { ...enemy(), movedAt: b.t - 1 };
+  hurt(b, target, 5, bow, true);
+  assert.equal(target.slowUntil, undefined);
+  target.movedAt = b.t;
+  hurt(b, target, 5, bow, true);
+  assert.equal(target.slowUntil, b.t + 1);
+});
+
+test('착용 가능자가 없으면 실제 승급 후보를 찾는다', () => {
+  const a = makeArmy(1, ['conscript'], 920);
+  assert.equal(gearUsers(a, 'sideBlade').ready, 0);
+  const k = gearPromotion(a, 'sideBlade');
+  assert.ok(k && canWear(k, 'sideBlade'));
+  a.soldiers[0].kind = k;
+  assert.equal(gearUsers(a, 'sideBlade').ready, 1);
+});
+
+test('기존 저장의 교리 배율은 보존하고 궁기병의 돌격 장비는 보관함으로 돌린다', () => {
+  const a = makeArmy(1, ['horseArcher'], 921);
+  a.docRolls = { strongBow: 1.4, sparing: 0.7, horseBane: 0.85, aimedShot: 1.2 };
+  a.soldiers[0].equipment = 'leatherBarding';
+  fixEquipment(a);
+  assert.deepEqual(a.docRolls, { strongBow: 1.4, sparing: 0.7, horseBane: 0.85, aimedShot: 1.2 });
+  assert.equal(a.soldiers[0].equipment, undefined);
+  assert.equal(equipmentCount(a, 'leatherBarding'), 1);
 });

@@ -1,7 +1,7 @@
 // The player's army between battles: soldiers, heroes, promotions, hiring, who died.
 import { doctrineOpen, relicOpen } from './unlocks.ts';
 import { hasSkill } from './skills.ts';
-import { activeDoctrines, doctrineCount, doctrineTier, isDoctrine, mendDoctrines, opposite, rollDoctrineMul, stepsAt, weaponOf, DOCTRINES, DOCTRINE_LIST, type DoctrineId, roleOf, mauls } from './doctrine.ts';
+import { activeDoctrines, doctrineCount, doctrineTier, isDoctrine, mendDoctrines, opposite, DOC_ROLL, rollDoctrineMul, stepsAt, weaponOf, DOCTRINES, DOCTRINE_LIST, type DoctrineId, roleOf, mauls } from './doctrine.ts';
 import { BOSS_MEN, playKind, RETIRED_KINDS, BOSS_DOCTRINE, SQUAD_MAKE, SQUADS, RELIC_POOL, RETIRED_RELICS, REALMS, isFoeOrigin, foePeopleOf, type FoeOrigin, MEETING, MERCS, ROUTE, ASC, asc, nobleExtraAt, realmsForChapter, rewardMul, fightPay, PERK_FX, CAMP, CAMPAIGN, GOAL, HUTS, LOOT, HOUSES, NOBLE_COMPANY, type Formation, type EventId, HIRE, ORIGINS, PEOPLES, isHouse, houseOf, capsAt, PROMOTIONS, RELICS, bossRelics, RELIC_DROP, RELIC_LIST, UNITS, MASTERY, finalKind, nobleFinal, promoteCost, promoteXp, type GoalKind, type HeroKind, type Origin, type Realm, type Perk, type RelicFit, type RelicId, type RelicTier, type UnitKind, type RunPerk, PRISONER, FOE_TREES, foeLine, foeTierOf, TRAITS, WOUNDS, type TraitId, type WoundId } from './data.ts';
 import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fixTraits } from './traits.ts';
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
@@ -57,7 +57,7 @@ export interface Army {
   docIgnitedRun?: boolean; // 점화: an ignition fired this run (the dry count resets when the run is archived)
   docIgniteCounted?: boolean; // the dry count was already settled for this run
   docIgnited?: DoctrineId; // the doctrine just ignited, for the toast; cleared once told
-  docRolls?: Partial<Record<DoctrineId, number>>; // 수치 굴림: each taken doctrine's rolled strength (0.7 약함 · 1 보통 · 1.4 강함); absent: 1 (옛 저장)
+  docRolls?: Partial<Record<DoctrineId, number>>; // 수치 굴림: each taken doctrine's rolled strength (0.85 약함 · 1 보통 · 1.2 강함); absent: 1 (옛 저장)
   docRolled?: { id: DoctrineId; mul: number }; // the roll just made, for the toast; cleared once told
   docSkipLast?: { kind: 'gold' | 'xp'; n: number }; // 교리 없이 가기: the same plain reward taken in a row, for its diminishing steps
   contract?: UnitKind[]; // 계약 용병단: the company hired for the next plain fight
@@ -753,6 +753,12 @@ export function gearUsers(a: Army, id: EquipmentId) {
   return { ready: eligible.length, vacant: eligible.filter(s => !s.equipment).length };
 }
 
+export function gearPromotion(a: Army, id: EquipmentId) {
+  return reachOf(a.soldiers.flatMap(s => PROMOTIONS[s.kind] ?? []))
+    .filter(k => (UNITS[k].tier ?? 1) >= GEAR_TIER && canWear(k, id))
+    .sort((x, y) => (UNITS[x].tier ?? 1) - (UNITS[y].tier ?? 1))[0];
+}
+
 /** Usable now, or after promotion along a branch this army can actually reach. */
 export function gearCandidates(a: Army, maxTier: number) {
   const future = reachOf(a.soldiers.flatMap(s => PROMOTIONS[s.kind] ?? []));
@@ -929,13 +935,19 @@ export function docOverlap(army: Army, d: DoctrineId): number {
   const held = armyDoctrines(army);
   return mustered(army).filter((s) => DOCTRINES[d].counts(s.kind) && held.some((h) => DOCTRINES[h].counts(s.kind))).length;
 }
+// Keep hovering and reloading independent of the campaign random stream.
+export function doctrineOfferMul(army: Army, d: DoctrineId): number {
+  if (!docIsNew(army, d)) return army.docRolls?.[d] ?? 1;
+  const { chapter, row, col } = army.route;
+  return rollDoctrineMul(rng(army.seed * 131 + chapter * 7919 + row * 977 + col * 53 + DOCTRINE_LIST.indexOf(d) * 104729 + (army.docRerolls ?? 0) * 32452843));
+}
 /** 교리 추가: known from the next fight, its third step still waiting on an awakening (unless it ignites).
  *  False if known already, or its opposite is. */
 function learnDoctrine(army: Army, d: DoctrineId): boolean {
   if (!docIsNew(army, d)) return false;
   const overlap = docOverlap(army, d);
+  const mul = doctrineOfferMul(army, d);
   (army.docSet ??= []).push(d);
-  const mul = rollDoctrineMul(army.rand); // 수치 굴림: rolled on the pick, told after it
   (army.docRolls ??= {})[d] = mul; army.docRolled = { id: d, mul };
   if (overlap >= DOC_IGNITE.overlap && army.rand() < igniteRate(army)) {
     (army.doctrines ??= []).push(d); // 각성한 채로 도착
@@ -1024,6 +1036,7 @@ export function fitsKind(kind: UnitKind, fit: EquipmentFit | undefined): boolean
     case 'shield': return hasSkill(kind, 'shield'); // 전용 장비 go by the ability the kind has, not by its name
     case 'spear': return hasSkill(kind, 'antiCharge');
     case 'xbow': return hasSkill(kind, 'xbow');
+    case 'mountedCharge': return !!(UNITS[kind].mounted && UNITS[kind].charge);
     case 'mounted': return hasSkill(kind, 'mounted');
     case 'thrown': return hasSkill(kind, 'throw');
     case 'horseArcher': return st.quiver !== undefined;
@@ -1051,7 +1064,7 @@ function mendArmyDoctrines(army: Army) {
     army.docSet = []; army.doctrines = []; army.completedDoctrines = [];
   }
   for (const k of ['doctrines', 'docSet', 'completedDoctrines'] as const) if (army[k]) army[k] = mendDoctrines(army[k]);
-  if (army.docRolls) { for (const k of Object.keys(army.docRolls)) if (!isDoctrine(k) || ![0.7, 1, 1.4].includes(army.docRolls[k as DoctrineId]!)) delete army.docRolls[k as DoctrineId]; }
+  if (army.docRolls) { for (const k of Object.keys(army.docRolls)) if (!isDoctrine(k) || ![0.7, DOC_ROLL.weak, 1, DOC_ROLL.strong, 1.4].includes(army.docRolls[k as DoctrineId]!)) delete army.docRolls[k as DoctrineId]; }
   if (army.docOffer) { army.docOffer = army.docOffer.filter(isDoctrine); if (!army.docOffer.length) army.docOffer = undefined; }
   if (army.loot) army.loot = army.loot.map((l): Loot => 'doctrine' in l && !isDoctrine(l.doctrine) ? { gold: LOOT.gold } : l);
 }

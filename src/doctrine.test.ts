@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DOC_ROLL, DOC_RULE, DOCTRINES, rollDoctrineMul, scaleFx, DOCTRINE_LIST, TARGET_LIST, TARGETS, activeDoctrines, doctrineCount, doctrineTier, mendDoctrines, opposite, pairOf, stepsAt, targetsOf, weaponOf, type DoctrineId } from './doctrine.ts';
-import { armyDoctrines, docAhead, bossDoctrineOffer, DOC_GUARANTEE, docFlipLeft, docSkipAmount, takeDocSkip, docIsNew, docOverlap, docRerollsLeft, flipDoctrine, fixEquipment, goalDoctrines, igniteRate, lootOffer, newArmy, reachOf, rerollDoctrineOffer, runReach, takeDoctrine, takeLoot, takeSwap } from './army.ts';
+import { doctrineOfferMul, armyDoctrines, docAhead, bossDoctrineOffer, DOC_GUARANTEE, docFlipLeft, docSkipAmount, takeDocSkip, docIsNew, docOverlap, docRerollsLeft, flipDoctrine, fixEquipment, goalDoctrines, igniteRate, lootOffer, newArmy, reachOf, rerollDoctrineOffer, runReach, takeDoctrine, takeLoot, takeSwap } from './army.ts';
 import { makeIsland } from './island.ts';
 import { addUnitAt, hitChance, hurt, kitOf, startBattle, step, strikeFor, type Battle, type Unit } from './battle.ts';
 import { ORIGINS, PEOPLES, PROMOTIONS, UNITS, type UnitKind } from './data.ts';
@@ -314,17 +314,19 @@ test('켜지는 후보 보장 70%: 대부분은 지금 켜지는 것이 있지�
   assert.ok(bossLive / N > 0.75, `boss ${bossLive}/${N}`);
 });
 
-test('수치 굴림: 20% 약함 70 · 60% 보통 100 · 20% 강함 140, 고른 뒤에 정해지고 각성은 다시 굴리지 않는다', () => {
-  assert.deepEqual([0, 0.19, 0.2, 0.79, 0.8, 0.99].map((r) => rollDoctrineMul(() => r)), [0.7, 0.7, 1, 1, 1.4, 1.4]);
+test('수치 굴림: 20% 약함 85 · 60% 보통 100 · 20% 강함 120, 미리 보이고 각성은 다시 굴리지 않는다', () => {
+  assert.deepEqual([0, 0.19, 0.2, 0.79, 0.8, 0.99].map((r) => rollDoctrineMul(() => r)), [0.85, 0.85, 1, 1, 1.2, 1.2]);
   assert.ok(Math.abs(DOC_ROLL.weakAt + (1 - DOC_ROLL.strongAt) - 0.4) < 1e-9);
   const fx = scaleFx(DOCTRINES.strongBow.steps[1][1], 1.4);
   assert.ok(Math.abs(fx.shotThrough! - 0.7) < 1e-9 && Math.abs(fx.shotPierce! - 0.28) < 1e-9);
   assert.equal(scaleFx(DOCTRINES.sparing.steps[1][1], 1.4).ammo, 1, '개수는 굴림을 받지 않는다');
   const a = newArmy(1, ['hunter', 'hunter', 'hunter', 'conscript'], 4);
-  a.route.chapter = 2; a.rand = () => 0.9; a.loot = [{ doctrine: 'strongBow' }]; takeLoot(a, 0);
-  assert.equal(a.docRolls?.strongBow, 1.4); assert.deepEqual(a.docRolled, { id: 'strongBow', mul: 1.4 });
+  a.route.chapter = 2; a.rand = () => assert.fail('미리보기는 난수를 쓰지 않는다');
+  const mul = doctrineOfferMul(a, 'strongBow');
+  a.rand = () => 0.9; a.loot = [{ doctrine: 'strongBow' }]; takeLoot(a, 0);
+  assert.equal(a.docRolls?.strongBow, mul); assert.deepEqual(a.docRolled, { id: 'strongBow', mul });
   a.rand = () => 0; a.docOffer = ['strongBow']; takeDoctrine(a, 'strongBow'); // 각성
-  assert.equal(a.docRolls?.strongBow, 1.4, '각성 재굴림 없음');
+  assert.equal(a.docRolls?.strongBow, mul, '각성 재굴림 없음');
   assert.equal(DOC_RULE.capDmg, 0.6, '조건부 피해 합산 상한 +60%');
 });
 
@@ -373,6 +375,11 @@ test('점화: 겹치는 인원 셋 이상에서만, 천장 확률까지', () => 
     return a;
   };
   assert.ok(docOverlap(mk(0), 'strongBow') >= 3);
+  const boss = mk(0.079); boss.docOffer = ['strongBow'];
+  const preview = doctrineOfferMul(boss, 'strongBow');
+  takeDoctrine(boss, 'strongBow');
+  assert.equal(boss.docRolls?.strongBow, preview);
+  assert.equal(boss.docIgnited, 'strongBow');
   const fired = mk(0.01); fired.loot = [{ doctrine: 'strongBow' }]; takeLoot(fired, 0);
   assert.ok(fired.doctrines?.includes('strongBow') && fired.docIgnited === 'strongBow' && fired.docIgnitedRun);
   const plain = mk(0.5); plain.loot = [{ doctrine: 'strongBow' }]; takeLoot(plain, 0);

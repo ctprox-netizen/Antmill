@@ -24,10 +24,10 @@ export type EquipmentFx = {
   meleeTaken?: number; // 강철 마갑: less from blows up close
   sabreDmg?: number; fastDraw?: true; // 궁기병: harder with the sword drawn; draws it in half the time
   rechargeRun?: number; // 징 박은 편자: the run a charge needs is this much shorter
-  chargeCatch?: true; // 가죽 마갑끈: the first shot taken mid-charge is turned aside
+  chargeBrace?: true; // 가죽 마갑끈: resist one shove mid-charge
   shoveBack?: number; // 방패 밀치기 손잡이: this often a melee striker is shoved back
-  sideBlade?: true; // 짧은 보조검: a kill halves the next interval, twice a battle
-  shotSlow?: number; // 매듭 화살: this often a shot slows the target for a second
+  sideBlade?: true; // 짧은 보조검: counter the first melee hit
+  movingSlow?: number; // 매듭 화살: seconds of slow on moving targets
   spareString?: number; // 예비 시위: once a battle a second bolt at this share of the first
 };
 export type EquipmentStats = {
@@ -37,9 +37,9 @@ export type EquipmentStats = {
   fx?: EquipmentFx;
 };
 /** Who may wear a piece: none for anyone. */
-export type EquipmentFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'mounted' | 'thrown' | 'horseArcher' | 'hero';
+export type EquipmentFit = 'melee' | 'ranged' | 'shield' | 'spear' | 'xbow' | 'mounted' | 'mountedCharge' | 'thrown' | 'horseArcher' | 'hero';
 /** What a 전용 piece asks of its wearer: an ability (the 「」 names are the 특성 chips) or, for the plainest pieces, how it fights. */
-export const EQUIPMENT_FIT_NAME: Record<EquipmentFit, string> = { melee: '근접 공격', ranged: '활·쇠뇌 사격', shield: '방패', spear: '돌격 저지', xbow: '쇠뇌', mounted: '기마', thrown: '투척', horseArcher: '궁기병', hero: '장수' };
+export const EQUIPMENT_FIT_NAME: Record<EquipmentFit, string> = { melee: '근접 공격', ranged: '활·쇠뇌 사격', shield: '방패', spear: '돌격 저지', xbow: '쇠뇌', mounted: '기마', mountedCharge: '돌격 기병', thrown: '투척', horseArcher: '궁기병', hero: '장수' };
 /** 외날 대도끼's sweep: at most this many beside the target, each for this share of the blow (a 휩쓸기 wave sweeps 3 at 60%). */
 export const EQUIP_CLEAVE = { max: 2, dmg: 0.35 };
 export interface EquipmentDef { name: string; tier: EquipmentTier; price: number; note: string; stats: EquipmentStats; fit?: EquipmentFit; boss?: true /* a boss's spoils alone, never sold */ }
@@ -81,7 +81,7 @@ export const EQUIPMENT = {
  towerShield:{name:'큰 방패 덮개',tier:3,price:104,fit:'shield',note:'받는 원거리 피해 -30%, 곁(1.5칸)의 아군을 노린 화살을 절반 확률로 대신 맞는다',stats:{shield:.7,speedFlat:-.05,fx:{guardArrows:.5}}},
  shortBow:{name:'짧은 합성궁',tier:3,price:104,fit:'horseArcher',note:'사격 간격 -15%, 사거리 -0.5',stats:{fx:{shotCd:.15,range:-.5}}},
  curvedSabre:{name:'휘어진 기병도',tier:3,price:102,fit:'horseArcher',note:'칼을 든 동안 근접 피해 +30%, 칼 뽑는 시간 절반',stats:{fx:{sabreDmg:.3,fastDraw:true}}},
- spurs:{name:'돌격 박차',tier:3,price:106,fit:'mounted',note:'돌격 피해 +35%',stats:{fx:{charge:.35}}},
+ spurs:{name:'돌격 박차',tier:3,price:106,fit:'mountedCharge',note:'돌격 피해 +35%',stats:{fx:{charge:.35}}},
  barbedJav:{name:'미늘 투창촉',tier:3,price:102,fit:'thrown',note:'공격력 +15%, 맞은 적이 두 배로 오래 비틀거린다',stats:{dmg:.15,fx:{throwStun:2}}},
  // 4 전설
  dragonScale:{name:'용비늘 갑옷',tier:4,price:185,note:'최대 체력 +18%, 방어력 +2, 원거리 피해 10% 감소',stats:{hp:.18,def:2,shield:.90}},
@@ -102,11 +102,11 @@ export const EQUIPMENT = {
  arrowVest:{name:'화살받이 조끼',tier:2,price:60,note:'전투당 한 번, 처음 받는 적의 직접 원거리 피해를 막음',stats:{fx:{catchShot:true}}},
  pinHead:{name:'발묶음 화살촉',tier:3,price:105,fit:'ranged',note:'전투당 한 번, 사격으로 피해를 준 일반 병사의 이동을 1.5초간 봉쇄',stats:{fx:{pinSeconds:1.5}}},
  pursuitBlade:{name:'추격자의 검',tier:3,price:105,fit:'melee',note:'전투당 한 번, 근접으로 적을 처치하면 즉시 다음 공격 준비 (소환물 제외)',stats:{fx:{followKill:true}}},
- studdedShoes:{name:'징 박은 편자',tier:1,price:36,fit:'mounted',note:'재돌격에 필요한 달린 거리 -30%',stats:{fx:{rechargeRun:.3}}},
- leatherBarding:{name:'가죽 마갑끈',tier:2,price:62,fit:'mounted',note:'전투당 한 번, 돌격 중에 처음 받는 적의 직접 원거리 피해를 막음',stats:{fx:{chargeCatch:true}}},
+ studdedShoes:{name:'징 박은 편자',tier:1,price:36,fit:'mountedCharge',note:'재돌격에 필요한 달린 거리 -30%',stats:{fx:{rechargeRun:.3}}},
+ leatherBarding:{name:'가죽 마갑끈',tier:2,price:62,fit:'mountedCharge',note:'전투당 한 번, 돌격 중 적의 밀치기를 무시',stats:{fx:{chargeBrace:true}}},
  shoveGrip:{name:'방패 밀치기 손잡이',tier:1,price:38,fit:'shield',note:'근접 공격을 받으면 30% 확률로 공격한 적을 밀어냄',stats:{fx:{shoveBack:.3}}},
- sideBlade:{name:'짧은 보조검',tier:1,price:40,fit:'melee',note:'근접으로 적을 처치하면 다음 공격 간격 절반 (전투당 2회, 소환물 제외)',stats:{fx:{sideBlade:true}}},
- knotArrow:{name:'매듭 화살',tier:1,price:36,fit:'ranged',note:'사격이 맞으면 25% 확률로 적의 이동을 1초간 절반으로 늦춤',stats:{fx:{shotSlow:.25}}},
+ sideBlade:{name:'짧은 보조검',tier:1,price:40,fit:'melee',note:'전투당 한 번, 근접 피해를 받고 살아남으면 공격력 50%로 즉시 반격',stats:{fx:{sideBlade:true}}},
+ knotArrow:{name:'매듭 화살',tier:1,price:36,fit:'ranged',note:'이동 중인 일반 적에게 사격 명중 시 1초간 이동 속도 절반',stats:{fx:{movingSlow:1}}},
  spareString:{name:'예비 시위',tier:2,price:66,fit:'xbow',note:'전투당 한 번, 사격 직후 피해 50%의 볼트를 한 번 더 쏨',stats:{fx:{spareString:.5}}},
 } satisfies Record<string, EquipmentDef>;
 export type EquipmentId = keyof typeof EQUIPMENT;

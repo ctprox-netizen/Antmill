@@ -278,9 +278,8 @@ export function mendDoctrines(list: readonly string[]): DoctrineId[] {
 }
 /** What a doctrine does at a step, told whole. */
 export const stepLine = (id: DoctrineId, tier: number) => tier < 3 ? DOCTRINES[id].steps[Math.max(0, tier - 1)][0] : `${DOCTRINES[id].steps[1][0]} · ${DOCTRINES[id].steps[2][0]}`;
-/** 수치 굴림: a doctrine is rolled once when taken — weak, plain or strong — and told only after the pick,
- *  so the offer shows the range alone. Awakening does not reroll it. Old saves have no roll: plain (1). */
-export const DOC_ROLL = { weak: 0.7, weakAt: 0.2, strong: 1.4, strongAt: 0.8 } as const; // 20% 약함 · 60% 보통 · 20% 강함, 기대값 102%
+/** 수치 굴림: previewed on the offer, retained on awakening. Old saves default to 1. */
+export const DOC_ROLL = { weak: 0.85, weakAt: 0.2, strong: 1.2, strongAt: 0.8 } as const; // 20% 약함 · 60% 보통 · 20% 강함, 기대값 101%
 export const rollDoctrineMul = (rand: () => number): number => { const r = rand(); return r < DOC_ROLL.weakAt ? DOC_ROLL.weak : r >= DOC_ROLL.strongAt ? DOC_ROLL.strong : 1; };
 export const docRollName = (mul: number) => mul < 1 ? '약함' : mul > 1 ? '강함' : '보통';
 /** The step's numbers at a rolled strength. Counts and clocks (ammo, cleaveAdd, opening.n, regain, bash.every)

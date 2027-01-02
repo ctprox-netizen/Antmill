@@ -139,15 +139,20 @@ test('목표 보상과 남방 보상에서 이어 해도 각성이 보존되고 
   }
 });
 
-test('어울리는 교리는 1장의 첫 교리에서만 보장하고, 그 뒤 새 교리는 무작위다', () => {
+test('첫 교리 이후 첫 칸은 발동 후보를 우대하고 나머지 칸은 다양하게 뽑는다', () => {
   const seen = new Map<DoctrineId, number>(); let suits = 0; const N = 300;
   for (let seed = 1; seed <= N; seed++) {
     const a = newArmy(1,Array(6).fill('hunter'),seed);
     a.soldiers.forEach(s=>{s.kind='hunter';s.squad=1;});
     assert.ok(goalDoctrines(a).some(d=>doctrinePreview(a,d).after>=1), '첫 교리: 지금 켜지는 것이 있다');
-    for (const ch of [2,3]) { a.route.chapter = ch; a.docSet = []; for (const d of goalDoctrines(a)) seen.set(d,(seen.get(d)??0)+1); if (doctrinePreview(a,goalDoctrines(a)[0]).after>=1) suits++; }
+    for (const ch of [2,3]) {
+      a.route.chapter = ch; a.docSet = [];
+      const [first, ...rest] = goalDoctrines(a);
+      for (const d of rest) seen.set(d, (seen.get(d) ?? 0) + 1);
+      if (doctrinePreview(a, first).after >= 1) suits++;
+    }
   }
   const counts = [...seen.values()];
   assert.ok(seen.size >= 20, `${seen.size}`); assert.ok(Math.max(...counts) < Math.min(...counts)*3.5, `${Math.min(...counts)}~${Math.max(...counts)}`);
-  assert.ok(suits < N*1.2, `첫 칸에 켜지는 교리 ${suits}/${N*2}`);
+  assert.ok(suits > N*1.2 && suits < N*2, `첫 칸에 켜지는 교리 ${suits}/${N*2}`);
 });

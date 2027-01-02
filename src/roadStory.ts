@@ -5,7 +5,7 @@ import { armyCap, woundSoldier, rewardGear, gearCandidates, drillPick, nursePick
 import { MEETING, MERCS, CAMP, NOBLE_COMPANY, ORIGINS, PROMOTIONS, RELICS, RELIC_DROP, TRAITS, UNITS, WOUNDS, houseOf, promoteXp, rewardMul, type EventId, type RelicId, type TraitId, type UnitKind } from './data.ts';
 import { realmOf, routePeoples, type Place } from './route.ts';
 import type { Field } from './data.ts';
-import { EQUIPMENT, EQUIPMENT_ON_SALE, EQUIPMENT_FIT_NAME, gearFit, type EquipmentId } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, type EquipmentId } from './equipment.ts';
 import { rng } from './hex.ts';
 import { rollWound } from './traits.ts';
 
@@ -354,7 +354,7 @@ function forgeText(a: Army, p: Place) {
   const [safe, risky] = forgePair(a, p);
   const describe = (id: EquipmentId) => {
     const fit = gearFit(id);
-    return `${EQUIPMENT[id].name}(${EQUIPMENT[id].tier}티어 · ${fit ? EQUIPMENT_FIT_NAME[fit] : '모든 병종'})`;
+    return `${EQUIPMENT[id].name}(${EQUIPMENT_TIER_NAME[EQUIPMENT[id].tier]} · ${fit ? EQUIPMENT_FIT_NAME[fit] : '모든 병종'})`;
   };
   return `${describe(safe)} 확정 또는 ${describe(risky)} 50%. 실패하면 장비가 깨지고 병사 1명이 다친다.`;
 }

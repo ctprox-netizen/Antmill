@@ -195,6 +195,9 @@ test('reserve soldiers do not activate a doctrine reward', () => {
   const a = newArmy(1, ['pikeman', 'pikeman', 'pikeman'], 21);
   a.soldiers[2].squad = 0;
   assert.equal(doctrinePreview(a, 'horseBane').n, 2);
+  assert.equal(doctrinePreview(a, 'horseBane').after, 1);
+  a.soldiers[1].squad = 0;
+  assert.equal(doctrinePreview(a, 'horseBane').n, 1);
   assert.equal(doctrinePreview(a, 'horseBane').after, 0);
 });
 
