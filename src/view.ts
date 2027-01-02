@@ -3437,12 +3437,12 @@ diffuseColor *= texture2D(map, wuv);
     // The heightfield itself, marched analytically: raycasting the terrain mesh tested ~12,800
     // triangles a pick on continental ground (성문 튜토리얼), and a line order pulled in from
     // the sea picks up to 82 times at once — the frame drops 제보받은 2027-01-02.
-    const isl = this.b!.island, o = ray.ray.origin, d = ray.ray.direction, R = TILE * 2 / Math.sqrt(3) * 0.95;
+    const isl = this.b!.island, o = ray.ray.origin, d = ray.ray.direction, R = TILE * 2 / Math.sqrt(3) * 0.98;
     const hit = this.ground ? rayGround(isl, o, d) : null;
     // 망루: its platform stands high over its hex, so a click on it would fall through to the ground behind; take the platform first
     for (const t of isl.tiles.values()) if (t.watch && d.y < 0) {
       const c = toWorld(t), top = watchTop(isl, t), k = (top - o.y) / d.y, x = o.x + d.x * k, z = o.z + d.z * k;
-      if (k > 0 && Math.hypot(x - c.x, z - c.z) < R && (!hit || k < hit.t + 0.01)) return { tile: t, x, z };
+      if (k > 0 && Math.hypot(x - c.x, z - c.z) < R && (!hit || k < hit.t + 0.01)) return { tile: t, ...c }; // keep even the rim on the platform hex
     }
     const tile = hit && isl.tiles.get(key(fromWorld(hit.x, hit.z)));
     return hit && tile ? { tile, x: hit.x, z: hit.z } : null;

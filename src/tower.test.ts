@@ -125,3 +125,20 @@ test('망루로 가던 사수가 사거리 밖에서 피격되면 공격자에�
   step(b, .05);
   assert.equal(archer.foe?.id, man.id);
 });
+
+test('망루 가장자리에 함께 또는 따로 보낸 세 명 모두 발판 위에 도착한다', () => {
+  for (const separate of [false, true]) {
+    const b = startBattle(addFeatures(makeIsland(7), 7), newArmy(1, ['crossbow', 'crossbow', 'crossbow'], 7), 7);
+    const tower = [...b.island.tiles.values()].find(t => t.watch)!;
+    const c = toWorld(tower), rim = { x: c.x + 1.3, z: c.z };
+    const men = b.units.filter(u => u.side === 'ally' && u.kind === 'crossbow');
+    assert.equal(men.length, 3);
+    if (separate) for (const u of men) order(b, [u.id], rim);
+    else order(b, men.map(u => u.id), rim);
+    for (let i = 0; i < 400; i++) {
+      for (const u of b.units) if (u.side === 'enemy') u.stun = 1e9;
+      step(b, 0.05);
+    }
+    assert.ok(men.every(u => u.tile === tower && !u.march));
+  }
+});

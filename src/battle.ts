@@ -1529,8 +1529,8 @@ export function order(b: Battle, ids: number[], c: { x: number; z: number }, ins
       .sort((p, q) => q.ahead - p.ahead);
     all.forEach((u, i) => put(u, spots[i].ahead, spots[i].side));
   }
-  spreadPosts(b, members, to);
-  towerRoom(b, members);
+  if (to.watch && !keep) towerRoom(b, members, to, true);
+  else { spreadPosts(b, members, to); towerRoom(b, members); }
   for (const u of members) {
     if (patrol && !instant) u.patrol = offObstacles(b, { x: u.x, z: u.z }); else u.patrol = undefined;
     u.march = !instant;
@@ -4115,12 +4115,33 @@ function spreadPosts(b: Battle, members: Unit[], to: Tile) {
 
 /** 망루 정원 (0.246.2): sent up a watchtower whose top is full, the ones past its room stand round its foot instead of pushing at
  *  the ladder for good. Those already up keep their place; the rest go up in the order they were listed (the front first). */
-function towerRoom(b: Battle, members: Unit[], w = watchOf(b)) {
+function towerRoom(b: Battle, members: Unit[], w = watchOf(b), direct = false) {
   if (!w) return;
-  const up = members.filter((u) => u.post && tileAt(b, u.post.x, u.post.z) === w);
+  const up = direct ? members : members.filter((u) => u.post && tileAt(b, u.post.x, u.post.z) === w);
   if (!up.length) return;
   const others = b.units.filter((o) => alive(o) && o.tile === w && !members.includes(o)).length;
   const keep = new Set([...up.filter((u) => u.tile === w), ...up.filter((u) => u.tile !== w && !UNITS[u.kind].mounted)].slice(0, Math.max(0, FEATURE.towerCap - others)));
+  if (direct) {
+    // A tower order fills the deck, even if the formation would extend onto the ladder.
+    // Start opposite the entrance and leave the next climber a clear landing.
+    const c = toWorld(w), ladder = neighbours(w).map(h => b.island.tiles.get(key(h))).find(t => t?.ladder);
+    const foot = ladder ? toWorld(ladder) : c, angle = Math.atan2(c.z - foot.z, c.x - foot.x);
+    const spots = Array.from({ length: FEATURE.towerCap }, (_, i) => {
+      const a = angle + 2 * Math.PI * i / FEATURE.towerCap;
+      return { x: c.x + 0.65 * Math.cos(a), z: c.z + 0.65 * Math.sin(a) };
+    });
+    for (const o of b.units) {
+      if (members.includes(o) || !alive(o) || o.side !== 'ally' || (!o.march && o.tile !== w)) continue;
+      if (!o.post || tileAt(b, o.post.x, o.post.z) !== w) continue;
+      const i = spots.findIndex(p => d2(p, o.post!) < BATTLE.unitRadius * 2);
+      if (i >= 0) spots.splice(i, 1);
+    }
+    for (const u of keep) {
+      const spot = spots.shift();
+      if (spot) u.post = spot;
+      else keep.delete(u);
+    }
+  }
   const left = up.filter((u) => !keep.has(u));
   if (!left.length) return;
   footOf(b, w, left);
