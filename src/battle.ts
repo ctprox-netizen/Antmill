@@ -133,7 +133,7 @@ export interface Unit {
   ghost?: number; // seconds of slipping past trees, to get unstuck
   ammo?: number; // throwers: throws left
   equipment?: EquipmentId; // identity for the battle HUD; effects remain personal
-  gearSpent?: boolean; // once per battle, one equipped item per soldier
+  gearSpent?: boolean; gearUses?: number; // once per battle, one equipped item per soldier (gearUses: the few that allow two)
   gearCleave?: boolean; gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number; gearHpFlat?: number; gearDmgFlat?: number; gearDmgPct?: number; gearThrowPct?: number; gearSpeedFlat?: number; gearCooldownFlat?: number;
   run?: number; // mounted: actual uninterrupted forward movement; foot chargers retain the old counter
   runHeading?: number; runAt?: number; // most recent actual movement direction and tick
@@ -2563,7 +2563,7 @@ export function step(b: Battle, dt: number) {
     }
     u.runStall=0;
     const toward=u.runToward;
-    const foe=toward && u.run>=BATTLE.chargeRun && b.units.find(o=>o.side!==u.side&&alive(o)&&o.rising<=0
+    const foe=toward && u.run>=BATTLE.chargeRun*(1-(gearFx(u.equipment).rechargeRun??0)) && b.units.find(o=>o.side!==u.side&&alive(o)&&o.rising<=0
       && d2(o,toward)<1.6&&d2(u,o)<BATTLE.chargeCall&&forwardCharge(u,o));
     if(foe&&!u.chargeCalled)b.events.push({type:'charging',id:u.id,target:foe.id});
     u.chargeCalled=!!foe; u.runStep=u.runToward=undefined;
@@ -3465,7 +3465,7 @@ function forwardCharge(u: Unit, o: Unit) {
 }
 /** The renderer reads this state, not an independent animation timer. */
 export function mountedCharging(u: Unit) {
-  return !!(UNITS[u.kind].mounted && UNITS[u.kind].charge && u.chargeCalled && (u.run ?? 0) >= BATTLE.chargeRun
+  return !!(UNITS[u.kind].mounted && UNITS[u.kind].charge && u.chargeCalled && (u.run ?? 0) >= BATTLE.chargeRun*(1-(gearFx(u.equipment).rechargeRun??0))
     && !u.fallen && !u.flee && u.stun <= 0 && u.rising <= 0 && u.tile.ramp < 0);
 }
 
@@ -3487,7 +3487,7 @@ function wheelLane(b:Battle,u:Unit,from:{x:number;z:number},to:{x:number;z:numbe
 const ownWheel=(b:Battle,u:Unit)=>u.side==='ally'||!!b.hunt;
 /** Whom to ride back at: the nearest with room for a full run and open ground to him, else nobody. */
 function wheelMark(b:Battle,u:Unit):Unit|null {
-  const need=BATTLE.chargeRun/(u.docFx?.runMul??1)+rangeOf(u)+1;
+  const need=BATTLE.chargeRun*(1-(gearFx(u.equipment).rechargeRun??0))/(u.docFx?.runMul??1)+rangeOf(u)+1;
   return b.units.filter(o=>alive(o)&&o.side!==u.side&&o.rising<=0&&o.tile.h===u.tile.h&&d2(u,o)>=need&&d2(u,o)<=need+8)
     .sort((p,q)=>d2(u,p)-d2(u,q)).slice(0,6).find(o=>wheelLane(b,u,u,o,o,false))??null;
 }
@@ -3506,7 +3506,7 @@ function wheelPoint(b:Battle,u:Unit,o:Unit,pass:boolean) {
   }
   // Pick a flat staging point beyond the minimum run plus attack reach. A
   // sideways option is allowed, but the route back must also be flat.
-  const distance=BATTLE.chargeRun/(u.docFx?.runMul??1)+rangeOf(u)+BATTLE.unitRadius+(ownWheel(b,u)?BATTLE.wheelRoom:1.5);
+  const distance=BATTLE.chargeRun*(1-(gearFx(u.equipment).rechargeRun??0))/(u.docFx?.runMul??1)+rangeOf(u)+BATTLE.unitRadius+(ownWheel(b,u)?BATTLE.wheelRoom:1.5);
   if(ownWheel(b,u)) { // the emptiest place to gather speed from: far from every foe, not only from the one it struck
     let best:{x:number;z:number}|null=null,most=-Infinity;
     for(let k=0;k<12;k++){
@@ -4236,7 +4236,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
   if (firstShot) u.firstShotWave = b.wave;
   const flame = (shoot && fire(b, u, 'fireArrow')) || !!special?.fire || (shoot && b.rand() < (gearFx(u.equipment).fire ?? 0) + (u.side === 'ally' && st.ammo === undefined && relU(b, u, 'pitch') ? 0.1 : 0)); // 불화살촉, 송진 항아리
   const charging = st.charge && !shoot && (st.mounted
-    ? (u.run ?? 0) >= BATTLE.chargeRun && forwardCharge(u, o) && u.tile.h === o.tile.h && u.tile.ramp < 0 && o.tile.ramp < 0
+    ? (u.run ?? 0) >= BATTLE.chargeRun*(1-(gearFx(u.equipment).rechargeRun??0)) && forwardCharge(u, o) && u.tile.h === o.tile.h && u.tile.ramp < 0 && o.tile.ramp < 0
     : !u.charged || (!!st.recharge && (u.run ?? 0) >= BATTLE.footChargeRun));
   const mountedImpact = !!(charging && st.mounted);
   if (st.mounted && st.charge) resetMountedRun(u);
@@ -4347,6 +4347,11 @@ function strike(b: Battle, u: Unit, o: Unit) {
     const onto = dmg * (1 + Math.min(DOC_RULE.capDmg, own + docAt(b, u, o, shoot) + cmdAt(b, u, o, shoot))) / (1 + Math.min(DOC_RULE.capDmg, own));
     if (u.docSt) u.docSt.main = o.id;
     hurt(b, o, onto, u, shoot);
+    if (shoot && XBOWS.has(u.kind) && !u.gearSpent && gearFx(u.equipment).spareString && alive(o)) { // 예비 시위
+      u.gearSpent = true;
+      b.events.push({ type: 'shoot', id: u.id, target: o.id });
+      hurt(b, o, dmg * gearFx(u.equipment).spareString!, u, true);
+    }
     if (u.docSt) u.docSt.main = u.docSt.finishing = undefined;
     if (mountedImpact && u.docFx?.chain && !alive(o) && alive(u)) { // 연속 돌격: through the fallen and on, still at the gallop
       if (u.wheelPhase) endEnemyWheel(b, u, false);
@@ -5401,13 +5406,14 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
   if (!plain && by.side !== o.side && ot.mounted) dmg *= 1 + (gearFx(by.equipment).antiHorse ?? 0); // 창날 덧쇠, 갈고리 창
   if (!plain && !ranged && by.side !== o.side && gearFx(o.equipment).thorns && alive(by)) hurt(b, by, dmg * gearFx(o.equipment).thorns!, o, false, true);
+  if (!plain && !ranged && dmg > 0 && by.side !== o.side && gearFx(o.equipment).shoveBack && alive(by) && !by.gen && b.rand() < gearFx(o.equipment).shoveBack!) shove(by, by.x - o.x, by.z - o.z, 0.6, o); // 방패 밀치기 손잡이
   if (!plain && by.side !== o.side && arc === 'front' && o.docFx && bearsFront(o)) { // 방패 교리: only what the shield faced
     const back = ranged ? o.docFx.arrowThorns : o.docFx.thorns;
     if (back && alive(by)) { proc(o, 'ironWall'); hurt(b, by, dmg * back * (by.gen || by.captain ? DOC_RULE.bossThorns : 1), o, false, true); }
     if (o.docFx.bash && o.docSt) o.docSt.bashOn = true;
   }
   if (!plain && !ranged && has(o, 'block') && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0 && b.rand() < 0.3) dmg = 0;
-  if (ranged && !plain && dmg > 0 && o.side !== by.side && !o.gearSpent && gearFx(o.equipment).catchShot) {
+  if (ranged && !plain && dmg > 0 && o.side !== by.side && !o.gearSpent && (gearFx(o.equipment).catchShot || (gearFx(o.equipment).chargeCatch && o.chargeCalled && (o.run ?? 0) > 0))) { // 화살받이 조끼, 가죽 마갑끈(돌격 중만)
     o.gearSpent = true;
     b.events.push({ type: 'counter', id: o.id, word: '화살 방어!' });
     return;
@@ -5458,6 +5464,7 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
   if (ranged && !plain && dmg > 0 && o.hp > 0 && o.side !== by.side && !o.gen && !o.hero && !o.captain && !by.gearSpent) {
     const seconds = gearFx(by.equipment).pinSeconds;
+    if (gearFx(by.equipment).shotSlow && b.rand() < gearFx(by.equipment).shotSlow!) o.slowUntil = Math.max(o.slowUntil ?? 0, b.t + 1); // 매듭 화살
     if (seconds) {
       by.gearSpent = true;
       o.rootUntil = Math.max(o.rootUntil ?? 0, b.t + seconds);
@@ -5521,6 +5528,10 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
       by.gearSpent = true;
       by.cd = 0;
       b.events.push({ type: 'counter', id: by.id, word: '추격!' });
+    }
+    if (!ranged && !plain && !o.summoned && o.side !== by.side && alive(by) && gearFx(by.equipment).sideBlade && (by.gearUses ?? 0) < 2) { // 짧은 보조검
+      by.gearUses = (by.gearUses ?? 0) + 1;
+      by.cd *= 0.5;
     }
     if (!o.summoned) by.kills++; // a summoned foe pays nothing: no gold, no experience
     { const t = o.foe; // 활약: 아군 보호 — the foe was on a bowman, a hero or a comrade near death
