@@ -42,7 +42,7 @@ for (const chapter of [1,2,3]) for (const realm of realmsForChapter(chapter)) {
           assert.ok(Math.abs(count(wave) - count(original)) <= 2);
         }
         const burst = (ks: UnitKind[]) => ks.filter(k => UNITS[k].stunHit || UNITS[k].rage || UNITS[k].cleave).length;
-        assert.ok(Math.abs(burst(wave) - burst(original)) <= 1);
+        assert.ok(Math.abs(burst(wave) - burst(original)) <= 2); // signature formations may concentrate burst by two
         for (const [j,k] of wave.entries()) {
           if (original[j] === k) continue;
           assert.ok(foeLine(original[j]));
@@ -70,10 +70,10 @@ test('첫 두 칸·4장·보스·정예·목표와 특수 모드는 기존 편�
   }
 });
 
-test('팩션 편제 테이블: 가중치 합 100, 주력 상한 40%, 혼성 20% 이상, 대표 편제 존재', () => {
+test('팩션 편제 테이블: 가중치 합 100, 비대표 상한 40%, 혼성 20% 이상, 대표 편제 존재', () => {
   for (const [realm, table] of Object.entries(WARBAND_FORMATIONS)) {
     assert.equal(table.reduce((sum, f) => sum + f.weight, 0), 100, realm);
-    assert.ok(table.every(f => f.weight <= 40), realm);
+    assert.ok(table.every(f => f.signature || f.weight <= 40), realm);
     assert.ok(table.filter(f => !f.lead).reduce((sum, f) => sum + f.weight, 0) >= 20, realm);
     assert.ok(table.some(f => f.signature && f.lead), realm);
     for (const f of table) if (f.lead) assert.ok(FOE_TREES[realm as keyof typeof FOE_TREES].lines.some(l => l[0] === f.lead), `${realm} ${f.name}`);

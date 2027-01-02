@@ -28,10 +28,13 @@ export function lineValue(k: UnitKind) {
 
 /** Faction warbands: how each realm actually fights, as encounter weights.
  * A formation names a lead line and a covering line (by the line's first kind);
- * the mixed entry keeps the generic terrain-weighted draw. No formation may
- * exceed 40% and the mixed share stays at 20%+, so a counter is rewarded
- * without ever being required. `signature` marks the realm's representative
- * tactic; in the opening realms it may move more troops than the usual cap. */
+ * the mixed entry keeps the generic terrain-weighted draw. The mixed share
+ * stays at 20%+, so a counter is rewarded without ever being required.
+ * `signature` marks the realm's representative tactic, weighted so it is the
+ * plurality line in at least about a quarter of encounters; where the base
+ * draw rarely fields it as the plurality (north, lion) its weight rises
+ * above the usual 40 cap, taken from the other named formations. In the
+ * opening realms it may also move more troops than the usual cap. */
 export interface WarbandFormation { name: string; lead?: UnitKind; cover?: UnitKind; weight: number; signature?: boolean }
 export const WARBAND_FORMATIONS: Record<Realm, WarbandFormation[]> = {
   dead: [
@@ -53,9 +56,9 @@ export const WARBAND_FORMATIONS: Record<Realm, WarbandFormation[]> = {
     { name: '혼성 해적단', weight: 20 },
   ],
   north: [
-    { name: '광전사 돌격대', lead: 'berserkRaider', cover: 'shieldRaider', weight: 40, signature: true },
-    { name: '방패벽', lead: 'shieldRaider', cover: 'javelinRaider', weight: 20 },
-    { name: '투창대', lead: 'javelinRaider', cover: 'berserkRaider', weight: 20 },
+    { name: '광전사 돌격대', lead: 'berserkRaider', cover: 'shieldRaider', weight: 70, signature: true },
+    { name: '방패벽', lead: 'shieldRaider', cover: 'javelinRaider', weight: 5 },
+    { name: '투창대', lead: 'javelinRaider', cover: 'berserkRaider', weight: 5 },
     { name: '혼성 북방군', weight: 20 },
   ],
   south: [
@@ -77,9 +80,9 @@ export const WARBAND_FORMATIONS: Record<Realm, WarbandFormation[]> = {
     { name: '혼성 백십자군', weight: 20 },
   ],
   lion: [
-    { name: '기사 돌격대', lead: 'lionSquire', cover: 'lionBow', weight: 40, signature: true },
-    { name: '왕실 방패대', lead: 'lionSword', cover: 'lionBow', weight: 20 },
-    { name: '왕실 궁병대', lead: 'lionBow', cover: 'lionSword', weight: 20 },
+    { name: '기사 돌격대', lead: 'lionSquire', cover: 'lionBow', weight: 55, signature: true },
+    { name: '왕실 방패대', lead: 'lionSword', cover: 'lionBow', weight: 12 },
+    { name: '왕실 궁병대', lead: 'lionBow', cover: 'lionSword', weight: 13 },
     { name: '혼성 정규군', weight: 20 },
   ],
   wolf: [
@@ -136,7 +139,7 @@ export function shapeHost(base: Host, realm: Realm, field: Field, stage: number,
     const covers = [coverLine, ...lines.filter(line => line !== leadLine && line !== coverLine)]
       .filter((line): line is UnitKind[] => !!line)
       .map(line => ({ test: (k: UnitKind) => foeLine(k)?.[0] === line[0], priority: formation.weight / 100, signature: false }));
-    arms.push({ lead: { test: (k: UnitKind) => foeLine(k)?.[0] === leadLine[0], priority: formation.weight / 100, signature: !!formation.signature }, covers });
+    arms.push({ lead: { test: (k: UnitKind) => foeLine(k)?.[0] === leadLine[0], priority: formation.signature ? 1 : formation.weight / 100, signature: !!formation.signature }, covers });
   }
   {
     const leads = roles.map(r => {
@@ -188,7 +191,7 @@ export function shapeHost(base: Host, realm: Realm, field: Field, stage: number,
           const diff = (lineValue(x) - lineValue(k)) * foePower(k, base.tiers[w][i]);
           if (Math.abs(p.delta + diff) > budgets[w] * 0.10 || Math.abs(delta + diff) > budget * 0.04) continue;
           // Preserve the breaker floor and limit consecutive stuns, volleys and charges.
-          if (lost + breakers(k) - breakers(x) > spare || Math.abs(p.burst + burst(x) - burst(k)) > 1 ||
+          if (lost + breakers(k) - breakers(x) > spare || Math.abs(p.burst + burst(x) - burst(k)) > (lead.signature ? 2 : 1) ||
               Math.abs(p.shots + shots(x) - shots(k)) > 2 || Math.abs(p.rush + rush(x) - rush(k)) > 2) continue;
           if (opening && role(x) !== role(k)) {
             shifted.set(role(x), shift(x) + 1);
