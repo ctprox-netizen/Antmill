@@ -27,7 +27,7 @@ import {
   peoplesOf,
   battleMercs, asSoldierKind, deedRecord, retriesLeft, spendRetry } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
-import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
+import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyOffers, costOf as storyCost, duelist, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMANDS, COMMAND_FX, COMMAND_OF, COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
 import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, GEAR_TIER, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
@@ -2921,7 +2921,7 @@ function drawMap() {
     if (!dev && (ri < r.row || (ri === r.row && i !== r.col))) g.classList.add('past');
     if (ri < r.row && r.trail[ri] === i) g.classList.add('been');
     // 랜덤 이벤트: a meeting on the road is not known till the army walks into it
-    const veiled = !dev && (p.type === 'event' || !!p.ambush) && !p.revealed && !current && !(ri < r.row && r.trail[ri] === i);
+    const veiled = !dev && !hasOp(army, 'mapmaker') && (p.type === 'event' || !!p.ambush) && !p.revealed && !current && !(ri < r.row && r.trail[ri] === i);
     const name = veiled ? '알 수 없는 사건' : p.coastAssault ? '해안 관문 돌파' : p.clash ? '성벽 공성전' : p.convoy ? '공성 자재 호위' : p.street ? '왕도 시가전' : p.throne ? '왕궁 결전' : p.title ? p.title : p.stub ? (p.type === 'boss' ? '왕궁 결전 · 준비 중' : '준비 중인 전장') : !practiceStage && r.row < 0 && ri === 0 ? `${fieldName(p.field!)} ${inlandRealm(realmOf(r))?'진입로':'상륙지'}` : p.type === 'village' ? `${ORIGINS[p.origin!].name} 마을` : p.type === 'boss' ? `${bossName()} · ${fieldName(p.field!)}`
       : p.type === 'elite' ? `정예 · ${eliteName(p.elite!)}` : p.type === 'camp' ? '야영지' : p.goal ? goalName(p.goal)
       : p.event === 'merchant' ? '행상인' : p.event === 'ruins' ? '버려진 진지' : p.type === 'event' ? '갈림길' : fieldName(p.field!);
@@ -2972,7 +2972,7 @@ function drawMap() {
       if (!army.heroes.length && !army.soldiers.length && r.row < 0) { pendingStartCol = i; pendingStartRow = ri; showBegin(); }
       else enter(i, dev ? ri : undefined);
     };
-    const restsHere = p.type === 'event' && !veiled && !p.cleared; // a meeting rests a few of the hurt (MEETING.heal)
+    const restsHere = p.type === 'event' && !veiled && !p.cleared && hurtCount() > 0; // a meeting rests a few of the hurt (MEETING.heal)
     /** The place told in the small card beside its coin: shown on hover, kept while the coin is chosen. */
     const describe = (full = false) => {
       $('map-gold').hidden = false;
@@ -2984,7 +2984,7 @@ function drawMap() {
         if (host) marks.push(`⚔ 적 ${hostCount(host).reduce((n, [, c]) => n + c, 0)}명`);
         const men = p.type === 'village' ? mapHires(p) : [];
         if (men.length) marks.push(`모집 ${men.reduce((n, m) => n + m.n, 0)}명${men.some((m) => m.trade) ? ` · 전문 ${men.filter((m) => m.trade).map((m) => UNITS[m.kind].name.split(' ').slice(1).join(' ')).join('·')}` : ''}`);
-        if (restsHere) marks.push(`✚ 부상자 ${MEETING.heal}명 회복`);
+        if (restsHere) marks.push(meetingRestText());
         if (shut) marks.push(p.coastAssault && p.cleared ? '✓ 점령' : '🔒');
         $('map-gold').replaceChildren(el('div', { className: 'map-place-copy' }, el('b', {}, name), ...(marks.length ? [el('small', { className: 'map-brief' }, marks.join(' · '))] : [])));
         placePop(g);
@@ -3001,7 +3001,7 @@ function drawMap() {
         model.onclick = (event: MouseEvent) => { event.stopPropagation(); foeCard(host, kind, count, model); };
         models.append(model);
       }
-      $('map-gold').replaceChildren(nameplate, models, ...(restsHere ? [el('small', { className: 'mode-note' }, `✚ 부상자 ${MEETING.heal}명 회복`)] : []), ...(veiled ? [] : scouted(p)));
+      $('map-gold').replaceChildren(nameplate, models, ...(restsHere ? [el('small', { className: 'mode-note' }, meetingRestText())] : []), ...(veiled ? [] : scouted(p)));
       if (!reachable && !(current && isCombatPlace(p) && !p.cleared)) $('map-gold').append(el('span', { className: 'map-locked-note' }, p.coastAssault && p.cleared ? '점령 완료' : p.locked ? '준비 중 · 비활성화' : '🔒'));
       placePop(g);
     };
@@ -3089,7 +3089,7 @@ function hireModel(m: MapHire) {
 }
 /** 지도 제작자: what a place off the battle path holds, told before the army goes there. */
 function scouted(p: Place): Node[] {
-  if (army.perk !== 'mapmaker' || p.cleared) return [];
+  if (!hasOp(army, 'mapmaker') || p.cleared) return [];
   const line = (label: string, ...rest: (Node | string)[]) => el('div', { className: 'map-scout' }, el('b', {}, label), ...rest);
   if (p.type === 'village') {
     if (!p.equipmentWares) stockWares(p);
@@ -3101,10 +3101,19 @@ function scouted(p: Place): Node[] {
   }
   if (p.type === 'event' && p.event) {
     if (p.event === 'merchant' || p.event === 'ruins') return [line(p.event === 'merchant' ? '유물' : '남은 유물', wares(army, p).map((r) => RELICS[r].name).join(', '))];
+    if (sceneOf(p)) {
+      const titles = storyOffers(army, p).map(({ c }) => {
+        const title = typeof c.title === 'string' ? c.title : c.title(army, p);
+        const price = storyCost(army, p, c);
+        const kind = c.recruitKind?.(army);
+        return [title, kind && UNITS[kind].name, price && `${price}금`, c.need?.label].filter(Boolean).join(' · ');
+      });
+      return [line(EVENTS[p.event].name, titles.join(' / '))];
+    }
     return [line('선택지', meetGoldText(army, meetXpText(EVENTS[p.event].options.join(' / '))))];
   }
   if (p.ambush) return [line('정찰', '사건이 아니라 매복한 적 부대')];
-  if (p.type === 'camp') return [line('야영지', `집중 훈련·보급·간호 중 하나, 휴식 회복 ${Math.round(CAMP.healChance * campMul(army) * 100)}%`)];
+  if (p.type === 'camp') return [line('야영지', storyOffers(army, p).map(({ c }) => typeof c.title === 'string' ? c.title : c.title(army, p)).join(' / '), ` · 휴식 회복 ${campHealPct(army)}%`)];
   return [];
 }
 /** The tapped place's card sits beside its coin, on the side with more room, kept inside the screen. */
@@ -4076,8 +4085,12 @@ function showLoot() {
   const card = (l: Loot): BookCard => {
     if ('hero' in l) return { ic: 'banner', title: heroDef(l.hero)!.name, chips: [] }; // never here: showFirstHero
     if ('doctrine' in l) {
-      const d = DOCTRINES[l.doctrine], tier = doctrinePreview(army, l.doctrine).after;
-      return { art: DOCTRINE_ART[l.doctrine], title: d.name, tag: d.who, pips: docPips(l.doctrine, docAhead(l.doctrine, army.soldiers.map((s) => s.kind))), note: d.steps[Math.max(0, Math.min(tier, 2) - 1)][0], chips: [], tip: () => doctrineTipBody(l.doctrine, true) };
+      const id = l.doctrine, d = DOCTRINES[id], { after: tier, n } = doctrinePreview(army, id);
+      const reserve = doctrineCount(id, army.soldiers.map(s => s.kind)) - n;
+      const status = tier ? `${tier}단계` : '미발동';
+      const tag = `출전 ${n}명 · ${status}${reserve ? ` · 예비 ${reserve}명` : ''}`;
+      const note = tier ? stepLine(id, tier) : `${d.who} ${stepsAt(id)[0]}명 출전 필요 · ${d.steps[0][0]}`;
+      return { art: DOCTRINE_ART[id], title: d.name, tag, pips: docPips(id, docAhead(id, sentKinds())), note, chips: [], tip: () => doctrineTipBody(id, true) };
     }
     if ('relic' in l) { const d = RELICS[l.relic]; return { art: RELIC_ART[l.relic], title: d.name, tag: `유물 · ${tierName(d.tier)}`, note: d.note, cost: d.cost, chips: [] }; }
     if ('gear' in l) { const e = EQUIPMENT[l.gear]; return { art: `<span class="equipment-icon loot-gear" style="background-image:${equipArt(l.gear).replace(/"/g, "'")}, radial-gradient(circle at 50% 40%, #5d4a32, #1d140b)"></span>`, title: e.name, tag: `장비 · ${EQUIPMENT_TIER_NAME[e.tier]}`, note: e.note, chips: [] }; }
@@ -4160,6 +4173,7 @@ interface BookCard { ic?: string; art?: string; title: string; /** what kind, sm
 /** The one frame every stop on the road shares (사건·행상인·야영지·진지): the picture and its story on the left; on the right the title,
  *  its kind, one line of guidance, the choice cards and the button that settles it, or, once done, the result. */
 /** How many are hurt (soldiers and heroes): a meeting's rest is told only when someone needs it. */
+const meetingRestText = () => `✚ 전투 없이 사건 완료 시 기존 부상자 최대 ${Math.min(hurtCount(), MEETING.heal)}명 회복`;
 const hurtCount = () => [...army.soldiers, ...army.heroes].filter((s) => s.hurt).length;
 function bookStop(o: { art: string; kicker: string; line: string; text: string; lead: string; leadNode?: HTMLElement; resultNode?: HTMLElement; leave?: string; cards: BookCard[] | null; go: string; onGo: (i: number) => void; result?: string; resultHead?: string }) {
   $('village-hire').className = 'event-layout evb';
@@ -4287,23 +4301,30 @@ function storyStop(p: Place, said: string) {
   const art = camp ? `assets/${realmArt('camp-night')}.webp` : p.event === 'merchant' ? `assets/${realmArt('trader-stall')}.webp` : p.event === 'ruins' ? 'assets/ui/ev-ruins.webp' : `assets/ui/ev-${gone ? 'sellswordsGone' : p.event}.webp`;
   const done = p.stock <= 0 || !sc;
   $('village-title').textContent = ev.name;
-  const cards: BookCard[] | null = done ? null : sc!.choices.map((c) => {
+  const offers = storyOffers(army, p);
+  const cards: BookCard[] | null = done ? null : offers.map(({ c }) => {
     const block = practiceStage && (c.win.fight || c.lose?.fight) ? '훈련에서는 전투로 이어지는 선택 불가' : storyBlock(army, c, p); // 훈련: an event stays an event
     const devOpen = !!army.developerMode && !!c.need && !c.need.ok(army); // shown open, marked so the tester knows
     const title = typeof c.title === 'string' ? c.title : c.title(army, p);
-    const chips = c.chips(army, p).map((x) => (camp ? x : { ...x, t: meetXpText(x.t) })); // a meeting's XP as it pays (MEETING.xp); camp drills are their own
+    const chips = [...c.chips(army, p)];
+    const volunteer = c.duel && duelist(army);
+    const kind = c.recruitKind?.(army);
+    const tag = volunteer ? `대련 · ${soldierLabel(volunteer)} (경험치 ${volunteer.xp})`
+      : c.need?.ok(army) ? `${c.need.label} · 해금` : undefined;
     if (c.odds && !chips.some((x) => /%/.test(x.t))) chips.unshift({ t: `성공 ${Math.round(c.odds(army, p) * 100)}%`, c: 'f' });
     if (devOpen) chips.unshift({ t: `개발자: ${c.need!.label} 무시`, c: 'n' });
+    // A locked duel has no roll. Keep its reason readable even with long unit names.
+    if (block && c.duel) chips.length = 0;
     const relicArt = c.art?.(army, p);
-    return { ...(relicArt ? { art: RELIC_ART[relicArt] } : { ic: c.ic }), title, chips, block };
+    return { ...(relicArt ? { art: RELIC_ART[relicArt] } : { ic: c.ic }), title, tag, chips, block, tip: kind ? () => [kindTip(kind)] : undefined };
   });
   const text = sc && !done ? (typeof sc.text === 'string' ? sc.text : sc.text(army, p)) : ev.text;
   bookStop({ art, kicker: `${realmName} · ${ev.head ?? ev.name}`, line: (!done && sc?.line) || ev.line || ev.name, text: done ? text : '',
-    lead: '', leadNode: done ? undefined : !hurtCount() ? storyNarr(p, text) : el('div', {}, storyNarr(p, text), el('small', { className: 'evb-rest' }, camp ? `✚ 부상자마다 ${campHealPct(army)}% 회복` : `✚ 부상자 ${MEETING.heal}명 회복`)),
+    lead: '', leadNode: done ? undefined : !hurtCount() ? storyNarr(p, text) : el('div', {}, storyNarr(p, text), el('small', { className: 'evb-rest' }, camp ? `✚ 부상자마다 ${campHealPct(army)}% 회복` : meetingRestText())),
     resultNode: done && p.storyLast ? resultView(p.storyLast) : undefined, go: '결정', cards,
     onGo: (i) => {
       const had = army.relics.length;
-      const r = storyChoose(army, p, i);
+      const r = storyChoose(army, p, offers[i].index);
       if (!practiceStage && !army.developerMode) for (const x of army.relics.slice(had)) noteRelic(localStorage, x); // the codex learns each new relic
       historyAction(army, r.say);
       if (r.fight) { storyToFight(army, p); keep(); toast(r.say); showSetup(true); return; }
@@ -4335,7 +4356,7 @@ function relicStop(p: Place, said: string) {
     $('village-title').textContent = p.title ?? '버려진 진지';
     const r = ware[0];
     bookStop({ art: 'assets/ui/ev-ruins.webp', kicker: `${REALMS[realmOf(army.route)].name} · 수색`, line: '무너진 성벽 안에 물건이 남아 있다', text: '쓸 만한 것을 챙기거나, 남은 물자를 팔아 넘길 수 있다.',
-      lead: hurtCount() ? `✚ 부상자 ${MEETING.heal}명 회복` : '', go: '결정',
+      lead: hurtCount() ? meetingRestText() : '', go: '결정',
       cards: done ? null : [
         r ? { ...relicCardOf(r), title: `유물 챙기기 · ${RELICS[r].name}`, block: canChoose(army, p, 0) ? null : '챙길 수 없습니다' } : { ic: 'relic', title: '유물 챙기기', chips: [{ t: '남은 유물 없음', c: 'n' }], block: '남은 유물 없음' },
         { ic: 'sack', title: '보급품 처분', chips: [{ t: `금 +${RELIC_DROP.ruinsGold}`, c: 'g' }], block: canChoose(army, p, 1) ? null : '처분할 수 없습니다' }],

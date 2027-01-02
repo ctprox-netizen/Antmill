@@ -225,6 +225,7 @@ export function addRecruit(army: Army, kind: UnitKind, born?: { traits?: TraitId
   if (born?.traits) s.traits = [...born.traits]; // the 기질 the hiring board showed
   else ensureTraits(army.seed, s);
   army.soldiers.push(s);
+  return s;
 }
 /** 전설의 용사 hired at an inn: his own soldier (name, 기질, scars), at his line's first rung. */
 export function hireLegend(army: Army, village: Place, l: import('./legends.ts').Legend, cost: number, make: (army: Army, l: import('./legends.ts').Legend) => Soldier): boolean {
@@ -660,6 +661,9 @@ export function injure(army: Army): string {
   const whole = army.soldiers.filter((s) => !s.hurt);
   if (!whole.length) return '다친 이 없음';
   const s = whole[Math.floor(army.rand() * whole.length)];
+  return woundSoldier(army, s);
+}
+export function woundSoldier(army: Army, s: Soldier): string {
   s.hurt = true; s.wound = rollWound(army.seed, s.id, army.island, 1);
   return `${UNITS[s.kind].name} 1명 ${WOUNDS[s.wound].name}`;
 }

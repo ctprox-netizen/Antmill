@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newArmy } from './army.ts';
+import { newArmy, armyCap, addRecruit, doctrinePreview } from './army.ts';
 import { makeRoute, type Place } from './route.ts';
-import { STORIES, STORY_WINS, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight } from './roadStory.ts';
-import type { EventId } from './data.ts';
+import { STORIES, STORY_WINS, storyOffers, duelist, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight } from './roadStory.ts';
+import { type EventId, NOBLE_COMPANY, UNITS } from './data.ts';
 
 const army = (seed: number) => { const a = newArmy(1, ['conscript', 'pikeman', 'pikeman', 'pikeman', 'crossbow', 'hunter'], seed); a.route = makeRoute(seed, 1); a.route.row = 2; a.gold = 500; return a; };
 const place = (event: EventId | 'camp'): Place => (event === 'camp' ? { type: 'camp', origin: null, field: null, stock: 1, lane: 0, next: [] } : { type: 'event', event, origin: null, field: null, stock: 1, lane: 0, next: [] });
@@ -111,4 +111,84 @@ test('the 25 new meetings play as stories: every scene has 2-4 choices, every ch
 test('new meetings join the roads only once their picture is in (none in tests)', async () => {
   const { REALM_EVENTS } = await import('./data.ts');
   for (const list of Object.values(REALM_EVENTS)) assert.ok(!list.includes('mercs' as EventId) && !list.includes('tomb' as EventId));
+});
+
+test('full and partial rosters never pay for missing recruits or train the last soldier', () => {
+  for (const slots of [0, 1, 4]) {
+    const a = army(21), p = place('nobleCompany');
+    a.gold = 1500;
+    while (a.soldiers.length < armyCap(a) - slots) addRecruit(a, 'conscript');
+    const before = structuredClone(a.soldiers);
+    assert.match(storyBlock(a, sceneOf(p)!.choices[0], p)!, /정원/);
+    assert.throws(() => storyChoose(a, p, 0));
+    a.heroes.push({ ...a.heroes[0], id: 999 });
+    assert.throws(() => storyChoose(a, p, 3));
+    if (!slots) {
+      const cabin = place('trader'); cabin.scene = 'cabin';
+      assert.throws(() => storyChoose(a, cabin, 3));
+      assert.throws(() => storyChoose(a, place('whalers'), 0));
+    }
+    assert.equal(a.gold, 1500);
+    assert.deepEqual(a.soldiers, before);
+  }
+});
+
+test('improved offer keeps its source index and recruits exactly the advertised unit', () => {
+  const a = army(21), p = place('nobleCompany');
+  a.gold = 1500;
+  assert.deepEqual(storyOffers(a, p).map(o => o.index), [0, 1, 2]);
+  a.heroes.push({ ...a.heroes[0], id: 999 });
+  const offers = storyOffers(a, p);
+  assert.deepEqual(offers.map(o => o.index), [3, 1, 2]);
+  assert.throws(() => storyChoose(a, p, 0));
+  const { c, index } = offers[0], kind = c.recruitKind!(a), n = a.soldiers.length;
+  assert.ok(c.chips(a, p).some(chip => chip.t.includes(UNITS[kind].name)));
+  storyChoose(a, p, index);
+  assert.equal(a.gold, 1500 - Math.round(NOBLE_COMPANY.bulkCost * 0.6));
+  assert.deepEqual(a.soldiers.slice(n).map(s => s.kind), Array(NOBLE_COMPANY.bulk).fill(kind));
+});
+
+test('duel targets the healthiest eligible veteran by XP and does not undo the new wound', () => {
+  const a = army(21), p = place('nobleCompany');
+  a.soldiers[0].xp = 100; a.soldiers[0].hurt = true;
+  a.soldiers[1].xp = 90;
+  assert.equal(duelist(a), a.soldiers[1]);
+  a.rand = () => 0.95;
+  const r = storyChoose(a, p, 2);
+  assert.deepEqual(a.soldiers.filter(s => s.hurt), [a.soldiers[1]]);
+  assert.ok(r.gains.some(g => g.k === 'heal' && g.n === 1));
+});
+
+test('single and group XP match the card with and without shell', () => {
+  for (const shell of [false, true]) {
+    const a = army(21), p = place('captive');
+    p.scene = 'talk';
+    if (shell) a.relics.push('shell');
+    const i = sceneOf(p)!.choices.findIndex(c => c.title === '믿지 않고 본보기로 삼는다');
+    const chips = sceneOf(p)!.choices[i].chips(a, p);
+    const amounts = chips.map(x => Number(x.t.split('+')[1]));
+    storyChoose(a, p, i);
+    assert.equal(amounts[1], 40);
+    assert.equal(a.soldiers[0].xp, amounts[0] + amounts[1]);
+    assert.equal(a.soldiers[1].xp, amounts[0]);
+  }
+});
+
+test('smith charges once, stores the promised weapon and gives no weapon on failure', () => {
+  for (const [i, roll, gear] of [[1, .9, 'temperedBlade'], [0, .1, 'duelistSabre'], [0, .9, null]] as const) {
+    const a = army(21), p = place('whiteSmith');
+    storyChoose(a, p, 2);
+    a.rand = () => roll;
+    storyChoose(a, p, i);
+    assert.equal(a.gold, 440);
+    assert.deepEqual(a.equipmentInventory, gear ? { [gear]: 1 } : {});
+    assert.equal(a.soldiers.filter(s => s.hurt).length, gear ? 0 : 1);
+  }
+});
+
+test('reserve soldiers do not activate a doctrine reward', () => {
+  const a = newArmy(1, ['pikeman', 'pikeman', 'pikeman'], 21);
+  a.soldiers[2].squad = 0;
+  assert.equal(doctrinePreview(a, 'horseBane').n, 2);
+  assert.equal(doctrinePreview(a, 'horseBane').after, 0);
 });
