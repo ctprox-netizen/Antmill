@@ -137,7 +137,7 @@ export function shapeHost(base: Host, realm: Realm, field: Field, stage: number,
   const arms: { lead: Arm; covers: Arm[] }[] = [];
   if (leadLine) {
     const covers = [coverLine, ...lines.filter(line => line !== leadLine && line !== coverLine)]
-      .filter((line): line is UnitKind[] => !!line)
+      .filter((line): line is typeof lines[number] => !!line)
       .map(line => ({ test: (k: UnitKind) => foeLine(k)?.[0] === line[0], priority: formation.weight / 100, signature: false }));
     arms.push({ lead: { test: (k: UnitKind) => foeLine(k)?.[0] === leadLine[0], priority: formation.signature ? 1 : formation.weight / 100, signature: !!formation.signature }, covers });
   }
