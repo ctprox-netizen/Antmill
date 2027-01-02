@@ -3791,13 +3791,17 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 #begin .stage-identity .sub { min-height:18px; margin:2px 0 5px; line-height:1.3; }
 #begin .stage-identity .hero-heading { color:#f0d89e; }
 
-/* A promotion action lives directly below the soldier's name on its roster card. */
+/* 승급 표시는 오버레이로만: 경험치바 위에 띄워 카드 내용을 밀지 않는다. */
 #squads .slot-promote {
-  position:static;
-  width:100%;
-  min-height:25px;
-  margin-top:2px;
-  padding:2px 4px;
+  position:absolute;
+  left:50%;
+  bottom:33px;
+  transform:translateX(-50%);
+  z-index:3;
+  width:auto;
+  min-height:0;
+  margin:0;
+  padding:1px 10px;
   border:1px solid #c49a4d;
   border-radius:5px;
   color:#2a1a0b;
@@ -3807,9 +3811,9 @@ button { font-weight: 600; letter-spacing: -0.02em; }
   font-weight:900;
   line-height:1.15;
 }
-#squads .slot-promote:active { filter:brightness(1.12); transform:translateY(1px); }
+#squads .slot-promote:active { filter:brightness(1.12); transform:translateX(-50%) translateY(1px); }
 @media (min-width:900px) and (pointer:fine) {
-  #squads .slot-promote { min-height:28px; font-size:11px; }
+  #squads .slot-promote { font-size:11px; }
 }
 
 
@@ -6247,7 +6251,7 @@ html.app #toast.battle-toast { top: 14vh !important; }
 #setup #squads .slot .minus.plus:disabled { filter: grayscale(1) brightness(.7); }
 #setup #squads .slot.add span svg.ic { width: 26px; height: 26px; }
 #setup #squads .slot.add small { font-size: 11px; }
-#setup #squads .slot-promote { min-height: 22px; font-size: 10px; padding: 1px 4px; }
+#setup #squads .slot-promote { font-size: 10px; padding: 1px 8px; }
 #setup #squads .slot.gear-over { outline: 3px solid #f0cf7a; outline-offset: 1px; filter: brightness(1.2); }
 #setup #squads { display: flex; flex-direction: column; min-height: 0; }
 #setup #squads .sortie { flex: 1 1 0; min-height: 150px; display: flex; flex-direction: column; }
@@ -10296,3 +10300,15 @@ body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
 .reserve-guide .recovery-guide-rows strong { color: #abe0ff; padding: 7px 0; border-bottom: 1px solid #76522e; }
 .reserve-guide .recovery-panels p { text-align: left; margin: 6px 0; }
 .reserve-guide > p { max-width: none; }
+
+/* 교리 없이 가기: 승급권 아이콘(i-rank, 세로로 긴 방패)이 원형 틀 안에 찌그러지지 않고 들어가게.
+   기존 교리 카드 틀·글씨·크기는 그대로 두고, 새 아이콘 하나만 범위를 좁혀 맞춘다. */
+[data-ui="wood"] #village.road-event .event-choice .event-choice-mark.ev-ic-rank { background-image: url('/assets/ui/i-rank.webp'); }
+#village.ev-book .evb-ic.ev-ic-rank { background-size: contain !important; background-repeat: no-repeat; background-position: center; border-radius: 50%; overflow: hidden; }
+/* 그림책 틀 안 아이콘 그림은 틀을 넘지 않게 (크기 규칙 없는 img가 원본 크기로 삐져나오던 문제) */
+#village.ev-book .evb-ic.evb-relic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* 후보 다시 뽑기 줄이 카드 목록에 겹치지 않게 자기 높이를 지킨다 */
+#village.ev-book .evb-side > .doc-tools { flex: 0 0 auto; }
+/* 승급 가능한 카드: 테두리가 은은하게 빛난다 (크기·위치는 그대로) */
+#squads .slot.can-promote { box-shadow: 0 0 0 1px rgba(240, 205, 114, .8), 0 0 12px rgba(240, 205, 114, .45); }
+[data-ui="wood"] #squads .slot.can-promote { filter: drop-shadow(0 0 5px rgba(240, 205, 114, .75)); }

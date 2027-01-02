@@ -277,7 +277,18 @@ export function mendDoctrines(list: readonly string[]): DoctrineId[] {
   return out;
 }
 /** What a doctrine does at a step, told whole. */
-export const stepLine = (id: DoctrineId, tier: number) => tier < 3 ? DOCTRINES[id].steps[Math.max(0, tier - 1)][0] : `${DOCTRINES[id].steps[1][0]} · ${DOCTRINES[id].steps[2][0]}`;
+const trimNum = (n: number, places: number) => String(Math.round(n * 10 ** places) / 10 ** places);
+/** A step line told at a rolled strength: its percents (and shield-wear multiple) scaled as battle scales them.
+ *  Fixed numbers stay: a health threshold (체력 40% 이하) and the riposte's own damage share. */
+export function scaledLine(line: string, mul: number): string {
+  if (mul === 1) return line;
+  return line
+    .replace(/(\d+(?:\.\d+)?)%(?! 이하)/g, (m, n: string, at: number, whole: string) =>
+      whole.includes('반격') && whole.slice(Math.max(0, at - 3), at) === '피해 ' ? m : `${trimNum(Number(n) * mul, 1)}%`)
+    .replace(/(\d+(?:\.\d+)?)배로/g, (_, n: string) => `${trimNum(Number(n) * mul, 2)}배로`);
+}
+export const stepLine = (id: DoctrineId, tier: number, mul = 1) => tier < 3 ? scaledLine(DOCTRINES[id].steps[Math.max(0, tier - 1)][0], mul)
+  : `${scaledLine(DOCTRINES[id].steps[1][0], mul)} · ${scaledLine(DOCTRINES[id].steps[2][0], mul)}`;
 /** 수치 굴림: previewed on the offer, retained on awakening. Old saves default to 1. */
 export const DOC_ROLL = { weak: 0.85, weakAt: 0.2, strong: 1.2, strongAt: 0.8 } as const; // 20% 약함 · 60% 보통 · 20% 강함, 기대값 101%
 export const rollDoctrineMul = (rand: () => number): number => { const r = rand(); return r < DOC_ROLL.weakAt ? DOC_ROLL.weak : r >= DOC_ROLL.strongAt ? DOC_ROLL.strong : 1; };

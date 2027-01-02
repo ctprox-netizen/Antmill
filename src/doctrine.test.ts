@@ -330,26 +330,27 @@ test('수치 굴림: 20% 약함 85 · 60% 보통 100 · 20% 강함 120, 미리 �
   assert.equal(DOC_RULE.capDmg, 0.6, '조건부 피해 합산 상한 +60%');
 });
 
-test('교리 없이 가기: 금 80·경험치 총 150 나눠 가짐·승급권, 보스 자리만 1.5배, 연속 선택 체감, 잠금·리롤 소모 없음', () => {
+test('교리 없이 가기: 중간목표만 금 80·경험치 총 150 나눠 가짐·승급권, 연속 선택 체감, 잠금·리롤 소모 없음', () => {
   const a = newArmy(1, ['conscript', 'hunter', 'axeman'], 6);
   a.route.chapter = 2; a.docSet = ['brawl'];
   const offer = () => { a.loot = [{ doctrine: 'ironWall' }]; };
   offer(); const gold0 = a.gold;
-  assert.equal(docSkipAmount(a, 'gold', false), 80); assert.equal(docSkipAmount(a, 'xp', false), 150);
-  assert.equal(docSkipAmount(a, 'gold', true), 120); assert.equal(docSkipAmount(a, 'xp', true), 225);
-  assert.equal(takeDocSkip(a, 'gold', false), 80); assert.equal(a.gold, gold0 + 80); assert.ok(!a.loot);
-  offer(); assert.equal(takeDocSkip(a, 'gold', false), 65, '연속 금 체감');
-  offer(); assert.equal(takeDocSkip(a, 'gold', false), 50);
-  offer(); assert.equal(takeDocSkip(a, 'gold', false), 50, '하한 50');
+  assert.equal(docSkipAmount(a, 'gold'), 80); assert.equal(docSkipAmount(a, 'xp'), 150);
+  a.docOffer = ['ironWall']; a.loot = undefined;
+  assert.equal(takeDocSkip(a, 'gold'), 0, '보스 전리품에는 건너뛰기 보상 없음'); a.docOffer = undefined; offer();
+  assert.equal(takeDocSkip(a, 'gold'), 80); assert.equal(a.gold, gold0 + 80); assert.ok(!a.loot);
+  offer(); assert.equal(takeDocSkip(a, 'gold'), 65, '연속 금 체감');
+  offer(); assert.equal(takeDocSkip(a, 'gold'), 50);
+  offer(); assert.equal(takeDocSkip(a, 'gold'), 50, '하한 50');
   offer(); const xp0 = a.soldiers.map((s) => s.xp);
-  assert.equal(takeDocSkip(a, 'xp', false), 150, '다른 보상은 체감 초기화, 총량 풀');
+  assert.equal(takeDocSkip(a, 'xp'), 150, '다른 보상은 체감 초기화, 총량 풀');
   assert.deepEqual(a.soldiers.map((s) => s.xp - xp0[a.soldiers.indexOf(s)]), [50, 50, 50], '만렙 제외 전원이 총량을 나눠 가짐');
-  offer(); assert.equal(takeDocSkip(a, 'xp', true), 180, '연속 경험치 풀 120 × 1.5');
+  offer(); assert.equal(takeDocSkip(a, 'xp'), 120, '연속 경험치 풀 체감');
   assert.ok(!armyDoctrines(a).includes('ironWall') && !armyDoctrines(a).includes('shieldBash'), '반대 잠금 없음');
   assert.equal(docRerollsLeft(a), 2, '리롤 소모 없음');
   const s = a.soldiers.find((x) => (PROMOTIONS[x.kind] ?? []).length)!;
   const to = PROMOTIONS[s.kind]![0];
-  offer(); assert.equal(takeDocSkip(a, 'grant', true, s, to), 1, '승급권은 1.5배 자리에서도 1명');
+  offer(); assert.equal(takeDocSkip(a, 'grant', s, to), 1, '승급권은 1명');
   assert.equal(s.kind, to); assert.deepEqual(a.docSkipLast, { kind: 'xp', n: 2 }, '승급권은 체감 기록을 초기화하지 않는다');
 });
 
