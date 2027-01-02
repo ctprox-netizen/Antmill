@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.341.0', d: '2027-01-02', items: [
+    '튜토리얼 성문 구간과 바다 위 선 대형에서 생기던 프레임 드랍·끊김을 고쳤습니다.',
+    '호송전에서 대기하던 적이 더 일찍 움직이고, 마차가 가까이 오면 매복이 풀려 마차를 노립니다.',
+  ] },
   { v: '0.340.0', d: '2027-01-02', items: [
     '1~3장 일반전에서 팩션과 지형에 맞춰 주력과 보조 역할이 더 뚜렷하게 등장합니다. 팩션마다 특징 부대가 최소 약 25% 비율로 나옵니다. 기존 웨이브별 인원·티어와 특수병은 유지합니다.',
     '출전 전에 적 웨이브와 대응할 수 있는 출전·대기 병사를 확인할 수 있습니다.',

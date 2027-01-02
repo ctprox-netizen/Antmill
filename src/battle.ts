@@ -1108,6 +1108,9 @@ function stageRear(b:Battle,men:Unit[],at:Tile,dir:number,slots=rearRows(b,men))
   const {regular,chiefs}=rearOrder(b,men);
   [...regular,...chiefs].forEach((u,i)=>{Object.assign(u,places[i]);u.facing=dir;});
 }
+/** 호송: how long a formed band may wait before it charges anyway. The cart will not wait with it. */
+export const bandHoldSeconds = (b: Pick<Battle, 'boss' | 'mode'>) => b.boss ? RAID.bossHoldMax : b.mode === 'escort' ? RAID.escortHoldMax : RAID.holdMax;
+
 /** The ordinary front guide controls movement; the actual commander stays rear. */
 function formBand(b: Battle, wave: number, men: Unit[], dir: number, preserveSpawn=false) {
   const {regular}=rearOrder(b,men);
@@ -1116,7 +1119,7 @@ function formBand(b: Battle, wave: number, men: Unit[], dir: number, preserveSpa
   const entry=guide.entryAt??guide.landAt;
   if(entry!==undefined&&!preserveSpawn)stageRear(b,men,b.island.graves[entry],dir,slots);
   const ashore=Math.max(...men.map(u=>u.rising));
-  (b.bands??={})[wave]={formed:true,leader:guide.id,dir,until:b.t+ashore+(b.boss?RAID.bossHoldMax:RAID.holdMax),held:0,ids:men.map(u=>u.id)};
+  (b.bands??={})[wave]={formed:true,leader:guide.id,dir,until:b.t+ashore+bandHoldSeconds(b),held:0,ids:men.map(u=>u.id)};
 }
 
 /** 세력별 진격 방식, before the square's ordinary rules. True: this band's turn is decided here (it may have broken).
@@ -1157,7 +1160,8 @@ function bandTactic(b: Battle, wave: number, band: NonNullable<Battle['bands']>[
       if (archers.length === men.length) { band.formed = false; return true; }
     }
     const main = men.filter((o) => o.band === wave);
-    if (main.some((o) => nearest(o) <= RAID.ambush) || b.t >= band.until) { breakBand(b, wave); return true; } // they came after the archers: the trap shuts
+    const cartNear = b.mode === 'escort' && b.shrine && main.some((o) => d2(o, b.shrine!) <= RAID.escortAmbush); // 호송: the cart rolling close springs it too — waiting only lets it pass
+    if (cartNear || main.some((o) => nearest(o) <= RAID.ambush) || b.t >= band.until) { breakBand(b, wave); return true; } // they came after the archers: the trap shuts
     for (const o of main) { o.foe = null; o.pace = undefined; if (o.id === band.leader) o.facing = band.dir; } // the main body waits where it stood
     return true;
   }
