@@ -3795,7 +3795,7 @@ button { font-weight: 600; letter-spacing: -0.02em; }
 #squads .slot-promote {
   position:absolute;
   left:50%;
-  bottom:36px;
+  bottom:33px;
   transform:translateX(-50%);
   z-index:3;
   width:auto;
@@ -10115,7 +10115,7 @@ body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
 }
 
 /* 편성 카드: how near the next 승급, under the tier */
-.slot .slot-xp { position: absolute; left: 7%; right: 7%; bottom: 2px; height: 10px; border-radius: 3px; background: #0b0603; box-shadow: 0 0 0 1px #a98b5a99; overflow: hidden; }
+.slot .slot-xp { position: absolute; left: 7%; right: 7%; bottom: 3px; height: 6px; border-radius: 3px; background: #0b0603; box-shadow: 0 0 0 1px #a98b5a99; overflow: hidden; }
 .slot .slot-xp u { display: block; height: 100%; background: linear-gradient(#ffe48a, #e0a32c); text-decoration: none; }
 .slot .slot-xp.full { box-shadow: 0 0 0 1px #ffe08a, 0 0 6px #ffcf4a99; }
 .slot.has-xp .face i { padding-bottom: 10px; }
