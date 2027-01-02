@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy, goalDoctrines, bossDoctrineOffer, lootOffer, offer, armyDoctrines, equipEquipment, gearTaker } from './army.ts';
 import { RELICS, RELIC_DROP, RELIC_POOL, type UnitKind } from './data.ts';
-import { DOCTRINES, DOCTRINE_LIST } from './doctrine.ts';
+import { DOCTRINES, DOCTRINE_LIST, weaponOf } from './doctrine.ts';
 import { doctrineOpen, notePool, opensAt, poolStage, relicOpen } from './unlocks.ts';
 
 const store = (v: Record<string, string> = {}) => ({ getItem: (k: string) => v[k] ?? null, setItem: (k: string, x: string) => { v[k] = x; } });
@@ -31,11 +31,11 @@ test('해금: 잠긴 것은 어떤 보상에도 나오지 않고, 첫 판에도 
       a.route.chapter = ch;
       for (const r of [...offer(a, 3, RELIC_DROP.eliteTiersLate, true), ...offer(a, 3, RELIC_DROP.merchantTiers), ...lootOffer(a).flatMap((l) => 'relic' in l ? [l.relic] : [])]) assert.ok(relicOpen(r, a.pool), `${r} at ${a.pool}`);
       const goal = goalDoctrines(a); assert.equal(goal.length, 3, `${kinds} ${seed} ${ch}장`);
-      for (const d of goal) assert.ok(doctrineOpen(d, a.pool), d);
+      for (const d of goal) assert.ok(doctrineOpen(d, a.pool) || (DOCTRINES[d].group === 'weapon' && a.soldiers.some((x) => weaponOf(x.kind) === DOCTRINES[d].target)), d); // 무기 조기 해금: 편성 무기 한정
       assert.equal(new Set(goal.map((d) => DOCTRINES[d].target)).size, 3);
       (a.docSet ??= []).push(goal[seed % 3]);
       const boss = bossDoctrineOffer(a, 'dead'); assert.ok(boss.length >= 2, `boss ${ch}: ${boss.length}`);
-      for (const d of boss) assert.ok(doctrineOpen(d, a.pool), d);
+      for (const d of boss) assert.ok(doctrineOpen(d, a.pool) || armyDoctrines(a).includes(d) || (DOCTRINES[d].group === 'weapon' && a.soldiers.some((x) => weaponOf(x.kind) === DOCTRINES[d].target)), d);
       const fresh = boss.find((d) => !armyDoctrines(a).includes(d)); if (fresh) (a.docSet ??= []).push(fresh);
       a.pool = ch;
     }

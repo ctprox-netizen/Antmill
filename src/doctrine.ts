@@ -50,8 +50,8 @@ export interface Doctrine {
 }
 
 export const DOCTRINE = {
-  at: [3, 6, 9] as const, // counted over all sent in
-  wideAt: [4, 7, 10] as const, // 근접·원거리·보병·방패: the subjects most of a host falls under
+  at: [2, 4, 7] as const, // counted over all sent in
+  wideAt: [3, 5, 8] as const, // 근접·원거리·보병·방패: the subjects most of a host falls under
 };
 export const WIDE_TARGETS: readonly DocTarget[] = ['melee', 'ranged', 'infantry', 'shield'];
 /** The rules' own numbers. Distances are the field's own (a tile is 3 across); times in seconds. */

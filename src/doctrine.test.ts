@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DOC_RULE, DOCTRINES, DOCTRINE_LIST, TARGET_LIST, TARGETS, activeDoctrines, doctrineCount, doctrineTier, mendDoctrines, opposite, pairOf, stepsAt, targetsOf, weaponOf, type DoctrineId } from './doctrine.ts';
-import { armyDoctrines, docAhead, bossDoctrineOffer, docIsNew, fixEquipment, lootOffer, newArmy, reachOf, runReach, takeDoctrine, takeSwap } from './army.ts';
+import { armyDoctrines, docAhead, bossDoctrineOffer, docFlipLeft, docIsNew, docOverlap, docRerollsLeft, flipDoctrine, fixEquipment, goalDoctrines, igniteRate, lootOffer, newArmy, reachOf, rerollDoctrineOffer, runReach, takeDoctrine, takeLoot, takeSwap } from './army.ts';
 import { makeIsland } from './island.ts';
 import { addUnitAt, hitChance, hurt, kitOf, startBattle, step, strikeFor, type Battle, type Unit } from './battle.ts';
 import { ORIGINS, PEOPLES, UNITS, type UnitKind } from './data.ts';
@@ -12,7 +12,7 @@ test('상반 교리: 대상 15개에 둘씩, 단계마다 글과 수치가 있�
   for (const t of TARGET_LIST) { const [a, b] = pairOf(t); assert.equal(pairOf(t).length, 2, t); assert.equal(opposite(a), b); assert.equal(opposite(b), a); }
   for (const id of DOCTRINE_LIST) {
     assert.equal(DOCTRINES[id].steps.length, 3, id);
-    assert.deepEqual(stepsAt(id), ['melee', 'ranged', 'infantry', 'shield'].includes(DOCTRINES[id].target) ? [4, 7, 10] : [3, 6, 9]);
+    assert.deepEqual(stepsAt(id), ['melee', 'ranged', 'infantry', 'shield'].includes(DOCTRINES[id].target) ? [3, 5, 8] : [2, 4, 7]);
     for (const [line, fx] of DOCTRINES[id].steps) assert.ok(line.length > 4 && Object.keys(fx).length > 0, id);
   }
   for (const k of Object.keys(UNITS) as UnitKind[]) {
@@ -23,8 +23,8 @@ test('상반 교리: 대상 15개에 둘씩, 단계마다 글과 수치가 있�
       assert.deepEqual(both, [], `${k}: ${x} · ${y}`);
     }
   }
-  assert.deepEqual([3, 4, 6, 7, 9, 10].map((n) => doctrineTier(n, 'brawl')), [0, 1, 1, 2, 2, 3]);
-  assert.deepEqual([2, 3, 6, 9].map((n) => doctrineTier(n, 'pikeThrough')), [0, 1, 2, 3]);
+  assert.deepEqual([2, 3, 5, 8].map((n) => doctrineTier(n, 'brawl')), [0, 1, 2, 3]);
+  assert.deepEqual([1, 2, 4, 7].map((n) => doctrineTier(n, 'pikeThrough')), [0, 1, 2, 3]);
 });
 
 test('병종 분류: 문서의 무기표와 같다', async () => {
@@ -52,7 +52,7 @@ test('출전한 병사 전체를 부대와 상관없이 세고, 대기는 세지
   a.doctrines = ['ironWall'];
   assert.equal(startBattle(makeIsland(21), a, 21).docs!.find((d) => d.id === 'ironWall')!.tier, 3);
   a.soldiers.slice(0, 4).forEach((s) => { s.squad = 0; });
-  assert.deepEqual(activeDoctrines(a.soldiers.filter((s) => s.squad).map((s) => s.kind), armyDoctrines(a), a.doctrines).map((d) => d.tier), [1, 1]);
+  assert.deepEqual(activeDoctrines(a.soldiers.filter((s) => s.squad).map((s) => s.kind), armyDoctrines(a), a.doctrines).map((d) => d.tier), [2, 2]);
   assert.equal(doctrineCount('ironWall', ['shieldbearer', 'pikeman', 'hunter']), 1);
 });
 
@@ -82,7 +82,7 @@ test('목표 전투의 첫 후보는 공들여 키운 병사를 먼저 본다', 
   const firsts = (kinds: UnitKind[]) => Array.from({ length: 60 }, (_, seed) => { const a = newArmy(1, kinds, seed + 1); a.soldiers.forEach((s) => { s.squad = 1; }); return DOCTRINES[(lootOffer(a, 'hold')[0] as { doctrine: DoctrineId }).doctrine]; });
   const four = Object.keys(UNITS).find((k) => k === 'masterArcher' || (UNITS[k as UnitKind].tier === 4 && DOCTRINES.strongBow.counts(k as UnitKind) && !UNITS[k as UnitKind].mounted)) as UnitKind;
   assert.ok(firsts([four, four, 'conscript', 'conscript', 'conscript', 'conscript']).every((d) => d.counts(four)), '4티어 궁수 둘이 징집병 넷보다 먼저');
-  assert.ok(firsts([four, 'conscript', 'conscript', 'conscript', 'conscript']).every((d) => d.counts('conscript')), '혼자서는 아니다');
+  assert.ok(firsts([four, 'conscript', 'conscript', 'conscript', 'conscript']).some((d) => d.counts(four)), '기준이 낮아져 혼자서도 가끔 먼저 본다');
 });
 
 test('하나를 얻으면 반대 교리는 보상에 나오지 않고, 구할 수 없는 병종의 교리도 나오지 않는다', () => {
@@ -297,4 +297,55 @@ test('모의 전투: a hero on the other side fights with its own skill', async 
   assert.equal(u.side, 'enemy'); assert.equal(u.kind, d.kind); assert.equal(u.hk, d.key); assert.ok(!u.hero);
   for (let i = 0; i < 200; i++) step(b, 0.05);
   assert.ok(b.units.includes(u));
+});
+
+test('켜지는 후보 보장: 첫 교리 뒤에도 목표·보스 후보에 지금 켜지는 것이 하나는 있다', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const a = newArmy(1, ['conscript', 'conscript', 'hunter', 'hunter', 'axeman', 'shieldbearer', 'pikeman'], seed);
+    a.route.chapter = 2; a.docSet = ['brawl']; a.soldiers.forEach((s) => { s.squad = 1; });
+    const kinds = a.soldiers.map((s) => s.kind);
+    const live = (d: DoctrineId) => doctrineTier(doctrineCount(d, kinds), d) >= 1;
+    assert.ok(goalDoctrines(a).some(live), `goal seed ${seed}`);
+    assert.ok(bossDoctrineOffer(a).some((d) => live(d) || armyDoctrines(a).includes(d)), `boss seed ${seed}`);
+  }
+});
+
+test('리롤은 원정당 두 번, 반대 교체는 한 번만', () => {
+  const a = newArmy(1, ['conscript', 'conscript', 'hunter', 'hunter', 'axeman', 'shieldbearer', 'pikeman'], 5);
+  a.route.chapter = 2; a.docSet = ['brawl']; a.soldiers.forEach((s) => { s.squad = 1; });
+  a.loot = goalDoctrines(a).map((doctrine) => ({ doctrine }));
+  assert.equal(docRerollsLeft(a), 2);
+  assert.ok(rerollDoctrineOffer(a)); assert.ok(rerollDoctrineOffer(a));
+  assert.equal(docRerollsLeft(a), 0); assert.ok(!rerollDoctrineOffer(a));
+  assert.equal(a.loot.filter((l) => 'doctrine' in l).length, 3);
+  assert.equal(docFlipLeft(a), 1);
+  assert.equal(flipDoctrine(a, 'brawl'), 'firstStrike');
+  assert.ok(armyDoctrines(a).includes('firstStrike') && !armyDoctrines(a).includes('brawl'));
+  assert.equal(docFlipLeft(a), 0); assert.equal(flipDoctrine(a, 'firstStrike'), null);
+});
+
+test('점화: 겹치는 인원 셋 이상에서만, 천장 확률까지', () => {
+  const mk = (rand: number, dry = 0) => {
+    const a = newArmy(1, ['hunter', 'hunter', 'hunter', 'hunter', 'conscript', 'conscript'], 9);
+    a.route.chapter = 2; a.docSet = ['aimedShot']; a.soldiers.forEach((s) => { s.squad = 1; });
+    a.rand = () => rand; a.docIgniteDry = dry;
+    return a;
+  };
+  assert.ok(docOverlap(mk(0), 'strongBow') >= 3);
+  const fired = mk(0.01); fired.loot = [{ doctrine: 'strongBow' }]; takeLoot(fired, 0);
+  assert.ok(fired.doctrines?.includes('strongBow') && fired.docIgnited === 'strongBow' && fired.docIgnitedRun);
+  const plain = mk(0.5); plain.loot = [{ doctrine: 'strongBow' }]; takeLoot(plain, 0);
+  assert.ok(!plain.doctrines?.includes('strongBow'));
+  assert.equal(igniteRate(mk(0, 2)), 0.08); assert.equal(igniteRate(mk(0, 3)), 0.25);
+  const pity = mk(0.2, 3); pity.loot = [{ doctrine: 'strongBow' }]; takeLoot(pity, 0);
+  assert.ok(pity.doctrines?.includes('strongBow'), '천장 25%에서는 0.2 굴림도 터진다');
+});
+
+test('무기 교리 조기 해금: 편성에 있는 무기만 첫 원정 풀에 들어온다', () => {
+  const a = newArmy(1, ['hunter', 'hunter', 'hunter', 'conscript', 'conscript', 'conscript'], 3);
+  a.pool = 0; a.soldiers.forEach((s) => { s.squad = 1; });
+  const seen = new Set<DoctrineId>();
+  for (let i = 0; i < 60; i++) goalDoctrines(a).forEach((d) => seen.add(d));
+  assert.ok(seen.has('strongBow') || seen.has('rapidShot'), '활 교리가 나온다');
+  assert.ok(!seen.has('piercingBolt') && !seen.has('quickLoad'), '석궁 교리는 아직 안 나온다');
 });

@@ -10184,3 +10184,9 @@ body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
 [data-ui] #village.ev-book .evb-card .evb-chips .chip.evb-price {
   flex: none; white-space: nowrap;
 }
+
+/* 교리 후보 도구: 리롤·반대 교체 버튼 줄 */
+.doc-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 10px; }
+.doc-tool { font: 400 clamp(13px, 1vw, 16px) var(--font); color: #e8d9b8; background: #2a1f12; border: 1px solid #5a4126; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.doc-tool:hover:not(:disabled) { background: #3a2a16; }
+.doc-tool:disabled { opacity: .45; cursor: default; }

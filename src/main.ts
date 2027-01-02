@@ -23,7 +23,7 @@ import {
   type Face,
   hirePeoples,
   campMul,
-  placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, takeDoctrine, takeGrant, takeMen, grantable, type GuideStep,
+  placeAt, hasRoom, hireLegend, guideOpen, guideDue, GUIDE_STEPS, takeDoctrine, takeGrant, takeMen, grantable, docRerollsLeft, rerollDoctrineOffer, docFlipLeft, flipDoctrine, type GuideStep,
   peoplesOf,
   battleMercs, asSoldierKind, deedRecord, retriesLeft, spendRetry } from './army.ts';
 import { RELIC_ART } from './relicArt.ts';
@@ -49,7 +49,7 @@ import { HIT_GLOW } from './figure.ts';
 import { addFeatures } from './features.ts';
 import { LANGS, lang, setLang, initI18n } from './i18n.ts';
 import { hasSaveFile, mirrorNow, mirrorSoon, restoreFromFile, exportSave, exportBugFile, unpackSave, applySave, openSaveFolder, trialSave, trialData, ago } from './saveFile.ts';
-import { FOE_UNLOCK, foeBossKills, foeSlots, forgetFoeBosses, noteFoeBoss, openPeoples, unlockedFoes, poolStage, notePool, opensAt, relicOpen, doctrineOpen, RELIC_OPEN_AT, DOCTRINE_OPEN_AT } from './unlocks.ts';
+import { FOE_UNLOCK, foeBossKills, foeSlots, forgetFoeBosses, noteFoeBoss, openPeoples, unlockedFoes, poolStage, notePool, opensAt, relicOpen, doctrineOpen, igniteDry, noteIgniteRun, RELIC_OPEN_AT, DOCTRINE_OPEN_AT } from './unlocks.ts';
 import { playStory } from './story.ts';
 import { escapeHost, escapeIsland, escapeMap, escapeMapHint, escapeRoute, type EscapeBattle } from './escapeTutorial.ts';
 import { guidePoint, guideTarget, TutorialPointer, type GuideGesture } from './tutorialPointer.ts';
@@ -181,7 +181,7 @@ let at: At = 'map';
 let runScreen = '', lastRunCheckpoint = 0, attemptStart = 0;
 let musicHeld = false; // 항해 중: no music till the story begins
 const tracking = () => !!army?.runHistory && !army.runHistory.ended && !army.developerMode && !tutorial && !practiceStage && !testing;
-const archive = (a: Army, outcome: import('./runHistory.ts').Outcome) => { if (!archiveHistory(localStorage, a, outcome)) toast('저장 공간 부족: 원정 기록을 저장하지 못했습니다.'); };
+const archive = (a: Army, outcome: import('./runHistory.ts').Outcome) => { if (!a.developerMode && !a.docIgniteCounted) { a.docIgniteCounted = true; noteIgniteRun(localStorage, !!a.docIgnitedRun); } if (!archiveHistory(localStorage, a, outcome)) toast('저장 공간 부족: 원정 기록을 저장하지 못했습니다.'); };
 /** 원정 훈련, five steps over a five-place road: 1 부대 편성 (the roster), 2 마을, 3 이벤트, 4 야영지, 5 승급·최종 편성 (the roster again) then the battle. */
 let practiceStage: 'village' | 'event' | 'camp' | 'battle' | 'roster' | null = null;
 let escapeBattle: EscapeBattle = 'gate';
@@ -2671,6 +2671,7 @@ $('go').onclick = () => {
   army.level = level; army.route = route; // the level chosen and its route (마지막 관문) carry over to the army made here
   if (guide) army.guide = guide; // 입문 해금
   if (pool !== undefined && !dev) army.pool = pool;
+  if (!dev) army.docIgniteDry = igniteDry(localStorage); // 점화 천장: dry runs so far
   if (asc(level, 3)) army.gold = ASC.startGold; // 빈 주머니
   if (dev) enableDeveloperArmy(army);
   else beginHistory(army);
@@ -4072,6 +4073,21 @@ function relicAtWork(r: RelicId) {
 
 /** An elite's spoils (or a plain fight's), still to choose. */
 const spoilsDue = () => !!army.offer?.length || !!army.docOffer?.length || !!army.bossGift || !!army.loot?.length;
+/** 교리 후보 도구: 리롤(원정당 두 번)과 반대 교리 교체(원정당 한 번), 남은 횟수와 함께. */
+function doctrineOfferTools(): HTMLElement {
+  const row = el('div', { className: 'doc-tools' });
+  const left = docRerollsLeft(army);
+  row.append(el('button', { type: 'button', className: 'doc-tool', disabled: !left,
+    onclick: () => { if (rerollDoctrineOffer(army)) { keep(); showSpoils(); } } }, `후보 다시 뽑기 (${left}회 남음)`));
+  if (docFlipLeft(army)) for (const d of armyDoctrines(army)) {
+    row.append(el('button', { type: 'button', className: 'doc-tool',
+      onclick: () => { const to = flipDoctrine(army, d); if (to) { keep(); toast(`교리 교체 「${DOCTRINES[d].name}」 → 「${DOCTRINES[to].name}」`); showSpoils(); } } },
+      `${DOCTRINES[d].name} → ${DOCTRINES[opposite(d)].name} 교체 (1회)`));
+  }
+  return row;
+}
+/** 점화 알림: the toast line for a doctrine that just ignited, told once. */
+const igniteSaid = () => { const d = army.docIgnited; army.docIgnited = undefined; return d ? ` · 점화! 「${DOCTRINES[d].name}」 각성한 채 획득` : ''; };
 /** 일반 전투 전리품: three cards in the road's picture-book frame — a relic, a piece of gear, a recruit or gold — one to take, or none. */
 function showLoot() {
   const loot = army.loot ?? [];
@@ -4101,8 +4117,8 @@ function showLoot() {
   };
   const said = (l: Loot) => 'training' in l ? `병사 전원 경험치 +${l.training}` : 'hero' in l ? `${heroDef(l.hero)!.name} 합류` : 'doctrine' in l ? `교리 추가 · ${DOCTRINES[l.doctrine].name}` : 'relic' in l ? `${RELICS[l.relic].name} 획득` : 'gear' in l ? `${EQUIPMENT[l.gear].name} 획득` : 'recruit' in l ? `${UNITS[l.recruit].name} 합류` : `금 +${l.gold}`;
   bookStop({ art: `assets/ui/scene-${docs ? 'doctrine' : 'spoils'}.webp`, kicker: `${REALMS[realmOf(army.route)].name} · ${docs ? '교리' : '전리품'}`, line: docs ? '싸우는 법을 하나 익혔다' : '싸움이 끝난 들판에 쓸 만한 것이 남았다', text: '',
-    lead: '', go: '챙기기', cards: loot.map(card),
-    onGo: (i) => { const l = loot[i]; takeLoot(army, i); if (!army.developerMode && 'relic' in l) noteRelic(localStorage, l.relic); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(said(l)); if (nextChapterDue()) { void enterNextChapter(); return; } showMap(); },
+    lead: '', ...(docs ? { leadNode: doctrineOfferTools() } : {}), go: '챙기기', cards: loot.map(card),
+    onGo: (i) => { const l = loot[i]; takeLoot(army, i); if (!army.developerMode && 'relic' in l) noteRelic(localStorage, l.relic); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(said(l) + igniteSaid()); if (nextChapterDue()) { void enterNextChapter(); return; } showMap(); },
     resultHead: '', result: '' });
   $('leave').textContent = '건너뛰기';
 }
@@ -4146,7 +4162,7 @@ function showSpoils() {
   const face = (k: UnitKind) => `<img src="${portrait(k, UNITS[k].tier ?? 1, UNITS[k].mounted ? 2.4 : 3.0)}" alt="">`;
   const picks: { group: string; card: HTMLElement; take: () => void }[] = docs.map((d) => ({ group: '교리',
     card: spoilIcon(DOCTRINE_ART[d], DOCTRINES[d].name, stepDots(doctrinePreview(army, d).after), `doc ${docIsNew(army, d) ? 'fresh' : 'wake'}${d === recommended ? ' best' : ''}`, () => doctrineTipBody(d, true)),
-    take: () => { const added = docIsNew(army, d); takeDoctrine(army, d); over(added ? `교리 추가 「${DOCTRINES[d].name}」` : `교리 각성 「${DOCTRINES[d].name}」`); } }));
+    take: () => { const added = docIsNew(army, d); takeDoctrine(army, d); over((added ? `교리 추가 「${DOCTRINES[d].name}」` : `교리 각성 「${DOCTRINES[d].name}」`) + igniteSaid()); } }));
   if (gift?.grant) {
     const best = [...grantable(army)].sort((a, b) => (UNITS[b.kind].tier ?? 1) - (UNITS[a.kind].tier ?? 1) || (b.history?.kills ?? 0) - (a.history?.kills ?? 0));
     // nobody's face on it (it read as already settled on him): a click opens the choice of whom
@@ -4166,7 +4182,7 @@ function showSpoils() {
     return own.length ? [el('section', { className: 'spoils-way' }, el('h3', {}, g), el('div', {}, ...own.map((x) => x.card)))] : [];
   }));
   const confirm = confirmPick(picks.map((x) => x.card), '전리품 챙기기', (i) => picks[i].take());
-  $('village-hire').replaceChildren(scene, el('div', { className: 'spoils-pick' }, row, confirm));
+  $('village-hire').replaceChildren(scene, el('div', { className: 'spoils-pick' }, row, ...(docs.length ? [doctrineOfferTools()] : []), confirm));
   $('leave').textContent = '건너뛰기';
 }
 /** A merchant (buy one of two) or the ruins (take the one, or sell it). */

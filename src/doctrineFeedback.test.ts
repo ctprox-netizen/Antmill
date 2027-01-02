@@ -7,7 +7,7 @@ import { save, load } from './save.ts';
 import { doctrineReport, firstCompletions, previewChange } from './doctrineFeedback.ts';
 
 test('부대 이동은 교리를 바꾸지 않고, 대기·고용·승급은 바뀔 단계를 예고한다', () => {
-  const a = newArmy(1, ['shieldbearer','shieldbearer','shieldbearer','pikeman','pikeman','pikeman'], 21);
+  const a = newArmy(1, ['shieldbearer','shieldbearer','pikeman','pikeman','pikeman','pikeman'], 21);
   a.soldiers.forEach((s, i) => { s.squad = 1 + i % 2; });
   a.docSet = ['shieldSplit'];
   const snapshot = JSON.stringify(a);
@@ -16,7 +16,7 @@ test('부대 이동은 교리를 바꾸지 않고, 대기·고용·승급은 바
   assert.match(bench, /방패 부수기 1단계 → 없음/);
   assert.match(previewChange(a, a.soldiers[0], 'pikeman'), /방패 부수기 1단계 → 없음/);
   assert.equal(JSON.stringify(a), snapshot);
-  a.soldiers = a.soldiers.slice(0, 2);
+  a.soldiers = a.soldiers.slice(0, 1);
   assert.match(previewChange(a, undefined, 'shieldbearer'), /방패 부수기 없음 → 1단계/);
   while (a.soldiers.length < capsOf(a).muster) a.soldiers.push({ ...a.soldiers[0], id: a.nextId++ });
   assert.match(previewChange(a, undefined, 'shieldbearer'), /대기 합류/);
