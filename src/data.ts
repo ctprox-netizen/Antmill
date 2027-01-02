@@ -1483,7 +1483,7 @@ export const ELITE_LIST = REALM_ELITES.dead;
 export const CAPTAIN = { power: 2 }; // health and damage, on top of tier 3
 
 /** Quiet places on the route: a camp (pick one of two) and chance meetings (one of a few, two choices each). */
-export const CAMP = { drillXp: 25, forageGold: 50, healChance: 0.3 };
+export const CAMP = { groupTraining: 120, drillXp: 25, forageGold: 50, healChance: 0.3 };
 
 /** 특전: earned by clearing chapter 1 in an earlier run (one use each time it is earned). At the next start three of them,
  *  drawn at random, are offered and one is taken. None asks anything back; each is about as big as 포로 징집. */
@@ -1837,7 +1837,7 @@ export const CAMPAIGN = {
   xpNear: 0.65,
   nearRadius: 5,
   survivorXp: 10,
-  benchXp: 7, // each soldier left out of the fight, on an island won
+  reserveTraining: 60, reserveLimit: 15, // shared on victory, capped per soldier
   goldWin: 40, // for clearing an island (each hut still standing pays HUTS.gold on top)
   goldPerKill: 3, // 0.321.5: was 4; a run that bought every village's gear still ended 3장 with ~1,900 gold unspent (2 starves the all-noble muster, noble-recruiting.test)
   hireCost: 40, // a recruit before the march begins; each step of the route adds hirePerRow

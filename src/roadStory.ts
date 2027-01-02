@@ -1,7 +1,7 @@
 // 이야기 이벤트 (슬레이 더 스파이어식): a road meeting in scenes. A choice may be locked to what the army holds (a hero's
 // weapon, men of a people, a kind of soldier, gold, the hurt), may be a gamble with its odds shown, may mark a soldier with a
 // 기질 for good or ill, may lead into a fight with a prize, and may set something going that pays out a few steps later.
-import { armyCap, woundSoldier, rewardGear, gearCandidates, drillPick, nursePick, recoverUnit, soldierLabel, rosterLabel, mercCompany, addRecruit, campHeal, campHealPct, eventHirePrice, hasRoom, heal, injure, meetGold, restAtMeeting, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
+import { armyCap, planTraining, applyTraining, trainingText, xpText, woundSoldier, rewardGear, gearCandidates, drillPick, nursePick, recoverUnit, soldierLabel, rosterLabel, mercCompany, addRecruit, campHeal, campHealPct, eventHirePrice, hasRoom, heal, injure, meetGold, restAtMeeting, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
 import { MEETING, MERCS, CAMP, NOBLE_COMPANY, ORIGINS, PROMOTIONS, RELICS, RELIC_DROP, TRAITS, UNITS, WOUNDS, houseOf, promoteXp, rewardMul, type EventId, type RelicId, type TraitId, type UnitKind } from './data.ts';
 import { realmOf, routePeoples, type Place } from './route.ts';
 import type { Field } from './data.ts';
@@ -15,6 +15,7 @@ export interface Outcome { fx: (a: Army, p: Place) => string; next?: string | ((
 export interface StoryChoice {
   slots?: number; // reserve the whole immediate reward before taking payment or rolling
   duel?: boolean;
+  groupTraining?: boolean;
   campTarget?: (a: Army) => Soldier | null;
   replaces?: number; // original scene index, while the requirement is met
   recruitKind?: (a: Army) => UnitKind;
@@ -224,7 +225,7 @@ export function storyOffers(a: Army, p: Place) {
 /** Why a choice cannot be taken, or null. */
 export const costOf = (a: Army, p: Place, c: StoryChoice) => (typeof c.gold === 'function' ? c.gold(a, p) : c.gold ?? 0);
 export function storyBlock(a: Army, c: StoryChoice, p?: Place): string | null {
-  if (c.campTarget && !c.campTarget(a)) return '훈련할 병사 없음';
+  if ((c.groupTraining && !planTraining(a, 'camp').summary.count) || (c.campTarget && !c.campTarget(a))) return '훈련할 병사 없음';
   if (c.slots) {
     const short = c.slots - Math.max(0, armyCap(a) - a.soldiers.length);
     if (short > 0) return `정원 ${short}칸 부족`;
@@ -359,19 +360,10 @@ function forgeText(a: Army, p: Place) {
   return `${describe(safe)} 확정 또는 ${describe(risky)} 50%. 실패하면 장비가 깨지고 병사 1명이 다친다.`;
 }
 
-// Draw once per campsite without advancing the run's RNG on each UI redraw.
-export function campListener(a: Army): Soldier | null {
-  const soldiers = [...a.soldiers].sort((x, y) => x.id - y.id);
-  const roll = rng(a.seed * 101 + a.route.chapter * 1303 + a.route.row * 41 + a.route.col * 13)();
-  return soldiers[Math.floor(roll * soldiers.length)] ?? null;
-}
-const campLesson = 40;
-function trainingChips(a: Army, s: Soldier | null, lesson: boolean): Chip[] {
-  if (!s) return [];
-  const after = lesson ? s.xp + campLesson : promoteXp(s.kind);
-  return [
+function trainingChips(a: Army, s: Soldier | null): Chip[] {
+  return !s ? [] : [
     { t: rosterLabel(a, s), c: 'n' },
-    { t: `경험치 ${s.xp} → ${after}${lesson ? ` (+${campLesson})` : ' · 승급 가능'}`, c: 'g' },
+    { t: `경험치 ${xpText(s.xp)} → ${promoteXp(s.kind)} · 승급 가능`, c: 'g' },
   ];
 }
 
@@ -608,7 +600,7 @@ const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
   camp: { start: 'fire', scenes: {
     fire: { line: '불가에 모여 숨을 고른다', text: () => '집중 훈련은 승급에 가장 가까운 병사의 경험치를 필요한 만큼 채운다.', choices: [
       // 집중 훈련 (0.244): 전원 경험치 대신 승급에 가장 가까운 한 명을 바로 승급할 수 있게 (전원 경험치는 너무 셌다)
-      { ic: 'promote', title: '집중 훈련', campTarget: drillPick, chips: a => trainingChips(a, drillPick(a), false),
+      { ic: 'promote', title: '집중 훈련', campTarget: drillPick, chips: a => trainingChips(a, drillPick(a)),
         win: end((a) => {
           const d = drillPick(a)!;
           d.xp = promoteXp(d.kind);
@@ -621,12 +613,20 @@ const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
       // 간호 (0.244): 부상자 한 명은 반드시 완치 (나머지는 평소처럼 회복 확률)
       { ic: 'pray', title: '부상자를 밤새 간호한다', need: { label: '부상자', ok: anyHurt }, chips: (a) => { const u = nursePick(a); return u ? [{ t: `${'perks' in u ? u.name : soldierLabel(u)} 완치`, c: 'g' }] : []; },
         win: end((a) => { const u = nursePick(a); if (u) { recoverUnit(u, a); put({ k: 'heal', n: 1 }); } rest(a); return '불가에서 밤새 상처를 돌봤다.'; }) },
-      { ic: 'take', title: '고참의 옛이야기', campTarget: campListener, chips: a => trainingChips(a, campListener(a), true),
-        win: end((a) => {
-          const listener = campListener(a)!;
-          learn(listener, campLesson);
+      { ic: 'take', title: '부대 공동 훈련', groupTraining: true,
+        chips: a => {
+          const t = planTraining(a, 'camp').summary;
+          if (!t.count) return [];
+          const chips: Chip[] = [{ t: `출전·대기 ${t.count}명 · 각 경험치 +${xpText(t.each)}`, c: 'g' }];
+          if (t.ready) chips.push({ t: `승급 가능 ${t.ready}명`, c: 'g' });
+          if (t.stars) chips.push({ t: `숙련 ★ ${t.stars}명`, c: 'g' });
+          return chips;
+        },
+        win: end(a => {
+          const t = applyTraining(planTraining(a, 'camp'));
+          put({ k: 'none', what: trainingText(t) });
           rest(a);
-          return `고참의 이야기를 들은 병사 · ${rosterLabel(a, listener)}`;
+          return '출전 병사와 예비대가 함께 훈련했다.';
         }) },
     ] },
   } },

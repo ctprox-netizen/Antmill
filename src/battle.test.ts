@@ -2070,10 +2070,11 @@ test('진형 change keeps the order under way: a march re-forms where it was sen
 test('soldiers left at camp learn a little from an island won', () => {
   const army = start('coast', 1, 6);
   const [a, b] = army.soldiers;
+  b.squad = 0;
   const xa = a.xp, xb = b.xp;
   settle(army, { won: true, kills: new Map([[a.id, 0]]), xp: new Map([[a.id, 0]]), heroKills: new Map(), fallen: [], fallenHeroes: [] }, false);
   assert.equal(a.xp, xa + CAMPAIGN.survivorXp);
-  assert.equal(b.xp, xb + CAMPAIGN.benchXp);
+  assert.equal(b.xp, xb + CAMPAIGN.reserveLimit);
   const xb2 = b.xp;
   settle(army, { won: false, kills: new Map(), xp: new Map([[a.id, 0]]), heroKills: new Map(), fallen: [], fallenHeroes: [] }, false);
   assert.equal(b.xp, xb2, 'nothing on a loss');

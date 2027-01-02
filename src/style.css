@@ -10290,3 +10290,10 @@ body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
 .recovery-panels section span { flex: none; }
 .recovery-guide .recovery-risk { color: #ffb086; font-size: 17px; font-weight: bold; }
 .recovery-guide p { word-break: keep-all; font-size: 15px; line-height: 1.55; }
+
+#squads .reserve-help .recovery-help { flex: 1; flex-wrap: nowrap; gap: 5px; min-height: 28px; font-size: 15px; white-space: nowrap; }
+#squads .reserve-help .recovery-help small { font-size: 14px; }
+#squads .reserve-help .reserve-training small { color: #abe0ff; }
+.reserve-guide .recovery-guide-rows strong { color: #abe0ff; padding: 7px 0; border-bottom: 1px solid #76522e; }
+.reserve-guide .recovery-panels p { text-align: left; margin: 6px 0; }
+.reserve-guide > p { max-width: none; }

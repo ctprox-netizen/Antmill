@@ -202,19 +202,17 @@ test('reserve soldiers do not activate a doctrine reward', () => {
 });
 
 test('camp preview identifies the exact soldier and does not roll again on confirmation', () => {
-  for (const i of [0, 3]) {
-    const a = army(21), p = place('camp');
-    a.soldiers[1].xp = 9;
-    const c = sceneOf(p)!.choices[i];
-    const target = c.campTarget!(a)!;
-    const before = a.soldiers.map(s => s.xp);
-    const chips = c.chips(a,p);
-    assert.deepEqual(c.chips(a,p), chips);
-    assert.equal(c.campTarget!(a)!.id, target.id);
-    a.rand = () => .99;
-    storyChoose(a,p,i);
-    assert.ok(chips[1].t.includes(`→ ${target.xp}`));
-    if (i === 3) assert.equal(target.xp, before[a.soldiers.indexOf(target)] + 40);
-    assert.deepEqual(a.soldiers.filter((s,j) => s.xp !== before[j]), [target]);
-  }
+  const i = 0;
+  const a = army(21), p = place('camp');
+  a.soldiers[1].xp = 9;
+  const c = sceneOf(p)!.choices[i];
+  const target = c.campTarget!(a)!;
+  const before = a.soldiers.map(s => s.xp);
+  const chips = c.chips(a,p);
+  assert.deepEqual(c.chips(a,p), chips);
+  assert.equal(c.campTarget!(a)!.id, target.id);
+  a.rand = () => .99;
+  storyChoose(a,p,i);
+  assert.ok(chips[1].t.includes(`→ ${target.xp}`));
+  assert.deepEqual(a.soldiers.filter((s,j) => s.xp !== before[j]), [target]);
 });

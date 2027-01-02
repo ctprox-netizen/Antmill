@@ -13,10 +13,10 @@ import { throneFor, throneHost, startThroneBattle, stepThroneBattle, throneStatu
 import { convoyFor, convoyHost, convoyCarts, convoyProgress, startConvoyBattle, stepConvoyBattle } from './chapter4Convoy.ts';
 import { clashFor, clashHost, startClashBattle, stepClashBattle, armyAlong, legionPeople, COMMANDER_NAME } from './chapter4Clash.ts';
 import { PATCH_NOTES } from './patchnotes';
-import { foeBreak, foeKinds, weakTo, strongTo, CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, RELIC_POOL, ROUTE, UNITS, MASTERY, finalKind, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
+import { foeBreak, foeKinds, weakTo, strongTo, CH1_EXTRA_LIVE, CHAPTER_ONE_ALL, liveFoePeoples, isFoeOrigin, playKind, PLAY_TREES, foePeopleOf, foeOrigin, FOE_PEOPLES, type FoeOrigin, type FoePeople, MEETING, CONVOY, CLASH, STREET, THRONE, rewardMul, RELIC_TIER_NAME, bossRelics, PERK_FX, RUN_PERKS, RUN_PERK_LIST, PRISONER, type RunPerk, codexOriginOrder, codexRealmOrder, realmsForChapter, inlandRealm, BOSS_MOVES, BOSS_TIP, BOSS_TIP_SHORT, BOSS_OWN, isHouse, houseOf, bossKit, FOE_KIT, FOE_TREES, foePower, treeKind, foeRealm as kindRealm, type Realm, GENERAL, JARL, HERO_LOOKS, BATTLE, SHORT, type GoalKind, type EliteKind, type BattleMode, CAMP, CAMPAIGN, HUTS, ELITES, EVENTS, FORMATIONS, FORMATION_LIST, FORMATION_KEYS, GOALS, GOAL, MODES, type Formation, type Origin, FIELDS, FIELD_LIST, musterFor, foeTiers, lineup, HERO_LEVEL, FOES, ORIGINS, PEOPLES, capsAt, growthStep, PERKS, PERK_LEVELS, HERO_PERKS, PROMOTIONS, REALMS, RELICS, RELIC_DROP, RELIC_LIST, RELIC_POOL, ROUTE, UNITS, MASTERY, finalKind, nobleFinal, promoteCost, type Field, type Perk, type RelicId, type UnitKind, BANDITS, PIRATES } from './data.ts';
 import { makeContinentalBattlefield, makeIsland, northGround, type Island } from './island.ts';
 import {
-  commanderOf, startHeroes, HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel, rosterLabel,
+  commanderOf, startHeroes, HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, planTraining, xpText, trainingText, costOf, meetXpText, meetGoldText, randomBand, soldierLabel, rosterLabel,
   heroFace, settle, takeLoot, type Loot, capsOf, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
   SQUADS, armyDoctrines, musterDoctrines, takeSwap, docAhead, doctrinePreview, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, fitSquads, gearUsers, gearPromotion, doctrineOfferMul, docOverlap, igniteRate, DOC_IGNITE, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment, gearTaker, campHealPct,
   hireBoard, isSpecialist, hireSlot, slotBlock, slotCost, menOf, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
@@ -2113,7 +2113,7 @@ function stage(into: string, p: Pick | null, extra: Node[] = []) {
     const label = mastery ? (done ? '숙련 완료' : '숙련') : (done ? '최종 승급 완료' : '승급');
     const ticks = done ? [] : costs.slice(0, -1).map((c) => el('b', { className: 'xp-tick', title: `${c} XP: 승급 가능`, style: `left:${c / need * 100}%` }));
     model.append(el('div', { className: 'model-xp' }, el('div', { className: 'xp-row' },
-      el('span', {}, label), el('span', {}, done ? (mastery ? '완료' : `누적 ${one.xp} XP`) : `${one.xp} / ${need} XP`)),
+      el('span', {}, label), el('span', {}, done ? (mastery ? '완료' : `누적 ${xpText(one.xp)} XP`) : `${xpText(one.xp)} / ${need} XP`)),
       el('div', { className: 'xp' }, el('i', { style: `width:${share * 100}%` }), ...ticks)));
   }
   const label = h ? h.name : one && army ? rosterLabel(army, one) : st.name;
@@ -3346,7 +3346,7 @@ function grantDialog(list: Soldier[], done: (s: Soldier, to: UnitKind) => void, 
       go.disabled = !to; ways.replaceChildren(...outs);
     });
     const xp = xpOf(s); // his own is kept: the dearer his step, and the less he has of it, the more this saves
-    b.append(el('span', { className: `pick-xp${xp.share >= 1 ? ' full' : ''}` }, el('u', { style: `width:${xp.share * 100}%` })), el('small', {}, `경험치 ${s.xp} / ${xp.need}`));
+    b.append(el('span', { className: `pick-xp${xp.share >= 1 ? ' full' : ''}` }, el('u', { style: `width:${xp.share * 100}%` })), el('small', {}, `경험치 ${xpText(s.xp)} / ${xp.need}`));
     return b;
   });
   overlay.append(el('section', { className: 'game-confirm-dialog legend-pick-dialog', role: 'dialog', ariaModal: 'true', ariaLabel: '특별 승급' },
@@ -3961,7 +3961,7 @@ function showTip(from: HTMLElement, body: () => (Node | string)[]) {
 /** A boss's spoils as pictures alone: the name and kind under each, what it does in a card on a hover or a tap. */
 /** How far a soldier is to the next step. Two ways up (one ending at tier 3, one going on) fill to the dearer; the cheaper is a tick. */
 function xpOf(s: Soldier) {
-  const mastery = finalKind(s.kind), costs = mastery ? [nextXp(s)] : [...new Set((PROMOTIONS[s.kind] ?? []).map((to) => costOf(s, to)))].sort((a, b) => a - b);
+  const mastery = finalKind(s.kind) || nobleFinal(s.kind), costs = mastery ? [nextXp(s)] : [...new Set((PROMOTIONS[s.kind] ?? []).map((to) => costOf(s, to)))].sort((a, b) => a - b);
   const need = costs.at(-1) ?? 0, done = need === 0;
   return { mastery, costs, need, done, share: done ? 1 : Math.min(1, s.xp / need) };
 }
@@ -3969,7 +3969,7 @@ function soldierTip(s: Soldier, destination: number | null) {
   const { done, mastery, need } = xpOf(s);
   const action = destination === null ? '출전 정원 가득 참 · 출전 병사 위로 끌어 교환'
     : destination === 0 ? '우클릭하면 대기 병력으로 이동' : `우클릭하면 ${destination}부대에 배치`;
-  const xp = done ? `누적 경험치 ${s.xp}` : `${mastery ? '숙련' : '승급'} 경험치 ${s.xp} / ${need}`;
+  const xp = done ? `누적 경험치 ${xpText(s.xp)}` : `${mastery ? '숙련' : '승급'} 경험치 ${xpText(s.xp)} / ${need}`;
   return [el('div', { className: 'soldier-tip' },
     el('strong', {}, rosterLabel(army, s)),
     el('span', {}, [s.name && UNITS[s.kind].name, xp].filter(Boolean).join(' · ')),
@@ -4424,7 +4424,7 @@ function storyStop(p: Place, said: string) {
     const kind = c.recruitKind?.(army);
     const trainee = c.campTarget?.(army);
     const tag = trainee ? `${squadOf(trainee) ? squadOf(trainee) + '부대' : '예비대'}${trainee.name ? ' · ' + UNITS[trainee.kind].name : ''}`
-      : volunteer ? `대련 · ${soldierLabel(volunteer)} (경험치 ${volunteer.xp})`
+      : volunteer ? `대련 · ${soldierLabel(volunteer)} (경험치 ${xpText(volunteer.xp)})`
       : c.need?.ok(army) ? `${c.need.label} · 해금` : undefined;
     if (c.odds && !chips.some((x) => /%/.test(x.t))) chips.unshift({ t: `성공 ${Math.round(c.odds(army, p) * 100)}%`, c: 'f' });
     if (devOpen) chips.unshift({ t: `개발자: ${c.need!.label} 무시`, c: 'n' });
@@ -4733,7 +4733,7 @@ function openPromotion(soldier: Soldier, after?: () => void) {
         onclick: pick, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } } },
         el('div', { className: 'promo2-figure' }, el('img', { src: portrait(k, 0, u.mounted ? 2.4 : 3.3, 0, 512), alt: '' }),
           el('div', { className: 'promo2-name' }, el('b', {}, u.name), el('small', {}, tags.join(' · '))),
-          el('span', { className: 'promo2-flag' }, locked ? `경험치 부족 ${soldier.xp} / ${cost}` : on ? '한 번 더 누르면 승급' : `경험치 ${cost}`)),
+          el('span', { className: 'promo2-flag' }, locked ? `경험치 부족 ${xpText(soldier.xp)} / ${cost}` : on ? '한 번 더 누르면 승급' : `경험치 ${cost}`)),
         el('div', { className: 'promo2-stats' }, ...PROMO_STATS.map((s) => bar(k, s))),
         ...skillChips(k), // the row kept, so every card's 승급 계통 starts level
         docPreview(soldier, k), lineOf(k));
@@ -4741,7 +4741,7 @@ function openPromotion(soldier: Soldier, after?: () => void) {
     });
     const body = el('div', { className: 'promotion-dialog promo2' },
       el('header', { className: 'promo-head' }, el('div', { className: 'promo-kicker' }, '전장의 성장 · 병종 승급'), el('h2', {}, '어떤 병사로 성장시킬까요?'),
-        el('p', {}, `${current.name} · 경험치 ${soldier.xp} · 병종을 고르고 한 번 더 누르면 승급`),
+        el('p', {}, `${current.name} · 경험치 ${xpText(soldier.xp)} · 병종을 고르고 한 번 더 누르면 승급`),
         el('button', { type: 'button', className: 'promo2-close', ariaLabel: '뒤로', onclick: closePromotion }, '← 뒤로')),
       el('div', { className: `promo2-cards n${options.length}` }, ...cards));
     promotionOverlay.replaceChildren(body);
@@ -4884,6 +4884,30 @@ function renderGearShelf() {
 }
 /** Shared recovery explanation in the roster; no extra height in the unit's stats panel. */
 const recoveryPct = (n: number) => `${Math.round(n * 100)}%`;
+function showReserveGuide(trigger: HTMLElement) {
+  const t = planTraining(army, 'reserve').summary;
+  const camp = planTraining(army, 'camp').summary;
+  const overlay = el('div', { className: 'game-confirm-overlay' });
+  const dialog = el('section', { className: 'game-confirm-dialog recovery-guide reserve-guide', role: 'dialog', ariaModal: 'true', ariaLabel: '예비대 훈련 안내' });
+  const finish = () => { overlay.remove(); trigger.focus({ preventScroll: true }); };
+  const close = el('button', { type: 'button', className: 'primary game-confirm-cancel', onclick: finish }, '닫기');
+  const panel = (title: string, rule: string, detail: string, summary: typeof t) =>
+    el('section', { className: 'recovery-guide-rows' }, el('h3', {}, title),
+      el('strong', {}, summary.count ? trainingText(summary) : '훈련 대상 없음'),
+      el('p', {}, rule), el('p', {}, detail));
+  dialog.append(el('h2', {}, '예비대 훈련 안내'),
+    el('div', { className: 'recovery-panels' },
+      panel('전투 승리 시', `대기 병사끼리 경험치 ${CAMPAIGN.reserveTraining}을 나눕니다. 한 명당 최대 ${CAMPAIGN.reserveLimit}까지 받습니다.`,
+        '출전 병사의 경험치는 그대로입니다. 남는 훈련량은 다음 전투로 넘어가지 않습니다.', t),
+      panel('야영지에서 공동 훈련 선택 시', `출전·대기 병사가 함께 경험치 ${CAMP.groupTraining}을 나눕니다. 개인 상한은 없습니다.`,
+        '다른 야영지 활동 대신 선택합니다. 휴식에 따른 부상 회복도 적용됩니다.', camp)),
+    el('p', {}, '장수와 성장이 끝난 병사는 제외됩니다. 훈련으로 참전 기록이나 처치 수는 늘지 않습니다.'),
+    el('p', {}, '경험치는 소수점 둘째 자리까지 표시하며 그 아래도 누적됩니다.'),
+    el('div', { className: 'game-confirm-actions' }, close));
+  overlay.onclick = e => { if (e.target === overlay) finish(); };
+  overlay.append(dialog); document.body.append(overlay); close.focus();
+}
+
 function showRecoveryGuide(trigger: HTMLElement) {
   const overlay = el('div', { className: 'game-confirm-overlay' });
   const dialog = el('section', { className: 'game-confirm-dialog recovery-guide', role: 'dialog', ariaModal: 'true', ariaLabel: '부상 회복 안내' });
@@ -5080,10 +5104,13 @@ function renderSetup() {
   const reserveTab = el('button', { type: 'button', ariaPressed: 'true' }, `대기 병력 (${items.length}명)`);
   const memorialTab = el('button', { type: 'button', ariaPressed: 'false' }, `전사자 명부 (${fallen.length}명)`);
   const heading = el('div', { className: 'reserve-heading' }, reserveTab, ...(fallen.length ? [memorialTab] : []),
-    el('small', {}, `병사 ${army.soldiers.length}/${armyCap(army)}`));
-  const help = el('div', { className: 'reserve-help' },
-    el('span', {}, bench.length && mine.length ? '출전 병사 위로 끌어 교환' : '대기 병력은 승리 시 경험치를 얻습니다'),
-    ...(injuryCount ? [recoverHelp] : []));
+    el('small', {}, bench.length && mine.length ? '끌어서 교환 · ' : '', `병사 ${army.soldiers.length}/${armyCap(army)}`));
+  const training = planTraining(army, 'reserve').summary;
+  const reserveHelp = el('button', { type: 'button', className: 'recovery-help reserve-training', 'aria-haspopup': 'dialog', title: '예비대 훈련 안내 보기' },
+    el('span', {}, '예비대'), el('small', {}, training.count ? `승리 시 ${training.count}명 · 각 경험치 +${xpText(training.each)}` : '훈련 대상 없음'),
+    el('b', { ariaHidden: 'true' }, '?'));
+  reserveHelp.onclick = () => showReserveGuide(reserveHelp);
+  const help = el('div', { className: 'reserve-help' }, recoverHelp, reserveHelp);
   const memorial = el('div', { className: 'slots memorial-grid', hidden: true });
   const remembrance = el('div', { className: 'reserve-help', hidden: true }, '병사 카드를 누르면 전투 이력을 볼 수 있습니다');
   function showFallen(on: boolean) {
@@ -6397,6 +6424,7 @@ function finish(won: boolean) {
         ...(completedPlace?.clash ? [el('div',{className:'run-clear-message'},el('b',{},'왕도 성문을 돌파했습니다.'),el('p',{},'성문 안 거점에서 정비한 뒤 왕도 시가전으로 진입하세요.'))] : []),
         ...(army.route.chapter === 3 && completedPlace?.type === 'boss' ? [el('div', { className: 'run-clear-message' }, el('b', {}, '제3장을 돌파했습니다.'), el('p', {}, '전리품을 고른 뒤, 여기서 끝낼지 4장으로 갈지 정합니다.'))] : []),
         ...(done ? [line('up', `섬 ${army.island - 1}곳 · 장수 ${army.heroes.length}명 · 병사 ${army.soldiers.length}명`)] : []),
+        ...(rep.training?.count ? [line('up', `예비대 훈련 · ${trainingText(rep.training)}`)] : []),
         ...(rep.survivors ? [line('sub', `생존 병사 ${rep.survivors}명 경험치 +${CAMPAIGN.survivorXp}`)] : []),
         ...(rep.bonus ? [line('up', rep.bonus)] : []),
         ...rep.levelUps.map((h) => el('p', { className: 'lvup' }, el('img', { src: portrait(h.kind, 0, 2.4, h.look), alt: '' }), el('span', {}, `★ ${h.name} 공훈 ${armyMerit(army, h)}단계! ★`), el('i', {}, String(armyMerit(army, h))))),
