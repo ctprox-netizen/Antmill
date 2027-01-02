@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DOC_ROLL, DOC_RULE, DOCTRINES, rollDoctrineMul, scaleFx, scaledLine, stepLine, DOCTRINE_LIST, TARGET_LIST, TARGETS, activeDoctrines, doctrineCount, doctrineTier, mendDoctrines, opposite, pairOf, stepsAt, targetsOf, weaponOf, type DoctrineId } from './doctrine.ts';
+import { DOC_ROLL, DOC_RULE, DOCTRINES, rollDoctrineMul, scaleFx, DOCTRINE_LIST, TARGET_LIST, TARGETS, activeDoctrines, doctrineCount, doctrineTier, mendDoctrines, opposite, pairOf, stepsAt, targetsOf, weaponOf, type DoctrineId } from './doctrine.ts';
 import { doctrineOfferMul, armyDoctrines, docAhead, bossDoctrineOffer, DOC_GUARANTEE, docFlipLeft, docSkipAmount, takeDocSkip, docIsNew, docOverlap, docRerollsLeft, flipDoctrine, fixEquipment, goalDoctrines, igniteRate, lootOffer, newArmy, reachOf, rerollDoctrineOffer, runReach, takeDoctrine, takeLoot, takeSwap } from './army.ts';
 import { makeIsland } from './island.ts';
 import { addUnitAt, hitChance, hurt, kitOf, startBattle, step, strikeFor, type Battle, type Unit } from './battle.ts';
@@ -330,26 +330,27 @@ test('수치 굴림: 20% 약함 85 · 60% 보통 100 · 20% 강함 120, 미리 �
   assert.equal(DOC_RULE.capDmg, 0.6, '조건부 피해 합산 상한 +60%');
 });
 
-test('교리 없이 가기: 금 80·경험치 총 150 나눠 가짐·승급권, 보스 자리만 1.5배, 연속 선택 체감, 잠금·리롤 소모 없음', () => {
+test('교리 없이 가기: 중간목표만 금 80·경험치 총 150 나눠 가짐·승급권, 연속 선택 체감, 잠금·리롤 소모 없음', () => {
   const a = newArmy(1, ['conscript', 'hunter', 'axeman'], 6);
   a.route.chapter = 2; a.docSet = ['brawl'];
   const offer = () => { a.loot = [{ doctrine: 'ironWall' }]; };
   offer(); const gold0 = a.gold;
-  assert.equal(docSkipAmount(a, 'gold', false), 80); assert.equal(docSkipAmount(a, 'xp', false), 150);
-  assert.equal(docSkipAmount(a, 'gold', true), 120); assert.equal(docSkipAmount(a, 'xp', true), 225);
-  assert.equal(takeDocSkip(a, 'gold', false), 80); assert.equal(a.gold, gold0 + 80); assert.ok(!a.loot);
-  offer(); assert.equal(takeDocSkip(a, 'gold', false), 65, '연속 금 체감');
-  offer(); assert.equal(takeDocSkip(a, 'gold', false), 50);
-  offer(); assert.equal(takeDocSkip(a, 'gold', false), 50, '하한 50');
+  assert.equal(docSkipAmount(a, 'gold'), 80); assert.equal(docSkipAmount(a, 'xp'), 150);
+  a.docOffer = ['ironWall']; a.loot = undefined;
+  assert.equal(takeDocSkip(a, 'gold'), 0, '보스 전리품에는 건너뛰기 보상 없음'); a.docOffer = undefined; offer();
+  assert.equal(takeDocSkip(a, 'gold'), 80); assert.equal(a.gold, gold0 + 80); assert.ok(!a.loot);
+  offer(); assert.equal(takeDocSkip(a, 'gold'), 65, '연속 금 체감');
+  offer(); assert.equal(takeDocSkip(a, 'gold'), 50);
+  offer(); assert.equal(takeDocSkip(a, 'gold'), 50, '하한 50');
   offer(); const xp0 = a.soldiers.map((s) => s.xp);
-  assert.equal(takeDocSkip(a, 'xp', false), 150, '다른 보상은 체감 초기화, 총량 풀');
+  assert.equal(takeDocSkip(a, 'xp'), 150, '다른 보상은 체감 초기화, 총량 풀');
   assert.deepEqual(a.soldiers.map((s) => s.xp - xp0[a.soldiers.indexOf(s)]), [50, 50, 50], '만렙 제외 전원이 총량을 나눠 가짐');
-  offer(); assert.equal(takeDocSkip(a, 'xp', true), 180, '연속 경험치 풀 120 × 1.5');
+  offer(); assert.equal(takeDocSkip(a, 'xp'), 120, '연속 경험치 풀 체감');
   assert.ok(!armyDoctrines(a).includes('ironWall') && !armyDoctrines(a).includes('shieldBash'), '반대 잠금 없음');
   assert.equal(docRerollsLeft(a), 2, '리롤 소모 없음');
   const s = a.soldiers.find((x) => (PROMOTIONS[x.kind] ?? []).length)!;
   const to = PROMOTIONS[s.kind]![0];
-  offer(); assert.equal(takeDocSkip(a, 'grant', true, s, to), 1, '승급권은 1.5배 자리에서도 1명');
+  offer(); assert.equal(takeDocSkip(a, 'grant', s, to), 1, '승급권은 1명');
   assert.equal(s.kind, to); assert.deepEqual(a.docSkipLast, { kind: 'xp', n: 2 }, '승급권은 체감 기록을 초기화하지 않는다');
 });
 
@@ -416,13 +417,4 @@ test('귀족 3가문: 피오르 guard 특화(경직 유지·스탯 하향), 등�
   // 후반 가치 보정: 귀족 T3도 숙련★ 가능, 가격 구조는 그대로
   assert.ok(nobleFinal('oathshield') && nobleFinal('greyOathKnight') && nobleFinal('beaconMarine'));
   assert.ok(!nobleFinal('retainer') && !nobleFinal('marshVeteranMace'));
-});
-
-test('교리 문구 배율: 퍼센트 수치는 배율 반영, 고정 수치는 그대로', () => {
-  assert.equal(stepLine('brawl', 1, 1.2), '같은 적을 이어 때릴 때마다 피해 +6% (최대 +30%)');
-  assert.equal(stepLine('brawl', 2, 0.85), '같은 적을 이어 때릴 때마다 피해 +8.5% (최대 +42.5%)');
-  assert.equal(scaledLine(DOCTRINES.execution.steps[0][0], 1.2), '체력 40% 이하인 적에게 피해 +48%');
-  assert.equal(scaledLine(DOCTRINES.riposte.steps[0][0], 1.2), '근접 공격을 받으면 36% 확률로 반격 (피해 60%)');
-  assert.equal(scaledLine(DOCTRINES.shieldSplit.steps[0][0], 1.2), '방패 체력을 1.44배로 깎는다. 방패가 부서진 적에게 피해 +24%');
-  assert.equal(stepLine('brawl', 1), DOCTRINES.brawl.steps[0][0]);
 });

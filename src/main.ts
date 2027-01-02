@@ -36,7 +36,7 @@ import { rng, toWorld } from './hex.ts';
 import { LEGEND, legendWins, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend, type Legend } from './legends.ts';
 import { skillsOf, skillValue, SKILL_INFO, SKILL_LIST, SKILL_RANGE, type SkillKey } from './skills.ts';
 import { soldierMods, shownTraits } from './traits.ts';
-import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, DOC_GROUP_NAME, TARGETS, TARGET_LIST, pairOf, opposite, stepLine, scaledLine, docRollName, doctrineCount, doctrineTier, stepsAt, type DoctrineId, type Doctrine } from './doctrine.ts';
+import { DOCTRINES, DOCTRINE_LIST, DOCTRINE, DOC_GROUP_NAME, TARGETS, TARGET_LIST, pairOf, opposite, stepLine, docRollName, doctrineCount, doctrineTier, stepsAt, type DoctrineId, type Doctrine } from './doctrine.ts';
 import { STANCE, SWORD_BOWS, HIRE, nobleExtraAt, ASC, asc, ASCENSION, MAX_LEVEL, TRAIT, TRAITS, WOUNDS, type TraitId, type WoundId, type RelicFit } from './data.ts';
 import { hardenRoute, makeRoute, routePeoples, choices, commit, finished, go, unchoose, developerJump, drawRealm, hostStage, isCombatPlace, realmOf, routeStage, type Place, type HireSlot, type Route } from './route.ts';
 import { loadKeys, saveKeys, defaultKeys, bindKey, actionOf, keysOf, keyName, KEY_ACTIONS, type KeyAction, type KeyMap } from './keymap.ts';
@@ -3726,7 +3726,7 @@ function musterDocRow() {
   for (const d of list) {
     const chip = tipped(el('span', { className: `sq-doc${d.tier === 3 ? ' whole' : ''}${d.capped ? ' capped' : ''}` }), () => [doctrineCard(d.id, kinds)]);
     const art = el('i', {}); art.innerHTML = DOCTRINE_ART[d.id];
-    chip.append(art, el('b', {}, DOCTRINES[d.id].name), el('em', {}, (d.capped ? '2단계 · 각성 필요' : `${d.tier}단계`) + mulSaid(heldMul(d.id))));
+    chip.append(art, el('b', {}, DOCTRINES[d.id].name), el('em', {}, d.capped ? '2단계 · 각성 필요' : `${d.tier}단계`));
     row.append(chip);
   }
   // 꺼진 교리: those open but not on, behind one chip; a press shows them, each with how many more it wants
@@ -3755,9 +3755,9 @@ function doctrineCard(d: DoctrineId, kinds: UnitKind[], _extra: { held?: boolean
   return el('button', { className: `doctrine-card${tier === 3 ? ' whole' : ''}`, type: 'button' },
     el('span', { className: 'doc-flag', ariaHidden: 'true' }, '⚑'),
     el('small', { className: 'doc-kind' }, `교리 · ${docGroup(D)} · ${awake ? '각성함' : '3단계는 각성 필요'}`),
-    el('b', {}, D.name + mulSaid(heldMul(d))),
+    el('b', {}, D.name),
     el('span', { className: 'doc-count' }, `${D.who} ${n}명`, el('i', {}, tier ? ` · ${tier}단계` : ' · 아직 0단계')),
-    el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : i === 2 && !awake ? 'sealed' : '' }, el('em', {}, `${stepsAt(d)[i]}명${i === 2 && !awake ? ' · 각성' : ''}`), scaledLine(line, heldMul(d)))), ...termNote(D.steps.map((x) => x[0]).join(' ')));
+    el('ol', { className: 'doc-steps' }, ...D.steps.map(([line], i) => el('li', { className: i < tier ? 'on' : i === 2 && !awake ? 'sealed' : '' }, el('em', {}, `${stepsAt(d)[i]}명${i === 2 && !awake ? ' · 각성' : ''}`), line))), ...termNote(D.steps.map((x) => x[0]).join(' ')));
 }
 /** A doctrine's picture: its subject's banner, red for the one way and blue for the other (public/assets/doctrines). */
 const DOCTRINE_ART = Object.fromEntries(DOCTRINE_LIST.map((d) =>
@@ -3772,9 +3772,9 @@ function doctrineSpoilCard(d: DoctrineId, kinds: UnitKind[]) {
     el('span', { className: 'doc-pips', title: `${at.join('·')}명에서 단계가 오른다` }, ...at.map((x, i) => el('i', { className: i < tier ? 'on' : '' }, `${x}`)),
       el('em', {}, tier ? ` ${tier}단계` : ' 0단계')),
     el('p', { className: 'doc-who' }, `${D.who} ${n}명`),
-    el('p', { className: 'doc-now' }, tier ? stepLine(d, tier, heldMul(d)) : `${at[0]}명부터: ${scaledLine(D.steps[0][0], heldMul(d))}`),
-    ...(tier < 3 ? [el('p', { className: 'doc-whole' }, `완성 ${at[2]}명에 추가: ${scaledLine(D.steps[2][0], heldMul(d))}`)] : []));
-  hoverTip(card, () => [el('b', {}, D.name + mulSaid(heldMul(d))), ...D.steps.map(([line], i) => el('p', {}, `${at[i]}명 · ${scaledLine(line, heldMul(d))}`))]);
+    el('p', { className: 'doc-now' }, tier ? stepLine(d, tier) : `${at[0]}명부터: ${D.steps[0][0]}`),
+    ...(tier < 3 ? [el('p', { className: 'doc-whole' }, `완성 ${at[2]}명에 추가: ${D.steps[2][0]}`)] : []));
+  hoverTip(card, () => [el('b', {}, D.name), ...D.steps.map(([line], i) => el('p', {}, `${at[i]}명 · ${line}`))]);
   return card;
 }
 /** 지도의 교리: each one's banner as a small icon in the relic row, its step on it, as the battle shows them. */
@@ -3867,7 +3867,7 @@ function doctrineBanner(claim = false) {
   }
   if (!fresh.length) for (const d of docs.slice(0, 6)) {
     box.append(el('div', { className: 'doc-line' }, el('small', {}, `교리 ${d.tier}단계`),
-      el('b', {}, `⚑ ${DOCTRINES[d.id].name}`), el('span', {}, stepLine(d.id, d.tier, heldMul(d.id)))));
+      el('b', {}, `⚑ ${DOCTRINES[d.id].name}`), el('span', {}, stepLine(d.id, d.tier))));
   }
   const current = battle;
   const reveal = () => {
@@ -4002,19 +4002,16 @@ function stepGrew(was: string, now: string) {
 }
 /** A doctrine in a hover: its name, who it counts and how many go out now, and the three steps, the ones it lights bright. */
 const offerStrength = (d: DoctrineId) => `${Math.round(doctrineOfferMul(army, d) * 100)}%`;
-const heldMul = (d: DoctrineId) => army?.docRolls?.[d] ?? 1;
-const mulSaid = (mul: number) => mul === 1 ? '' : ` · ${Math.round(mul * 100)}%`;
 function doctrineTipBody(d: DoctrineId, preview: boolean) {
   const D = DOCTRINES[d], at = stepsAt(d), r = doctrinePreview(army, d), fresh = docIsNew(army, d);
   const wake = preview && !fresh && !awakened(d); // what taking it does: its third step opens
   const tier = preview ? r.after : r.before, awake = awakened(d) || wake;
-  const mul = preview && fresh ? doctrineOfferMul(army, d) : heldMul(d);
-  const lines = D.steps.map(([line]) => scaledLine(line, mul));
   return [el('div', { className: 'doc-tip' },
-    el('header', {}, el('b', {}, D.name + mulSaid(mul)), el('small', {}, D.who), el('em', {}, `${r.n}명`)),
-    el('ol', { className: 'tip-steps' }, ...lines.map((line, i) => el('li', { className: `${i < tier ? 'on' : ''}${i === 2 && wake ? ' opens' : ''}` },
-      el('em', {}, `${at[i]}명`), el('span', {}, i === 1 ? stepGrew(lines[0], line) : line, ...(i === 2 && !awake ? [el('small', {}, '각성')] : i === 2 && wake ? [el('small', {}, '각성으로 열림')] : []))))),
-    ...(preview && fresh ? [...(docOverlap(army, d) >= DOC_IGNITE.overlap ? [el('p', { className: 'doc-instead' }, `점화 ${Math.round(igniteRate(army) * 100)}% · 획득 즉시 각성`)] : []), el('p', { className: 'doc-instead' }, `✕ ${DOCTRINES[opposite(d)].name}`)] : []))];
+    el('header', {}, el('b', {}, D.name), el('small', {}, D.who), el('em', {}, `${r.n}명`)),
+    el('ol', { className: 'tip-steps' }, ...D.steps.map(([line], i) => el('li', { className: `${i < tier ? 'on' : ''}${i === 2 && wake ? ' opens' : ''}` },
+      el('em', {}, `${at[i]}명`), el('span', {}, i === 1 ? stepGrew(D.steps[0][0], line) : line, ...(i === 2 && !awake ? [el('small', {}, '각성')] : i === 2 && wake ? [el('small', {}, '각성으로 열림')] : []))))),
+    ...(preview && fresh ? [el('p', { className: 'doc-instead' }, `효과 배율 ${offerStrength(d)} · 위 수치는 기본값`), ...(docOverlap(army, d) >= DOC_IGNITE.overlap ? [el('p', { className: 'doc-instead' }, `점화 ${Math.round(igniteRate(army) * 100)}% · 획득 즉시 각성`)] : []), el('p', { className: 'doc-instead' }, `✕ ${DOCTRINES[opposite(d)].name}`)]
+      : army.docRolls?.[d] !== undefined ? [el('p', { className: 'doc-instead' }, `효과 배율 ${Math.round(army.docRolls[d]! * 100)}% (${docRollName(army.docRolls[d]!)})`)] : []))];
 }
 const tipped = <T extends HTMLElement>(e: T, body: () => (Node | string)[]): T => { hoverTip(e, body); return e; };
 /** 이벤트 그림책 (사건·야영지·행상인·진지): the choice cards always fit beside the picture, never a scroll — measured after
@@ -4155,32 +4152,32 @@ const rollSaid = () => { const r = army.docRolled; army.docRolled = undefined; r
 /** 교리 없이 가기: 후보 목록에는 하나로만 두고, 누르면 같은 그림책 틀의 다음 화면에서 보급·훈련·승급권 중
  *  하나를 고른다. 뒤로 돌아가면 교리 후보 그대로다. 훈련은 경험치 총량을 만렙을 빼고 나눠 가진다. */
 const docSkipKinds: DocSkipKind[] = ['gold', 'xp', 'grant'];
-function docSkipCard(k: DocSkipKind, big: boolean): BookCard {
+function docSkipCard(k: DocSkipKind): BookCard {
   const canGrant = grantable(army).length > 0;
   return k === 'gold'
-    ? { ic: 'sack', title: '보급', chips: [{ t: `금 +${docSkipAmount(army, k, big)}`, c: 'g' }] }
-    : k === 'xp' ? { ic: 'promote', title: '훈련', chips: [{ t: `경험치 총 ${docSkipAmount(army, k, big)}`, c: 'g' }] }
+    ? { ic: 'sack', title: '보급', chips: [{ t: `금 +${docSkipAmount(army, k)}`, c: 'g' }] }
+    : k === 'xp' ? { ic: 'promote', title: '훈련', chips: [{ t: `경험치 총 ${docSkipAmount(army, k)}`, c: 'g' }] }
     : { ic: 'rank', title: '승급권', chips: [{ t: '병사 한 명 승급', c: 'g' }], ...(canGrant ? {} : { block: '승급할 병사 없음' }) };
 }
-function takeDocSkipCard(k: DocSkipKind, big: boolean, back: () => void, done: (said: string) => void) {
+function takeDocSkipCard(k: DocSkipKind, back: () => void, done: (said: string) => void) {
   if (k === 'grant') {
     const best = [...grantable(army)].sort((a, b) => (UNITS[b.kind].tier ?? 1) - (UNITS[a.kind].tier ?? 1) || (b.history?.kills ?? 0) - (a.history?.kills ?? 0));
-    grantDialog(best, (s, to) => { if (takeDocSkip(army, k, big, s, to)) { sfx.learned(); done(`${soldierLabel(s)} · ${UNITS[to].name}(으)로 승급`); } }, back);
+    grantDialog(best, (s, to) => { if (takeDocSkip(army, k, s, to)) { sfx.learned(); done(`${soldierLabel(s)} · ${UNITS[to].name}(으)로 승급`); } }, back);
     return;
   }
-  const paid = takeDocSkip(army, k, big);
+  const paid = takeDocSkip(army, k);
   if (paid) done(k === 'gold' ? `금 +${paid}` : `훈련 · 경험치 총 ${paid}을 나눠 가졌다`);
 }
 /** 교리 없이 가기 보상 고르기: 바로 앞 교리 선택과 같은 그림책 틀·같은 카드로, 뒤로 돌아가기를 명시한다. */
-function showDocSkip(big: boolean, back: () => void, done: (said: string) => void) {
+function showDocSkip(back: () => void, done: (said: string) => void) {
   $('village').classList.remove('elite-spoils', 'doc-spoils');
   $('village-title').textContent = '교리 없이 가기';
   const backBtn = el('div', { className: 'doc-tools' },
     el('button', { type: 'button', className: 'doc-tool', onclick: () => back() }, '← 교리 후보로 돌아가기'));
   bookStop({ art: 'assets/ui/scene-doctrine.webp', kicker: `${REALMS[realmOf(army.route)].name} · 교리`, line: '싸우는 법을 하나 익혔다', text: '',
     lead: '', leadNode: backBtn, go: '챙기기',
-    cards: docSkipKinds.map((k) => docSkipCard(k, big)),
-    onGo: (i) => takeDocSkipCard(docSkipKinds[i], big, () => showDocSkip(big, back, done), done),
+    cards: docSkipKinds.map((k) => docSkipCard(k)),
+    onGo: (i) => takeDocSkipCard(docSkipKinds[i], () => showDocSkip(back, done), done),
     resultHead: '', result: '' });
   $('leave').textContent = '건너뛰기';
 }
@@ -4198,7 +4195,7 @@ function showLoot() {
       const reserve = doctrineCount(id, army.soldiers.map(s => s.kind)) - n;
       const status = tier ? `${tier}단계` : '미발동';
       const tag = `${offerStrength(id)} · 출전 ${n}명 · ${status}${reserve ? ` · 예비 ${reserve}명` : ''}`;
-      const note = tier ? stepLine(id, tier, doctrineOfferMul(army, id)) : `${d.who} ${stepsAt(id)[0]}명 출전 필요 · ${scaledLine(d.steps[0][0], doctrineOfferMul(army, id))}`;
+      const note = tier ? stepLine(id, tier) : `${d.who} ${stepsAt(id)[0]}명 출전 필요 · ${d.steps[0][0]}`;
       return { art: DOCTRINE_ART[id], title: d.name, tag, pips: docPips(id, docAhead(id, sentKinds())), note, chips: [], tip: () => doctrineTipBody(id, true) };
     }
     if ('relic' in l) { const d = RELICS[l.relic]; return { art: RELIC_ART[l.relic], title: d.name, tag: `유물 · ${tierName(d.tier)}`, note: d.note, cost: d.cost, chips: [] }; }
@@ -4215,7 +4212,7 @@ function showLoot() {
   const finish = (text: string) => { spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(text); if (nextChapterDue()) { void enterNextChapter(); return; } showMap(); };
   bookStop({ art: `assets/ui/scene-${docs ? 'doctrine' : 'spoils'}.webp`, kicker: `${REALMS[realmOf(army.route)].name} · ${docs ? '교리' : '전리품'}`, line: docs ? '싸우는 법을 하나 익혔다' : '싸움이 끝난 들판에 쓸 만한 것이 남았다', text: '',
     lead: '', ...(docs ? { leadNode: doctrineOfferTools() } : {}), go: '챙기기',
-    cards: [...loot.map(card), ...(docs ? [{ ic: 'sack', title: '교리 없이 가기', chips: [{ t: '보급 · 훈련 · 승급권', c: 'n' as const }], act: () => showDocSkip(false, showLoot, finish) }] : [])],
+    cards: [...loot.map(card), ...(docs ? [{ ic: 'sack', title: '교리 없이 가기', chips: [{ t: '보급 · 훈련 · 승급권', c: 'n' as const }], act: () => showDocSkip(showLoot, finish) }] : [])],
     onGo: (i) => {
       const l = loot[i]; takeLoot(army, i); if (!army.developerMode && 'relic' in l) noteRelic(localStorage, l.relic); finish(said(l) + rollSaid() + igniteSaid());
     },
@@ -4263,10 +4260,6 @@ function showSpoils() {
   const picks: { group: string; card: HTMLElement; take: () => void }[] = docs.map((d) => ({ group: '교리',
     card: spoilIcon(DOCTRINE_ART[d], DOCTRINES[d].name, el('span', {}, offerStrength(d), ' · ', stepDots(doctrinePreview(army, d).after)), `doc ${docIsNew(army, d) ? 'fresh' : 'wake'}${d === recommended ? ' best' : ''}`, () => doctrineTipBody(d, true)),
     take: () => { const added = docIsNew(army, d); takeDoctrine(army, d); over((added ? `교리 추가 「${DOCTRINES[d].name}」` : `교리 각성 「${DOCTRINES[d].name}」`) + rollSaid() + igniteSaid()); } }));
-  if (docs.length) picks.push({ group: '교리 없이 가기',
-    card: spoilIcon(`<img src="${import.meta.env.BASE_URL}assets/ui/i-sack.webp" alt="">`, '교리 없이 가기', '', 'doc skip',
-      () => [el('b', {}, '교리 없이 가기'), el('p', {}, '보급 · 훈련 · 승급권')]),
-    take: () => showDocSkip(true, showSpoils, over) });
   if (gift?.grant) {
     const best = [...grantable(army)].sort((a, b) => (UNITS[b.kind].tier ?? 1) - (UNITS[a.kind].tier ?? 1) || (b.history?.kills ?? 0) - (a.history?.kills ?? 0));
     // nobody's face on it (it read as already settled on him): a click opens the choice of whom
@@ -4281,7 +4274,7 @@ function showSpoils() {
     picks.push({ group: '보스', card: spoilIcon(face(kind), `${u.name} ${n}명`, `${u.tier ?? 1}티어`, 't4', () => [el('b', {}, `${u.name} ${n}명`), el('p', {}, u.note ?? ''), el('p', {}, '정원이 차 있어도 합류')]),
       take: () => { takeMen(army); over(`${u.name} ${n}명 합류`); } });
   }
-  const row = el('div', { className: 'spoils-icons spoils-ways' }, ...['교리', '교리 없이 가기', '병사', '보스'].flatMap((g) => {
+  const row = el('div', { className: 'spoils-icons spoils-ways' }, ...['교리', '병사', '보스'].flatMap((g) => {
     const own = picks.filter((x) => x.group === g);
     return own.length ? [el('section', { className: 'spoils-way' }, el('h3', {}, g), el('div', {}, ...own.map((x) => x.card)))] : [];
   }));
