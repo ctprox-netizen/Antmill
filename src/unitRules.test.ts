@@ -34,10 +34,22 @@ test('an allied promotion grows at least 15% on the rule index', () => {
   }
 });
 
-test('a chapter 2 shield house stands clearly above the chapter 1 shield houses', () => {
-  const lines = { greytower: ['greyRetainer','greyOathKnight','greyGuard'], beacon: ['beaconSpear','beaconMarine','beaconGuard'], noble: ['retainer','oathshield','oathguard'] };
-  for (let t = 0; t < 3; t++) for (const c1 of ['greytower','beacon'] as const)
-    assert.ok(idx(U[lines.noble[t]]) / idx(U[lines[c1][t]]) >= 1.03, `${U[lines.noble[t]].name} vs ${U[lines[c1][t]].name}`);
+// 0.337.0부터 세 가문의 역할이 다르다. idx에는 경직·호위·돌격 반격이 반영되지 않는다.
+test('귀족 방패병은 2·3티어에서 가문별 역할을 유지하고 승급하면 특기가 강화된다', () => {
+  for (const [mace, escort, spear] of [
+    [U.retainer, U.greyRetainer, U.beaconSpear],
+    [U.oathshield, U.greyOathKnight, U.beaconMarine],
+  ]) {
+    for (const other of [escort, spear]) {
+      assert.ok(mace.guard < other.guard && mace.stunHit > (other.stunHit ?? 0), mace.name);
+      assert.ok(mace.pierce > (other.pierce ?? 0), mace.name);
+    }
+    assert.ok(escort.escortShare > 0 && !mace.escortShare && !spear.escortShare, escort.name);
+    assert.ok(spear.antiCharge && spear.braceMul === 2 && spear.range > Math.max(mace.range, escort.range), spear.name);
+  }
+  assert.ok(U.oathshield.stunHit > U.retainer.stunHit && U.oathshield.guard < U.retainer.guard);
+  assert.ok(U.greyOathKnight.escortShare > U.greyRetainer.escortShare);
+  assert.ok(U.beaconMarine.range > U.beaconSpear.range);
 });
 
 test('귀족 end at tier 3 with no 숙련 ★ and no cheaper climb; those already past it in a kept run stay', async () => {
