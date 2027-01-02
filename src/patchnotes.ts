@@ -2,6 +2,10 @@
 export interface PatchNote { v: string; d: string; items: string[] } // d: the day it shipped (KST, YYYY-MM-DD): the notes are tabbed by day
 
 export const PATCH_NOTES: PatchNote[] = [
+  { v: '0.345.0', d: '2027-01-03', items: [
+    '선택한 병사가 더 잘 보입니다. 발밑 링이 흰색과 검은 테두리의 이중 링으로 커지고, 머리 위에 작은 표시가 뜹니다.',
+    '병사를 선택하면 선택하지 않은 아군의 링이 흐려져, 지금 조작 중인 부대가 한눈에 들어옵니다.',
+  ] },
   { v: '0.344.0', d: '2027-01-03', items: [
     '편성 화면 병사 카드를 다시 크게 표시하고, 승급 버튼을 이름 아래로 되돌렸습니다.',
     '교리 없이 가기 보상을 후보 화면 안에서 바로 고를 수 있게 하고, 훈련 보상은 경험치 총량을 만렙을 빼고 나눠 가지게 조정했습니다.',

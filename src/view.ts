@@ -78,6 +78,9 @@ interface UnitView {
   root: THREE.Object3D;
   fig: Figure;
   ring: THREE.Mesh;
+  selRim: THREE.Mesh; // 선택 표시: 흰 코어 링 바깥의 어두운 테두리
+  selMark: THREE.Mesh; // 선택 표시: 머리 위 ▼
+  wasSel?: boolean; selAt?: number; // 선택 순간 맥동용
   last: THREE.Vector3;
   gone: number; // seconds since it fell
   deadY?: number; // where it came to lie, before it went into the ground
@@ -104,6 +107,8 @@ const HAZE = new THREE.Color('#b7c4c0');
 const DESERT_HAZE=new THREE.Color('#c5b499'); // sky, distance and the sea's far reaches
 const FIG = 1.4; // figures drawn larger than life, so they read with the whole island in view
 const SELECTED = new THREE.Color('#ffd45c');
+const SEL_CORE = new THREE.Color('#ffffff'); // 선택 링 흰 코어: 금색(용병·목표)과 겹치지 않게 명암으로 읽힌다
+const SEL_RIM = new THREE.Color('#14161a'); // 선택 링 어두운 테두리
 const DANGER_RING = new THREE.Color('#ff8a2a'); // 위험 병사
 /** 히트스톱 (seconds): a crushing blow, a body sent flying this far; and the least gap between two holds. */
 /** A thrown body: gravity, how much of a bounce comes back, how fast rolling dies away on the ground; when it falls apart, sinks and goes (seconds at rest). */
@@ -1193,8 +1198,20 @@ diffuseColor *= texture2D(map, wuv);
     ring.visible = u.side === 'ally' || !!u.marked; // a marked shaman (주술사 사냥) wears a gold ring
     if (u.marked) { ringMat.color.set(GOLD); ringMat.opacity = 0.95; }
     root.add(ring);
+    // 선택 표시: 흰 코어 링(선택 시 1.3배) + 어두운 테두리 이중 링, 머리 위 ▼
+    const rimOuter = (u.hero ? 0.42 : 0.38) * 1.3;
+    const selRim = new THREE.Mesh(new THREE.RingGeometry(rimOuter, rimOuter + 0.07, 24),
+      new THREE.MeshBasicMaterial({ color: SEL_RIM, transparent: true, opacity: 0.85, depthWrite: false }));
+    selRim.rotation.x = -Math.PI / 2; selRim.position.y = 0.025; selRim.visible = false;
+    root.add(selRim);
+    const selMark = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.15, 4).rotateY(Math.PI / 4).rotateX(Math.PI),
+      new THREE.MeshBasicMaterial({ color: SEL_CORE, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false }));
+    selMark.renderOrder = 10;
+    selMark.userData.baseY = 0.92 + (UNITS[u.kind].mounted ? 0.43 : 0) + (u.hero ? 0.14 : 0);
+    selMark.position.y = selMark.userData.baseY; selMark.visible = false;
+    root.add(selMark);
     this.scene.add(root);
-    const v: UnitView = { unit: u, sx: u.x, sz: u.z, root, fig, ring, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
+    const v: UnitView = { unit: u, sx: u.x, sz: u.z, root, fig, ring, selRim, selMark, last: new THREE.Vector3(u.x, 0, u.z), gone: 0, y: groundAt(this.b!.island, u.x, u.z), speed: 0, running: false };
     this.shadeUnit(v);
     root.position.set(u.x, v.y, u.z); root.rotation.y = u.facing; // already turned the way it faces: no swing round as it is first drawn
     if (u.landAt !== undefined) root.visible = u.rising <= (u.wade ?? RAID.wade); // 상륙: still aboard its boat
@@ -1979,11 +1996,27 @@ diffuseColor *= texture2D(map, wuv);
         if(!fighting) v.fig.onLadder(climb.k*ladder.rungs);
       } else v.ring.visible=u.side==='ally'||!!u.marked; // back on once off the rungs (망루 꼭대기에서도 발밑 원)
       if (u.side === 'ally') {
-        const sel = this.selected.has(u.id);
+        const sel = this.selected.has(u.id) && !u.fallen;
+        if (sel && !v.wasSel) v.selAt = this.clock; // 선택 순간에만 0.4초 맥동 (상시 맥동은 위험 표시와 겹친다)
+        v.wasSel = sel;
+        const pulse = sel && v.selAt !== undefined ? Math.sin(Math.PI * Math.min(1, (this.clock - v.selAt) / 0.4)) : 0;
         // gold: a hired man, or a soldier in line under the king's banner
         const gold = u.armyId === -1; // a hired man (계약 용병단)
-        (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SELECTED : u.danger ? DANGER_RING : gold ? GOLD : u.legion ? LEGION : ALLY);
-        (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hero ? 0.95 : u.danger ? 0.6 + 0.35 * Math.sin(this.clock * 9) : u.legion ? 0.35 : 0.5; // 위험 병사: an orange ring that throbs
+        (v.ring.material as THREE.MeshBasicMaterial).color.copy(sel ? SEL_CORE : u.danger ? DANGER_RING : gold ? GOLD : u.legion ? LEGION : ALLY);
+        // 선택이 있으면 비선택 아군 링을 흐리게 해 대비를 만든다 (위험 표시는 유지)
+        const dim = this.selected.size > 0 && !sel;
+        (v.ring.material as THREE.MeshBasicMaterial).opacity = sel ? 0.95 : u.danger ? 0.6 + 0.35 * Math.sin(this.clock * 9) : dim ? (u.hero ? 0.45 : 0.2) : u.hero ? 0.95 : u.legion ? 0.35 : 0.5; // 위험 병사: an orange ring that throbs
+        const ringScale = sel ? 1.3 * (1 + 0.3 * pulse) : 1;
+        v.ring.scale.set(ringScale, ringScale, 1);
+        v.selRim.visible = sel && v.ring.visible;
+        const rimScale = 1 + 0.3 * pulse;
+        v.selRim.scale.set(rimScale, rimScale, 1);
+        v.selMark.visible = sel;
+        if (sel) {
+          v.selMark.position.y = v.selMark.userData.baseY + 0.035 * Math.sin(this.clock * 3 + u.id);
+          const markScale = 1 + 0.5 * pulse;
+          v.selMark.scale.setScalar(markScale);
+        }
       }
       if (u === entrant && !this.shownBoss && (u.rising > 0 || v.unseen)) { v.unseen = true; v.root.visible = false; if (v.rope) v.rope.visible = false; } // 보스 입장: not up out of the ground with its men and then in again; first seen as it walks in
       else if (v.unseen) { v.unseen = false; v.root.visible = true; }
