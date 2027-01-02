@@ -3414,6 +3414,8 @@ function shrineBlow(u: Unit): Extract<BattleEvent, { type: 'shrine' }> {
 }
 /** Levels a unit stands above another, for its shot's reach and weight: 공성's tall wall counts as one (it was built for cover, not reach). */
 const liftOver = (u: Unit, o: Unit) => { const d = Math.max(0, u.tile.h - o.tile.h); return u.tile.curtain || u.tile.watch ? Math.min(1, d) : d; }; // 망루 too: one level's reach
+/** 고지 피해 보너스에 세는 단계: 사거리와 달리 BATTLE.heightDmgLevels(1단계, +15%)에서 멈춘다. */
+const heightDmgLift = (u: Unit, o: Unit) => Math.min(BATTLE.heightDmgLevels, liftOver(u, o));
 const bowReach = (u: Unit, o: Unit) => rangeOf(u) * (u.dusty ? BOSS_OWN.sandLord.dustRange : 1) + liftOver(u, o) * BATTLE.heightRange * (has(u, 'farShot') ? 2 : 1) * (u.highShot ? 2 : 1);
 const reach = (u: Unit, o: Unit) => (shooting(u, o) ? bowReach(u, o) : UNITS[u.kind].ranged ? MELEE : rangeOf(u));
 
@@ -4248,7 +4250,8 @@ function strike(b: Battle, u: Unit, o: Unit) {
   }
   if (shoot && u.arrows !== undefined) u.arrows = Math.max(0, u.arrows - 1); // 화살통: one draw, one arrow (a double draw too)
   const thrown = throwing(u, shoot); // 투척: 장비의 공격력도 붙지 않는다
-  let dmg = ((thrown ? u.power / (1 + (u.gearDmgPct ?? 0)) * (1 + (u.gearThrowPct ?? 0)) : u.power) * blow.dmg * (u.hb?.dmg ?? 1) + (thrown ? 0 : u.gearDmgFlat ?? 0)) * (1 + liftOver(u, o) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1) * (cmd(b, u, 'ground') ? cv(b, COMMAND_FX.ground.mul) : cmd(b, o, 'ground')?.cost ?? 1)) * might(b, u, shoot)
+  const heightMul = 1 + heightDmgLift(u, o) * BATTLE.heightDmg * (shoot && u.highShot ? 2 : 1) * (cmd(b, u, 'ground') ? cv(b, COMMAND_FX.ground.mul) : cmd(b, o, 'ground')?.cost ?? 1); // 고지 피해: 첫 대상만, 꿰뚫린 뒤쪽은 이 배율을 나눠 뺀다
+  let dmg = ((thrown ? u.power / (1 + (u.gearDmgPct ?? 0)) * (1 + (u.gearThrowPct ?? 0)) : u.power) * blow.dmg * (u.hb?.dmg ?? 1) + (thrown ? 0 : u.gearDmgFlat ?? 0)) * heightMul * might(b, u, shoot)
     * (shoot ? 1 : Math.max(BATTLE.uphillMin, 1 - Math.max(0, o.tile.h - u.tile.h) * BATTLE.uphillMelee * (cmd(b, u, 'ground')?.cost ?? 1))); // 오르막 근접: striking up a slope is harder
   if (!shoot && has(u, 'longHaft') && u.lastHit !== o.id) dmg *= 2;
   if (shoot && gearFx(u.equipment).boltDmg) dmg *= 1 + gearFx(u.equipment).boltDmg!; // 공성용 쇠뇌 틀
@@ -4349,7 +4352,7 @@ function strike(b: Battle, u: Unit, o: Unit) {
       if (u.wheelPhase) endEnemyWheel(b, u, false);
       u.run = BATTLE.chargeRun; u.runHeading = u.runIntent = u.facing; u.runAt = u.runTryAt = b.t; u.runStall = 0; u.cd = Math.min(u.cd, 0.15);
     }
-    if (shoot && st.through) for (let x = behind(b, u, o, THROUGH.reach), left = st.through, seen = new Set([o]); x && left > 0 && !seen.has(x); left--) { seen.add(x); const next = behind(b, u, x, THROUGH.reach); hurt(b, x, dmg * THROUGH.share, u, true); x = next; } // 꿰뚫는 볼트
+    if (shoot && st.through) for (let x = behind(b, u, o, THROUGH.reach), left = st.through, seen = new Set([o]); x && left > 0 && !seen.has(x); left--) { seen.add(x); const next = behind(b, u, x, THROUGH.reach); hurt(b, x, dmg / heightMul * THROUGH.share, u, true); x = next; } // 꿰뚫는 볼트: 뒤쪽은 고지 보너스 없이 평지 기준
     if (!shoot && st.killRush && !alive(o)) u.killRushUntil = b.t + st.killRush; // 그림자 걸음
     if (!shoot && st.stunHit && alive(o) && !o.gen) { // 철퇴: the blow staggers
       o.stun = Math.max(o.stun, st.stunHit * (o.hero ? 0.5 : 1));
@@ -5117,7 +5120,7 @@ function sweep(b: Battle, u: Unit) {
   b.events.push({ type: 'attack', id: u.id, target: u.id });
   for (const o of foesNear(b, u, G.sweepRadius + BATTLE.unitRadius)) {
     if (Math.cos(Math.atan2(o.x - u.x, o.z - u.z) - u.facing) < G.sweepArc && d2(u, o) > 0.4) continue;
-    let dmg = UNITS[u.kind].dmg * u.power * G.sweepDmg * (1 + liftOver(u, o) * BATTLE.heightDmg);
+    let dmg = UNITS[u.kind].dmg * u.power * G.sweepDmg * (1 + heightDmgLift(u, o) * BATTLE.heightDmg);
     if (kitOf(o).shield) dmg *= 0.5; // a shield takes the edge off
     hurt(b, o, dmg, u, false);
   }

@@ -516,7 +516,7 @@ export const MASTERY = {
 
 /** 파비스 세우기 (은고개): how long it stands before planting, how long the board takes to plant and to sling back, what it stops. */
 /** 꿰뚫는 볼트: what each one behind takes of the blow, and how far behind the last one struck it may stand. */
-export const THROUGH = { share: 0.7, reach: 3 };
+export const THROUGH = { share: 0.5, reach: 3 }; // 2027-01-02: 0.7 → 0.5, 꿰뚫린 뒤쪽은 고지 피해 보너스도 받지 않는다 (battle.ts)
 /** 그림자 걸음: how much quicker, walking and striking, after a kill. */
 export const KILL_RUSH = { move: 1.4, pace: 0.75 };
 /** 분노: under this share of health it strikes quicker and dodges more (광전사 sooner and harder). */
@@ -602,6 +602,7 @@ export const BATTLE = {
   braceCooldown: 3, // seconds before the same spear can stop another charge: one spearman no longer holds off a whole troop of horse
   heightRange: 2, // extra range per level a shooter stands above its target
   heightDmg: 0.15, // extra damage per level above
+  heightDmgLevels: 1, // 고지 피해 보너스는 이 단계까지만 (2027-01-02): 사거리(heightRange)는 단계마다 그대로
   uphillMelee: 0.1, uphillMin: 0.7, // 오르막 근접: a blow struck up at a foe on higher ground loses this much per level, down to uphillMin
   arcSide: 1.1, arcRear: 1.2, // 측후방: a blow struck hand to hand from the side, from behind
   treeCover: 0.6, // arrows that hit someone close beside a tree (treeNear of its trunk) do this much

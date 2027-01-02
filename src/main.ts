@@ -893,6 +893,7 @@ const qualityValues: GraphicsQuality[] = ['auto', 'low', 'standard', 'high'];
 const savedQuality = localStorage.getItem('isles-quality') as GraphicsQuality;
 let quality: GraphicsQuality = qualityValues.includes(savedQuality) ? savedQuality : 'auto'; // never picked: 자동 (resolution follows the frame rate), on a phone or a PC
 let autoCap = 1, autoChangedAt = 0;
+let idleQuality = false; // 배경(idle) 렌더 전용 저품질: 전투·데모로 돌아가면 qualityPick()으로 복원
 /** 자동: a big screen (fullscreen on a 1440p or 4K monitor) starts no heavier than about a 1080p window's worth of pixels;
  *  the frame rate can raise it from there (전체화면 버벅임) */
 const AUTO_PIXELS = 1920 * 1200;
@@ -907,6 +908,7 @@ perfEnabled.checked = localStorage.getItem('isles-perf') === '1';
 const qualityPick = () => {
   for (const b of $('quality-pick').querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.quality === quality));
   setTerrainDetail(quality === 'low' || (quality === 'auto' && phone) ? .7 : 1);
+  if (idleQuality) { view.setQuality(1, 1024, false); return; } // 배경 렌더 중에는 낮은 해상도·그림자로 (복귀 시 다시 호출돼 복원)
   view.setQuality(quality === 'low' ? 1 : quality === 'standard' ? 1.5 : quality === 'auto' ? autoCap : 2, quality === 'low' || (quality === 'auto' && (matchMedia('(pointer: coarse)').matches || autoCap < 1)) ? 1024 : 2048, quality === 'high'); // 그림자: every part of a soldier only on 고품질
 };
 for (const b of $('quality-pick').querySelectorAll<HTMLElement>('button')) b.onclick = () => {
@@ -919,6 +921,8 @@ perfEnabled.onchange = () => {
   if (!perfEnabled.checked) $('perf-stats').hidden = true;
 };
 qualityPick();
+/** 배경 렌더 품질 전환: 메뉴·보상·결과 화면 뒤 전장은 pixelRatio 1·그림자 1024로, 전투 화면은 설정 그대로. */
+const setIdleQuality = (idle: boolean) => { if (idle === idleQuality) return; idleQuality = idle; qualityPick(); };
 // The Windows app's screen: fullscreen, or a window of one of three sizes (설정 화면 모드); the pointer is always held
 // inside the game. A size is in screen pixels, kept within the monitor, and the window is centred on it
 const WIN_MODES = ['full', '1280x720', '1600x900', '1920x1080'] as const;
@@ -3903,10 +3907,11 @@ function showTip(from: HTMLElement, body: () => (Node | string)[]) {
     tip.replaceChildren(...body());
     tip.classList.add('hover-tip');
     const at = from.getBoundingClientRect();
-    tip.style.top = 'auto'; tip.style.bottom = `${innerHeight - at.top + 6}px`;
+    tip.style.top = 'auto'; tip.style.bottom = `${innerHeight - at.top + 6}px`; tip.style.left = '8px';
     tip.hidden = false;
-    tip.style.left = `${Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, at.left + at.width / 2 - tip.offsetWidth / 2))}px`;
-    if (tip.getBoundingClientRect().top < 6) { tip.style.bottom = 'auto'; tip.style.top = `${at.bottom + 6}px`; }
+    const w = tip.offsetWidth, h = tip.offsetHeight; // 강제 동기 레이아웃은 이 한 번만: 이후는 쓰기만 한다
+    tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, at.left + at.width / 2 - w / 2))}px`;
+    if (at.top - 6 - h < 6) { tip.style.bottom = 'auto'; tip.style.top = `${at.bottom + 6}px`; } // no room above: below instead
   }
 }
 /** A boss's spoils as pictures alone: the name and kind under each, what it does in a card on a hover or a tap. */
@@ -6516,7 +6521,7 @@ function command(x: number, y: number, mode?: Aim, later = false, now = performa
 function terrainNote(x: number, z: number) {
   if (!orderNoteInput.checked) return '';
   const t = terrainAt(battle, x, z), out: string[] = [];
-  if (t.high > 0) out.push(`▲ 고지 ${t.high}단 · 아래로 피해 +${Math.round(t.high * BATTLE.heightDmg * 100)}%`);
+  if (t.high > 0) out.push(`▲ 고지 ${t.high}단 · 아래로 피해 +${Math.round(Math.min(t.high, BATTLE.heightDmgLevels) * BATTLE.heightDmg * 100)}%`);
   if (t.tree) out.push(`♣ 나무 곁 · 화살 피해 -${Math.round((1 - BATTLE.treeCover) * 100)}%`);
   if (t.mud) out.push('≈ 진흙 · 이동 느림');
   return out.join('  ') || '평지 · 지형 효과 없음'; // every order says what its ground gives, plain ground too
@@ -7074,7 +7079,7 @@ function frame(now: number) {
   syncAppCursorGrab();
   if (tracking() && ['map','village','setup','tree','hud'].includes(runScreen) && !(runScreen === 'tree' && treeFromTitle) && !(fighting && paused) && !document.hidden && document.hasFocus()) {
     army.runHistory!.elapsedMs += Math.max(0, Math.min(2000, now - last));
-    if (now - lastRunCheckpoint > 15000) { lastRunCheckpoint = now; keep(); }
+    if (now - lastRunCheckpoint > 15000 && !$('village').classList.contains('elite-spoils')) { lastRunCheckpoint = now; keep(); } // 보상 선택 중 자동 저장은 미룬다: 선택 완료 시 keep('map')이 저장하고, 건너뛰어도 화면을 떠나면 바로 저장된다
   }
   const real = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -7193,8 +7198,12 @@ function frame(now: number) {
   }
   // The battle canvas is CSS-hidden during roster setup; render only its visible preview.
   const viewStart = collectPerf ? performance.now() : 0;
-  if (fighting || demo) { idleView = 0; view.frame(real * (fighting ? scale : BATTLE.tempo * held), real); }
-  else if ($('setup').hidden && ((idleView += real) >= 1 / 12 || !$('end').hidden || $('village').classList.contains('elite-spoils'))) { view.frame(idleView, idleView); idleView = 0; } // the result and the spoils leave the field in sight: drawn every frame there (12 a second looked like a stutter) // 0.197: behind the result, spoils and map screens the field only idles: a dozen frames a second, not sixty (the boss's spoils stuttered)
+  if (fighting || demo) { idleView = 0; setIdleQuality(false); view.frame(real * (fighting ? scale : BATTLE.tempo * held), real); }
+  else if ($('setup').hidden) { // 배경 전장: 보상·결과 화면은 30fps(12fps는 끊겨 보였고 60fps는 툴팁을 밀었다), 그 밖의 메뉴는 12fps. 품질도 배경 전용으로 낮춘다
+    setIdleQuality(true);
+    const spoilsOrEnd = !$('end').hidden || $('village').classList.contains('elite-spoils');
+    if ((idleView += real) >= (spoilsOrEnd ? 1 / 30 : 1 / 12)) { view.frame(idleView, idleView); idleView = 0; }
+  }
   if (collectPerf && frameMs > 0 && frameMs < 1000) {
     perfFrames.push(frameMs); perfSim += simMs; perfView += performance.now() - viewStart;
     if (frameMs > 50) perfSpikes++;
