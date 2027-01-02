@@ -20,7 +20,7 @@ import { DIRS, TILE, fromWorld, key, neighbours, ring, rng, toWorld, type Hex } 
 import { BATTLE_MIN_ZOOM, WATER_LEVEL, continentalMist, linked, propAt, type Island, type Tile } from './island.ts';
 import { SIG } from './signature.ts';
 import { tileAt, plannedWay, wavePoints, silentWave, type General, CITADEL_SWAP, citadelWeaponBlend, hasSwordSwap, attackAnticipation, mountedCharging, type Battle, type Unit } from './battle.ts';
-import { EQUIPMENT } from './equipment.ts';
+import { EQUIPMENT, equipmentArtId } from './equipment.ts';
 /** 설정: 전투 중 머리 위 장비 표시 (on unless turned off). */
 export const GEAR_TAG = { on: (() => { try { return localStorage.getItem('isles-gear-tag') !== '0'; } catch { return true; } })() };
 import { deckAt, watchTop, siegeLadder, BLUR, INLAND_LEVEL, LEVEL, SEA_Y, SHORE, groundAt, levelAt, shipSpot, wobble } from './ground.ts';
@@ -2306,7 +2306,7 @@ diffuseColor *= texture2D(map, wuv);
       if (!t) {
         const el = document.createElement('div'), fill = document.createElement('i'), text = document.createElement('span');
         el.className = `battle-gear gear-tier-${EQUIPMENT[u.equipment].tier}`;
-        el.style.backgroundImage = `url("${import.meta.env.BASE_URL}assets/equipment/${u.equipment}.webp")`;
+        el.style.backgroundImage = `url("${import.meta.env.BASE_URL}assets/equipment/${equipmentArtId(u.equipment)}.webp")`;
         el.setAttribute('aria-label', EQUIPMENT[u.equipment].name);
         this.overlay.append(el); t = { el, fill, text, shown: '' }; this.tags.set(id, t);
       }

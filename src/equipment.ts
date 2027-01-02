@@ -2,6 +2,9 @@
 export type EquipmentTier = 1 | 2 | 3 | 4;
 /** What a piece does beyond its numbers (battle.ts reads these off the unit's equipment). */
 export type EquipmentFx = {
+  catchShot?: true;
+  pinSeconds?: number;
+  followKill?: true;
   guardArrows?: number; // 큰 방패 덮개: an arrow at one beside it is taken on this shield this often
   fire?: number; // a shot sets the target alight this often
   bolt?: number; // a bolt goes on into the one behind for this share of its hit
@@ -90,6 +93,9 @@ export const EQUIPMENT = {
  roqueHook:{name:'해적왕의 갈고리칼',tier:4,price:190,fit:'hero',boss:true,note:'장수가 근접으로 맞힌 적을 4초간 같은 부대 병사들이 우선 공격 (직접 명령 우선)',stats:{}},
  jarlMace:{name:'족장의 철퇴',tier:4,price:190,fit:'hero',boss:true,note:'근접 공격 3번마다 주변 적 0.8초 기절',stats:{}},
  phantomBoots:{name:'유령 기병화',tier:4,price:190,note:'이동 속도 +15%, 회피 +5%, 최대 체력 -7%',stats:{speed:.15,eva:5,hp:-.07}},
+ arrowVest:{name:'화살받이 조끼',tier:2,price:60,note:'전투당 한 번, 처음 받는 적의 직접 원거리 피해를 막음',stats:{fx:{catchShot:true}}},
+ pinHead:{name:'발묶음 화살촉',tier:3,price:105,fit:'ranged',note:'전투당 한 번, 사격으로 피해를 준 일반 병사의 이동을 1.5초간 봉쇄',stats:{fx:{pinSeconds:1.5}}},
+ pursuitBlade:{name:'추격자의 검',tier:3,price:105,fit:'melee',note:'전투당 한 번, 근접으로 적을 처치하면 즉시 다음 공격 준비 (소환물 제외)',stats:{fx:{followKill:true}}},
 } satisfies Record<string, EquipmentDef>;
 export type EquipmentId = keyof typeof EQUIPMENT;
 export const EQUIPMENT_LIST = Object.keys(EQUIPMENT) as EquipmentId[];
@@ -99,11 +105,16 @@ const gearDef = (id: EquipmentId): EquipmentDef => EQUIPMENT[id];
 export const gearFit = (id: EquipmentId): EquipmentFit | undefined => gearDef(id).fit;
 export const gearFx = (id: EquipmentId | undefined): EquipmentFx => (id ? gearDef(id)?.stats.fx : undefined) ?? {};
 /** Pieces whose picture is in (public/assets/equipment): only these reach a shop or a spoils roll. Tests see every piece. */
+// Reuse only the art. The original item IDs still get refunded when migrating old saves.
+const ART_ALIAS: Partial<Record<EquipmentId, EquipmentId>> = {
+  arrowVest: 'paddedCoat', pinHead: 'barbedHead', pursuitBlade: 'duelistSabre',
+};
+export const equipmentArtId = (id: string) => ART_ALIAS[id as EquipmentId] ?? id;
 const ART: readonly string[] | undefined = typeof __EQ_ART__ !== 'undefined' ? __EQ_ART__ : undefined;
 /** 장비 정리 (2026-12-29, docs/BUILD_SYSTEMS_RULES.md): plain numbers are not gear any more; only a piece that changes what its
  *  wearer does is still found. These stay defined for old saves (paid back in gold, fixEquipment). */
 export const RETIRED_EQUIPMENT: readonly EquipmentId[] = ['cloak', 'crownHelm', 'roqueHook', 'generalHelm', 'jarlMace', 'leatherVest', 'paddedCoat', 'swiftBoots', 'gripGloves', 'luckyCharm', 'barbedHead', 'shieldStrap', 'spearGuard', 'throwPouch', 'spareQuiver', 'chainShirt', 'warBoots', 'duelistWraps', 'bloodOath', 'temperedBlade', 'steelPoint', 'crankHandle', 'reinforcedBuckler', 'barding', 'plateCoat', 'windCloak', 'guardianMedal', 'executionerEdge', 'duelistSabre', 'armorPiercer', 'longString', 'shortBow', 'spurs', 'dragonScale', 'masterBow', 'fortShield', 'steelBarding', 'kingslayer', 'phantomBoots'];
-export const EQUIPMENT_ON_SALE = EQUIPMENT_LIST.filter((id) => (!ART || ART.includes(id)) && !RETIRED_EQUIPMENT.includes(id) && !(EQUIPMENT[id] as EquipmentDef).boss);
+export const EQUIPMENT_ON_SALE = EQUIPMENT_LIST.filter((id) => (!ART || ART.includes(equipmentArtId(id))) && !RETIRED_EQUIPMENT.includes(id) && !(EQUIPMENT[id] as EquipmentDef).boss);
 /** 장비 칸: a soldier who has risen once wears a piece (2티어 or up, or 숙련 ★); heroes wear none (0.326.0). */
 export const GEAR_TIER = 2;
 /** Half back for a piece sold at a village. */

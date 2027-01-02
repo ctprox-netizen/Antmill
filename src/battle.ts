@@ -132,6 +132,7 @@ export interface Unit {
   ghost?: number; // seconds of slipping past trees, to get unstuck
   ammo?: number; // throwers: throws left
   equipment?: EquipmentId; // identity for the battle HUD; effects remain personal
+  gearSpent?: boolean; // once per battle, one equipped item per soldier
   gearCleave?: boolean; gearDef?: number; gearSpeed?: number; gearCooldown?: number; gearPierce?: number; gearShield?: number; gearEva?: number; gearHpFlat?: number; gearDmgFlat?: number; gearDmgPct?: number; gearThrowPct?: number; gearSpeedFlat?: number; gearCooldownFlat?: number;
   run?: number; // mounted: actual uninterrupted forward movement; foot chargers retain the old counter
   runHeading?: number; runAt?: number; // most recent actual movement direction and tick
@@ -5384,6 +5385,11 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
     if (o.docFx.bash && o.docSt) o.docSt.bashOn = true;
   }
   if (!plain && !ranged && has(o, 'block') && Math.cos(Math.atan2(by.x - o.x, by.z - o.z) - o.facing) > 0 && b.rand() < 0.3) dmg = 0;
+  if (ranged && !plain && dmg > 0 && o.side !== by.side && !o.gearSpent && gearFx(o.equipment).catchShot) {
+    o.gearSpent = true;
+    b.events.push({ type: 'counter', id: o.id, word: '화살 방어!' });
+    return;
+  }
   // 수호자: a hero close by takes near a third of a soldier's blow
   if (!plain && o.side === 'ally' && !o.hero) {
     const g = b.units.find((h) => h.hero && alive(h) && h.side === o.side && has(h, 'guardian') && ledBy(h, o) && d2(h, o) <= 3 && h.hp >= h.maxHp * 0.4);
@@ -5424,6 +5430,14 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
   }
   if (o.side === 'ally' && !o.hero && dmg > 0 && !ranged && o.side !== by.side) o.meleeTaken = (o.meleeTaken ?? 0) + Math.min(dmg, Math.max(0, o.hp)); // 활약: 전열 유지
   o.hp -= dmg;
+  if (ranged && !plain && dmg > 0 && o.hp > 0 && o.side !== by.side && !o.gen && !o.hero && !o.captain && !by.gearSpent) {
+    const seconds = gearFx(by.equipment).pinSeconds;
+    if (seconds) {
+      by.gearSpent = true;
+      o.rootUntil = Math.max(o.rootUntil ?? 0, b.t + seconds);
+      b.events.push({ type: 'counter', id: o.id, word: '발 묶임!' });
+    }
+  }
   if (o.side === 'ally' && !o.hero && dmg > 0) o.lowHp = Math.min(o.lowHp ?? 1, Math.max(0, o.hp) / o.maxHp); // 활약: 위기 생환
   if (o.side === 'ally' && !o.hero && o.hp > 0 && o.hp < o.maxHp * 0.25 && !o.rumDrunk && (b.rumCups ?? 0) < 3 && rel(b, 'rumKeg')) { // 붉은돛 럼주통: three cups a fight, one to a soldier
     o.rumDrunk = true; b.rumCups = (b.rumCups ?? 0) + 1; o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.25);
@@ -5476,6 +5490,11 @@ export function hurt(b: Battle, o: Unit, dmg: number, by: Unit, ranged: boolean,
           b.events.push({ type: 'counter', id: by.id, word: '재집결' });
         }
       }
+    }
+    if (!ranged && !plain && !o.summoned && o.side !== by.side && alive(by) && !by.gearSpent && gearFx(by.equipment).followKill) {
+      by.gearSpent = true;
+      by.cd = 0;
+      b.events.push({ type: 'counter', id: by.id, word: '추격!' });
     }
     if (!o.summoned) by.kills++; // a summoned foe pays nothing: no gold, no experience
     { const t = o.foe; // 활약: 아군 보호 — the foe was on a bowman, a hero or a comrade near death

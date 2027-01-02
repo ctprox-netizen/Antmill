@@ -17,7 +17,7 @@ import { makeContinentalBattlefield, makeIsland, northGround, type Island } from
 import {
   commanderOf, startHeroes, HERO_POOL, campaignWon, canHire, heroPower, heroesLeft, hire, joinHero, armyMerit, meritKills, hasOp, meritOf, heroOffer, hireHero, heroCapOf, heroCostOf, newArmy, nextChapter, promote, promotions, nextXp, costOf, meetXpText, meetGoldText, randomBand, soldierLabel,
   heroFace, settle, takeLoot, type Loot, capsOf, canChoose, eventChoiceBlock, makeCamp, drillPick, nursePick, meet, type Army, type Hero, armyCap, choose, fits, hireCost, price, priceFor, wares, EVENT_HIRE, eventHirePrice,
-  SQUADS, armyDoctrines, musterDoctrines, takeSwap, docAhead, doctrinePreview, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, fitSquads, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment, gearTaker, campHealPct,
+  SQUADS, armyDoctrines, musterDoctrines, takeSwap, docAhead, doctrinePreview, docIsNew, squadOf, heroSquadOf, nextSquad, nextHeroSquad, fitSquads, gearUsers, gearSlot, offeredFace, mustered, type Soldier, dismissSoldier, buyEquipment, equipEquipment, canWear, sellEquipment, unequipEquipment, gearTaker, campHealPct,
   hireBoard, isSpecialist, hireSlot, slotBlock, slotCost, menOf, enableDeveloperArmy, restoreDeveloperGold, goldText, developerChapter,
   startPerk, fillDeveloperXp, developerAdd, developerRemove,
   type Face,
@@ -29,7 +29,7 @@ import {
 import { RELIC_ART } from './relicArt.ts';
 import { STORIES, gainText, storyKey, storyPending, storyPrizeChips, type Pending, sceneOf, storyOffers, costOf as storyCost, duelist, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight, type Gain, type StoryLast } from './roadStory.ts';
 import { COMMANDS, COMMAND_FX, COMMAND_OF, COMMON_HEROES, HERO_DEFS, MERIT, heroDef, heroLook, lookColor, type HeroDef } from './heroes.ts';
-import { EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, GEAR_TIER, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
+import { equipmentArtId, EQUIPMENT, EQUIP_CLEAVE, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, EQUIPMENT_TIER_NAME, EQUIPMENT_FIT_NAME, gearFit, GEAR_TIER, sellPrice, equipmentTierForRow, type EquipmentStats, type EquipmentId } from './equipment.ts';
 import { ICONS, PRIZE_ART, icon, iconAt, type IconName } from './icons.ts';
 import { rng, toWorld } from './hex.ts';
 import { LEGEND, legendWins, readLegends, keepLegend, loseLegend, legendAt, legendSoldier, legendStart, canBeLegend, type Legend } from './legends.ts';
@@ -1409,7 +1409,7 @@ $('notes-close').onclick = () => show('title');
 
 // ---------- the codex: every hero with its skill choices, every kind of the dead by tier ----------
 /** One piece of equipment's picture (public/assets/equipment/<id>.webp). */
-const equipArt = (id: string) => `url("${import.meta.env.BASE_URL}assets/equipment/${id}.webp")`;
+const equipArt = (id: string) => `url("${import.meta.env.BASE_URL}assets/equipment/${equipmentArtId(id)}.webp")`;
 /** What a piece of equipment does, one line each (codex, the 장비 popup). */
 const signPct = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
 const equipEffects = (s: EquipmentStats) => [
@@ -1654,11 +1654,11 @@ function renderCodex() {
   } else if (codexTab === 'equipment') {
     const old = load(localStorage)?.army;
     if (old) for (const id of EQUIPMENT_LIST) if ((old.equipmentInventory?.[id] ?? 0) > 0 || [...old.soldiers,...old.heroes].some((x) => x.equipment === id)) noteEquipment(localStorage, id);
-    const seen = codexSeen(seenEquipment(localStorage), EQUIPMENT_LIST);
-    $('codex-hint').textContent = `발견 ${EQUIPMENT_LIST.filter((id) => seen[id]).length}/${EQUIPMENT_LIST.length}`;
+    const seen = codexSeen(seenEquipment(localStorage), EQUIPMENT_ON_SALE);
+    $('codex-hint').textContent = `발견 ${EQUIPMENT_ON_SALE.filter((id) => seen[id]).length}/${EQUIPMENT_ON_SALE.length}`;
     $('codex-body').className = 'codex relic-book gear-codex';
     $('codex-body').replaceChildren(...([1, 2, 3, 4] as const).flatMap((t) => {
-      const list = EQUIPMENT_LIST.filter((id) => EQUIPMENT[id].tier === t);
+      const list = EQUIPMENT_ON_SALE.filter((id) => EQUIPMENT[id].tier === t);
       if (!list.length) return [];
       return [el('h3', {}, el('span', { className: `rar gear-rar-${t}` }, `${EQUIPMENT_TIER_NAME[t]} 장비 `), el('small', {}, `${list.filter((id) => seen[id]).length}/${list.length}`)),
         ...list.map((id) => {
@@ -4093,11 +4093,16 @@ function showLoot() {
       return { art: DOCTRINE_ART[id], title: d.name, tag, pips: docPips(id, docAhead(id, sentKinds())), note, chips: [], tip: () => doctrineTipBody(id, true) };
     }
     if ('relic' in l) { const d = RELICS[l.relic]; return { art: RELIC_ART[l.relic], title: d.name, tag: `유물 · ${tierName(d.tier)}`, note: d.note, cost: d.cost, chips: [] }; }
-    if ('gear' in l) { const e = EQUIPMENT[l.gear]; return { art: `<span class="equipment-icon loot-gear" style="background-image:${equipArt(l.gear).replace(/"/g, "'")}, radial-gradient(circle at 50% 40%, #5d4a32, #1d140b)"></span>`, title: e.name, tag: `장비 · ${EQUIPMENT_TIER_NAME[e.tier]}`, note: e.note, chips: [] }; }
+    if ('training' in l) return { ic: 'promote', title: '부대 훈련', chips: [{ t: `병사 전원 경험치 +${l.training}`, c: 'g' }] };
+    if ('gear' in l) {
+      const e = EQUIPMENT[l.gear], { ready, vacant } = gearUsers(army, l.gear);
+      const users = ready ? `착용 가능 ${ready}명 · 미착용 ${vacant}명` : '착용 가능 0명 · 승급 필요';
+      return { art: `<span class="equipment-icon loot-gear" style="background-image:${equipArt(l.gear).replace(/"/g, "'")}, radial-gradient(circle at 50% 40%, #5d4a32, #1d140b)"></span>`, title: e.name, tag: `${EQUIPMENT_TIER_NAME[e.tier]} · ${users}`, note: e.note, chips: [] };
+    }
     if ('recruit' in l) { const u = UNITS[l.recruit]; return { art: `<img class="loot-face" src="${portrait(l.recruit, u.tier ?? 1, u.mounted ? 2.4 : 3.0)}" alt="">`, title: u.name, tag: `신병 · ${army.soldiers.length + 1}/${armyCap(army)}명`, note: u.note, chips: [] }; }
     return { ic: 'sack', title: '금화 자루', chips: [{ t: `금 +${l.gold}`, c: 'g' }] };
   };
-  const said = (l: Loot) => 'hero' in l ? `${heroDef(l.hero)!.name} 합류` : 'doctrine' in l ? `교리 추가 · ${DOCTRINES[l.doctrine].name}` : 'relic' in l ? `${RELICS[l.relic].name} 획득` : 'gear' in l ? `${EQUIPMENT[l.gear].name} 획득` : 'recruit' in l ? `${UNITS[l.recruit].name} 합류` : `금 +${l.gold}`;
+  const said = (l: Loot) => 'training' in l ? `병사 전원 경험치 +${l.training}` : 'hero' in l ? `${heroDef(l.hero)!.name} 합류` : 'doctrine' in l ? `교리 추가 · ${DOCTRINES[l.doctrine].name}` : 'relic' in l ? `${RELICS[l.relic].name} 획득` : 'gear' in l ? `${EQUIPMENT[l.gear].name} 획득` : 'recruit' in l ? `${UNITS[l.recruit].name} 합류` : `금 +${l.gold}`;
   bookStop({ art: `assets/ui/scene-${docs ? 'doctrine' : 'spoils'}.webp`, kicker: `${REALMS[realmOf(army.route)].name} · ${docs ? '교리' : '전리품'}`, line: docs ? '싸우는 법을 하나 익혔다' : '싸움이 끝난 들판에 쓸 만한 것이 남았다', text: '',
     lead: '', go: '챙기기', cards: loot.map(card),
     onGo: (i) => { const l = loot[i]; takeLoot(army, i); if (!army.developerMode && 'relic' in l) noteRelic(localStorage, l.relic); spoils = false; $('leave').textContent = '떠나기'; keep('map'); toast(said(l)); if (nextChapterDue()) { void enterNextChapter(); return; } showMap(); },

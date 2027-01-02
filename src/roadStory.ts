@@ -1,11 +1,12 @@
 // 이야기 이벤트 (슬레이 더 스파이어식): a road meeting in scenes. A choice may be locked to what the army holds (a hero's
 // weapon, men of a people, a kind of soldier, gold, the hurt), may be a gamble with its odds shown, may mark a soldier with a
 // 기질 for good or ill, may lead into a fight with a prize, and may set something going that pays out a few steps later.
-import { armyCap, woundSoldier, ownsGear, drillPick, nursePick, recoverUnit, soldierLabel, mercCompany, addRecruit, campHeal, campHealPct, eventHirePrice, hasRoom, heal, injure, meetGold, restAtMeeting, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
+import { armyCap, woundSoldier, rewardGear, gearCandidates, drillPick, nursePick, recoverUnit, soldierLabel, mercCompany, addRecruit, campHeal, campHealPct, eventHirePrice, hasRoom, heal, injure, meetGold, restAtMeeting, meritUps, owns, priceFor, take, wares, type Army, type Soldier } from './army.ts';
 import { MEETING, MERCS, CAMP, NOBLE_COMPANY, ORIGINS, PROMOTIONS, RELICS, RELIC_DROP, TRAITS, UNITS, WOUNDS, houseOf, promoteXp, rewardMul, type EventId, type RelicId, type TraitId, type UnitKind } from './data.ts';
 import { realmOf, routePeoples, type Place } from './route.ts';
 import type { Field } from './data.ts';
-import { EQUIPMENT, type EquipmentId, drawEquipment, equipmentTierForRow } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_ON_SALE, EQUIPMENT_FIT_NAME, gearFit, type EquipmentId } from './equipment.ts';
+import { rng } from './hex.ts';
 import { rollWound } from './traits.ts';
 
 export type Chip = { t: string; c: 'g' | 'r' | 'f' | 'b' | 'n' };
@@ -332,6 +333,30 @@ Object.assign(ECHOES, {
   monkBlessing: { after: 1, line: '수도사의 기도 덕인지 부상자 하나가 몰라보게 나았다.', give: (a: Army) => { const s = [...a.soldiers, ...a.heroes].find((x) => x.hurt); if (s) { heal(a); put({ k: 'heal', n: 1 }); } else xpAll(a, 10); } },
 });
 
+// A quote uses no campaign RNG. Lock both recipes on payment, even across a save.
+export function forgePair(a: Army, p: Place): [EquipmentId, EquipmentId] {
+  if (p.forgePair?.every(id => EQUIPMENT_ON_SALE.includes(id))) return p.forgePair;
+  const rand = rng(a.seed * 67 + a.route.chapter * 1303 + a.route.row * 41 + a.route.col * 13);
+  const candidates = gearCandidates(a, 3);
+  const recipe = (tier: 2 | 3) => {
+    const pool = candidates.filter(x => EQUIPMENT[x.id].tier === tier);
+    const best = Math.max(...pool.map(x => x.weight));
+    const top = pool.filter(x => x.weight === best).map(x => x.id);
+    // Even a company with no soldiers can order for a future recruit.
+    const options = top.length ? top : EQUIPMENT_ON_SALE.filter(id => EQUIPMENT[id].tier === tier);
+    return options[Math.floor(rand() * options.length)];
+  };
+  return [recipe(2), recipe(3)];
+}
+function forgeText(a: Army, p: Place) {
+  const [safe, risky] = forgePair(a, p);
+  const describe = (id: EquipmentId) => {
+    const fit = gearFit(id);
+    return `${EQUIPMENT[id].name}(${EQUIPMENT[id].tier}티어 · ${fit ? EQUIPMENT_FIT_NAME[fit] : '모든 병종'})`;
+  };
+  return `${describe(safe)} 확정 또는 ${describe(risky)} 50%. 실패하면 장비가 깨지고 병사 1명이 다친다.`;
+}
+
 const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
   nobleCompany: { start: 'camp', scenes: {
     camp: { line: '섬길 주군을 잃은 종사들', text: '함께 싸워 온 정예병들이 새 주군을 찾는다. 대장이 우리 실력부터 보자고 한다.', choices: [
@@ -394,15 +419,18 @@ const MORE_STORIES: Partial<Record<EventId | 'camp', Story>> = {
     ] },
   } },
   whiteSmith: { start: 'forge', scenes: {
-    forge: { line: '대장장이가 부서진 장비를 살핀다', text: '남은 강철이 조금 있다. 칼을 주문하면 안전하게 벼리거나, 파손과 부상을 감수하고 명검에 도전할 수 있다.', choices: [
+    forge: { line: '대장장이가 부서진 장비를 살핀다', text: forgeText, choices: [
       { ic: 'take', title: '장비를 정비한다', chips: () => [{ t: '고참 1명 승급 가능', c: 'g' }], win: end((a) => { readyOne(a); return '날을 세우고 끈을 갈았다.'; }) },
       { ic: 'sell', title: '고철을 판다', chips: (a) => [{ t: `금 +${goldOf(a, 45)}`, c: 'g' }], win: end((a) => { gainGold(a, 45); return '대장장이가 고철을 저울에 달았다.'; }) },
-      { ic: 'relic', title: '칼을 주문한다', gold: 60, chips: () => [{ t: '금 -60', c: 'r' }, { t: '2티어 확정 또는 3티어 도전', c: 'n' }], win: { fx: (a) => { pay(a, 60); return '대장장이가 풀무질을 시작한다. 담금질 방식을 정하라고 한다.'; }, next: 'quench' } },
+      { ic: 'relic', title: '장비를 주문한다', gold: 60, chips: () => [{ t: '금 -60', c: 'r' }, { t: '담금질 방식 선택', c: 'n' }],
+        win: { fx: (a, p) => { p.forgePair = forgePair(a, p); pay(a, 60); return '대장장이가 풀무질을 시작한다.'; }, next: 'quench' } },
     ] },
-    quench: { line: '담금질', text: '한 번에 식히면 단단하지만 갈라질 수 있다. 천천히 식히면 무난하다.', choices: [
-      { ic: 'loot', title: '단번에 식힌다', chips: () => [{ t: `50%: ${EQUIPMENT.duelistSabre.name} (3티어)`, c: 'g' }, { t: '50%: 파손 · 병사 1명 부상', c: 'r' }], odds: () => 0.5,
-        win: end((a) => { storeGear(a, 'duelistSabre'); return '쨍 하는 소리와 함께 푸른 날이 섰다.'; }), lose: end((a) => { hurt(a); return '칼이 갈라졌다. 손에 맞지 않는 칼을 억지로 쥐었다.'; }) },
-      { ic: 'pray', title: '천천히 식힌다', chips: () => [{ t: `${EQUIPMENT.temperedBlade.name} (2티어) 확정`, c: 'g' }], win: end((a) => { storeGear(a, 'temperedBlade'); return '묵직하고 튼튼한 칼이 나왔다.'; }) },
+    quench: { line: '담금질', text: forgeText, choices: [
+      { ic: 'loot', title: '단번에 식힌다', chips: (a, p) => [{ t: `50%: ${EQUIPMENT[forgePair(a, p)[1]].name}`, c: 'g' }, { t: '50%: 파손 · 1명 부상', c: 'r' }], odds: () => 0.5,
+        win: end((a, p) => { storeGear(a, forgePair(a, p)[1]); return '쨍 하는 소리와 함께 강철이 푸르게 빛났다.'; }),
+        lose: end((a) => { hurt(a); return '강철이 갈라져 파편이 튀었다.'; }) },
+      { ic: 'pray', title: '천천히 식힌다', chips: (a, p) => [{ t: `${EQUIPMENT[forgePair(a, p)[0]].name} 확정`, c: 'g' }],
+        win: end((a, p) => { storeGear(a, forgePair(a, p)[0]); return '단단한 장비가 완성됐다.'; }) },
     ] },
   } },
   lionManor: { start: 'hall', scenes: {
@@ -595,7 +623,11 @@ export function storyPending(a: Army): Pending[] {
 // ======================================================================================================================
 // 새 이벤트 25종 (events-2102에서 옮겨 와 이야기로 다시 씀). 그림 public/assets/ui/ev-<id>.webp 가 들어오면 길에 나온다.
 // ======================================================================================================================
-const gear = (a: Army) => { const id = drawEquipment(a.rand, equipmentTierForRow(Math.max(0, a.route.row)), undefined, (x) => ownsGear(a, x)); storeGear(a, id); };
+const gear = (a: Army) => {
+  const id = rewardGear(a, 'event');
+  if (id) storeGear(a, id);
+  else gainGold(a, 40);
+};
 const storeGear = (a: Army, id: EquipmentId) => {
   const inv = a.equipmentInventory ??= {};
   inv[id] = (inv[id] ?? 0) + 1;

@@ -1,8 +1,9 @@
+import { EQUIPMENT, EQUIPMENT_ON_SALE } from './equipment.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newArmy, armyCap, addRecruit, doctrinePreview } from './army.ts';
 import { makeRoute, type Place } from './route.ts';
-import { STORIES, STORY_WINS, storyOffers, duelist, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight } from './roadStory.ts';
+import { STORIES, STORY_WINS, storyOffers, duelist, forgePair, sceneOf, storyBlock, storyChoose, storyEchoes, storyPrize, storyToFight } from './roadStory.ts';
 import { type EventId, NOBLE_COMPANY, UNITS } from './data.ts';
 
 const army = (seed: number) => { const a = newArmy(1, ['conscript', 'pikeman', 'pikeman', 'pikeman', 'crossbow', 'hunter'], seed); a.route = makeRoute(seed, 1); a.route.row = 2; a.gold = 500; return a; };
@@ -175,9 +176,13 @@ test('single and group XP match the card with and without shell', () => {
 });
 
 test('smith charges once, stores the promised weapon and gives no weapon on failure', () => {
-  for (const [i, roll, gear] of [[1, .9, 'temperedBlade'], [0, .1, 'duelistSabre'], [0, .9, null]] as const) {
+  for (const [i, roll] of [[1, .9], [0, .1], [0, .9]] as const) {
     const a = army(21), p = place('whiteSmith');
+    const pair = forgePair(a, p), gear = i ? pair[0] : roll < .5 ? pair[1] : null;
+    assert.ok(pair.every(id => EQUIPMENT_ON_SALE.includes(id)));
+    assert.ok(EQUIPMENT[pair[0]].tier < EQUIPMENT[pair[1]].tier);
     storyChoose(a, p, 2);
+    assert.deepEqual(p.forgePair, pair);
     a.rand = () => roll;
     storyChoose(a, p, i);
     assert.equal(a.gold, 440);

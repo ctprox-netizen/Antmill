@@ -7,7 +7,7 @@ import { bornTraits, ensureTraits, rollScar, rollWound, slotKey, soldierMods, fi
 const BOSS_KINDS_ALL = new Set<UnitKind>(Object.values(FOE_TREES).map((t) => t.boss));
 import { rng } from './hex.ts';
 import { HERO_FX, fx, heroLook, COMMON_HEROES, HERO_CHAPTER_UP, HERO_DEFS, HERO_OFFER, HERO_LOCAL, MERIT, heroCap, heroDef, heroHireCost } from './heroes.ts';
-import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT, GEAR_TIER, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, rollEquipmentReward, drawEquipment, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
+import { EQUIPMENT, EQUIPMENT_LIST, EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT, GEAR_TIER, EQUIPMENT_RENAMED, equipmentTierForRow, gearFit, sellPrice, type EquipmentId, type EquipmentFit } from './equipment.ts';
 import { finished, hardenRoute, makeRoute, realmOf, routePeoples, type HireSlot, type Place, type Route } from './route.ts';
 
 export interface SoldierHistory { battles: number; kills: number; led?: number; /* 총대장: kills by the soldiers while this hero commanded */ survived: number; falls: number; bestIsland: number; wounds?: number; recoveries?: number; carried?: boolean; stops?: number; saves?: number; held?: number; clutch?: number } // 활약: charges stopped, comrades saved, battles it held the line, battles it came back from near death // carried: a legend's, begun from his record of every run before
@@ -37,6 +37,7 @@ export interface Army {
   relics: RelicId[];
   equipmentInventory?: Partial<Record<EquipmentId, number>>;
   offer?: RelicId[]; // an elite's spoils, still to choose from (kept in the save, so a reload does not lose them)
+  recentGear?: (EquipmentId | null)[]; // latest ordinary offers first, including skipped and gearless rounds
   loot?: Loot[]; // 일반 전투 전리품: a plain fight's three cards, one to take or none (kept in the save like the elite's)
   formation?: Partial<Record<UnitKind, Formation>>; // 진형 by kind: only in 0.70–0.71 saves (each soldier and hero now holds its own)
   peoples?: Origin[]; // 이번 원정의 다섯 세력 (적 세력 플레이어블 포함); none: the five islanders
@@ -737,21 +738,65 @@ export function fits(army: Army, r: RelicId): boolean {
 
 /** n relics to choose among, by the given tier odds, all different; with `fit`, one of them suits the army if any can. */
 /** 일반 전투 전리품 (0.320.0): a card of a plain fight's spoils. */
-export type Loot = { hero: number } | { doctrine: DoctrineId } | { relic: RelicId } | { gear: EquipmentId } | { recruit: UnitKind } | { gold: number };
-/** The three cards a plain win offers: a relic now and then (else a second piece of gear), a piece of gear someone can wear,
- *  and a recruit of the road's peoples while there is room (else gold). An army without a hero (the first fight won) is offered three of them instead. A goal's spoils are 교리 instead: one of three. Before the guide opens relics and gear, recruit and gold alone. */
+export type Loot = { training: number } | { hero: number } | { doctrine: DoctrineId } | { relic: RelicId } | { gear: EquipmentId } | { recruit: UnitKind } | { gold: number };
+export function gearUsers(a: Army, id: EquipmentId) {
+  const eligible = a.soldiers.filter(s => gearSlot(s) && canWear(s.kind, id));
+  return { ready: eligible.length, vacant: eligible.filter(s => !s.equipment).length };
+}
+
+/** Usable now, or after promotion along a branch this army can actually reach. */
+export function gearCandidates(a: Army, maxTier: number) {
+  const future = reachOf(a.soldiers.flatMap(s => PROMOTIONS[s.kind] ?? []));
+  return EQUIPMENT_ON_SALE.filter(id => EQUIPMENT[id].tier <= maxTier).flatMap(id => {
+    const { ready, vacant } = gearUsers(a, id);
+    const fit = vacant ? 1 : ready ? .5 : future.some(k => canWear(k, id)) ? .1 : 0;
+    return fit ? [{ id, weight: fit * (ownsGear(a, id) ? .2 : 1) }] : [];
+  });
+}
+
+export function rewardGear(a: Army, source: 'ordinary' | 'elite' | 'event') {
+  const pool = gearCandidates(a, equipmentTierForRow(a.route.row)).map(({ id, weight }) => {
+    const tier = EQUIPMENT[id].tier;
+    const age = source === 'ordinary' ? a.recentGear?.indexOf(id) : undefined;
+    const recent = age === 0 ? 0 : age === 1 ? .25 : age === 2 ? .5 : 1;
+    const rarity = source === 'elite' ? (tier >= 3 ? 2 : 1) : tier === 4 ? .4 : 1;
+    return { id, weight: weight * recent * rarity };
+  }).filter(x => x.weight > 0);
+  if (!pool.length) return null;
+  let roll = a.rand() * pool.reduce((sum, x) => sum + x.weight, 0);
+  return (pool.find(x => (roll -= x.weight) < 0) ?? pool[pool.length - 1]).id;
+}
+
+/** Roll once per ordinary victory. Reopening the screen reads the saved cards. */
 export function lootOffer(army: Army, goal?: GoalKind): Loot[] {
   if (!army.heroes.length) return startHeroes(army.seed).map((hero) => ({ hero }));
   if (goal && army.route.chapter < 4) { const docs = goalDoctrines(army); if (docs.length > 1) return docs.map((doctrine) => ({ doctrine })); }
-  const out: Loot[] = [], wear = (id: EquipmentId) => anyWears(army, id);
-  const gearOpen = guideOpen(army, 'gear'), relicOpen = guideOpen(army, 'relic');
-  const gear = () => { for (let k = 0; k < 6; k++) { const id = drawEquipment(army.rand, equipmentTierForRow(army.route.row), wear, (x) => ownsGear(army, x)); if (!out.some((l) => 'gear' in l && l.gear === id)) return id; } return null; };
-  if (relicOpen && army.rand() < LOOT.relic) { const r = draw(army, tierOf(army, RELIC_DROP.battleTiers)); if (r) out.push({ relic: r }); }
-  if (gearOpen) { const g = gear(); if (g) out.push({ gear: g }); }
-  if (gearOpen && out.length < 2) { const g = gear(); if (g) out.push({ gear: g }); }
+  const out: Loot[] = [], roll = army.rand();
+  const relic = () => {
+    if (!guideOpen(army, 'relic') || out.some(l => 'relic' in l)) return;
+    const id = draw(army, tierOf(army, RELIC_DROP.battleTiers));
+    if (id) out.push({ relic: id });
+  };
+  const gold = () => {
+    if (!out.some(l => 'gold' in l)) out.push({ gold: Math.round(LOOT.gold * rewardMul(army.route.chapter) * fightPay(army.route.chapter)) });
+  };
+  const training = () => {
+    if (army.soldiers.length && !out.some(l => 'training' in l)) out.push({ training: LOOT.training });
+  };
+  // 25% relic/gear, 25% relic/gold, 30% gear/gold, 10% gear/training, 10% gold/training.
+  if (roll < LOOT.relic) relic();
+  const wantsGear = roll < .25 || (roll >= LOOT.relic && roll < .90);
+  const gear = wantsGear && guideOpen(army, 'gear') ? rewardGear(army, 'ordinary') : null;
+  army.recentGear = [gear, ...(army.recentGear ?? []).slice(0, 2)];
+  if (gear) out.push({ gear });
+  if (roll >= .80 && guideOpen(army, 'gear')) training();
+  if (out.length < 2) gold();
   const peoples = routePeoples(army.route);
   if (hasRoom(army) && peoples.length) out.push({ recruit: ORIGINS[peoples[Math.floor(army.rand() * peoples.length)]].recruit });
-  if (out.length < 3) out.push({ gold: Math.round(LOOT.gold * rewardMul(army.route.chapter) * fightPay(army.route.chapter)) });
+  // Never duplicate a category, unlock a tutorial reward early, or force a repeat.
+  if (out.length < 3) gold();
+  if (out.length < 3 && guideOpen(army, 'gear')) training();
+  if (out.length < 3) relic();
   return out;
 }
 /** Take one card of a plain fight's spoils (or none, with null). */
@@ -764,6 +809,7 @@ export function takeLoot(army: Army, i: number | null) {
   else if ('relic' in l) take(army, l.relic);
   else if ('gear' in l) { const stock = army.equipmentInventory ??= {}; stock[l.gear] = (stock[l.gear] ?? 0) + 1; }
   else if ('recruit' in l) { if (hasRoom(army)) addRecruit(army, l.recruit); }
+  else if ('training' in l) { for (const soldier of army.soldiers) soldier.xp += l.training; }
   else army.gold += l.gold;
 }
 export function offer(army: Army, n: number, odds: number[], fit = false): RelicId[] {
@@ -959,6 +1005,10 @@ function mendArmyDoctrines(army: Army) {
  *  someone who can no longer wear it goes back to the stores. */
 export function fixEquipment(army: Army) {
   mendArmyDoctrines(army);
+  for (const row of army.route.rows) for (const place of row) {
+    if (place.equipmentWares) place.equipmentWares = place.equipmentWares.filter(id => EQUIPMENT_ON_SALE.includes(id));
+  }
+  if (army.loot) army.loot = army.loot.map(l => 'gear' in l && !EQUIPMENT_ON_SALE.includes(l.gear) ? { gold: LOOT.gold } : l);
   const now = (id: string) => (EQUIPMENT_RENAMED[id] ?? (id in EQUIPMENT ? id : undefined)) as EquipmentId | undefined;
   for (const id of ['generalHelm', 'jarlMace', 'cloak', 'crownHelm'] as const) { // worn by one hero before, the whole army's relic now (0.325.0, 0.326.0)
     let had = !!army.equipmentInventory?.[id];
@@ -1472,7 +1522,8 @@ export function settle(army: Army, res: BattleResult, boss: boolean, elite = fal
   let foundEquipment: EquipmentId | null = null;
   if (res.won && elite && !boss) army.offer = offer(army, RELIC_DROP.eliteOffer + (hasOp(army, 'dealer') ? PERK_FX.dealerSpoils : 0), army.route.row >= RELIC_DROP.lateRow ? RELIC_DROP.eliteTiersLate : RELIC_DROP.eliteTiers, true);
   else if (res.won && !boss && !story) army.loot = lootOffer(army, goal); // 일반 전투 전리품: one of three, chosen after the report
-  const equipmentReward = res.won && !story && elite && guideOpen(army, 'gear') ? rollEquipmentReward(army.rand, equipmentTierForRow(army.route.row), elite, boss, (id) => anyWears(army, id), (id) => ownsGear(army, id)) : null;
+  const equipmentReward = res.won && !story && elite && !boss && guideOpen(army, 'gear') && army.rand() < .55
+    ? rewardGear(army, 'elite') : null;
   if (equipmentReward) { foundEquipment = equipmentReward; const stock = army.equipmentInventory ??= {}; stock[foundEquipment] = (stock[foundEquipment] ?? 0) + 1; }
   // 포로 징집: now and then one of the host felled is taken and joins as a soldier (its played-side kind), waiting at camp, while there is room
   const captured: UnitKind[] = [];

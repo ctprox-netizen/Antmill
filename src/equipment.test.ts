@@ -11,9 +11,9 @@ import { hurt, startBattle } from './battle.ts';
 import { makeIsland } from './island.ts';
 import { makeRoute } from './route.ts';
 
-test('50 equipment pieces across four tiers (the heroes own among them)', () => {
- assert.equal(EQUIPMENT_LIST.length,50);
- assert.deepEqual([1,2,3,4].map(t=>EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier===t).length),[9,13,16,12]);
+test('53 equipment definitions including legacy save data', () => {
+ assert.equal(EQUIPMENT_LIST.length,53);
+ assert.deepEqual([1,2,3,4].map(t=>EQUIPMENT_LIST.filter(id=>EQUIPMENT[id].tier===t).length),[9,14,18,12]);
  assert.deepEqual([-1,0,4,5,6,9].map(equipmentTierForRow),[3,3,3,3,4,4]);
  for(const id of EQUIPMENT_LIST) assert.ok(EQUIPMENT[id].price>0&&EQUIPMENT[id].note.length>0);
 });
@@ -156,7 +156,7 @@ test('a save from before the rework: cut pieces turn into their replacement, mis
 });
 test('장비 정리: 수치만 올리는 장비는 팔지 않고, 남은 장비는 2티어 이상·숙련만 단다', async () => {
  const { EQUIPMENT_ON_SALE, RETIRED_EQUIPMENT } = await import('./equipment.ts');
- assert.equal(EQUIPMENT_ON_SALE.length, 11);
+ assert.equal(EQUIPMENT_ON_SALE.length, 14);
  assert.ok(EQUIPMENT_ON_SALE.every((id) => !RETIRED_EQUIPMENT.includes(id)));
  const army=makeArmy(1,['crossbow','conscript'],905), [s,c]=army.soldiers; army.equipmentInventory={piercingBolt:1,spikedShield:1};
  assert.ok(!equipEquipment(army,c.id,'spikedShield'),'1티어 병사는 못 단다');
@@ -192,4 +192,33 @@ test('장비 보상: 초반에도 한 장비만 되풀이되지 않고, 이미 �
   const count = (have?: (id: string) => boolean) => { const n: Record<string, number> = {}; for (let i = 0; i < 2000; i++) { const id = drawEquipment(rand, 3, ok, have); n[id] = (n[id] ?? 0) + 1; } return n; };
   const fresh = count(); assert.ok(Object.keys(fresh).length >= 3 && Object.values(fresh).every((n) => n < 900));
   assert.ok((count((id) => id === 'spikedShield').spikedShield ?? 0) < 300);
+});
+
+test('each redesigned item has an independent, once-per-battle trigger', () => {
+  const a = makeArmy(1, ['hunter', 'hunter', 'pikeman'], 913);
+  a.equipmentInventory = { arrowVest: 1, pinHead: 1, pursuitBlade: 1 };
+  for (const [i, id] of (['arrowVest','pinHead','pursuitBlade'] as const).entries())
+    assert.ok(equipEquipment(a, a.soldiers[i].id, id));
+  const b = startBattle(makeIsland(913), a, 913);
+  b.rand = () => .95;
+  const [vest, bow, sword] = a.soldiers.map(s => b.units.find(u => u.armyId === s.id)!);
+  const enemy = () => ({ ...vest, side: 'enemy' as const, id: 999, equipment: undefined, hp: 100, maxHp: 100, gearSpent: false });
+  const hp = vest.hp;
+  hurt(b, vest, 20, enemy(), true);
+  assert.equal(vest.hp, hp);
+  assert.equal(vest.gearSpent, true);
+  hurt(b, vest, 20, enemy(), true);
+  assert.ok(vest.hp < hp);
+  const pinned = enemy(), other = enemy();
+  hurt(b, pinned, 20, bow, true);
+  assert.equal(pinned.rootUntil, b.t + 1.5);
+  hurt(b, other, 20, bow, true);
+  assert.equal(other.rootUntil, undefined);
+  sword.cd = 2;
+  hurt(b, enemy(), 1000, sword, false);
+  assert.equal(sword.cd, 0);
+  sword.cd = 2;
+  hurt(b, enemy(), 1000, sword, false);
+  assert.equal(sword.cd, 2);
+  assert.ok(startBattle(makeIsland(913), a, 913).units.every(u => !u.gearSpent));
 });
