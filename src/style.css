@@ -10280,3 +10280,13 @@ body.settings-open #settings.sheet { height: min(620px, calc(100dvh - 24px)); }
 #setup-title .isle-plaque > span { display: block; font-size: .85em; color: #ffe0a2; }
 #setup-title .isle-plaque > strong { display: block; white-space: normal; word-break: keep-all; text-wrap: balance; }
 [data-ui="wood"] #setup.sheet.wide #setup-title .isle-plaque::after { top: -23%; bottom: -61%; }
+.recovery-help > b { border: 1px solid currentColor; border-radius: 50%; width: 18px; line-height: 16px; font-size: 13px; color: #ffdb80; }
+.game-confirm-dialog.recovery-guide { width: min(820px, 94vw); }
+.recovery-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(310px,100%),1fr)); gap: 12px; }
+.recovery-panels section { background: #20140bea; border: 1px solid #8e673a; padding: 14px; border-radius: 6px; align-content: start; font-size: 16px; }
+.recovery-panels h3 { margin: 0; color: #ffdb8b; font-size: 19px; }
+.recovery-panels section > div { padding-inline: 0; }
+.recovery-panels section b { white-space: normal; text-align: right; color: #ffe2ab; }
+.recovery-panels section span { flex: none; }
+.recovery-guide .recovery-risk { color: #ffb086; font-size: 17px; font-weight: bold; }
+.recovery-guide p { word-break: keep-all; font-size: 15px; line-height: 1.55; }

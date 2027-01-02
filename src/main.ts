@@ -4891,17 +4891,20 @@ function showRecoveryGuide(trigger: HTMLElement) {
   const finish = () => { overlay.remove(); trigger.focus({ preventScroll: true }); };
   close.onclick = finish;
   overlay.onclick = e => { if (e.target === overlay) finish(); };
-  const rows = [
-    ['출전 후 쓰러지지 않고 승리', recoveryPct(CAMPAIGN.recoveryFought)],
-    ['대기 병력으로 전투 1회 승리', recoveryPct(CAMPAIGN.recoveryReserve)],
-    ['야영지 활동 완료 (훈련·보급·간호)', recoveryPct(CAMP.healChance * campMul(army))],
-    ['치료 인카운터 선택 · 다음 장 진입', '100%'],
-  ];
+  const row = (name: string, value: string) => el('div', {}, el('span', {}, name), el('b', {}, value));
   dialog.append(el('h2', {}, '부상 회복 안내'),
-    el('div', { className: 'recovery-guide-rows' }, ...rows.map(([name, chance]) =>
-      el('div', {}, el('span', {}, name), el('b', {}, chance)))),
-    el('p', {}, '병사와 영웅 모두 개별 판정. 이번 전투에서 쓰러진 유닛은 즉시 회복하지 않습니다. 패배한 전투는 진행에 반영되지 않습니다.'),
-    el('p', { className: 'wound-t' }, `병사 부상은 부위마다 다름: ${(['armR', 'legR', 'head', 'body'] as WoundId[]).map((w) => `${WOUNDS[w].name.replace(/^오른/, '')}${w.endsWith('R') ? '(좌·우)' : ''} ${WOUNDS[w].note}`).join(' / ')}. 회복해도 ${Math.round(TRAIT.scarChance * 100)}% 확률로 그 부위·방향의 흉터가 남음 (개수 제한 없음). 영웅은 체력·공격력 ${recoveryPct(CAMPAIGN.injury)}. 부상병이 다시 쓰러지면 전사 (영웅 제외).`),
+    el('div', { className: 'recovery-panels' },
+      el('section', { className: 'recovery-guide-rows' }, el('h3', {}, '회복 확률'),
+        row('출전 후 쓰러지지 않고 승리', recoveryPct(CAMPAIGN.recoveryFought)),
+        row('대기 중 아군 승리', recoveryPct(CAMPAIGN.recoveryReserve)),
+        row('야영지 휴식', `${campHealPct(army)}%`),
+        row('다음 장 진입', '100%'),
+        el('p', {}, '전투 전부터 다친 병사와 장수마다 따로 판정합니다. 병사의 기질에 따라 확률이 달라질 수 있습니다.')),
+      el('section', { className: 'recovery-guide-rows' }, el('h3', {}, '부상 중 불이익'),
+        ...Object.values(WOUNDS).map(w => row(w.name, w.note)),
+        el('p', {}, `장수는 부상 중 체력과 공격력이 평소의 ${recoveryPct(CAMPAIGN.injury)}로 줄어듭니다.`))),
+    el('p', { className: 'recovery-risk' }, '부상병이 다시 쓰러지면 전사합니다. 장수는 제외됩니다.'),
+    el('p', {}, `병사는 회복할 때 ${recoveryPct(TRAIT.scarChance)} 확률로 흉터가 남습니다. 같은 흉터는 중복되지 않습니다.`),
     el('div', { className: 'game-confirm-actions' }, close));
   overlay.append(dialog); document.body.append(overlay); close.focus();
 }
@@ -5066,9 +5069,9 @@ function renderSetup() {
   });
   const items = [...restHeroes, ...waitingCards];
   const injuryCount = [...army.soldiers, ...army.heroes].filter(x => x.hurt).length;
-  const recoverHelp = el('button', { type: 'button', className: 'recovery-help', ariaLabel: '부상 회복 안내', 'aria-haspopup': 'dialog' },
+  const recoverHelp = el('button', { type: 'button', className: 'recovery-help', ariaLabel: '부상 회복 안내', 'aria-haspopup': 'dialog', title: '부상 회복 안내 보기' },
     el('span', {}, `부상 ${injuryCount}명`),
-    el('small', {}, `출전 ${recoveryPct(CAMPAIGN.recoveryFought)} · 대기 ${recoveryPct(CAMPAIGN.recoveryReserve)}`));
+    el('small', {}, `출전 ${recoveryPct(CAMPAIGN.recoveryFought)} · 대기 ${recoveryPct(CAMPAIGN.recoveryReserve)}`), el('b', { ariaHidden: 'true' }, '?'));
   recoverHelp.onclick = () => showRecoveryGuide(recoverHelp);
   const fallen = army.fallenVeterans ?? [];
   const reserveList = el('div', { className: 'slots bench-slots' }, ...items,
